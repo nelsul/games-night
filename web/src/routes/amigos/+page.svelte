@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api, ApiError, type FriendRequest, type PublicUser, type UserWithRelation } from '$lib/api';
+	// Friends are the same in every nelsul.com app: this page talks to the account service.
+	import { accounts, ApiError, type FriendRequest, type PublicUser, type UserWithRelation } from '$lib/api';
 	import { inbox, refreshInbox } from '$lib/inbox.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -16,8 +17,8 @@
 
 	async function load() {
 		const [f, r] = await Promise.all([
-			api.get<PublicUser[]>('/friends').catch(() => []),
-			api
+			accounts.get<PublicUser[]>('/friends').catch(() => []),
+			accounts
 				.get<{ incoming: FriendRequest[]; outgoing: FriendRequest[] }>('/friend-requests')
 				.catch(() => ({ incoming: [], outgoing: [] }))
 		]);
@@ -46,7 +47,7 @@
 		searching = true;
 		const t = setTimeout(async () => {
 			try {
-				const found = await api.get<UserWithRelation[]>(`/users/search?q=${encodeURIComponent(q)}`);
+				const found = await accounts.get<UserWithRelation[]>(`/users/search?q=${encodeURIComponent(q)}`);
 				if (query.trim().replace(/^@/, '').toLowerCase() === q) results = found;
 			} catch {
 				results = [];
@@ -69,18 +70,18 @@
 
 	async function add(u: UserWithRelation) {
 		await run(async () => {
-			const r = await api.post<{ relation: UserWithRelation['relation'] }>('/friend-requests', { handle: u.handle });
+			const r = await accounts.post<{ relation: UserWithRelation['relation'] }>('/friend-requests', { handle: u.handle });
 			u.relation = r.relation;
 		});
 	}
 
 	const answer = (id: string, action: 'accept' | 'decline' | 'cancel') =>
-		run(() => api.post(`/friend-requests/${id}/${action}`));
+		run(() => accounts.post(`/friend-requests/${id}/${action}`));
 
 	async function confirmRemove() {
 		const u = removing;
 		removing = null;
-		if (u) await run(() => api.del(`/friends/${u.id}`));
+		if (u) await run(() => accounts.del(`/friends/${u.id}`));
 	}
 </script>
 

@@ -46,53 +46,6 @@ func TestNormalizeCode(t *testing.T) {
 	}
 }
 
-func TestCleanName(t *testing.T) {
-	if got, ok := cleanName("  Ana   Paula "); !ok || got != "Ana Paula" {
-		t.Errorf("got %q, %v", got, ok)
-	}
-	if _, ok := cleanName("   "); ok {
-		t.Error("blank name accepted")
-	}
-	if _, ok := cleanName(strings.Repeat("á", 25)); ok {
-		t.Error("25-letter name accepted")
-	}
-	if _, ok := cleanName(strings.Repeat("á", 24)); !ok {
-		t.Error("24-letter name rejected")
-	}
-}
-
-func TestNormalizeEmail(t *testing.T) {
-	if got, ok := normalizeEmail(" Ana@Example.Test "); !ok || got != "ana@example.test" {
-		t.Errorf("got %q, %v", got, ok)
-	}
-	for _, bad := range []string{"", "ana", "Ana <ana@example.test>", "a@b@c"} {
-		if _, ok := normalizeEmail(bad); ok {
-			t.Errorf("accepted %q", bad)
-		}
-	}
-}
-
-func TestCleanHandle(t *testing.T) {
-	ok := map[string]string{"@Nelsul": "nelsul", " ana.paula_2 ": "ana.paula_2", "abc": "abc"}
-	for in, want := range ok {
-		if got, valid := cleanHandle(in); !valid || got != want {
-			t.Errorf("cleanHandle(%q) = %q, %v; want %q", in, got, valid, want)
-		}
-	}
-	for _, bad := range []string{"ab", "ana paula", "ana-paula", "joão", strings.Repeat("a", 21), "@"} {
-		if _, valid := cleanHandle(bad); valid {
-			t.Errorf("accepted %q", bad)
-		}
-	}
-}
-
-func TestOrderedPair(t *testing.T) {
-	a, b := orderedPair("b", "a")
-	if a != "a" || b != "b" {
-		t.Fatalf("got %q, %q", a, b)
-	}
-}
-
 func TestCleanMessage(t *testing.T) {
 	if got, ok := cleanMessage("  oi\r\n\n\n\n gente  "); !ok || got != "oi\n\n gente" {
 		t.Errorf("got %q, %v", got, ok)

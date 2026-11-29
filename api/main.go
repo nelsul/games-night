@@ -28,24 +28,17 @@ import (
 var migrationsFS embed.FS
 
 type Config struct {
-	Addr           string
-	DatabaseURL    string
-	PublicURL      string
-	StaticDir      string
-	CookieSecure   bool
-	SMTPHost       string
-	SMTPPort       string
-	SMTPUser       string
-	SMTPPass       string
-	MailFrom       string
-	S3Endpoint     string
-	S3AccessKey    string
-	S3SecretKey    string
-	S3Bucket       string
-	S3UseSSL       bool
-	S3Region       string
-	S3CreateBucket bool
-	Repo           string // owner/name on GitHub, for the contributors list
+	Addr         string
+	DatabaseURL  string
+	PublicURL    string
+	StaticDir    string
+	CookieSecure bool
+	// The account service's internal API (accounts.go) and the token both sides share.
+	AccountsURL   string
+	AccountsToken string
+	// Where the account service reaches Games Night (friend events), on the Docker network only.
+	InternalAddr string
+	Repo         string // owner/name on GitHub, for the contributors list
 }
 
 func env(key, def string) string {
@@ -57,27 +50,21 @@ func env(key, def string) string {
 
 func loadConfig() (Config, error) {
 	c := Config{
-		Addr:           env("ADDR", ":8080"),
-		DatabaseURL:    os.Getenv("DATABASE_URL"),
-		PublicURL:      strings.TrimRight(env("PUBLIC_URL", "http://localhost:5173"), "/"),
-		StaticDir:      os.Getenv("STATIC_DIR"),
-		CookieSecure:   env("COOKIE_SECURE", "false") == "true",
-		SMTPHost:       os.Getenv("SMTP_HOST"),
-		SMTPPort:       env("SMTP_PORT", "587"),
-		SMTPUser:       os.Getenv("SMTP_USER"),
-		SMTPPass:       os.Getenv("SMTP_PASS"),
-		MailFrom:       os.Getenv("MAIL_FROM"),
-		S3Endpoint:     os.Getenv("S3_ENDPOINT"),
-		S3AccessKey:    os.Getenv("S3_ACCESS_KEY"),
-		S3SecretKey:    os.Getenv("S3_SECRET_KEY"),
-		S3Bucket:       env("S3_BUCKET", "games-night"),
-		S3UseSSL:       env("S3_USE_SSL", "true") == "true",
-		S3Region:       env("S3_REGION", "auto"),
-		S3CreateBucket: env("S3_CREATE_BUCKET", "false") == "true",
-		Repo:           env("GITHUB_REPO", "nelsul/games-night"),
+		Addr:          env("ADDR", ":8080"),
+		DatabaseURL:   os.Getenv("DATABASE_URL"),
+		PublicURL:     strings.TrimRight(env("PUBLIC_URL", "http://localhost:5173"), "/"),
+		StaticDir:     os.Getenv("STATIC_DIR"),
+		CookieSecure:  env("COOKIE_SECURE", "false") == "true",
+		AccountsURL:   os.Getenv("ACCOUNTS_INTERNAL_URL"),
+		AccountsToken: os.Getenv("ACCOUNTS_TOKEN"),
+		InternalAddr:  env("INTERNAL_ADDR", ":8081"),
+		Repo:          env("GITHUB_REPO", "nelsul/games-night"),
 	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is required")
+	}
+	if c.AccountsURL == "" || c.AccountsToken == "" {
+		return c, errNoAccounts
 	}
 	return c, nil
 }
@@ -85,8 +72,8 @@ func loadConfig() (Config, error) {
 type App struct {
 	cfg           Config
 	db            *pgxpool.Pool
-	store         *Storage // nil when S3 is not configured: profile photos are then disabled
-	mail          *Mailer
+	accounts      Accounts
+	links         linked
 	hub           *Hub
 	bots          *botRunner
 	contributors  *contributorsCache
@@ -132,29 +119,25 @@ func run(log *slog.Logger) error {
 		}
 	}
 
-	var store *Storage
-	if cfg.S3Endpoint != "" && cfg.S3AccessKey != "" && cfg.S3SecretKey != "" {
-		if store, err = NewStorage(ctx, cfg); err != nil {
-			return fmt.Errorf("storage: %w", err)
-		}
-	} else {
-		log.Warn("S3 is not configured: profile photos are disabled")
-	}
-
-	app := &App{cfg: cfg, db: db, store: store, mail: NewMailer(cfg, log), hub: NewHub(), bots: newBotRunner(), contributors: &contributorsCache{}, log: log}
-	srv := &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           app.routes(),
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	app := &App{cfg: cfg, db: db, accounts: newAccountsClient(cfg.AccountsURL, cfg.AccountsToken), hub: NewHub(), bots: newBotRunner(), contributors: &contributorsCache{}, log: log}
+	srv := &http.Server{Addr: cfg.Addr, Handler: app.routes(), ReadHeaderTimeout: 10 * time.Second}
+	internal := &http.Server{Addr: cfg.InternalAddr, Handler: app.internalRoutes(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(shutdown)
+		_ = internal.Shutdown(shutdown)
 	}()
 	app.settleAllRooms(ctx)
 	app.wakeAllBots(ctx)
+	go func() {
+		log.Info("internal API listening", "addr", cfg.InternalAddr)
+		if err := internal.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Error("internal API", "err", err)
+			stop()
+		}
+	}()
 	log.Info("listening", "addr", cfg.Addr)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
@@ -243,27 +226,16 @@ func (a *App) routes() http.Handler {
 		r.Get("/health", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]string{"ok": "true"}) })
 		r.Get("/games", a.handleListGames)
 		r.Get("/contributors", a.handleContributors)
-		r.Post("/auth/request-code", a.handleRequestCode)
-		r.Post("/auth/verify", a.handleVerifyCode)
-		r.Post("/auth/logout", a.handleLogout)
+		r.Post("/session/forget", a.handleForgetSession)
 
 		r.Group(func(r chi.Router) {
 			r.Use(a.requireUser)
 			r.Get("/me", a.handleMe)
-			r.Patch("/me", a.handleUpdateMe)
-			r.Post("/me/avatar", a.handleUploadAvatar)
-			r.Delete("/me/avatar", a.handleDeleteAvatar)
+			r.Post("/me/sync", a.handleSyncMe)
 			r.Get("/me/ws", a.handleUserSocket)
 			r.Get("/inbox", a.handleInbox)
-			r.Get("/handles/available", a.handleHandleAvailable)
-			r.Get("/users/search", a.handleSearchUsers)
 			r.Get("/users/{id}", a.handleGetUser)
 
-			r.Get("/friends", a.handleListFriends)
-			r.Delete("/friends/{id}", a.handleRemoveFriend)
-			r.Get("/friend-requests", a.handleListRequests)
-			r.Post("/friend-requests", a.handleSendRequest)
-			r.Post("/friend-requests/{id}/{action}", a.handleRequestAction)
 			r.Post("/invites/{id}/decline", a.handleDeclineInvite)
 
 			r.Post("/feedback", a.handleSendFeedback)

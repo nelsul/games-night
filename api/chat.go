@@ -42,7 +42,7 @@ func (a *App) handleListMessages(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	rows, err := a.db.Query(ctx, `
 		SELECT * FROM (
-			SELECT m.id, m.body, m.created_at, u.id, u.name, u.handle, u.avatar_key
+			SELECT m.id, m.body, m.created_at, u.id, u.name, u.handle, u.avatar_url
 			FROM room_messages m JOIN users u ON u.id = m.user_id
 			WHERE m.room_id = $1 ORDER BY m.id DESC LIMIT $2
 		) t ORDER BY 1`, rr.ID, chatHistory)

@@ -2,7 +2,7 @@
 	// Someone's card, opened by tapping them in a room: who they are and, if you
 	// aren't friends yet, a button to ask.
 	import { fly } from 'svelte/transition';
-	import { api, ApiError, type UserWithRelation } from '$lib/api';
+	import { accounts, api, ApiError, type UserWithRelation } from '$lib/api';
 	import { refreshInbox } from '$lib/inbox.svelte';
 	import { haptic, ms, sound } from '$lib/feel.svelte';
 	import Avatar from './Avatar.svelte';
@@ -21,7 +21,14 @@
 		error = '';
 		api
 			.get<Card>(`/users/${id}`)
-			.then((u) => (user = u))
+			.then(async (u) => {
+				// Games Night knows friends; a pending request lives at the account service.
+				if (!u.is_bot && u.relation === 'none' && u.handle) {
+					const there = await accounts.get<UserWithRelation>(`/users/by-handle/${encodeURIComponent(u.handle)}`).catch(() => null);
+					if (there) u.relation = there.relation;
+				}
+				user = u;
+			})
 			.catch((err) => (error = err instanceof ApiError ? err.message : 'Algo deu errado.'));
 	});
 
@@ -30,7 +37,7 @@
 		error = '';
 		busy = true;
 		try {
-			const r = await api.post<{ relation: Card['relation'] }>('/friend-requests', { handle: user.handle });
+			const r = await accounts.post<{ relation: Card['relation'] }>('/friend-requests', { handle: user.handle });
 			user.relation = r.relation;
 			sound('select');
 			haptic('success');

@@ -82,8 +82,7 @@ More games will plug into the same hub: rooms, lobby, profiles and live updates 
 | `api/` | Go (chi, pgx, coder/websocket). JSON API under `/api`, WebSocket per room, and it serves the built web app |
 | `web/` | SvelteKit 2 static SPA, Svelte 5, TypeScript |
 | Database | PostgreSQL 17, migrations embedded in the API (`api/migrations/`), applied on start |
-| Photos | Cloudflare R2 (S3 API), private objects with presigned URLs |
-| Email | SMTP (login codes only) |
+| People | [accounts.nelsul.com](https://github.com/nelsul/accounts): one login, profile and friends list for every nelsul.com app |
 | Hosting | Docker Compose on a VPS behind nginx; every merge into `main` deploys |
 
 ## Develop

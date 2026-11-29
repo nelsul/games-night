@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The profile photo: tap to pick one, then crop, rotate or mirror it before upload.
-	import { api, ApiError, type Me } from '$lib/api';
+	import { accounts, api, ApiError, type Me } from '$lib/api';
 	import AvatarCropper from './AvatarCropper.svelte';
 	import { session } from '$lib/session.svelte';
 	import Avatar from './Avatar.svelte';
@@ -26,7 +26,8 @@
 		try {
 			const form = new FormData();
 			form.append('file', blob, 'avatar.jpg');
-			session.me = await api.post<Me>('/me/avatar', form);
+			await accounts.post('/me/avatar', form);
+			session.me = await api.post<Me>('/me/sync');
 		} catch (err) {
 			error = err instanceof ApiError ? err.message : 'Não deu para usar essa foto. Tente outra.';
 		} finally {

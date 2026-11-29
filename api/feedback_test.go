@@ -20,13 +20,13 @@ func feedbackApp(t *testing.T) (*pgxpool.Pool, func(method, path, token, body st
 	migrateAll(t, db)
 	ctx := context.Background()
 	for _, u := range []struct{ handle, admin string }{{"ana", "false"}, {"chefe", "true"}} {
-		_, err := db.Exec(ctx, `WITH u AS (INSERT INTO users (email, name, handle, is_admin) VALUES ($1 || '@example.test', $1, $1, $2::boolean) RETURNING id)
-			INSERT INTO sessions (token_hash, user_id, expires_at) SELECT $3, id, now() + interval '1 day' FROM u`, u.handle, u.admin, hashToken("tok-"+u.handle))
+		// Linked to their account by email on their first request.
+		_, err := db.Exec(ctx, `INSERT INTO users (email, name, handle, is_admin) VALUES ($1 || '@example.test', $1, $1, $2::boolean)`, u.handle, u.admin)
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	a := &App{db: db, hub: NewHub(), bots: newBotRunner(), contributors: &contributorsCache{}, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	a := &App{db: db, accounts: newFakeAccounts("ana", "chefe"), hub: NewHub(), bots: newBotRunner(), contributors: &contributorsCache{}, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	h := a.routes()
 	call := func(method, path, token, body string) (int, string) {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))

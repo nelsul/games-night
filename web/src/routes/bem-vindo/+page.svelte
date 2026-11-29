@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { api, ApiError, type Me } from '$lib/api';
+	import { accounts, api, ApiError, type Me } from '$lib/api';
 	import { session } from '$lib/session.svelte';
 	import Logo from '$lib/components/Logo.svelte';
 	import PhotoPicker from '$lib/components/PhotoPicker.svelte';
@@ -19,7 +19,8 @@
 		error = '';
 		busy = true;
 		try {
-			session.me = await api.patch<Me>('/me', { name, handle });
+			await accounts.patch('/me', { name, handle });
+			session.me = await api.post<Me>('/me/sync');
 			const next = page.url.searchParams.get('next');
 			await goto(next && next.startsWith('/') && !next.startsWith('//') ? next : '/', { replaceState: true });
 		} catch (err) {

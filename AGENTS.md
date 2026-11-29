@@ -8,7 +8,7 @@ Games Night is a hub of party games played with friends, each person on their ow
 
 | Folder | What | Stack |
 |---|---|---|
-| `api/` | JSON API under `/api`, one WebSocket per room, and it serves the built web app | Go, chi, pgx, coder/websocket, PostgreSQL 17, S3-compatible storage (Cloudflare R2 in production) |
+| `api/` | JSON API under `/api`, one WebSocket per room, and it serves the built web app | Go, chi, pgx, coder/websocket, PostgreSQL 17 |
 | `web/` | The site people use | SvelteKit 2 (static SPA), Svelte 5 runes, TypeScript |
 | `.github/workflows/` | `ci.yml` (`check`) and `deploy.yml` | GitHub Actions, deploy over SSH to Docker on a VPS |
 
@@ -18,7 +18,7 @@ Key ideas:
 - **The server is authoritative.** Phones send actions; the server validates them and decides outcomes.
 - **Hidden information never leaves the server.** Each player only receives their own view of the game state. Never send another player's secret role "to hide it in the UI".
 - **Every live message is a full snapshot**, so reconnecting (Safari drops sockets when the screen locks) needs no replay.
-- The only emails sent are login codes. Photos are optional: without S3 settings the API runs with photos turned off.
+- **People come from the account service** ([nelsul/accounts](https://github.com/nelsul/accounts), accounts.nelsul.com), shared by every nelsul.com app: login, name, @, photo and friends live there. The site calls it from the browser (`accounts` in `web/src/lib/api.ts`); the API asks it who a session belongs to (`api/accounts.go`) and keeps a local `users` row per account (`account_id`, a copy of name, @ and photo) for its own tables. Games Night sends no email.
 
 Use the terms in [GLOSSARY.md](GLOSSARY.md) (room, host, lobby, match, squad, sprint…) in code, issues and PRs.
 
@@ -40,8 +40,9 @@ Use the terms in [GLOSSARY.md](GLOSSARY.md) (room, host, lobby, match, squad, sp
 
 ### Test locally first
 
-- Run changes against the local Docker Postgres and local S3 (`docker-compose.dev.yml`, `./dev.sh`, `npm run dev` in `web/`).
-- **Never send real emails while testing.** Without `SMTP_HOST` the login code is printed in the API's output.
+- Run changes locally: `docker compose -f accounts.dev.yml up -d --build` (the account service), `docker compose -f docker-compose.dev.yml up -d` (Postgres), `./dev.sh`, `npm run dev` in `web/`. CONTRIBUTING.md → Run it locally has the details.
+- Test people Ana … Lia (`<handle>@example.test`) exist in the local account service. Act as one with the cookie `nelsul_session=tok-<handle>`; login codes are in `docker compose -f accounts.dev.yml logs accounts`. **Never send real emails while testing.**
+- Go tests use a fake account service (`api/accounts_test.go`); they never need the real one.
 - **Never run migrations or test writes against production.** Production applies `api/migrations/*.sql` by itself when the API starts. Add new numbered files; never edit one already on `main`.
 - Multiplayer: test with several test people in private windows joined to the same room.
 

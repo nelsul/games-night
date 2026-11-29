@@ -105,7 +105,7 @@ func (a *App) roomView(ctx context.Context, roomID string) (RoomView, error) {
 	}
 	v.Game, _ = findGame(gameID)
 	rows, err := a.db.Query(ctx, `
-		SELECT u.id, u.name, u.handle, u.avatar_key, u.is_bot FROM room_players p JOIN users u ON u.id = p.user_id
+		SELECT u.id, u.name, u.handle, u.avatar_url, u.is_bot FROM room_players p JOIN users u ON u.id = p.user_id
 		WHERE p.room_id = $1 ORDER BY p.joined_at, u.id`, roomID)
 	if err != nil {
 		return v, err

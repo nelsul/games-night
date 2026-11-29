@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { api, ApiError, type Me } from '$lib/api';
+	import { accounts, api, ApiError, type Me } from '$lib/api';
 	import { session } from '$lib/session.svelte';
 	import Logo from '$lib/components/Logo.svelte';
 
@@ -16,7 +16,7 @@
 		error = '';
 		busy = true;
 		try {
-			await api.post('/auth/request-code', { email });
+			await accounts.post('/auth/request-code', { email, app: 'gamesnight' });
 			step = 'code';
 			code = '';
 		} catch (err) {
@@ -32,7 +32,10 @@
 		error = '';
 		busy = true;
 		try {
-			session.me = await api.post<Me>('/auth/verify', { email, code });
+			// The account service logs you in to every nelsul.com app; Games Night then
+			// links (or creates) your local profile.
+			await accounts.post('/auth/verify', { email, code });
+			session.me = await api.post<Me>('/me/sync');
 			session.loaded = true;
 			const next = page.url.searchParams.get('next');
 			const safe = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';

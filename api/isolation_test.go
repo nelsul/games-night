@@ -133,7 +133,7 @@ func TestGamesCannotTouchTheHubOrEachOther(t *testing.T) {
 	backdoor, _ := findEngine("backdoor")
 	for _, sql := range []string{
 		`SELECT email FROM public.users`,
-		`SELECT * FROM public.sessions`,
+		`SELECT * FROM public.room_invites`,
 		`DELETE FROM public.rooms`,
 		`SELECT * FROM goodgame.things`,
 	} {

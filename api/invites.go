@@ -14,18 +14,13 @@ type InviteOut struct {
 	CreatedAt time.Time  `json:"created_at"`
 }
 
-// handleInbox is what the badge and the home screen need: pending friend
-// requests and invites to rooms that are still waiting in the lobby.
+// handleInbox is what the badge and the home screen need from Games Night: invites to
+// rooms that are still waiting in the lobby. Friend requests come from the account service.
 func (a *App) handleInbox(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	me := currentUser(ctx)
-	var requests int
-	if err := a.db.QueryRow(ctx, `SELECT count(*) FROM friend_requests WHERE to_id = $1 AND status = 'pending'`, me).Scan(&requests); err != nil {
-		a.serverError(w, r, err)
-		return
-	}
 	rows, err := a.db.Query(ctx, `
-		SELECT i.id, i.created_at, r.code, r.game, u.id, u.name, u.handle, u.avatar_key,
+		SELECT i.id, i.created_at, r.code, r.game, u.id, u.name, u.handle, u.avatar_url,
 			(SELECT count(*) FROM room_players p WHERE p.room_id = r.id)
 		FROM room_invites i
 		JOIN rooms r ON r.id = i.room_id AND r.status = 'lobby'
@@ -51,7 +46,7 @@ func (a *App) handleInbox(w http.ResponseWriter, r *http.Request) {
 		in.From = a.publicUser(ctx, uid, name, handle, avatar)
 		invites = append(invites, in)
 	}
-	writeJSON(w, 200, map[string]any{"requests": requests, "invites": invites})
+	writeJSON(w, 200, map[string]any{"invites": invites})
 }
 
 type InvitableFriend struct {
@@ -66,18 +61,21 @@ func (a *App) handleRoomFriends(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	me := currentUser(ctx)
+	friends, err := a.friendUsers(ctx)
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
 	rows, err := a.db.Query(ctx, `
-		SELECT u.id, u.name, u.handle, u.avatar_key,
+		SELECT u.id, u.name, u.handle, u.avatar_url,
 			CASE
 				WHEN EXISTS (SELECT 1 FROM room_players p WHERE p.room_id = $2 AND p.user_id = u.id) THEN 'in_room'
 				WHEN EXISTS (SELECT 1 FROM room_invites i WHERE i.room_id = $2 AND i.to_id = u.id AND i.status = 'pending') THEN 'invited'
 				ELSE 'none'
 			END
-		FROM friendships f
-		JOIN users u ON u.id = CASE WHEN f.user_a = $1 THEN f.user_b ELSE f.user_a END
-		WHERE f.user_a = $1 OR f.user_b = $1
-		ORDER BY lower(u.name), u.handle`, me, rr.ID)
+		FROM users u
+		WHERE u.id = ANY($1::uuid[])
+		ORDER BY lower(u.name), u.handle`, friends, rr.ID)
 	if err != nil {
 		a.serverError(w, r, err)
 		return

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { api, ApiError, type Me } from '$lib/api';
+	import { accounts, api, ApiError, type Me } from '$lib/api';
 	import { session } from '$lib/session.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import PhotoPicker from '$lib/components/PhotoPicker.svelte';
@@ -22,7 +22,9 @@
 		saved = false;
 		busy = true;
 		try {
-			session.me = await api.patch<Me>('/me', handleChanged ? { name, handle } : { name });
+			// Name and @ belong to the account: the same in every nelsul.com app.
+			await accounts.patch('/me', handleChanged ? { name, handle } : { name });
+			session.me = await api.post<Me>('/me/sync');
 			saved = true;
 		} catch (err) {
 			error = err instanceof ApiError ? err.message : 'Algo deu errado.';
@@ -33,14 +35,17 @@
 
 	async function removePhoto() {
 		try {
-			session.me = await api.del<Me>('/me/avatar');
+			await accounts.del('/me/avatar');
+			session.me = await api.post<Me>('/me/sync');
 		} catch (err) {
 			error = err instanceof ApiError ? err.message : 'Algo deu errado.';
 		}
 	}
 
 	async function logout() {
-		await api.post('/auth/logout').catch(() => {});
+		// Logs out of every nelsul.com app.
+		await api.post('/session/forget').catch(() => {});
+		await accounts.post('/auth/logout').catch(() => {});
 		session.me = null;
 		await goto('/entrar', { replaceState: true });
 	}

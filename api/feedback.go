@@ -128,7 +128,7 @@ func (a *App) handleListFeedback(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	rows, err := a.db.Query(ctx, `
 		SELECT f.id::text, f.kind, f.body, f.created_at, f.done_at,
-		       u.id::text, u.name, u.handle, u.avatar_key, coalesce(d.name, '')
+		       u.id::text, u.name, u.handle, u.avatar_url, coalesce(d.name, '')
 		FROM feedback f
 		LEFT JOIN users u ON u.id = f.user_id
 		LEFT JOIN users d ON d.id = f.done_by
