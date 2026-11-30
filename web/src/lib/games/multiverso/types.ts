@@ -17,6 +17,8 @@ export interface CardInfo {
 	/** "any" when the action is aimed at one of your own creatures. */
 	aim_own?: string;
 	copies: number;
+	/** Short labels: keywords and when the effect happens. */
+	seals: string[];
 	trigger?: string;
 	/** The place of the card in its collection, like 3 of 18. */
 	number: number;
@@ -124,4 +126,52 @@ export const keywordHelp: Record<string, string> = {
 export const palette: Record<string, { c1: string; c2: string; glow: string; sky1: string; sky2: string }> = {
 	gatos: { c1: '#3fe6ff', c2: '#7a3cff', glow: '#3fe6ff88', sky1: '#140a2e', sky2: '#4a1f9a' },
 	caes: { c1: '#ffa94d', c2: '#8a4a1e', glow: '#ffa94d88', sky1: '#2a1408', sky2: '#8a4a1e' }
+};
+
+/** The short name of each seal, drawn under a card on the table. */
+export const sealNames: Record<string, string> = {
+	escudo: 'Escudo',
+	rapido: 'Rápido',
+	impacto: 'Impacto',
+	dado: 'Dado',
+	entrada: 'Ao entrar',
+	fim: 'Fim do turno',
+	inicio: 'Início do turno',
+	suspiro: 'Suspiro final',
+	passiva: 'Passiva',
+	acao: 'Ação',
+	reacao: 'Reação',
+	lendaria: 'Lendária'
+};
+
+/** What each seal means, in a sentence. */
+export const sealHelp: Record<string, string> = {
+	escudo: 'Os inimigos precisam atacar esta criatura antes de qualquer outra coisa, e antes do jogador.',
+	rapido: 'Pode atacar no turno em que entra em campo.',
+	impacto: 'O dano que sobra de uma criatura destruída vai para o dono dela.',
+	dado: 'Usa o dado de 6 lados (1D6): o resultado decide o efeito.',
+	entrada: 'O efeito acontece quando a criatura é jogada.',
+	fim: 'O efeito acontece quando o seu turno termina.',
+	inicio: 'O efeito acontece quando o seu turno começa.',
+	suspiro: 'O efeito acontece quando a criatura é destruída.',
+	passiva: 'Vale o tempo todo, enquanto a criatura estiver na mesa.',
+	acao: 'Funciona na hora e depois a carta vai para o cemitério.',
+	reacao: 'Fica virada na mesa e dispara sozinha quando a condição acontece.',
+	lendaria: 'Uma carta única: só pode ter uma cópia no deck.'
+};
+
+/** The color of each seal. */
+export const sealColor: Record<string, string> = {
+	escudo: '#6ad7ff',
+	rapido: '#ffd24a',
+	impacto: '#ff9a4a',
+	dado: '#e9e2ff',
+	entrada: '#7be8a0',
+	fim: '#ffb86b',
+	inicio: '#9be8c0',
+	suspiro: '#ff8a9a',
+	passiva: '#a8b4ff',
+	acao: '#c77dff',
+	reacao: '#ffcf4a',
+	lendaria: '#ffd24a'
 };

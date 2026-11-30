@@ -19,8 +19,10 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Announcements from '$lib/components/Announcements.svelte';
+	import Seals from './Seals.svelte';
+	import DeckViewer from './DeckViewer.svelte';
 	import { Announcer } from '$lib/announcer.svelte';
-	import { keywordHelp, keywordNames, palette, type CardInfo, type MatchView, type PlayerView } from './types';
+	import { palette, sealHelp, sealNames, type CardInfo, type MatchView, type PlayerView } from './types';
 
 	let {
 		room,
@@ -46,6 +48,22 @@
 
 	const motion = (n: number) => ms(n);
 	const quick = $derived(!!match.quick);
+	// The play screen fits the phone: the table takes what is left, and the cards of both sides
+	// and of the hand are sized from the room they have.
+	let vh = $state(800);
+	let vw = $state(390);
+	let boxH = $state(0);
+	let boxW = $state(0);
+	const slotW = $derived(Math.max(46, Math.min(Math.floor((boxH - 20) / 1.4), Math.floor((boxW - 6 * (match.slots - 1)) / match.slots) - 2, 100)));
+	const handW = $derived(Math.max(54, Math.min(Math.floor(vh * 0.095), 84)));
+	let viewDeck = $state<string | null>(null);
+	let carousel = $state<HTMLElement | null>(null);
+	let carouselIdx = $state(0);
+	const deckCards = $derived(
+		Object.values(match.cards)
+			.filter((c) => c.collection === viewDeck)
+			.sort((a, b) => a.number - b.number)
+	);
 	setContext('mv-quick', () => !!match.quick);
 
 	// ---- How to play, shown once on this phone in the quick game ----
@@ -99,7 +117,7 @@
 	let bet = $state(false);
 	let zoom = $state<string | null>(null);
 	// only the back of this one is ever drawn
-	const blank = { id: '', name: '', collection: '', kind: 'creature', cost: 0, atk: 0, hp: 0, keywords: [], text: '', number: 0, total: 0, copies: 0 } as CardInfo;
+	const blank = { id: '', name: '', collection: '', kind: 'creature', cost: 0, atk: 0, hp: 0, keywords: [], text: '', number: 0, total: 0, copies: 0, seals: [] } as CardInfo;
 	let graveOf = $state<number | null>(null); // whose graveyard is open
 	let aiming = $state<false | 'own' | 'foe' | 'player'>(false); // an aimed action is waiting for its target
 	let ownPick = $state<number | null>(null); // the creature of mine picked for it
@@ -447,7 +465,7 @@
 					setTimeout(() => (quake = false), 420);
 				}, 500);
 				clearTimeout(specialTimer);
-				specialTimer = setTimeout(() => (special = null), 2600);
+				specialTimer = setTimeout(() => (special = null), 1500);
 			} else if (e.kind === 'heal') {
 				const healed = e;
 				later(() => {
@@ -462,7 +480,7 @@
 				if (played.card && match.cards[played.card]?.legendary) {
 					banner = played.card;
 					if (!own) sound('deploy');
-					setTimeout(() => (banner = null), 1700);
+					setTimeout(() => (banner = null), 1000);
 				} else if (played.card && match.cards[played.card]?.kind === 'action') {
 					showFlash(played.card, `${played.player === match.me ? 'Você usou' : first(match.players[played.player].id) + ' usou'}`);
 					if (!own) sound('select');
@@ -606,14 +624,16 @@
 	const handCount = $derived(match.hand.length);
 	// How much the cards of the hand overlap so that all of them fit on the screen.
 	const won = $derived(match.winners?.length ? match.winners.includes(me) : match.winner === me);
-	const overlap = $derived(handCount > 1 ? Math.max(6, (handCount * 84 - 350) / (handCount - 1)) : 0);
+	const overlap = $derived(handCount > 1 ? Math.max(6, (handCount * handW - Math.min(vw - 28, 520)) / (handCount - 1)) : 0);
 </script>
+
+<svelte:window bind:innerHeight={vh} bind:innerWidth={vw} />
 
 {#snippet supportRow(p: PlayerView, mineSide: boolean)}
 	<div class="support">
 		<button class="grave" onclick={() => (graveOf = p.index)} aria-label="Cemitério de {mineSide ? 'você' : first(p.id)}, {p.graveyard.length} cartas">
 			<span class="pile">
-				{#if p.graveyard.length}<Card card={match.cards[p.graveyard[p.graveyard.length - 1]]} width={32} dim />{:else}<i class="nopile"></i>{/if}
+				{#if p.graveyard.length}<Card card={match.cards[p.graveyard[p.graveyard.length - 1]]} width={30} dim />{:else}<i class="nopile"></i>{/if}
 			</span>
 			<span class="gtext"><b>{p.graveyard.length}</b><em>Cemitério</em></span>
 		</button>
@@ -622,9 +642,10 @@
 				{#if i < p.traps}
 					{#if mineSide && match.my_traps[i]}
 						<button class="rslot set" onpointerdown={() => hold(match.my_traps[i])} onpointerup={release} onpointerleave={release} onpointercancel={release} onclick={() => tap(() => (zoom = match.my_traps[i]))} aria-label="Sua reação virada: {match.cards[match.my_traps[i]].name}">
-							<Card card={match.cards[match.my_traps[i]]} width={34} />
+							<Card card={match.cards[match.my_traps[i]]} width={26} />
 						</button>
-					X
+					{:else}
+						<span class="rslot set" aria-label="Reação virada"><Card card={blank} width={26} faceDown /></span>
 					{/if}
 				{:else}
 					<span class="rslot empty" aria-hidden="true">R</span>
@@ -634,10 +655,10 @@
 	</div>
 {/snippet}
 
-<div class="mv" class:quake class:isquick={quick}>
+<div class="mv" class:quake class:isquick={quick} class:playing={match.phase === 'play'}>
 	<header class="bar">
 		<a href="/" aria-label="Voltar ao início"><Icon name="back" /></a>
-		<Title size={22} />
+		<Title size={vw < 380 ? 18 : 22} />
 		<span class="bar-actions">
 			{#if match.quick}
 				<button class="pill" onclick={openTutorial} aria-label="Como jogar"><b aria-hidden="true">?</b></button>
@@ -652,37 +673,12 @@
 	</header>
 
 	{#if match.phase === 'pick'}
-		{#if mine.drafting}
-			<h1 class="title">Escolha 1 de {match.offer?.length ?? 0}</h1>
-			<p class="small center">Carta {(match.picked?.length ?? 0) + 1} de {match.draft_picks}. O resto do deck já vem pronto.</p>
-			<div class="offer">
-				{#each match.offer ?? [] as id (id)}
-					<button
-						class="offercard"
-						disabled={busy}
-						onpointerdown={() => hold(id)}
-						onpointerup={release}
-						onpointerleave={release}
-						onpointercancel={release}
-						onclick={() => tap(() => send({ type: 'pick', card: id }))}
-						aria-label="Pegar {match.cards[id].name}"
-						in:fly={{ y: 20, duration: motion(240) }}
-					>
-						<Card card={match.cards[id]} width={108} />
-					</button>
-				{/each}
-			</div>
-			<div class="picked" aria-label="Cartas que você já pegou">
-				{#each match.picked ?? [] as id, i (i)}<span class="pchip">{match.cards[id].name}</span>{/each}
-			</div>
-			<p class="small center">Segure uma carta para ler com calma.</p>
-		{:else}
 		<h1 class="title">Escolha o seu deck</h1>
-		<p class="small center">Cada coleção é um universo. Qualquer deck enfrenta qualquer outro.</p>
-		<div class="decks">
+		<p class="small center">Deslize para ver as coleções. Qualquer deck enfrenta qualquer outro.</p>
+		<div class="carousel" bind:this={carousel} onscroll={() => carousel && (carouselIdx = Math.round(carousel.scrollLeft / carousel.clientWidth))}>
 			{#each match.collections ?? [] as c (c.id)}
 				{@const chosen = mine.collection === c.id}
-				<article class="deck" class:chosen style="--c1:{palette[c.id]?.c1};--c2:{palette[c.id]?.c2}" in:fly={{ y: 12, duration: motion(240) }}>
+				<article class="deck" class:chosen style="--c1:{palette[c.id]?.c1};--c2:{palette[c.id]?.c2}">
 					<div class="deck-cards" aria-hidden="true">
 						{#each c.id === 'caes' ? ['billy', 'galgo', 'chihuahua'] : ['meowpatine', 'comandante', 'miauldrin'] as id, i (id)}
 							<span class="tile" style="--r:{(i - 1) * 8}deg">
@@ -694,16 +690,20 @@
 					<h2>{c.name}</h2>
 					<p>{c.about}</p>
 					<div class="two">
-						<button class="btn primary" disabled={busy || chosen} onclick={() => send({ type: 'deck', collection: c.id })}>{chosen ? 'Escolhido' : 'Deck pronto'}</button>
-						{#if match.quick}
-							<button class="btn ghost" disabled={busy || chosen} onclick={() => send({ type: 'deck', collection: c.id, draft: true })}>Draft</button>
-						{:else}
-							<button class="btn ghost" disabled={busy || chosen} onclick={() => openBuilder(c)}>Montar o meu</button>
-						{/if}
+						<button class="btn primary" disabled={busy || chosen} onclick={() => send({ type: 'deck', collection: c.id })}>{chosen ? 'Escolhido' : 'Escolher este deck'}</button>
+						<button class="btn ghost" onclick={() => (viewDeck = c.id)}>Ver deck</button>
 					</div>
+					{#if !match.quick}
+						<button class="btn ghost block" disabled={busy || chosen} onclick={() => openBuilder(c)}>Montar o meu</button>
+					{/if}
 				</article>
 			{/each}
 		</div>
+		{#if (match.collections?.length ?? 0) > 1}
+			<div class="dots" aria-hidden="true">
+				{#each match.collections ?? [] as c, i (c.id)}<i class:on={i === carouselIdx}></i>{/each}
+			</div>
+		{/if}
 		<h2 class="subtitle">Tapete da sua mesa</h2>
 		<div class="mats" role="radiogroup" aria-label="Tapete">
 			{#each matList as m (m.id)}
@@ -712,13 +712,12 @@
 				</button>
 			{/each}
 		</div>
-		{/if}
 		<ul class="who" aria-label="Quem já escolheu">
 			{#each match.players as p (p.index)}
 				<li class:ready={!!p.collection}>
 					<Avatar user={people[p.id]} size={30} />
 					<span>{p.index === match.me ? 'Você' : first(p.id)}</span>
-					<em>{p.drafting ? `montando ${p.picks}/${match.draft_picks ?? 8}` : p.collection ? 'pronto' : 'escolhendo...'}</em>
+					<em>{p.collection ? 'pronto' : 'escolhendo...'}</em>
 				</li>
 			{/each}
 		</ul>
@@ -726,7 +725,6 @@
 		<!-- Whose turn it is, and the clock -->
 		<div class="hud">
 			<span class="chip turn" class:mine={myTurn}>{myTurn ? 'Sua vez' : `Vez de ${first(turnPlayer.id)}`}</span>
-			<span class="clock" class:low={secondsLeft <= 8} style="--p:{clockShare * 100}" aria-label="{secondsLeft} segundos"><b>{match.phase === 'play' ? secondsLeft : 0}</b></span>
 			<span class="chip">{match.quick ? 'Modo rápido' : match.teams ? '2 contra 2' : match.arena ? 'Arena do Caos' : 'Duelo'} · rodada {match.round}</span>
 		</div>
 
@@ -764,10 +762,11 @@
 		<section class="table" class:dropping={drag?.kind === 'hand'} data-drop="table">
 			{#if foe && foe.alive}
 				<div class="side foeside" data-foeside style="--mat:url(/games/multiverso/mats/{foe.mat}.svg)" aria-label="Mesa de {first(foe.id)}">
-					<div class="row">
+					<div class="sidemain"><div class="rowbox"><div class="row">
 						{#each foe.field as c, ci (c.uid)}
 							<button
 								class="slot"
+								style="width:{slotW}px;height:{Math.round(slotW * 1.4)}px"
 								class:aim={(attacker !== null || aiming === 'foe') && !isAlly(foe)}
 								class:target={aiming === 'foe' && !isAlly(foe) && fits(c, selectedCard?.aim)}
 								data-foe-slot={ci}
@@ -781,13 +780,16 @@
 								aria-label={aiming === 'foe' ? `Escolher ${match.cards[c.card].name}` : attacker !== null ? `Atacar ${match.cards[c.card].name}` : `Ler ${match.cards[c.card].name}`}
 								out:shatter
 							>
-								<Card card={match.cards[c.card]} width={quick ? 76 : 66} atk={c.atk} hp={c.hp} />
+								<Card card={match.cards[c.card]} width={slotW} atk={c.atk} hp={c.hp} />
+								<span class="slotseals"><Seals ids={match.cards[c.card].seals} max={slotW >= 76 ? 2 : 1} /></span>
 								{#if c.hidden}<span class="tag">Fingindo</span>{:else if c.held}<span class="tag">Laçado</span>{:else if c.wanted}<span class="tag wanted">Procurado</span>{/if}
 							</button>
 						{/each}
-						{#each Array(Math.max(0, match.slots - foe.field.length)) as _, i (i)}<span class="slot empty" aria-hidden="true"></span>{/each}
+						{#each Array(Math.max(0, match.slots - foe.field.length)) as _, i (i)}<span class="slot empty" style="width:{slotW}px;height:{Math.round(slotW * 1.4)}px" aria-hidden="true"></span>{/each}
+					</div>
 					</div>
 					{@render supportRow(foe, false)}
+					</div>
 					{#if attacker !== null && !isAlly(foe)}
 						<button class="btn hit block" disabled={busy} onclick={() => attackWith(foe.index, -1)} in:scale={{ start: 0.9, duration: motion(180) }}>Atacar {first(foe.id)} direto</button>
 					{/if}
@@ -810,10 +812,11 @@
 			</div>
 
 			<div class="side myside" style="--mat:url(/games/multiverso/mats/{mine.mat}.svg)">
-				<div class="row">
+				<div class="sidemain"><div class="rowbox" bind:clientHeight={boxH} bind:clientWidth={boxW}><div class="row">
 					{#each mine.field as c, ci (c.uid)}
 						<button
 							class="slot mine"
+							style="width:{slotW}px;height:{Math.round(slotW * 1.4)}px"
 							class:ready={c.can_attack}
 							class:picked={attacker === ci}
 							class:target={aiming === 'own'}
@@ -830,13 +833,16 @@
 							aria-label={match.cards[c.card].name}
 							out:shatter
 						>
-							<Card card={match.cards[c.card]} width={82} atk={c.atk} hp={c.hp} dim={c.attacked || (c.sick && myTurn)} shine={attacker === ci} />
+							<span class="slotseals"><Seals ids={match.cards[c.card].seals} max={slotW >= 76 ? 2 : 1} /></span>
+							<Card card={match.cards[c.card]} width={slotW} atk={c.atk} hp={c.hp} dim={c.attacked || (c.sick && myTurn)} shine={attacker === ci} />
 							{#if c.hidden}<span class="tag">Fingindo</span>{:else if c.held}<span class="tag">Laçado</span>{:else if c.sick}<span class="tag">Chegou</span>{:else if c.attacked}<span class="tag">Atacou</span>{/if}{#if c.wanted}<span class="tag wanted">Procurado</span>{/if}
 						</button>
 					{/each}
-					{#each Array(Math.max(0, match.slots - mine.field.length)) as _, i (i)}<span class="slot empty" aria-hidden="true"></span>{/each}
+					{#each Array(Math.max(0, match.slots - mine.field.length)) as _, i (i)}<span class="slot empty" style="width:{slotW}px;height:{Math.round(slotW * 1.4)}px" aria-hidden="true"></span>{/each}
+				</div>
 				</div>
 				{@render supportRow(mine, true)}
+				</div>
 			</div>
 		</section>
 
@@ -863,7 +869,7 @@
 		</section>
 
 		<!-- The hand, in a fan -->
-		<section class="hand" aria-label="Sua mão">
+		<section class="hand" aria-label="Sua mão" style="height:{Math.round(handW * 1.4) + 22}px">
 			{#each match.hand as id, i (i + id)}
 				{@const c = match.cards[id]}
 				{@const mid = (handCount - 1) / 2}
@@ -883,7 +889,7 @@
 					aria-pressed={selected === i}
 					in:fly={{ y: 40, duration: motion(300), delay: motion(50 * i), easing: cubicOut }}
 				>
-					<Card card={c} width={84} shine={selected === i} />
+					<Card card={c} width={handW} shine={selected === i} />
 				</button>
 			{/each}
 			{#if handCount === 0}<p class="small">Sua mão está vazia.</p>{/if}
@@ -942,16 +948,21 @@
 
 	{#if error}<p class="error" role="alert" in:fly={{ y: 8, duration: motion(200) }}>{error}</p>{/if}
 
-	{#if isHost && match.phase !== 'over'}
-		{#if confirmStop}
-			<p class="small center">Encerrar a partida para todo mundo?</p>
-			<div class="two">
-				<button class="btn ghost" onclick={() => (confirmStop = false)}>Cancelar</button>
-				<button class="btn primary" onclick={stop}>Encerrar</button>
-			</div>
-		{:else}
-			<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
-		{/if}
+	{#if match.phase !== 'over'}
+		<div class="footer">
+			{#if match.phase === 'play'}
+				<span class="clock" class:low={secondsLeft <= 8} style="--p:{clockShare * 100}" aria-label="{secondsLeft} segundos para jogar"><b>{secondsLeft}</b></span>
+			{/if}
+			{#if isHost}
+				{#if confirmStop}
+					<span class="small">Encerrar para todo mundo?</span>
+					<button class="btn ghost small" onclick={() => (confirmStop = false)}>Cancelar</button>
+					<button class="btn primary small" onclick={stop}>Encerrar</button>
+				{:else}
+					<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
+				{/if}
+			{/if}
+		</div>
 	{/if}
 
 	{#if dice?.tense}
@@ -962,7 +973,7 @@
 	{/if}
 
 	{#if special && match.cards[special.card]}
-		<div class="special" aria-hidden="true" transition:fade={{ duration: motion(200) }}>
+		<div class="special" role="presentation" onclick={() => (special = null)} transition:fade={{ duration: motion(200) }}>
 			<img src="/games/multiverso/special/{special.card}.webp" alt="" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = 'none')} />
 			<span class="six">6!</span>
 			<strong>{match.cards[special.card].name}</strong>
@@ -1009,6 +1020,19 @@
 				{/each}
 			</div>
 		</div>
+	{/if}
+
+	{#if viewDeck && deckCards.length}
+		<DeckViewer
+			cards={deckCards}
+			title={match.collections?.find((c) => c.id === viewDeck)?.name ?? ''}
+			{quick}
+			chosen={mine.collection === viewDeck}
+			onclose={() => (viewDeck = null)}
+			onchoose={async () => {
+				if (await send({ type: 'deck', collection: viewDeck })) viewDeck = null;
+			}}
+		/>
 	{/if}
 
 	{#if tutorial}
@@ -1084,7 +1108,7 @@
 			<div class="zoom-body" in:scale={{ start: 0.85, duration: motion(220), easing: cubicOut }}>
 				<Card card={z} width={300} shine />
 				<ul class="kw">
-					{#each z.keywords as k (k)}<li><strong>{keywordNames[k]}</strong> {keywordHelp[k]}</li>{/each}
+					{#each z.seals ?? [] as k (k)}<li><strong>{sealNames[k]}</strong> {sealHelp[k]}</li>{/each}
 				</ul>
 				<p class="small center">Toque para fechar</p>
 			</div>
@@ -1605,9 +1629,6 @@
 		opacity: 0.75;
 		letter-spacing: 0.4px;
 	}
-	.foeside .support {
-		zoom: 0.78;
-	}
 	.rslots {
 		display: flex;
 		gap: 6px;
@@ -1946,6 +1967,176 @@
 	}
 	.tut-actions .btn {
 		flex: 1;
+	}
+	/* ---- the play screen fits the phone: no scrolling up and down ---- */
+	.mv.playing {
+		height: 100dvh;
+		min-height: 0;
+		overflow: hidden;
+	}
+	.mv.playing .table {
+		flex: 1 1 0;
+		min-height: 0;
+	}
+	.mv.playing .side {
+		flex: 1 1 0;
+		min-height: 0;
+		padding: 4px 6px 2px;
+		gap: 2px;
+	}
+	.rowbox {
+		flex: 1 1 0;
+		min-height: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.rowbox .row,
+	.foeside .rowbox .row {
+		padding-bottom: 18px;
+	}
+	.mv.playing .midline {
+		min-height: 36px;
+	}
+	.mv.playing .hand {
+		min-height: 0;
+		padding: 4px 8px 0;
+		flex: none;
+	}
+	.slotseals {
+		position: absolute;
+		left: -6px;
+		right: -6px;
+		bottom: -17px;
+		display: flex;
+		justify-content: center;
+		pointer-events: none;
+	}
+	.footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		min-height: 44px;
+	}
+	.footer .link {
+		min-height: 40px;
+	}
+	.footer .btn.small {
+		min-height: 40px;
+		padding: 0 12px;
+	}
+	.mv .special,
+	.mv .legend {
+		pointer-events: auto;
+		cursor: pointer;
+	}
+	/* ---- the deck carousel ---- */
+	.carousel {
+		display: flex;
+		gap: 12px;
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		scrollbar-width: none;
+		padding: 2px 0 6px;
+	}
+	.carousel::-webkit-scrollbar {
+		display: none;
+	}
+	.carousel .deck {
+		flex: 0 0 100%;
+		scroll-snap-align: center;
+		box-sizing: border-box;
+	}
+	.dots {
+		display: flex;
+		justify-content: center;
+		gap: 8px;
+	}
+	.dots i {
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: #2a4064;
+	}
+	.dots i.on {
+		background: #ffd24a;
+	}
+	.zoom-body .kw li {
+		margin-bottom: 4px;
+	}
+	.sidemain {
+		flex: 1 1 0;
+		min-height: 0;
+		display: flex;
+		align-items: stretch;
+		gap: 6px;
+	}
+	.sidemain .rowbox {
+		align-self: stretch;
+		height: auto;
+	}
+	.sidemain .support {
+		align-self: center;
+	}
+	.mv.playing .support {
+		flex: none;
+		flex-direction: column;
+		justify-content: center;
+		width: 50px;
+		gap: 5px;
+		padding: 0;
+	}
+	.mv.playing .grave {
+		flex-direction: column;
+		gap: 1px;
+		min-height: 0;
+		padding: 3px 2px;
+		width: 100%;
+		justify-content: center;
+	}
+	.mv.playing .gtext em {
+		display: none;
+	}
+	.mv.playing .gtext {
+		align-items: center;
+	}
+	.mv.playing .rslots {
+		justify-content: center;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+	.mv.playing .rslot {
+		width: 26px;
+		height: 36px;
+	}
+	.mv.playing button.rslot.set {
+		width: 34px;
+		height: 38px;
+	}
+	/* short phones: the side column keeps only the counts */
+	@media (max-height: 760px) {
+		.mv.playing .support {
+			width: 40px;
+			gap: 3px;
+		}
+		.mv.playing .pile,
+		.mv.playing .rslot.empty {
+			display: none;
+		}
+		.mv.playing .gtext em {
+			display: block;
+			font-size: 8px;
+		}
+		.mv.playing .grave {
+			min-height: 36px;
+		}
+		.mv.playing .hud {
+			gap: 6px;
+		}
+		.mv.playing {
+			gap: 5px;
+		}
 	}
 	.slot.target {
 		outline: 3px solid #ffd24a;
