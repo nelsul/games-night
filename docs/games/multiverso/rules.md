@@ -5,7 +5,7 @@ A fast collectible card game for two to four people, each on their own phone. Ev
 ## A match
 
 - In the full game each person picks a deck of exactly 30 cards (at most 2 copies of a card, 1 of a legendary) and starts with 5 cards in hand. The quick game (the default) is below.
-- Energy: the maximum starts at 1 and grows by 1 every turn, up to 10. It refills at the start of your turn, when you also draw a card. A turn lasts 35 seconds.
+- Energy: the maximum starts at 1 and grows by 1 every turn, up to 10. It refills at the start of your turn, when you also draw a card. A turn lasts 40 seconds.
 - **Creatures** have a cost, ATQ and PV, and stay on the table until their PV reach 0. **Actions** have an immediate effect and go to the discard pile. **Reactions** are played face down and go off by themselves when the condition written on them happens.
 - In combat a creature attacks a creature of an opponent (both hit each other) or the opponent directly. A creature that just came in can not attack yet, except an **Rápido** one.
 
@@ -47,7 +47,7 @@ With exactly four people the host can choose 2 against 2 in the lobby. The pairs
 
 ## Quick game (the default)
 
-The host can switch between the quick game and the full game in the lobby. The quick game has 20 life, three creature spaces and one reaction space. Each turn you draw a card and play up to **two** cards (no energy, no card costs). Creatures attack the turn they come in. There are no protectors, no impact and no bet, and no crown. The deck has 15 cards: the ready-made deck of the collection, or a **draft** (eight times you take one of three cards, and the other seven come from the base of the collection). Turns last 25 seconds. A first-time tutorial of three steps explains it.
+The host can switch between the quick game and the full game in the lobby. The quick game has 20 life, three creature spaces and one reaction space. Each turn you draw a card and play up to **two** cards (no energy, no card costs). Creatures attack the turn they come in. There are no protectors, no impact and no bet, and no crown. The deck has 15 cards, the ready-made deck of the collection, and the deck screen shows the cards one by one with what every part and seal means. A creature with a **shield** (Escudo) has to be attacked before anything else, the player included; there are three shields in each collection. Turns last 40 seconds. A first-time tutorial of three steps explains it.
 
 ## Collections and decks
 

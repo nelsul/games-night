@@ -23,6 +23,9 @@ type CardInfo struct {
 	Aim string `json:"aim,omitempty"`
 	// AimOwn is "any" when the action is aimed at one of your own creatures.
 	AimOwn string `json:"aim_own,omitempty"`
+	// Seals are the short labels drawn under a card on the table: keywords and when the effect
+	// happens ("shield", "on entering", "end of turn"...).
+	Seals []string `json:"seals"`
 	// Copies is how many copies of the card a deck may have.
 	Copies  int    `json:"copies"`
 	Trigger string `json:"trigger,omitempty"`
@@ -41,6 +44,57 @@ func aimKind(d *CardDef) string {
 		return "any"
 	}
 	return "small"
+}
+
+// sealsOf lists the labels of a card: what it is, its keywords and when its effect happens.
+func sealsOf(d *CardDef, quick bool) []string {
+	out := []string{}
+	add := func(id string) {
+		if !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	if d.Legendary {
+		add("lendaria")
+	}
+	for _, k := range d.Keywords {
+		switch {
+		case k == KwProtector:
+			add("escudo")
+		case k == KwAgile && !quick:
+			add("rapido")
+		case k == KwImpact && !quick:
+			add("impacto")
+		case k == KwDraw:
+			add("dado")
+		}
+	}
+	if d.PlusOne || d.SwapsRolls || d.BoostsRolls {
+		add("dado")
+	}
+	switch d.Kind {
+	case KindAction:
+		add("acao")
+	case KindReaction:
+		add("reacao")
+	default:
+		if d.OnPlay != nil {
+			add("entrada")
+		}
+		if d.OnEnd != nil {
+			add("fim")
+		}
+		if d.OnTurnStart != nil {
+			add("inicio")
+		}
+		if d.OnDeath != nil {
+			add("suspiro")
+		}
+		if d.AuraAtk > 0 || d.Wary || d.GrowsOnSurvive || d.NoCounter || d.Bounty || d.PlusOne || d.SwapsRolls {
+			add("passiva")
+		}
+	}
+	return out
 }
 
 func ownKind(d *CardDef) string {
@@ -69,7 +123,7 @@ func infoQ(id string, quick bool) CardInfo {
 		}
 	}
 	return CardInfo{Number: n, Total: total, ID: d.ID, Name: d.Name, Collection: d.Collection, Kind: d.Kind, Cost: d.Cost, Atk: d.Atk, Hp: d.Hp,
-		Keywords: kw, Text: textOf(d, quick), Flavor: d.Flavor, CantAttack: d.CantAttack, Legendary: d.Legendary, Aim: aimKind(d), AimOwn: ownKind(d), Copies: copiesOf(d), Trigger: d.Trigger}
+		Keywords: kw, Text: textOf(d, quick), Flavor: d.Flavor, CantAttack: d.CantAttack, Legendary: d.Legendary, Aim: aimKind(d), AimOwn: ownKind(d), Seals: sealsOf(d, quick), Copies: copiesOf(d), Trigger: d.Trigger}
 }
 
 // CreatureView is a creature on the table; everybody sees every creature.

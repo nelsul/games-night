@@ -383,7 +383,7 @@ func init() {
 	addCaes()
 	Decks["gatos"] = presetDeck("gatos", "buraco_negro", "troca_coleira", "reativar")
 	Decks["caes"] = presetDeck("caes", "boiada")
-	QuickDecks["gatos"] = []string{"miauldrin", "patrulheiro", "gatastronauta", "comandante", "meowpatine", "raio_laser", "abducao", "campo_forca", "recruta_novelo", "piloto_sardinha", "torre", "biscoita", "buraco_negro", "troca_coleira", "reativar"}
+	QuickDecks["gatos"] = []string{"miauldrin", "patrulheiro", "gatastronauta", "comandante", "meowpatine", "raio_laser", "abducao", "campo_forca", "recruta_novelo", "piloto_sardinha", "torre", "biscoita", "buraco_negro", "troca_coleira", "engenheiro"}
 	QuickBase["gatos"] = []string{"miauldrin", "patrulheiro", "recruta_novelo", "biscoita", "gatastronauta", "raio_laser", "abducao"}
 	QuickPool["gatos"] = []string{"comandante", "meowpatine", "campo_forca", "piloto_sardinha", "torre", "buraco_negro", "troca_coleira", "reativar", "engenheiro", "meteoros"}
 	QuickBase["caes"] = []string{"basse", "salsicha", "galgo", "pitbull", "rottweiler", "sopa", "laco"}
