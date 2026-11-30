@@ -54,8 +54,9 @@
 	let vw = $state(390);
 	let boxH = $state(0);
 	let boxW = $state(0);
-	const slotW = $derived(Math.max(46, Math.min(Math.floor((boxH - 20) / 1.4), Math.floor((boxW - 6 * (match.slots - 1)) / match.slots) - 2, 100)));
-	const handW = $derived(Math.max(54, Math.min(Math.floor(vh * 0.095), 84)));
+	const wide = $derived(vw >= 820);
+	const slotW = $derived(Math.max(46, Math.min(Math.floor((boxH - 20) / 1.4), Math.floor((boxW - 6 * (match.slots - 1)) / match.slots) - 2, wide ? 150 : 124)));
+	const handW = $derived(wide ? Math.max(64, Math.min(Math.floor(vh * 0.15), 120)) : Math.max(54, Math.min(Math.floor(vh * 0.095), 110)));
 	let viewDeck = $state<string | null>(null);
 	let carousel = $state<HTMLElement | null>(null);
 	let carouselIdx = $state(0);
@@ -624,7 +625,7 @@
 	const handCount = $derived(match.hand.length);
 	// How much the cards of the hand overlap so that all of them fit on the screen.
 	const won = $derived(match.winners?.length ? match.winners.includes(me) : match.winner === me);
-	const overlap = $derived(handCount > 1 ? Math.max(6, (handCount * handW - Math.min(vw - 28, 520)) / (handCount - 1)) : 0);
+	const overlap = $derived(handCount > 1 ? Math.max(6, (handCount * handW - (wide ? 360 : Math.min(vw - 28, 520))) / (handCount - 1)) : 0);
 </script>
 
 <svelte:window bind:innerHeight={vh} bind:innerWidth={vw} />
@@ -846,6 +847,7 @@
 			</div>
 		</section>
 
+		<div class="dock">
 		<!-- My life, my energy -->
 		<section class="mybar">
 			<span class="orb me" data-orb={match.me} style="--p:{share(mine) * 100}" aria-label="{mine.hp} pontos de vida">
@@ -932,6 +934,7 @@
 				<p class="small center">Toque numa criatura do adversário, ou no botão para atacar o jogador.{bet ? ' A aposta rola 1D6: 4 ou mais dá +2 de ataque; senão -1.' : ''}</p>
 			{/if}
 		{/if}
+		</div>
 	{/if}
 
 	{#if match.phase === 'over'}
@@ -2028,6 +2031,68 @@
 	.mv .legend {
 		pointer-events: auto;
 		cursor: pointer;
+	}
+
+	/* the log is two short lines and never covers the cards */
+	.mv.playing .midline {
+		flex: none;
+		height: 40px;
+		min-height: 0;
+		overflow: hidden;
+	}
+	.mv.playing .log li {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.mv.playing .log li:nth-last-child(n + 3) {
+		display: none;
+	}
+	.dock {
+		display: contents;
+	}
+	/* wide screens and phones on their side: the table on the left, and on the right
+	   everything you touch (life, plays, hand, buttons) */
+	@media (min-width: 820px) {
+		.mv.playing {
+			max-width: 1120px;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(300px, 390px);
+			grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+			gap: 8px 18px;
+		}
+		.mv.playing > .bar {
+			grid-column: 1 / -1;
+			grid-row: 1;
+		}
+		.mv.playing > .hud {
+			grid-column: 1;
+			grid-row: 2;
+		}
+		.mv.playing > .foes {
+			grid-column: 1;
+			grid-row: 3;
+		}
+		.mv.playing > .table {
+			grid-column: 1;
+			grid-row: 4 / 6;
+		}
+		.mv.playing > .dock {
+			grid-column: 2;
+			grid-row: 2 / 5;
+			display: flex;
+			flex-direction: column;
+			justify-content: flex-end;
+			gap: 10px;
+			min-height: 0;
+		}
+		.mv.playing > .footer {
+			grid-column: 2;
+			grid-row: 5;
+		}
+		.mv.playing > .error {
+			grid-column: 1 / -1;
+		}
 	}
 	/* ---- the deck carousel ---- */
 	.carousel {
