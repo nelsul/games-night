@@ -23,7 +23,7 @@ const (
 	StartHand  = 5
 	EnergyCap  = 10
 	HandMax    = 10
-	TurnSecond = 35
+	TurnSecond = 40
 	// Impact on the duel: the points of life and the room on the table.
 	DuelHp       = 20
 	DuelSlots    = 4
@@ -42,7 +42,7 @@ const (
 	QuickSupport    = 1
 	QuickHand       = 4
 	QuickPlays      = 2
-	QuickTurnSecond = 25
+	QuickTurnSecond = 40
 	// The quick draft: this many times, a player picks one card of three; the rest of the
 	// 15-card deck is the base of the collection.
 	DraftPicks = 8
@@ -1145,7 +1145,7 @@ func (g *game) attack(me, from, target, creature int, bet bool) error {
 	if atk.Lassoed {
 		return ruleErr("Essa criatura está amarrada e não pode atacar neste turno.")
 	}
-	protected := !s.Quick && slices.ContainsFunc(foePl.Field, func(c *Creature) bool { return c.has(KwProtector) && !c.Hidden })
+	protected := slices.ContainsFunc(foePl.Field, func(c *Creature) bool { return c.has(KwProtector) && !c.Hidden })
 	if creature >= 0 {
 		if creature >= len(foePl.Field) {
 			return ruleErr("Essa criatura não existe.")

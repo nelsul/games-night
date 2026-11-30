@@ -21,9 +21,8 @@ func addCaes() {
 		}})
 
 	add(&CardDef{ID: "basse", Name: "Bassê Xerife Rabugento", Collection: "caes", Kind: KindCreature, Cost: 2, Atk: 1, Hp: 4, Keywords: []string{KwProtector}, Wary: true,
-		Flavor:    "A estrela é torta, a lei também. Mas ninguém tem coragem de reclamar.",
-		QuickText: "Quem atacar o Xerife causa 1 de dano a menos (ninguém quer bater num cachorro com essa cara de cansado).",
-		Text:      "Escudo: os inimigos precisam atacá-lo primeiro, e quem atacar o Xerife causa 1 de dano a menos."})
+		Flavor: "A estrela é torta, a lei também. Mas ninguém tem coragem de reclamar.",
+		Text:   "Escudo: os inimigos precisam atacá-lo primeiro, e quem atacar o Xerife causa 1 de dano a menos."})
 
 	add(&CardDef{ID: "salsicha", Name: "Salsicha Dinamite", Collection: "caes", Kind: KindCreature, Cost: 2, Atk: 2, Hp: 2,
 		Flavor: "Chegou correndo, saiu voando. Em pedaços, mas feliz.",
@@ -41,14 +40,13 @@ func addCaes() {
 		Text:   "Uma vez por turno, transforma o resultado de um dado em 1 ou 6: seus dados baixos viram 6 e os dados altos dos outros viram 1. Dá para desligar."})
 
 	add(&CardDef{ID: "pitbull", Name: "Pitbull Capanga do Saloon", Collection: "caes", Kind: KindCreature, Cost: 3, Atk: 3, Hp: 3, Keywords: []string{KwProtector}, GrowsOnSurvive: true,
-		Flavor:    "Cobra as dívidas com o sorriso. O sorriso é o problema.",
-		QuickText: "Ganha +1 ATQ para sempre sempre que sobrevive a um ataque.",
-		Text:      "Escudo: os inimigos precisam atacá-lo primeiro. Ganha +1 ATQ para sempre sempre que sobrevive a um ataque."})
+		Flavor: "Cobra as dívidas com o sorriso. O sorriso é o problema.",
+		Text:   "Escudo: os inimigos precisam atacá-lo primeiro. Ganha +1 ATQ para sempre sempre que sobrevive a um ataque."})
 
-	add(&CardDef{ID: "rottweiler", Name: "Rottweiler Banqueiro", Collection: "caes", Kind: KindCreature, Cost: 4, Atk: 2, Hp: 5,
+	add(&CardDef{ID: "rottweiler", Name: "Rottweiler Banqueiro", Collection: "caes", Kind: KindCreature, Cost: 4, Atk: 2, Hp: 5, Keywords: []string{KwProtector},
 		Flavor:    "Não empresta osso nem pra parente. Cobra juros do latido.",
-		QuickText: "No começo do seu turno, você ganha 1 jogada extra.",
-		Text:      "No começo do seu turno, você ganha 1 Petisco (energia) extra.",
+		QuickText: "Escudo: os inimigos precisam atacá-lo primeiro. No começo do seu turno, você ganha 1 jogada extra.",
+		Text:      "Escudo: os inimigos precisam atacá-lo primeiro. No começo do seu turno, você ganha 1 Petisco (energia) extra.",
 		OnTurnStart: func(g *game, p int, c *Creature) {
 			if g.s.Quick {
 				g.s.Players[p].Plays++
