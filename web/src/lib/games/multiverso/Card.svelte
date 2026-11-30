@@ -48,7 +48,7 @@
 	// Long names get a smaller type so they fit the plate.
 	const nameSize = $derived(card.name.length > 30 ? 10.5 : card.name.length > 28 ? 12 : card.name.length > 24 ? 13 : card.name.length > 20 ? 14.5 : 17);
 	// The neon of each kind of card.
-	const neon = $derived(card.legendary ? '#ffd24a' : card.kind === 'action' ? '#c77dff' : card.kind === 'reaction' ? '#ffcf4a' : card.collection === 'caes' ? '#ffa94d' : '#3fe6ff');
+	const neon = $derived(card.legendary ? '#ffd24a' : card.kind === 'action' ? '#c77dff' : card.kind === 'reaction' ? '#ffcf4a' : card.collection === 'caes' ? '#ffa94d' : card.collection === 'macacos' ? '#ff4fd8' : '#3fe6ff');
 </script>
 
 <div class="box" style="width:{width}px;height:{width * 1.4}px" class:dim>

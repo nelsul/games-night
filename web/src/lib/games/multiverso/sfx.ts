@@ -1,4 +1,4 @@
-// Sound effects for Multiverso Clash, made on the spot with the Web Audio API (no files):
+// Sound effects for CardVerse, made on the spot with the Web Audio API (no files):
 // blows, lasers, gunshots, explosions and a few magic sounds. They follow the same on/off
 // switch as the rest of the site's sounds.
 import { feel } from '$lib/feel.svelte';

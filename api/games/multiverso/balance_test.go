@@ -26,10 +26,11 @@ func TestBalanceReport(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// both players draft from a random collection, so the decks vary
-		col := []string{"gatos", "caes"}
+		// every pairing of collections is played, in both seats
+		all := []string{"gatos", "caes", "macacos"}
+		col := []string{all[m%3], all[(m+1+(m/3)%2)%3]}
 		for i, id := range ids(2) {
-			if err := Apply(s, id, Action{Type: "deck", Collection: col[(m+i)%2], Draft: true}, e); err != nil {
+			if err := Apply(s, id, Action{Type: "deck", Collection: col[i]}, e); err != nil {
 				t.Fatal(err)
 			}
 		}

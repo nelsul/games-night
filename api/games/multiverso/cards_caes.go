@@ -20,7 +20,7 @@ func addCaes() {
 			}
 		}})
 
-	add(&CardDef{ID: "basse", Name: "Bassê Xerife Rabugento", Collection: "caes", Kind: KindCreature, Cost: 2, Atk: 1, Hp: 4, Keywords: []string{KwProtector}, Wary: true,
+	add(&CardDef{ID: "basse", Name: "Bassê Xerife Rabugento", Collection: "caes", Kind: KindCreature, Cost: 2, Atk: 2, Hp: 4, Keywords: []string{KwProtector}, Wary: true,
 		Flavor: "A estrela é torta, a lei também. Mas ninguém tem coragem de reclamar.",
 		Text:   "Escudo: os inimigos precisam atacá-lo primeiro, e quem atacar o Xerife causa 1 de dano a menos."})
 
@@ -43,7 +43,7 @@ func addCaes() {
 		Flavor: "Cobra as dívidas com o sorriso. O sorriso é o problema.",
 		Text:   "Escudo: os inimigos precisam atacá-lo primeiro. Ganha +1 ATQ para sempre sempre que sobrevive a um ataque."})
 
-	add(&CardDef{ID: "rottweiler", Name: "Rottweiler Banqueiro", Collection: "caes", Kind: KindCreature, Cost: 4, Atk: 2, Hp: 5, Keywords: []string{KwProtector},
+	add(&CardDef{ID: "rottweiler", Name: "Rottweiler Banqueiro", Collection: "caes", Kind: KindCreature, Cost: 4, Atk: 3, Hp: 5, Keywords: []string{KwProtector},
 		Flavor:    "Não empresta osso nem pra parente. Cobra juros do latido.",
 		QuickText: "Escudo: os inimigos precisam atacá-lo primeiro. No começo do seu turno, você ganha 1 jogada extra.",
 		Text:      "Escudo: os inimigos precisam atacá-lo primeiro. No começo do seu turno, você ganha 1 Petisco (energia) extra.",
@@ -56,7 +56,7 @@ func addCaes() {
 			g.log("text", p, 0, g.name(p)+" ganhou um petisco extra por causa de Rottweiler Banqueiro.")
 		}})
 
-	add(&CardDef{ID: "galgo", Name: "Galgo Caçador de Recompensas", Collection: "caes", Kind: KindCreature, Cost: 4, Atk: 4, Hp: 3, Keywords: []string{KwAgile}, Bounty: true,
+	add(&CardDef{ID: "galgo", Name: "Galgo Caçador de Recompensas", Collection: "caes", Kind: KindCreature, Cost: 4, Atk: 4, Hp: 4, Keywords: []string{KwAgile}, Bounty: true,
 		Flavor:    "Rápido no gatilho, ainda mais rápido no cheque.",
 		QuickText: "Se atacar uma criatura com 3 ou menos de PV, ganha +2 ATQ nesse combate.",
 		Text:      "Rápido. Se atacar uma criatura de quem tem a Tigela Dourada (a coroa), ganha +2 ATQ nesse combate."})

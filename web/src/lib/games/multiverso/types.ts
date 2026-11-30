@@ -1,4 +1,4 @@
-// What the server sends for a Multiverso Clash match (api/games/multiverso/view.go).
+// What the server sends for a CardVerse match (api/games/multiverso/view.go).
 export interface CardInfo {
 	id: string;
 	name: string;
@@ -34,6 +34,8 @@ export interface CreatureView {
 	attacked: boolean;
 	can_attack: boolean;
 	held?: boolean;
+	silenced?: boolean;
+	burn?: number;
 	hidden?: boolean;
 	wanted?: boolean;
 	ability?: boolean;
@@ -125,7 +127,8 @@ export const keywordHelp: Record<string, string> = {
 /** The colors of each collection, for its cards. */
 export const palette: Record<string, { c1: string; c2: string; glow: string; sky1: string; sky2: string }> = {
 	gatos: { c1: '#3fe6ff', c2: '#7a3cff', glow: '#3fe6ff88', sky1: '#140a2e', sky2: '#4a1f9a' },
-	caes: { c1: '#ffa94d', c2: '#8a4a1e', glow: '#ffa94d88', sky1: '#2a1408', sky2: '#8a4a1e' }
+	caes: { c1: '#ffa94d', c2: '#8a4a1e', glow: '#ffa94d88', sky1: '#2a1408', sky2: '#8a4a1e' },
+	macacos: { c1: '#ff4fd8', c2: '#3fe6ff', glow: '#ff4fd888', sky1: '#05030f', sky2: '#2a0a4a' }
 };
 
 /** The short name of each seal, drawn under a card on the table. */

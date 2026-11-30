@@ -1,5 +1,5 @@
 <script lang="ts">
-	// A Multiverso Clash match. Everything shown comes from the server's view for this player;
+	// A CardVerse match. Everything shown comes from the server's view for this player;
 	// this file never decides a rule or rolls a die. You see your own hand and your own
 	// face-down reactions, and only how many of each the others have.
 	//
@@ -680,7 +680,7 @@
 				{@const chosen = mine.collection === c.id}
 				<article class="deck" class:chosen style="--c1:{palette[c.id]?.c1};--c2:{palette[c.id]?.c2}">
 					<div class="deck-cards" aria-hidden="true">
-						{#each c.id === 'caes' ? ['billy', 'galgo', 'chihuahua'] : ['meowpatine', 'comandante', 'miauldrin'] as id, i (id)}
+						{#each c.id === 'caes' ? ['billy', 'galgo', 'chihuahua'] : c.id === 'macacos' ? ['kong', 'lemure', 'sagui'] : ['meowpatine', 'comandante', 'miauldrin'] as id, i (id)}
 							<span class="tile" style="--r:{(i - 1) * 8}deg">
 								<SpaceArt {id} kind="creature" collection={c.id} />
 								<img src="/games/multiverso/cards/{id}.webp" alt="" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = 'none')} />
@@ -782,7 +782,7 @@
 							>
 								<Card card={match.cards[c.card]} width={slotW} atk={c.atk} hp={c.hp} />
 								<span class="slotseals"><Seals ids={match.cards[c.card].seals} max={slotW >= 110 ? 2 : 1} /></span>
-								{#if c.hidden}<span class="tag">Fingindo</span>{:else if c.held}<span class="tag">Laçado</span>{:else if c.wanted}<span class="tag wanted">Procurado</span>{/if}
+								{#if c.hidden}<span class="tag">Fingindo</span>{:else if c.silenced}<span class="tag">Silenciado</span>{:else if c.held}<span class="tag">Laçado</span>{:else if c.wanted}<span class="tag wanted">Procurado</span>{/if}
 							</button>
 						{/each}
 						{#each Array(Math.max(0, match.slots - foe.field.length)) as _, i (i)}<span class="slot empty" style="width:{slotW}px;height:{Math.round(slotW * 1.4)}px" aria-hidden="true"></span>{/each}
@@ -835,7 +835,7 @@
 						>
 							<span class="slotseals"><Seals ids={match.cards[c.card].seals} max={slotW >= 110 ? 2 : 1} /></span>
 							<Card card={match.cards[c.card]} width={slotW} atk={c.atk} hp={c.hp} dim={c.attacked || (c.sick && myTurn)} shine={attacker === ci} />
-							{#if c.hidden}<span class="tag">Fingindo</span>{:else if c.held}<span class="tag">Laçado</span>{:else if c.sick}<span class="tag">Chegou</span>{:else if c.attacked}<span class="tag">Atacou</span>{/if}{#if c.wanted}<span class="tag wanted">Procurado</span>{/if}
+							{#if c.hidden}<span class="tag">Fingindo</span>{:else if c.silenced}<span class="tag">Silenciado</span>{:else if c.held}<span class="tag">Laçado</span>{:else if c.sick}<span class="tag">Chegou</span>{:else if c.attacked}<span class="tag">Atacou</span>{/if}{#if c.wanted}<span class="tag wanted">Procurado</span>{/if}
 						</button>
 					{/each}
 					{#each Array(Math.max(0, match.slots - mine.field.length)) as _, i (i)}<span class="slot empty" style="width:{slotW}px;height:{Math.round(slotW * 1.4)}px" aria-hidden="true"></span>{/each}
