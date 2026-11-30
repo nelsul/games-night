@@ -8,7 +8,7 @@
 	// text box at the bottom, and a metal box with the attack and the life in the corner.
 	import { getContext } from 'svelte';
 	import SpaceArt from './SpaceArt.svelte';
-	import { keywordNames, type CardInfo } from './types';
+	import { keywordNames, sealColor, sealNames, type CardInfo } from './types';
 
 	let {
 		card,
@@ -69,6 +69,12 @@
 				<span class="name" style="font-size:{nameSize}px">{card.name}</span>
 				{#if !quick}<span class="cost" aria-label="Custo {card.cost}"><b>{card.cost}</b></span>{/if}
 			</header>
+
+			{#if width >= 150 && card.seals?.length}
+				<div class="chips">
+					{#each card.seals.filter((x) => x !== 'acao' && x !== 'reacao' && x !== 'lendaria').slice(0, 3) as x (x)}<i style="--k:{sealColor[x] ?? '#fff'}">{sealNames[x]}</i>{/each}
+				</div>
+			{/if}
 
 			<div class="bottom">
 				<div class="type">
@@ -160,6 +166,26 @@
 		box-shadow: inset 0 0 0 1.5px #ffffffaa, inset 0 -2px 0 #0003, 0 2px 6px #0007;
 		backdrop-filter: blur(6px);
 		color: #12101c;
+	}
+	.chips {
+		position: absolute;
+		left: 12px;
+		right: 12px;
+		top: 50px;
+		display: flex;
+		gap: 4px;
+		pointer-events: none;
+	}
+	.chips i {
+		font-style: normal;
+		font-size: 10.5px;
+		font-weight: 800;
+		line-height: 1;
+		padding: 3px 8px;
+		border-radius: 999px;
+		color: #0b0e1c;
+		background: var(--k);
+		box-shadow: 0 1px 4px #000a;
 	}
 	.legendary .plate {
 		background: linear-gradient(180deg, #fff3c4e0, #d9a93ec8 55%, #f4d77fd0);

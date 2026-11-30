@@ -23,7 +23,7 @@ export const info: GameInfo = {
 	howTo: [
 		'Cada pessoa tem 20 de vida e quem chegar a zero perde. Em cada turno você compra 1 carta e joga até 2.',
 		'Criaturas (até 3 na mesa) atacam no mesmo turno em que entram: uma criatura do adversário ou direto ele. Ações funcionam na hora. A reação fica virada para baixo e dispara sozinha quando a condição acontece.',
-		'O deck tem 15 cartas: pronto, ou por draft (8 vezes você escolhe 1 de 3 cartas). Cartas com um dado rolam 1D6 e o resultado decide o efeito, e um 6 de cartas especiais tem animação própria.',
+		'O deck tem 15 cartas por coleção, e dá para ver as cartas uma a uma, com tudo explicado, antes de escolher. Criaturas com Escudo precisam ser atacadas antes do jogador: não dá para bater direto em quem tem um Escudo na mesa. Cartas com um dado rolam 1D6 e o resultado decide o efeito, e um 6 de cartas especiais tem animação própria.',
 		'O host pode trocar para o modo completo (energia que cresce, Escudo, aposta no dado, deck de 30 cartas montado por você, arena com coroa e 2 contra 2).'
 	],
 	roles: [
@@ -40,10 +40,10 @@ const game: GameModule = {
 	Match,
 	LobbyOptions,
 	screenshots: [
-		{ src: '/games/multiverso/screens/escolha.webp', caption: 'Duas coleções, deck pronto ou draft, e o tapete da sua mesa' },
-		{ src: '/games/multiverso/screens/draft.webp', caption: 'No draft você escolhe 1 de 3 cartas, 8 vezes' },
+		{ src: '/games/multiverso/screens/escolha.webp', caption: 'Deslize entre as coleções, escolha o deck e o tapete da sua mesa' },
+		{ src: '/games/multiverso/screens/deck.webp', caption: 'Ver deck: uma carta por vez, com o que cada selo significa' },
 		{ src: '/games/multiverso/screens/tutorial.webp', caption: 'Um tutorial de 3 passos na primeira partida' },
-		{ src: '/games/multiverso/screens/mesa.webp', caption: 'A mesa: criaturas, reação virada, cemitério e o que cada carta fez' },
+		{ src: '/games/multiverso/screens/mesa.webp', caption: 'A mesa cabe na tela, com selos legíveis embaixo de cada carta' },
 		{ src: '/games/multiverso/screens/cemiterio.webp', caption: 'O cemitério de cada jogador é público e dá para ler cada carta' }
 	],
 	whyNotStart(room: Room) {
