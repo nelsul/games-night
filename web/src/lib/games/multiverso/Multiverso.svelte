@@ -781,7 +781,7 @@
 								out:shatter
 							>
 								<Card card={match.cards[c.card]} width={slotW} atk={c.atk} hp={c.hp} />
-								<span class="slotseals"><Seals ids={match.cards[c.card].seals} max={slotW >= 76 ? 2 : 1} /></span>
+								<span class="slotseals"><Seals ids={match.cards[c.card].seals} max={slotW >= 110 ? 2 : 1} /></span>
 								{#if c.hidden}<span class="tag">Fingindo</span>{:else if c.held}<span class="tag">Laçado</span>{:else if c.wanted}<span class="tag wanted">Procurado</span>{/if}
 							</button>
 						{/each}
@@ -833,7 +833,7 @@
 							aria-label={match.cards[c.card].name}
 							out:shatter
 						>
-							<span class="slotseals"><Seals ids={match.cards[c.card].seals} max={slotW >= 76 ? 2 : 1} /></span>
+							<span class="slotseals"><Seals ids={match.cards[c.card].seals} max={slotW >= 110 ? 2 : 1} /></span>
 							<Card card={match.cards[c.card]} width={slotW} atk={c.atk} hp={c.hp} dim={c.attacked || (c.sick && myTurn)} shine={attacker === ci} />
 							{#if c.hidden}<span class="tag">Fingindo</span>{:else if c.held}<span class="tag">Laçado</span>{:else if c.sick}<span class="tag">Chegou</span>{:else if c.attacked}<span class="tag">Atacou</span>{/if}{#if c.wanted}<span class="tag wanted">Procurado</span>{/if}
 						</button>
@@ -897,6 +897,7 @@
 
 		{#if match.phase === 'play'}
 			<div class="controls">
+				<span class="clock" class:low={secondsLeft <= 8} style="--p:{clockShare * 100}" aria-label="{secondsLeft} segundos para jogar"><b>{secondsLeft}</b></span>
 				{#if selectedCard && aiming}
 					<button class="btn ghost" onclick={() => { aiming = false; ownPick = null; }}>Cancelar</button>
 				{:else if selectedCard}
@@ -950,9 +951,6 @@
 
 	{#if match.phase !== 'over'}
 		<div class="footer">
-			{#if match.phase === 'play'}
-				<span class="clock" class:low={secondsLeft <= 8} style="--p:{clockShare * 100}" aria-label="{secondsLeft} segundos para jogar"><b>{secondsLeft}</b></span>
-			{/if}
 			{#if isHost}
 				{#if confirmStop}
 					<span class="small">Encerrar para todo mundo?</span>
@@ -2015,7 +2013,7 @@
 	.footer {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
+		justify-content: center;
 		gap: 10px;
 		min-height: 44px;
 	}
@@ -2137,6 +2135,10 @@
 		.mv.playing {
 			gap: 5px;
 		}
+	}
+	.controls .clock {
+		flex: none;
+		align-self: center;
 	}
 	.slot.target {
 		outline: 3px solid #ffd24a;
