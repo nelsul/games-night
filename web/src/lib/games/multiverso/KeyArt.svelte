@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The Multiverso Clash poster used by the billboard and the game page: cards from three
+	// The CardVerse poster used by the billboard and the game page: cards from three
 	// universes in a fan, and a die.
 	let { height = 290 }: { height?: number } = $props();
 	const id = $props.id();
@@ -10,7 +10,7 @@
 	];
 </script>
 
-<svg viewBox="0 0 358 290" width="100%" {height} preserveAspectRatio="xMidYMid slice" style="display: block" role="img" aria-label="Arte do Multiverso Clash: três cartas de universos diferentes abertas em leque e um dado">
+<svg viewBox="0 0 358 290" width="100%" {height} preserveAspectRatio="xMidYMid slice" style="display: block" role="img" aria-label="Arte do CardVerse: três cartas de universos diferentes abertas em leque e um dado">
 	<defs>
 		<linearGradient id="g{id}" x1="0" y1="0" x2="0" y2="1">
 			<stop offset="0" stop-color="#0a1020" />

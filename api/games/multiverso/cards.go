@@ -1,6 +1,9 @@
 package multiverso
 
-import "slices"
+import (
+	"slices"
+	"sync"
+)
 
 // CardDef is a card as it is written: its numbers, its text, and what it does. The effects
 // are code, so the state only needs to remember which card is where.
@@ -68,6 +71,35 @@ type CardDef struct {
 	SwapsRolls bool
 	// Bounty marks a creature that hunts the player with the crown.
 	Bounty bool
+	// Thorns is the damage the creature gives back to whoever attacks it and does not
+	// destroy it, on top of the usual counterattack.
+	Thorns int
+	// IgnoresShield lets the creature attack anything, whatever shields stand in the way.
+	IgnoresShield bool
+	// AttackRoll makes the creature roll a die when it attacks: a 6 doubles its damage.
+	AttackRoll bool
+	// DrawsOnFace makes its owner draw a card when it hits a player.
+	DrawsOnFace bool
+	// Rerolls lets its owner, once a turn, roll again a low die (1 to 3) and keep the new one.
+	Rerolls bool
+}
+
+// silent is what a silenced creature has left: its name, its numbers and nothing else.
+var silent sync.Map
+
+// eff is the card of a creature as it works right now: a silenced creature has lost its
+// shield and every special effect.
+func eff(c *Creature) *CardDef {
+	d := Cards[c.Card]
+	if !c.Silenced {
+		return d
+	}
+	if q, ok := silent.Load(c.Card); ok {
+		return q.(*CardDef)
+	}
+	q := &CardDef{ID: d.ID, Name: d.Name, Collection: d.Collection, Kind: d.Kind, Cost: d.Cost, Atk: d.Atk, Hp: d.Hp, Text: d.Text, Flavor: d.Flavor, CantAttack: d.CantAttack}
+	silent.Store(c.Card, q)
+	return q
 }
 
 // Mat is a playmat people can choose for their side of the table.
@@ -84,6 +116,7 @@ var Mats = []Mat{
 	{ID: "retro", Name: "Grade retrô"},
 	{ID: "deserto", Name: "Deserto ao pôr do sol"},
 	{ID: "saloon", Name: "Chão do saloon"},
+	{ID: "neon", Name: "Rua neon sob chuva"},
 }
 
 // target is the creature an action goes for: the one that was picked, or else a random
@@ -302,9 +335,12 @@ func (g *game) refreshAuras() {
 		for _, c := range field {
 			a := 0
 			for _, o := range field {
-				if d := Cards[o.Card]; o != c && d.AuraAtk > 0 && Cards[c.Card].Collection == d.AuraColl {
+				if d := eff(o); o != c && d.AuraAtk > 0 && Cards[c.Card].Collection == d.AuraColl {
 					a += d.AuraAtk
 				}
+			}
+			if c.Silenced {
+				a = 0
 			}
 			c.Aura = a
 		}
@@ -335,6 +371,7 @@ type Collection struct {
 // Collections are the universes people can pick a deck from.
 var Collections = []Collection{
 	{ID: "caes", Name: "Cães do Velho Oeste", About: "Pistoleiros de coleira: cães de chapéu torto, lenço no pescoço e revólver que dispara osso. Duelos diretos, trapaças com o dado e recompensa por quem cair primeiro."},
+	{ID: "macacos", Name: "Macacos Cyberpunk", About: "Sindicato Neon: macacos de jaqueta holográfica, visor de realidade virtual e braço robótico. Controle e sabotagem: hackeiam o dado do adversário, copiam as melhores criaturas da mesa e derrubam qualquer trunfo."},
 	{ID: "gatos", Name: "Gatos Espaciais", About: "Invasores da Galáxia: gatos de capacete de vidro, macacão justo e naves em forma de caixa de areia ou lata de sardinha. Controlam território, manipulam dados em gravidade zero e acertam vários oponentes de uma vez."},
 }
 
@@ -381,12 +418,15 @@ func (g *game) returnToHand(owner int, c *Creature) {
 func init() {
 	addGatos()
 	addCaes()
+	addMacacos()
 	Decks["gatos"] = presetDeck("gatos", "buraco_negro", "troca_coleira", "reativar")
 	Decks["caes"] = presetDeck("caes", "boiada")
+	Decks["macacos"] = presetDeck("macacos", "sobrecarga")
 	QuickDecks["gatos"] = []string{"miauldrin", "patrulheiro", "gatastronauta", "comandante", "meowpatine", "raio_laser", "abducao", "campo_forca", "recruta_novelo", "piloto_sardinha", "torre", "biscoita", "buraco_negro", "troca_coleira", "engenheiro"}
 	QuickBase["gatos"] = []string{"miauldrin", "patrulheiro", "recruta_novelo", "biscoita", "gatastronauta", "raio_laser", "abducao"}
 	QuickPool["gatos"] = []string{"comandante", "meowpatine", "campo_forca", "piloto_sardinha", "torre", "buraco_negro", "troca_coleira", "reativar", "engenheiro", "meteoros"}
 	QuickBase["caes"] = []string{"basse", "salsicha", "galgo", "pitbull", "rottweiler", "sopa", "laco"}
 	QuickPool["caes"] = []string{"chihuahua", "billy", "duelo", "procurado", "fingir", "tocaia", "do_fundo", "boiada", "poodle"}
+	QuickDecks["macacos"] = []string{"sagui", "mico_leao", "gorila", "babuino", "orangotango", "chimpanze", "mandril", "lemure", "servidor", "kong", "banana", "hackear", "chuva_chips", "clonagem", "apagao"}
 	QuickDecks["caes"] = []string{"chihuahua", "basse", "salsicha", "galgo", "billy", "duelo", "sopa", "procurado", "fingir", "pitbull", "rottweiler", "laco", "tocaia", "do_fundo", "boiada"}
 }

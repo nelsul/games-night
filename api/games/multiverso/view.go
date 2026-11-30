@@ -69,7 +69,7 @@ func sealsOf(d *CardDef, quick bool) []string {
 			add("dado")
 		}
 	}
-	if d.PlusOne || d.SwapsRolls || d.BoostsRolls {
+	if d.PlusOne || d.SwapsRolls || d.BoostsRolls || d.AttackRoll || d.Rerolls {
 		add("dado")
 	}
 	switch d.Kind {
@@ -90,7 +90,7 @@ func sealsOf(d *CardDef, quick bool) []string {
 		if d.OnDeath != nil {
 			add("suspiro")
 		}
-		if d.AuraAtk > 0 || d.Wary || d.GrowsOnSurvive || d.NoCounter || d.Bounty || d.PlusOne || d.SwapsRolls {
+		if d.AuraAtk > 0 || d.Wary || d.GrowsOnSurvive || d.NoCounter || d.Bounty || d.PlusOne || d.SwapsRolls || d.Thorns > 0 || d.IgnoresShield || d.DrawsOnFace || d.Rerolls || d.OnAnyRoll != nil {
 			add("passiva")
 		}
 	}
@@ -140,6 +140,8 @@ type CreatureView struct {
 	Wanted    bool   `json:"wanted,omitempty"`  // has a price on its head
 	Ability   bool   `json:"ability,omitempty"` // has an ability the owner can turn off
 	Off       bool   `json:"off,omitempty"`
+	Silenced  bool   `json:"silenced,omitempty"` // lost its shield and its effects
+	Burn      int    `json:"burn,omitempty"`
 }
 
 // PlayerView is a player as one viewer sees them. Hands and face-down reactions are
@@ -248,7 +250,7 @@ func ViewFor(s *State, user string, now time.Time) *MatchView {
 		}
 		for _, c := range p.Field {
 			pv.Field = append(pv.Field, CreatureView{UID: c.UID, Card: c.Card, Atk: c.power(), Hp: c.Hp, Sick: c.Sick, Attacked: c.Attacked, CanAttack: canAttack(s, i, c),
-				Held: c.Lassoed, Hidden: c.Hidden, Wanted: c.Wanted > 0, Ability: Cards[c.Card].BoostsRolls || Cards[c.Card].SwapsRolls || Cards[c.Card].PlusOne, Off: c.Off})
+				Held: c.Lassoed, Hidden: c.Hidden, Wanted: c.Wanted > 0, Ability: eff(c).BoostsRolls || eff(c).SwapsRolls || eff(c).PlusOne || eff(c).Rerolls, Off: c.Off, Silenced: c.Silenced, Burn: c.Burn})
 			v.Cards[c.Card] = inf(c.Card)
 		}
 		for _, id := range p.Discard {
