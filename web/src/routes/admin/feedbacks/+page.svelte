@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { fly, slide } from 'svelte/transition';
 	import { api, ApiError, type FeedbackItem, type FeedbackKind } from '$lib/api';
+	import { games } from '$lib/games';
 	import { session } from '$lib/session.svelte';
 	import { haptic, ms } from '$lib/feel.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
@@ -123,6 +124,7 @@
 					<li class="item {it.kind}" in:fly={{ y: 10, duration: ms(220), delay: ms(Math.min(i, 8) * 40) }} out:slide={{ duration: ms(220) }}>
 						<div class="top">
 							<span class="kind"><Icon name={kindInfo[it.kind].icon} size={15} />{kindInfo[it.kind].name}</span>
+							{#if it.game}<span class="game">{games[it.game]?.info.name ?? it.game}</span>{/if}
 							<span class="muted date">{when(it.created_at)}</span>
 						</div>
 						<p class="body">{it.body}</p>
@@ -365,5 +367,14 @@
 	.danger {
 		background: #da3633;
 		color: #fff;
+	}
+	.game {
+		margin-right: auto;
+		padding: 2px 8px;
+		border-radius: 999px;
+		background: var(--surface-2);
+		font-size: 12px;
+		font-weight: 600;
+		white-space: nowrap;
 	}
 </style>

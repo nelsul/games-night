@@ -113,6 +113,8 @@ export interface FeedbackItem {
 	id: string;
 	kind: FeedbackKind;
 	body: string;
+	/** The game id, when it was sent from inside a room. */
+	game?: string;
 	/** Null when it was sent anonymously. */
 	author: PublicUser | null;
 	created_at: string;

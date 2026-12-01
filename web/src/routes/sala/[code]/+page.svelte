@@ -5,6 +5,7 @@
 	import QRCode from 'qrcode';
 	import { api, ApiError, type ChatMessage, type InvitableFriend, type Room } from '$lib/api';
 	import RoomChat from '$lib/components/RoomChat.svelte';
+	import FeedbackButton from '$lib/components/FeedbackButton.svelte';
 	import PlayerCard from '$lib/components/PlayerCard.svelte';
 	import { flip } from 'svelte/animate';
 	import { scale } from 'svelte/transition';
@@ -408,6 +409,10 @@
 
 {#if chatOpen && room}
 	<RoomChat {code} {me} {messages} onclose={() => (chatOpen = false)} />
+{/if}
+
+{#if room}
+	<FeedbackButton game={{ id: room.game.id, name: room.game.name }} />
 {/if}
 
 <style>

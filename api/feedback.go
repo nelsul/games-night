@@ -3,12 +3,15 @@ package main
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/nelsul/games-night/api/games"
 )
 
 // Feedback, bug reports and game ideas. Anyone signed in can send one, with their
@@ -55,6 +58,8 @@ func (a *App) handleSendFeedback(w http.ResponseWriter, r *http.Request) {
 		Kind      string `json:"kind"`
 		Body      string `json:"body"`
 		Anonymous bool   `json:"anonymous"`
+		// Game is the game id when it was sent from inside a room.
+		Game string `json:"game"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
@@ -71,6 +76,14 @@ func (a *App) handleSendFeedback(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "Use no máximo 2000 caracteres.")
 		return
 	}
+	var game *string
+	if in.Game != "" {
+		if !slices.ContainsFunc(games.All(), func(g games.Engine) bool { return g.Info().ID == in.Game }) {
+			writeError(w, 400, "Esse jogo não existe.")
+			return
+		}
+		game = &in.Game
+	}
 	me := currentUser(r.Context())
 	if !a.feedbackLimit.allow(me, time.Now()) {
 		writeError(w, 429, "Você enviou muitos feedbacks agora. Tente de novo daqui a pouco.")
@@ -80,7 +93,7 @@ func (a *App) handleSendFeedback(w http.ResponseWriter, r *http.Request) {
 	if !in.Anonymous {
 		author = &me
 	}
-	if _, err := a.db.Exec(r.Context(), `INSERT INTO feedback (kind, body, user_id) VALUES ($1, $2, $3)`, in.Kind, body, author); err != nil {
+	if _, err := a.db.Exec(r.Context(), `INSERT INTO feedback (kind, body, user_id, game) VALUES ($1, $2, $3, $4)`, in.Kind, body, author, game); err != nil {
 		a.serverError(w, r, err)
 		return
 	}
@@ -116,7 +129,8 @@ type FeedbackItem struct {
 	ID        string      `json:"id"`
 	Kind      string      `json:"kind"`
 	Body      string      `json:"body"`
-	Author    *PublicUser `json:"author"` // null when anonymous
+	Game      string      `json:"game,omitempty"` // game id, when sent from inside a room
+	Author    *PublicUser `json:"author"`         // null when anonymous
 	CreatedAt time.Time   `json:"created_at"`
 	DoneAt    *time.Time  `json:"done_at"`
 	DoneBy    string      `json:"done_by,omitempty"` // admin's name
@@ -127,7 +141,7 @@ func (a *App) handleListFeedback(w http.ResponseWriter, r *http.Request) {
 	done := r.URL.Query().Get("status") == "done"
 	ctx := r.Context()
 	rows, err := a.db.Query(ctx, `
-		SELECT f.id::text, f.kind, f.body, f.created_at, f.done_at,
+		SELECT f.id::text, f.kind, f.body, coalesce(f.game, ''), f.created_at, f.done_at,
 		       u.id::text, u.name, u.handle, u.avatar_url, coalesce(d.name, '')
 		FROM feedback f
 		LEFT JOIN users u ON u.id = f.user_id
@@ -145,7 +159,7 @@ func (a *App) handleListFeedback(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var it FeedbackItem
 		var uid, name, handle, avatar *string
-		if err := rows.Scan(&it.ID, &it.Kind, &it.Body, &it.CreatedAt, &it.DoneAt, &uid, &name, &handle, &avatar, &it.DoneBy); err != nil {
+		if err := rows.Scan(&it.ID, &it.Kind, &it.Body, &it.Game, &it.CreatedAt, &it.DoneAt, &uid, &name, &handle, &avatar, &it.DoneBy); err != nil {
 			a.serverError(w, r, err)
 			return
 		}

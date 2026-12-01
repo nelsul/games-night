@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/nelsul/games-night/api/games"
 )
 
 // feedbackApp is a real API on a throwaway database, with a regular person and an admin.
@@ -154,5 +156,26 @@ func TestMeSaysWhoIsAdmin(t *testing.T) {
 		if me.IsAdmin != want {
 			t.Errorf("%s is_admin = %v", token, me.IsAdmin)
 		}
+	}
+}
+
+func TestFeedbackFromAGame(t *testing.T) {
+	_, call := feedbackApp(t)
+	game := games.All()[0].Info().ID
+	if code, body := call("POST", "/api/feedback", "tok-ana", `{"kind":"bug","body":"A carta sumiu.","game":"`+game+`"}`); code != 201 {
+		t.Fatalf("send from a game: %d %s", code, body)
+	}
+	if code, _ := call("POST", "/api/feedback", "tok-ana", `{"kind":"bug","body":"De um jogo que não existe.","game":"nope"}`); code != 400 {
+		t.Errorf("unknown game accepted: %d", code)
+	}
+	if code, _ := call("POST", "/api/feedback", "tok-ana", `{"kind":"feedback","body":"Da página de feedback."}`); code != 201 {
+		t.Fatalf("send without a game: %d", code)
+	}
+	got := map[string]string{}
+	for _, it := range listFeedback(t, call, "open").Items {
+		got[it.Body] = it.Game
+	}
+	if got["A carta sumiu."] != game || got["Da página de feedback."] != "" || len(got) != 2 {
+		t.Errorf("games in the list: %v", got)
 	}
 }
