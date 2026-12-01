@@ -5,6 +5,7 @@
 	import { loadMe, session } from '$lib/session.svelte';
 	import { refreshInbox, startInbox, stopInbox } from '$lib/inbox.svelte';
 	import TabBar from '$lib/components/TabBar.svelte';
+	import ForcedDarkNotice from '$lib/components/ForcedDarkNotice.svelte';
 	import { onMount } from 'svelte';
 	import { tapFeedback } from '$lib/feel.svelte';
 
@@ -57,6 +58,7 @@
 </script>
 
 <div class="statusbar" aria-hidden="true"></div>
+<ForcedDarkNotice />
 {#if ready}
 	{@render children()}
 	{#if session.me?.onboarded && tabPaths.includes(page.url.pathname)}
