@@ -17,7 +17,7 @@ import RoleCuddle from './art/RoleCuddle.svelte';
 export const info: GameInfo = {
 	id: 'capybaras',
 	name: 'Crazy Capybaras',
-	creators: ['nelsul'],
+	creators: ['nelsul', 'sisouza'],
 	tagline: 'Tem onça no monte. Boa sorte.',
 	tags: 'Cartas · Sorte · Sacanagem',
 	players: '2–8 jogadores',
