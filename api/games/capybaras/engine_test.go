@@ -358,3 +358,36 @@ func TestViewKeepsHandsSecret(t *testing.T) {
 		}
 	}
 }
+
+func TestEatenPlayerSeesEveryHand(t *testing.T) {
+	s := setup(t, 3, 7)
+	cur := s.current()
+	s.Hands[cur] = slices.DeleteFunc(s.Hands[cur], func(c Card) bool { return c.Kind == Dive })
+	jaguarOnTop(s)
+	must(t, s, cur, Action{Type: "draw"}, t0)
+	if s.alive(cur) || s.Phase != PhasePlay {
+		t.Fatal("setup: the current player should be out and the match going on")
+	}
+	v := ViewFor(s, cur, t0)
+	if len(v.Hands) != 2 {
+		t.Fatalf("the eaten player sees %d hands, want the 2 still playing", len(v.Hands))
+	}
+	for id, hand := range v.Hands {
+		if !s.alive(id) || !slices.Equal(hand, s.Hands[id]) {
+			t.Fatalf("hand of %s: %v, want %v", id, hand, s.Hands[id])
+		}
+	}
+	// the deck stays a secret, even from them
+	raw, _ := json.Marshal(v)
+	for _, c := range s.Deck {
+		if c.Kind == Jaguar && strings.Contains(string(raw), fmt.Sprintf(`"id":%d,`, c.ID)) {
+			t.Fatal("a card of the deck is in the view")
+		}
+	}
+	// whoever is still playing sees no hand but their own
+	for _, p := range s.Players {
+		if p != cur && ViewFor(s, p, t0).Hands != nil {
+			t.Fatalf("%s, still playing, sees the hands", p)
+		}
+	}
+}

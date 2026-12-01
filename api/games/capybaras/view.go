@@ -50,6 +50,9 @@ type View struct {
 	ServerTime time.Time    `json:"server_time"` // for the Nem Vem countdown, whatever the phone's clock says
 	Me         Me           `json:"me"`
 	Kinds      []string     `json:"kinds"`
+	// Hands is every hand still in play, only for someone the jaguar already ate: they
+	// have nothing left to win, so they watch the rest of the match with the cards open.
+	Hands map[string][]Card `json:"hands,omitempty"`
 }
 
 func ViewFor(s *State, p string, now time.Time) View {
@@ -82,15 +85,24 @@ func ViewFor(s *State, p string, now time.Time) View {
 	if pd := s.Pending; pd != nil {
 		v.Pending = &PendingView{Player: pd.Player, Kinds: kindsOf(pd.Cards), Effect: pd.Effect, Target: pd.Target, Ask: pd.Ask, Nopes: pd.Nopes, Deadline: pd.Deadline}
 	}
+	out := slices.Contains(s.Out, p)
 	v.Events = []Event{}
 	for _, e := range s.Events {
-		if e.Private != nil && !slices.Contains(e.Private, p) {
+		if e.Private != nil && !slices.Contains(e.Private, p) && !out {
 			e.Card = nil
 		}
 		e.Private = nil
 		v.Events = append(v.Events, e)
 	}
-	v.Me = Me{Hand: nonNil(slices.Clone(s.Hands[p])), Peek: nonNil(slices.Clone(s.Peeks[p])), PeekSeq: s.PeekSeq, Out: slices.Contains(s.Out, p)}
+	v.Me = Me{Hand: nonNil(slices.Clone(s.Hands[p])), Peek: nonNil(slices.Clone(s.Peeks[p])), PeekSeq: s.PeekSeq, Out: out}
+	if out && s.Phase != PhaseOver {
+		v.Hands = map[string][]Card{}
+		for _, id := range s.Players {
+			if s.alive(id) {
+				v.Hands[id] = nonNil(slices.Clone(s.Hands[id]))
+			}
+		}
+	}
 	v.Me.CanNope = s.Pending != nil && s.alive(p) && s.holds(p, Nope) >= 0
 	return v
 }

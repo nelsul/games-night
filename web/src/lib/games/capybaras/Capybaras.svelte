@@ -155,7 +155,80 @@
 			: { ok: true, label: 'Pedir uma carta', needsTarget: true, needsAsk: true };
 	});
 	const targets = $derived(match.players.filter((p) => p.id !== me && !p.out && p.cards > 0));
+	/** Everyone else still playing, the ones with no cards shown but not pickable. */
+	const others = $derived(match.players.filter((p) => p.id !== me && !p.out));
+	const picking = $derived(myTurn && selected.length > 0 && plan.ok && plan.needsTarget);
+	const pickQuestion = $derived(
+		picked.length === 1 ? 'Pedir cafuné para quem?' : plan.needsAsk ? 'Pedir para quem?' : 'Roubar de quem?'
+	);
+	function pickTarget(id: string) {
+		if (!targets.some((t) => t.id === id)) return;
+		sound('tap');
+		target = id;
+	}
+	const askable = $derived(match.kinds.filter((k) => k !== 'jaguar'));
 	const ready = $derived(plan.ok && (!plan.needsTarget || targets.some((t) => t.id === target)) && (!plan.needsAsk || !!ask));
+
+	// ---- Hold a card to read it ----
+	// A long press on any card (the hand, the discard, a card just played, someone's hand
+	// when you are out) opens it big, with its text. It works on anyone's turn.
+	let reading = $state<string | null>(null);
+	let held = false;
+	function holdToRead(node: HTMLElement, kind: string) {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let x = 0;
+		let y = 0;
+		const start = (e: PointerEvent) => {
+			x = e.clientX;
+			y = e.clientY;
+			held = false;
+			clearTimeout(timer);
+			timer = setTimeout(() => {
+				held = true;
+				haptic('select');
+				reading = kind;
+			}, 420);
+		};
+		const move = (e: PointerEvent) => {
+			if (Math.hypot(e.clientX - x, e.clientY - y) > 10) clearTimeout(timer);
+		};
+		const stop = () => clearTimeout(timer);
+		const menu = (e: Event) => e.preventDefault();
+		node.addEventListener('pointerdown', start);
+		node.addEventListener('pointermove', move);
+		for (const t of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(t, stop);
+		node.addEventListener('contextmenu', menu);
+		return {
+			update(k: string) {
+				kind = k;
+			},
+			destroy() {
+				clearTimeout(timer);
+				node.removeEventListener('pointerdown', start);
+				node.removeEventListener('pointermove', move);
+				for (const t of ['pointerup', 'pointercancel', 'pointerleave']) node.removeEventListener(t, stop);
+				node.removeEventListener('contextmenu', menu);
+			}
+		};
+	}
+	/** True once, right after a long press: the tap that ends it must not also pick the card. */
+	function wasHeld() {
+		const h = held;
+		held = false;
+		return h;
+	}
+
+	const giving = $derived(match.phase === 'favor' && match.favor?.from === me);
+	const canTouch = $derived(myTurn || giving);
+
+	function tapCard(c: Card) {
+		if (wasHeld()) return;
+		if (!canTouch) {
+			reading = c.kind;
+			return;
+		}
+		toggle(c);
+	}
 
 	function toggle(c: Card) {
 		if (match.phase === 'favor' && match.favor?.from === me) {
@@ -382,8 +455,17 @@
 
 	<ul class="seats" aria-label="Capivaras na mesa" bind:this={seatsEl}>
 		{#each match.players as p (p.id)}
-			<li class:turn={p.id === match.turn && match.phase !== 'over'} class:out={p.out}>
-				<button onclick={() => onplayer?.(p.id)} aria-label="{name(p.id)}: {p.out ? 'fora' : `${p.cards} cartas`}">
+			<li
+				class:turn={p.id === match.turn && match.phase !== 'over'}
+				class:out={p.out}
+				class:pickable={picking && targets.some((t) => t.id === p.id)}
+				class:dim={picking && !targets.some((t) => t.id === p.id)}
+				class:target={picking && target === p.id}
+			>
+				<button
+					onclick={() => (picking && targets.some((t) => t.id === p.id) ? pickTarget(p.id) : onplayer?.(p.id))}
+					aria-label="{name(p.id)}: {p.out ? 'fora' : `${p.cards} cartas`}"
+				>
 					<span class="face">
 						<Avatar user={people[p.id]} size={44} radius={22} online={people[p.id]?.online} />
 						{#if p.out}<span class="eaten" aria-hidden="true"><CardArt kind="jaguar" size={30} /></span>{/if}
@@ -429,7 +511,10 @@
 			<div class="discard" aria-label="Descarte">
 				{#if match.discard.length}
 					{#key match.discard_len}
-						<span in:fly={{ y: -30, duration: ms(260) }}><CardFace kind={match.discard[match.discard.length - 1].kind} width={70} /></span>
+						{@const top = match.discard[match.discard.length - 1].kind}
+						<button class="peek-card" in:fly={{ y: -30, duration: ms(260) }} onclick={() => !wasHeld() && (reading = top)} aria-label="Descarte: {cardName(top)}. Toque para ler">
+							<CardFace kind={top} width={70} />
+						</button>
 					{/key}
 				{:else}
 					<span class="empty">descarte</span>
@@ -442,7 +527,9 @@
 			<section class="pending" class:noped={pd.nopes % 2 === 1} in:scale={{ start: 0.85, duration: ms(220) }}>
 				<div class="pcards">
 					{#each pd.kinds as k, i (i)}
-						<span style="transform: rotate({(i - (pd.kinds.length - 1) / 2) * 8}deg)"><CardFace kind={k} width={64} /></span>
+						<button class="peek-card" style="transform: rotate({(i - (pd.kinds.length - 1) / 2) * 8}deg)" onclick={() => !wasHeld() && (reading = k)} aria-label="{cardName(k)}. Toque para ler">
+							<CardFace kind={k} width={64} />
+						</button>
 					{/each}
 				</div>
 				<div class="ptext">
@@ -463,22 +550,40 @@
 		</ol>
 
 		{#if match.me.out}
-			<p class="center muted spectator">A onça te pegou. Você segue vendo a mesa até o fim.</p>
+			<p class="center muted spectator">A onça te pegou. Agora você vê as cartas de todo mundo até o fim. Bico calado!</p>
+			{#if match.hands}
+				<section class="open-hands" aria-label="Cartas de quem ainda joga">
+					{#each match.players.filter((p) => match.hands?.[p.id]) as p (p.id)}
+						<div class="open-hand">
+							<span class="oh-who"><Avatar user={people[p.id]} size={24} radius={12} />{Name(p.id)}</span>
+							<ul class="oh-cards">
+								{#each match.hands[p.id] as c (c.id)}
+									<li>
+										<button class="peek-card" use:holdToRead={c.kind} onclick={() => !wasHeld() && (reading = c.kind)} aria-label={cardName(c.kind)}>
+											<CardFace kind={c.kind} width={48} />
+										</button>
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/each}
+				</section>
+			{/if}
 		{:else}
 			<section class="hand-area" aria-label="Sua mão">
 				<div class="hand-head">
 					<strong>Sua mão</strong>
 					<span class="muted small">
 						{#if match.phase === 'favor' && match.favor?.from === me}Toque numa carta para dar a {name(match.favor.to)}
-						{:else if myTurn}Toque para escolher, ou compre do monte
-						{:else if match.turn !== me}Vez de {name(match.turn)}
+						{:else if myTurn}Toque para escolher, segure para ler
+						{:else}Vez de {name(match.turn)} · segure uma carta para ler
 						{/if}
 					</span>
 				</div>
 				<ul class="hand" class:giving={match.phase === 'favor' && match.favor?.from === me}>
 					{#each match.me.hand as c (c.id)}
 						<li class:picked={selected.includes(c.id)} in:fly={{ y: 40, duration: ms(260) }}>
-							<button onclick={() => toggle(c)} disabled={!myTurn && !(match.phase === 'favor' && match.favor?.from === me)} aria-pressed={selected.includes(c.id)} aria-label={cardInfo[c.kind]?.name}>
+							<button use:holdToRead={c.kind} onclick={() => tapCard(c)} class:idle={!canTouch} aria-pressed={selected.includes(c.id)} aria-label={cardInfo[c.kind]?.name}>
 								<CardFace kind={c.kind} width={84} />
 							</button>
 						</li>
@@ -492,22 +597,37 @@
 						<p class="why">{plan.why}</p>
 					{:else}
 						{#if plan.needsTarget}
-							<div class="chips" role="radiogroup" aria-label="De quem">
-								{#each targets as t (t.id)}
-									<button role="radio" aria-checked={target === t.id} class:on={target === t.id} onclick={() => (target = t.id)}>
-										<Avatar user={people[t.id]} size={22} radius={11} />{name(t.id)}
-									</button>
-								{/each}
+							<div class="picker">
+								<strong class="pick-q">{pickQuestion}</strong>
+								<div class="who-grid" role="radiogroup" aria-label={pickQuestion}>
+									{#each others as t (t.id)}
+										{@const can = targets.some((x) => x.id === t.id)}
+										<button role="radio" aria-checked={target === t.id} class:on={target === t.id} disabled={!can} onclick={() => pickTarget(t.id)}>
+											<Avatar user={people[t.id]} size={40} radius={20} />
+											<span class="wg-name">{(people[t.id]?.name ?? '?').split(' ')[0]}</span>
+											<span class="wg-count">{t.cards ? `${t.cards} ${t.cards === 1 ? 'carta' : 'cartas'}` : 'sem cartas'}</span>
+										</button>
+									{/each}
+								</div>
+								{#if plan.needsAsk}
+									<strong class="pick-q">Qual carta?</strong>
+									<div class="ask-grid" role="radiogroup" aria-label="Qual carta pedir">
+										{#each askable as k (k)}
+											<button role="radio" aria-checked={ask === k} class:on={ask === k} onclick={() => (sound('tap'), (ask = k))} aria-label={cardName(k)}>
+												<CardFace kind={k} width={56} />
+											</button>
+										{/each}
+									</div>
+								{/if}
 							</div>
 						{/if}
-						{#if plan.needsAsk}
-							<div class="chips" role="radiogroup" aria-label="Qual carta pedir">
-								{#each match.kinds as k (k)}
-									<button role="radio" aria-checked={ask === k} class:on={ask === k} onclick={() => (ask = k)}>{cardName(k)}</button>
-								{/each}
-							</div>
-						{/if}
-						<button class="btn primary block" disabled={!ready || busy} onclick={playSelected}>{plan.label}</button>
+						<button class="btn primary block" disabled={!ready || busy} onclick={playSelected}>
+							{#if plan.needsTarget && target}
+								{plan.needsAsk ? `Pedir ${ask ? cardName(ask) : 'uma carta'} a ${name(target)}` : picked.length === 1 ? `Pedir cafuné a ${name(target)}` : `Roubar de ${name(target)}`}
+							{:else}
+								{plan.label}
+							{/if}
+						</button>
 					{/if}
 				{:else if myTurn}
 					<button class="btn draw block" disabled={busy} onclick={draw}>
@@ -558,6 +678,16 @@
 				{/each}
 			</div>
 			<button class="btn primary block" onclick={() => (showPeek = false)}>Entendi</button>
+		</div>
+	</div>
+{/if}
+
+{#if reading}
+	<div class="sheet" role="dialog" aria-modal="true" aria-label={cardName(reading)} transition:fade={{ duration: ms(150) }}>
+		<button class="sheet-close" onclick={() => (reading = null)} aria-label="Fechar"></button>
+		<div class="sheet-card reading" in:fly={{ y: 40, duration: ms(220) }}>
+			<CardFace kind={reading} width={190} text />
+			<button class="btn primary block" onclick={() => (reading = null)}>Fechar</button>
 		</div>
 	</div>
 {/if}
@@ -903,9 +1033,151 @@
 		padding: 0;
 		cursor: pointer;
 	}
-	.hand button:disabled {
-		cursor: default;
+	.hand button {
+		-webkit-touch-callout: none;
+		user-select: none;
+		-webkit-user-select: none;
+		touch-action: pan-x;
+	}
+	.hand button.idle {
+		cursor: help;
 		opacity: 0.9;
+	}
+	.peek-card {
+		border: none;
+		background: none;
+		padding: 0;
+		cursor: help;
+		display: flex;
+		-webkit-touch-callout: none;
+		user-select: none;
+		-webkit-user-select: none;
+	}
+	.sheet-close {
+		position: absolute;
+		inset: 0;
+		border: none;
+		background: none;
+		cursor: default;
+	}
+	.sheet-card.reading {
+		position: relative;
+	}
+	.seats li.pickable button {
+		border-color: var(--sand);
+		background: rgba(246, 231, 200, 0.12);
+	}
+	.seats li.target button {
+		border-color: var(--orange);
+		background: rgba(255, 159, 28, 0.25);
+		animation: none;
+	}
+	.seats li.dim button {
+		opacity: 0.35;
+	}
+	.picker {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 12px;
+		border-radius: 16px;
+		background: rgba(8, 26, 19, 0.92);
+		box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.3);
+	}
+	.pick-q {
+		font-size: 15px;
+	}
+	.who-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+		gap: 8px;
+	}
+	.who-grid button {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 3px;
+		padding: 10px 4px 8px;
+		border-radius: 14px;
+		border: 2px solid rgba(246, 231, 200, 0.25);
+		background: rgba(0, 0, 0, 0.3);
+		color: var(--sand);
+		font: inherit;
+		cursor: pointer;
+	}
+	.who-grid button.on {
+		border-color: var(--orange);
+		background: rgba(255, 159, 28, 0.22);
+	}
+	.who-grid button:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+	.wg-name {
+		font-weight: 700;
+		font-size: 14px;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.wg-count {
+		font-size: 11px;
+		color: var(--muted-c);
+	}
+	.ask-grid {
+		display: flex;
+		gap: 8px;
+		overflow-x: auto;
+		margin: 0 -12px;
+		padding: 4px 12px 6px;
+		scrollbar-width: none;
+	}
+	.ask-grid button {
+		flex-shrink: 0;
+		border: none;
+		background: none;
+		padding: 0;
+		border-radius: 8px;
+		cursor: pointer;
+		transition: transform 0.15s;
+	}
+	.ask-grid button.on {
+		transform: translateY(-4px);
+	}
+	.ask-grid button.on :global(.cf) {
+		box-shadow:
+			0 0 0 3px var(--orange),
+			0 8px 16px rgba(0, 0, 0, 0.45);
+	}
+	.open-hands {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.open-hand {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.oh-who {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-weight: 700;
+		font-size: 14px;
+	}
+	.oh-cards {
+		list-style: none;
+		margin: 0 -16px;
+		padding: 0 16px 4px;
+		display: flex;
+		gap: 5px;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.oh-cards li {
+		flex-shrink: 0;
 	}
 	.hand.giving li {
 		animation: bob 1.2s ease-in-out infinite;
@@ -924,31 +1196,6 @@
 		background: rgba(0, 0, 0, 0.35);
 		font-size: 14px;
 		text-align: center;
-	}
-	.chips {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-	.chips button {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		height: 36px;
-		padding: 0 12px 0 6px;
-		border-radius: 999px;
-		border: 1px solid rgba(246, 231, 200, 0.35);
-		background: rgba(0, 0, 0, 0.3);
-		color: var(--sand);
-		font: inherit;
-		font-size: 13px;
-		cursor: pointer;
-	}
-	.chips button.on {
-		background: var(--orange);
-		border-color: var(--orange);
-		color: #2b1a0e;
-		font-weight: 700;
 	}
 	.btn {
 		height: 54px;
@@ -1173,6 +1420,7 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.seats li.turn button,
+		.ask-grid button,
 		.deck.ready .stack,
 		.hand.giving li,
 		.nemvem {

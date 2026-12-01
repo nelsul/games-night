@@ -50,6 +50,8 @@ export interface MatchView {
 	server_time: string;
 	kinds: string[];
 	me: { hand: Card[]; peek: Card[]; peek_seq: number; out: boolean; can_nope: boolean };
+	/** Every hand still in play, only once the jaguar ate you. */
+	hands?: Record<string, Card[]>;
 }
 
 export interface CardInfo {
