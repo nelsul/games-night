@@ -3,13 +3,24 @@
 	// is at now highlighted, plus who owns it and how the river and the rules change it.
 	import { money, perPoint, type MatchView } from '../types';
 
-	let { match, space, ownerName = '' }: { match: MatchView; space: number; ownerName?: string } = $props();
+	let {
+		match,
+		space,
+		ownerName = '',
+		nameOf = () => ''
+	}: { match: MatchView; space: number; ownerName?: string; nameOf?: (id: string) => string } = $props();
 
 	const sp = $derived(match.board[space]);
 	const group = $derived(sp.kind === 'prop' ? match.groups[sp.group] : null);
 	const owner = $derived(match.owner[space]);
 	const level = $derived(match.level[space]);
 	const full = $derived(!!owner && sp.kind === 'prop' && match.board.every((b, i) => b.kind !== 'prop' || b.group !== sp.group || match.owner[i] === owner));
+	// The other spaces of the group and who has them.
+	const mates = $derived(
+		sp.kind === 'prop' ? match.board.map((b, i) => ({ b, i })).filter(({ b, i }) => b.kind === 'prop' && b.group === sp.group && i !== space) : []
+	);
+	const boats = $derived(owner ? match.board.filter((b, i) => b.kind === 'boat' && match.owner[i] === owner).length : 0);
+	const rentNow = $derived(match.rent[space]);
 	const band = $derived(
 		group?.color ?? (sp.kind === 'boat' ? '#8fd3e8' : sp.kind === 'inst' ? '#39d0b8' : sp.kind === 'card' ? '#7aa7ff' : '#f2c230')
 	);
@@ -30,7 +41,7 @@
 		pot: 'Leve todo o Fundo do Igarapé: impostos, multas e cartas que mandam pagar.',
 		gojail: 'Vá direto para a Djalma Batista, sem passar pelo Encontro das Águas.',
 		zf: 'Até o fim da sua vez, construir custa metade. Sem nenhum grupo completo, receba R$ 100 mil de incentivo.',
-		tax: 'Pague 10% de tudo o que você tem: dinheiro, espaços e construções.',
+		tax: 'Pague 10% de tudo o que você tem: dinheiro, cofrinho, espaços e construções (no mínimo R$ 10 mil).',
 		card: 'Tire uma carta. Quem está na metade de baixo do ranking vê duas e escolhe uma.'
 	};
 </script>
@@ -43,25 +54,33 @@
 	<div class="body">
 		{#if sp.kind === 'prop' && sp.rent}
 			<div class="row head"><span>Preço</span><b>{money(sp.price ?? 0)}</b></div>
+			<div class="row sub"><span>Aluguel com</span></div>
 			{#each match.levels as name, l (l)}
-				<div class="row" class:now={!!owner && l === level}>
+				{@const now = !!owner && l === level}
+				<div class="row" class:now>
 					<span>{name}{l === 0 ? ' (grupo completo: dobro)' : ''}</span>
-					<b>{money(sp.rent[l])}</b>
+					<b>
+						{#if now && !match.mortgaged[space] && rentNow !== sp.rent[l]}<s>{money(sp.rent[l])}</s> {money(rentNow)}{:else}{money(sp.rent[l])}{/if}
+					</b>
 				</div>
 			{/each}
 			<div class="row small"><span>Construir cada nível</span><b>{money(group?.build ?? 0)}</b></div>
 			{#if sp.river}<p class="note river">Beira-rio: metade do aluguel na cheia, o dobro na vazante. Agora: {match.cheia ? 'cheia' : 'vazante'}.</p>{/if}
+			<p class="note">
+				No grupo:
+				{#each mates as { b, i }, k (i)}{k ? ', ' : ''}{b.name} ({match.owner[i] ? nameOf(match.owner[i]) || 'de alguém' : 'sem dono'}){/each}.
+			</p>
 		{:else if sp.kind === 'boat'}
 			<div class="row head"><span>Preço</span><b>{money(sp.price ?? 0)}</b></div>
 			{#each [1, 2, 3, 4] as n (n)}
-				<div class="row"><span>Com {n} transporte{n > 1 ? 's' : ''}</span><b>{money(match.boat_rent[n])}</b></div>
+				<div class="row" class:now={n === boats}><span>Com {n} transporte{n > 1 ? 's' : ''}</span><b>{money(match.boat_rent[n])}</b></div>
 			{/each}
 			{#if sp.river}<p class="note river">Barco: o dobro na cheia, metade na vazante. Agora: {match.cheia ? 'cheia' : 'vazante'}.</p>{/if}
 		{:else if sp.kind === 'inst'}
 			<div class="row head"><span>Preço</span><b>{money(sp.price ?? 0)}</b></div>
 			<div class="row"><span>Com 1 instituto</span><b>R$ 4 mil/ponto</b></div>
 			<div class="row"><span>Com os 2</span><b>R$ 10 mil/ponto</b></div>
-			<p class="note">Lei de Informática: o dono recebe R$ 50 mil sempre que alguém tira um Edital de P&D.</p>
+			<p class="note">Lei de Informática: o dono de cada instituto não hipotecado recebe R$ 50 mil sempre que alguém tira um Edital de P&D.</p>
 		{:else}
 			<p class="note">{about[sp.kind] ?? ''}</p>
 			{#if sp.kind === 'tax'}<p class="note">Para você, agora: {money(match.tax)}.</p>{/if}
@@ -135,6 +154,18 @@
 	}
 	.row.now {
 		background: #f2c230;
+	}
+	.row.sub {
+		padding-bottom: 0;
+		font-size: 12px;
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: #4a5650;
+	}
+	.row s {
+		opacity: 0.6;
+		font-weight: 600;
 	}
 	.row.small {
 		font-size: 13px;

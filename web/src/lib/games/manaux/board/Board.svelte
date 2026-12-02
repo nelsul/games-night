@@ -7,7 +7,8 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { ART } from '../art/art';
 	import { charSvg } from '../art/chars';
-	import { decks, money, type MatchView } from '../types';
+	import { pipBg } from '../dice';
+	import { STEP, decks, money, type MatchView } from '../types';
 	import Box from './Box.svelte';
 	import Building from './Building.svelte';
 	import Landmarks from './Landmarks.svelte';
@@ -48,11 +49,17 @@
 		const t = (tilt * Math.PI) / 180;
 		// The near edge comes closer to the eye, so perspective makes it wider than the board.
 		const m = PERSP / (PERSP - (SIZE / 2) * Math.sin(t));
-		return Math.min(w / ((SIZE + 30) * m), (h - 20) / (SIZE * Math.cos(t) * m + 120));
+		// Room above for the status pills and the news, below for the camera buttons.
+		return Math.min(w / ((SIZE + 30) * m), (h - Math.min(100, h * 0.3)) / (SIZE * Math.cos(t) * m + 120));
 	}
 
 	let anim = 0;
+	// What the running animation is heading to: a second camera button adds to it
+	// instead of dropping it (overview, then rotate, ends zoomed out and turned).
+	let pending: Partial<typeof cam> = {};
 	function animateTo(target: Partial<typeof cam>, duration = 450) {
+		target = { ...pending, ...target };
+		pending = target;
 		const from = { ...cam };
 		const t0 = performance.now();
 		const ms = reduced ? 1 : duration;
@@ -64,6 +71,7 @@
 			for (const key of Object.keys(target) as (keyof typeof cam)[]) next[key] = from[key] + (target[key]! - from[key]) * e;
 			cam = next;
 			if (k < 1) anim = requestAnimationFrame(step);
+			else pending = {};
 		};
 		anim = requestAnimationFrame(step);
 	}
@@ -89,10 +97,14 @@
 		stageW = stage.clientWidth;
 		stageH = stage.clientHeight;
 		cam = { ...cam, z: fitZoom() };
+		// A new size: if the board was fitted (or now overflows the fit), fit it again,
+		// both bigger and smaller.
 		const ro = new ResizeObserver(() => {
+			const wasFit = cam.z <= fitZoom() * 1.05;
 			stageW = stage.clientWidth;
 			stageH = stage.clientHeight;
-			if (cam.z < fitZoom() * 1.05) cam = { ...cam, z: fitZoom() };
+			const fit = fitZoom();
+			if (wasFit || cam.z < fit) cam = { ...cam, z: fit };
 		});
 		ro.observe(stage);
 		return () => {
@@ -123,6 +135,7 @@
 	function down(e: PointerEvent) {
 		stage.setPointerCapture(e.pointerId);
 		cancelAnimationFrame(anim);
+		pending = {};
 		pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
 		last = pts.size === 2 ? pair() : null;
 		downAt = pts.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
@@ -202,6 +215,7 @@
 			}
 		}
 	});
+	// One step every STEP ms (the page holds the news of the landing for as long).
 	function walk(id: string, from: number, steps: number) {
 		for (let k = 1; k <= steps; k++) {
 			timers[id].push(
@@ -210,7 +224,7 @@
 					shown[id] = at;
 					hopping[id] = (hopping[id] ?? 0) + 1;
 					if (follow && id === match.turn) focus(at);
-				}, (k - 1) * 330)
+				}, (k - 1) * STEP)
 			);
 		}
 	}
@@ -257,12 +271,7 @@
 	};
 
 	// ---------- dice tumble on every roll ----------
-	const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 	const lastRoll = $derived(match.events.findLast((e) => e.type === 'roll'));
-	// Pips are painted as gradients: one element per face instead of nine.
-	const POS = [26.7, 50, 73.3];
-	const pipBg = (v: number) =>
-		(PIPS[v] ?? []).map((n) => `radial-gradient(circle at ${POS[n % 3]}% ${POS[Math.floor(n / 3)]}%, #1d1d1d 3.3px, transparent 3.9px)`).join(',');
 	// The same dice tumble again on every roll, without being rebuilt.
 	function tumble(node: HTMLElement, n: number) {
 		return {
@@ -312,7 +321,8 @@
 		if (sp.kind === 'card') return 'Tire uma carta';
 		if (sp.kind === 'tax') return '10% de tudo';
 		if (sp.kind === 'zf') return 'Construa pela metade';
-		if (match.owner[i]) return match.mortgaged[i] ? 'Hipotecado' : sp.kind === 'inst' ? `${money(match.rent[i] * 1000)} × dados` : money(match.rent[i]);
+		// Owned: what it charges now, marked as rent so it isn't read as a price.
+		if (match.owner[i]) return match.mortgaged[i] ? 'Hipotecado' : sp.kind === 'inst' ? `${money(match.rent[i] * 1000)} × dados` : `Aluguel ${money(match.rent[i])}`;
 		return money(sp.price ?? 0);
 	};
 	const cornerArt: Record<string, string> = { start: 'start', jail: 'jam', pot: 'igarape', gojail: 'bus' };
@@ -347,8 +357,7 @@
 	onpointermove={move}
 	onpointerup={up}
 	onpointercancel={up}
-	role="group"
-	aria-label="Tabuleiro: arraste para mover, pinça para zoom, toque numa casa para ver"
+	aria-hidden="true"
 >
 	<div class="zoomer" style="transform:scale({cam.z})">
 		<div class="persp" style="perspective:{PERSP}px">
@@ -951,7 +960,10 @@
 		padding: 2px;
 		border-radius: 50%;
 		background: var(--c);
-		margin-bottom: 2px;
+		/* over the character's head, so the pawn reads as standing on its own space */
+		margin-bottom: -8px;
+		position: relative;
+		z-index: 1;
 		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
 		line-height: 0;
 	}

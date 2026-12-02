@@ -2,9 +2,10 @@
 	// A Banco Manaux match. The 3D board fills the middle; everything you read or tap to
 	// play (money, cards, deeds, trades, auctions, rules) lives in panels around it.
 	// Everything shown comes from the server's view; this file never decides a rule.
+	import { tick } from 'svelte';
 	import { fade, fly, scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
-	import { feel, haptic, ms, saveFeel, sound } from '$lib/feel.svelte';
+	import { feel, haptic, ms, reducedMotion, saveFeel, sound } from '$lib/feel.svelte';
 	import { api, ApiError, type Room, type RoomPlayer } from '$lib/api';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -26,7 +27,8 @@
 	import { CHARS, charById, charSvg } from './art/chars';
 	import { rules } from './rules';
 	import STATIC from './static.json';
-	import { decks, money, perPoint, seatColors, unmortgageCost, type Card, type GameEvent, type MatchView } from './types';
+	import { pipBg } from './dice';
+	import { STEP, decks, money, perPoint, seatColors, unmortgageCost, type Card, type GameEvent, type MatchView, type PlayerView } from './types';
 
 	let {
 		room,
@@ -74,7 +76,14 @@
 	const current = $derived(match.players.find((p) => p.id === match.turn));
 	const myTurn = $derived(playing && match.turn === me && match.phase !== 'over' && match.phase !== 'pick');
 	const ranking = $derived([...match.players].filter((p) => !p.out).sort((a, b) => a.rank - b.rank));
-	const medal = (rank: number) => (rank === 1 ? '1º' : rank === 2 ? '2º' : rank === 3 ? '3º' : `${rank}º`);
+	const medal = (rank: number) => `${rank}º`;
+	// Places count ties: everyone with the same worth shares the best place.
+	const place = (p: PlayerView) => {
+		const alive = match.players.filter((q) => !q.out);
+		const at = 1 + alive.filter((q) => q.worth > p.worth).length;
+		const tie = alive.some((q) => q.id !== p.id && q.worth === p.worth);
+		return `${medal(at)}${tie ? ' (empate)' : ''}`;
+	};
 
 	// ---- sending actions ----
 	let error = $state('');
@@ -127,15 +136,22 @@
 		el?.scrollIntoView({ behavior: ms(1) ? 'smooth' : 'auto', inline: 'center', block: 'nearest' });
 	});
 
+	// What opened the first panel gets the focus back when the last one closes; a deed
+	// opened from the wallet goes back to the wallet.
+	let opener: HTMLElement | null = null;
+	let back: Panel = null;
 	function openPanel(p: Panel) {
+		if (panel === null) opener = document.activeElement as HTMLElement | null;
 		panel = p;
 		sound('tap');
 	}
 	function openSpace(i: number) {
+		back = panel === 'wallet' ? 'wallet' : null;
 		selected = i;
 		openPanel('space');
 	}
 	function openPlayer(id: string) {
+		if (id === me && playing) return openPanel('wallet');
 		who = id;
 		openPanel('player');
 	}
@@ -144,9 +160,18 @@
 		openPanel('trade');
 	}
 	function close() {
-		panel = null;
 		selected = -1;
 		embargoPick = false;
+		if (back) {
+			panel = back;
+			back = null;
+			return;
+		}
+		panel = null;
+		setTimeout(() => {
+			const at = document.activeElement;
+			if ((!at || at === document.body || !at.isConnected) && opener?.isConnected) opener.focus({ preventScroll: true });
+		}, 60);
 	}
 
 	// ---- what my spaces can do now ----
@@ -172,7 +197,7 @@
 			case 'promo':
 				return (match.phase === 'roll' || match.phase === 'done') && !match.discount;
 			case 'embargo':
-				return match.phase === 'roll' || match.phase === 'done';
+				return (match.phase === 'roll' || match.phase === 'done') && !match.embargo;
 		}
 		return false;
 	};
@@ -189,6 +214,21 @@
 		if (match.level[i] > low) return 'Construa por igual: primeiro nos outros bairros do grupo.';
 		if (!myTurn || (match.phase !== 'roll' && match.phase !== 'done')) return 'Construa na sua vez.';
 		return `Falta dinheiro: ${money(buildCost(i))}.`;
+	}
+	// Groups where one tap can raise every lowest space by one level.
+	const groupBuilds = $derived(
+		match.groups
+			.map((g, k) => {
+				const spaces = match.board.map((b, j) => ({ b, j })).filter(({ b }) => b.kind === 'prop' && b.group === k);
+				const low = Math.min(...spaces.map(({ j }) => match.level[j]));
+				const next = spaces.filter(({ j }) => match.level[j] === low).map(({ j }) => j);
+				const cost = next.reduce((t, j) => t + buildCost(j), 0);
+				return { g, k, next, cost };
+			})
+			.filter(({ next, cost }) => next.length > 1 && next.every((j) => can.build.has(j)) && (mine?.cash ?? 0) >= cost)
+	);
+	async function buildGroup(next: number[]) {
+		for (const j of next) if (!(await send({ type: 'build', space: j }))) return;
 	}
 	const embargoGroups = $derived(
 		match.groups
@@ -220,8 +260,25 @@
 	});
 
 	// ---- what happened: sounds, announcements, the ticker ----
+	const focusOnMount = (node: HTMLElement) => node.focus({ preventScroll: true });
 	const announcer = new Announcer(() => match.phase);
 	let live = $state('');
+	let spoken: string[] = [];
+	let speakTimer: ReturnType<typeof setTimeout> | undefined;
+	// Screen readers hear what happened, a batch at a time (cleared first, so the same
+	// words are spoken again).
+	function say(text: string) {
+		spoken.push(text);
+		clearTimeout(speakTimer);
+		live = '';
+		speakTimer = setTimeout(() => {
+			live = spoken.join(' ');
+			spoken = [];
+		}, 80);
+	}
+	// While a pawn walks, the news of where it lands waits until it gets there.
+	let holding = $state(0); // seq of the move being walked, 0 when none
+	let holdTimer: ReturnType<typeof setTimeout> | undefined;
 	let lastSeq = -1;
 	$effect(() => {
 		const events = match.events;
@@ -230,24 +287,43 @@
 			lastSeq = newest;
 			return;
 		}
-		for (const e of events) if (e.seq > lastSeq) react(e);
-		lastSeq = newest;
+		if (holding) return;
+		for (const e of events) {
+			if (e.seq <= lastSeq) continue;
+			react(e);
+			lastSeq = e.seq;
+			const steps = e.amount ?? 0;
+			if (e.type === 'move' && steps > 0 && steps <= 12 && !reducedMotion && e.seq < newest) {
+				holding = e.seq;
+				holdTimer = setTimeout(() => (holding = 0), steps * STEP + 120);
+				return;
+			}
+		}
 	});
+	$effect(() => () => clearTimeout(holdTimer));
+	const shownSeq = $derived(holding || Infinity);
+	let rollFx = $state<{ seq: number; dice: number[] } | null>(null);
+	let rollTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const riverText = (cheia: boolean) =>
 		cheia ? 'Beira-rio cobra metade do aluguel; barcos cobram o dobro.' : 'A praia apareceu: beira-rio cobra o dobro; barcos cobram metade.';
 
+	const SPOKEN = ['turn', 'roll', 'start', 'buy', 'won', 'unsold', 'pay', 'debt', 'gain', 'card', 'jail', 'free', 'pot', 'trade', 'offer', 'reject', 'bankrupt', 'over', 'river', 'tigrinho', 'cofre_yield', 'lei', 'zf'];
 	function react(e: GameEvent) {
+		if (SPOKEN.includes(e.type) && (e.type !== 'offer' || e.to === me)) say(story(e));
 		switch (e.type) {
 			case 'turn':
 				if (e.player === me) {
 					sound('turn');
 					haptic('select');
-					live = 'Sua vez!';
 				}
 				break;
 			case 'roll':
 				sound('tap');
+				// The dice tumble over the board, wherever the camera is.
+				clearTimeout(rollTimer);
+				rollFx = { seq: e.seq, dice: e.dice ?? [] };
+				rollTimer = setTimeout(() => (rollFx = null), ms(1500) || 1200);
 				break;
 			case 'buy':
 			case 'won':
@@ -271,6 +347,16 @@
 				break;
 			}
 			case 'tigrinho':
+				// My own result shows in the Tigrinho sheet; if it was closed, here.
+				if (e.player === me && panel !== 'tigrinho') {
+					const won = (e.amount ?? 0) > 0;
+					announcer.push({
+						kicker: `Tigrinho · ${e.dice?.join(' ')}`,
+						title: `Você ${won ? 'ganhou' : 'perdeu'} ${money(Math.abs(e.amount ?? 0))}`,
+						text: `Apostou ${money(e.stake ?? 0)}.`,
+						tone: '#ff8a1f'
+					});
+				}
 				if (e.player !== me) {
 					const won = (e.amount ?? 0) > 0;
 					sound(won ? 'reveal' : 'rollback');
@@ -296,7 +382,6 @@
 				if (e.to === me) {
 					sound('chat');
 					haptic('select');
-					live = `${Name(e.player)} propõe uma troca.`;
 				}
 				break;
 			case 'bankrupt':
@@ -335,7 +420,8 @@
 			case 'pay':
 				if (!e.to) return `${p} pagou ${money(e.amount ?? 0)} para o Fundo do Igarapé (${e.text}).`;
 				if (e.to === 'bank') return `${p} pagou ${money(e.amount ?? 0)} ao banco (${e.text}).`;
-				if (e.text === 'Aluguel') return `${p} pagou ${money(e.amount ?? 0)} de aluguel para ${first(e.to)}.`;
+				if (e.text?.startsWith('Aluguel'))
+					return `${p} pagou ${money(e.amount ?? 0)} de aluguel por ${sp} para ${first(e.to)}${e.text.includes('social') ? ' (aluguel social: metade)' : ''}.`;
 				return `${p} pagou ${money(e.amount ?? 0)} para ${first(e.to)} (${e.text}).`;
 			case 'debt':
 				return `${p} deve ${money(e.amount ?? 0)} (${e.text}) e precisa levantar dinheiro.`;
@@ -356,9 +442,9 @@
 			case 'zf':
 				return `${p} chegou na Zona Franca: construção pela metade nesta vez.`;
 			case 'build':
-				return `${p} construiu em ${sp}: ${match.levels[e.amount ?? 0]}.`;
+				return `${p} construiu em ${sp}: ${match.levels[e.amount ?? 0]}${e.stake ? ` (${money(e.stake)})` : ''}.`;
 			case 'sell':
-				return `${p} vendeu uma construção em ${sp}.`;
+				return `${p} vendeu uma construção em ${sp}${e.stake ? ` por ${money(e.stake)}` : ''}.`;
 			case 'mortgage':
 				return `${p} hipotecou ${sp}.`;
 			case 'unmortgage':
@@ -398,19 +484,49 @@
 	}
 	// Who still bets: my own Tigrinho line waits for the reels to stop.
 	const ticker = $derived(
-		[...match.events]
+		match.events
+			.filter((e) => e.seq <= shownSeq)
 			.reverse()
 			.filter((e) => !['move', 'land', 'auction_pass', 'turn', 'bid', 'choice'].includes(e.type))
 			.filter((e) => !(panel === 'tigrinho' && e.type === 'tigrinho' && e.player === me))
 			.slice(0, 2)
 	);
 
-	const history = $derived([...match.events].reverse().filter((e) => !['move', 'land', 'auction_pass'].includes(e.type)));
+	// Newest turn first, each under its own "Vez de …" line, newest event first inside it.
+	const history = $derived.by(() => {
+		const turns: GameEvent[][] = [[]];
+		for (const e of match.events) {
+			if (e.seq > shownSeq || ['move', 'land', 'auction_pass'].includes(e.type)) continue;
+			if (e.type === 'turn') turns.push([e]);
+			else turns[turns.length - 1].push(e);
+		}
+		return turns.reverse().flatMap((t) => (t[0]?.type === 'turn' ? [t[0], ...t.slice(1).reverse()] : [...t].reverse()));
+	});
+	// What just happened to me this turn, said above "Encerrar a vez".
+	const turnNews = $derived.by(() => {
+		if (!myTurn || match.phase !== 'done') return null;
+		const from = match.events.findLastIndex((e) => e.type === 'turn');
+		const news = match.events
+			.slice(from + 1)
+			.filter((e) => e.seq <= shownSeq && ['pay', 'gain', 'card', 'pot', 'zf', 'lei', 'jail', 'buy', 'won', 'unsold', 'start'].includes(e.type));
+		return news.at(-1) ?? null;
+	});
 
 	// ---- the dock ----
 	const pendingSpace = $derived(match.pending >= 0 ? match.board[match.pending] : null);
 	const lastRoll = $derived(match.events.findLast((e) => e.type === 'roll'));
-	const dockKey = $derived(`${match.phase}:${match.turn}:${myTurn}`);
+	const dockKey = $derived(`${match.phase}:${match.turn}:${myTurn}:${!!holding}`);
+	// After the dock changes (an action went through), the keyboard focus goes to its
+	// first button instead of falling back to the top of the page.
+	let dockEl = $state<HTMLElement>();
+	$effect(() => {
+		void dockKey;
+		tick().then(() => {
+			const at = document.activeElement;
+			if (panel !== null || (at && at !== document.body && at.isConnected)) return;
+			dockEl?.querySelector<HTMLElement>('.dock-body button:not(:disabled)')?.focus({ preventScroll: true });
+		});
+	});
 	const waiting = $derived.by(() => {
 		switch (match.phase) {
 			case 'roll':
@@ -436,7 +552,7 @@
 	const roundPct = $derived(Math.round(((match.round - 1) / match.max_rounds) * 100));
 </script>
 
-<div class="bm" inert={panel !== null}>
+<div class="bm" inert={panel !== null || match.phase === 'pick'}>
 	<header class="bar">
 		<a class="back" href="/" aria-label="Voltar ao início"><Icon name="back" /></a>
 		<Title size={22} />
@@ -474,7 +590,7 @@
 						{p.id === me ? 'Você' : first(p.id)}
 						{#if !p.out && p.rank === 1 && match.leader === p.id}<span class="crown"><GIcon name="crown" size={12} /></span>{/if}
 					</span>
-					<b>{#if p.out}Faliu{:else}<Money value={p.cash} />{/if}</b>
+					<b>{#if p.out}Faliu{:else}<Money value={p.cash} short />{/if}</b>
 				</span>
 				{#if p.behind && !p.out}<span class="help" title="Na metade de baixo do ranking: recebe ajudas"><GIcon name="up" size={11} /></span>{/if}
 			</button>
@@ -483,16 +599,9 @@
 
 	<div class="arena">
 		<Board bind:this={board} {match} {people} {colors} {selected} {follow} onselect={openSpace} />
-		<nav class="sr-only" aria-label="Casas do tabuleiro">
-			{#each match.board as sp, i (i)}
-				{@const here = match.players.filter((p) => !p.out && p.at === i).map((p) => first(p.id))}
-				<button onclick={() => openSpace(i)}>
-					{sp.name}{sp.price ? `, ${money(sp.price)}` : ''}{match.owner[i] ? `, dono ${first(match.owner[i])}` : ''}{here.length ? `, aqui: ${here.join(', ')}` : ''}
-				</button>
-			{/each}
-		</nav>
 
-		<!-- status of the match, over the board -->
+		<!-- status of the match and the latest news, over the board -->
+		<div class="hud-top">
 		<div class="status-row">
 			<span class="sp round">
 				<span><span class="lbl">Rodada</span> <b>{match.round}</b>/{match.max_rounds}</span>
@@ -501,11 +610,13 @@
 			<button class="sp river" class:low={!match.cheia} onclick={() => openPanel('rules')}>
 				<GIcon name="wave" size={14} />{match.cheia ? 'Cheia' : 'Vazante'} · vira em {match.river_in}
 			</button>
-			<span class="sp pot" title="Fundo do Igarapé"><GIcon name="coin" size={14} /><span class="lbl">Igarapé</span> <span class="cut"><Money value={match.pot} /></span></span>
+			<button class="sp pot" onclick={() => openPanel('rules')} aria-label="Fundo do Igarapé: {money(match.pot)}. Ver as regras"
+				><GIcon name="coin" size={14} /><span class="lbl">Igarapé</span> <span class="cut"><Money value={match.pot} short /></span></button
+			>
 			{#if match.discount}<span class="sp hot" in:scale={{ duration: ms(240), easing: backOut }}><span class="cut">Construção −50%</span></span>{/if}
 			{#if match.embargo}<span class="sp emb" in:scale={{ duration: ms(240), easing: backOut }}><span class="cut">Embargo: {match.groups[match.embargo.group].name}</span></span>{/if}
 		</div>
-		<button class="ticker" onclick={() => openPanel('history')} aria-label="Ver o histórico da partida">
+		<button class="ticker" onclick={() => openPanel('history')} aria-label="{ticker[0] ? story(ticker[0]) : ''} Ver o histórico da partida">
 			{#each ticker as e, i (e.seq)}
 				<span class="tk" class:latest={i === 0} in:fly={{ x: -16, duration: ms(240) }}>
 					{#if e.player && people[e.player]}<Avatar user={people[e.player]} size={16} radius={8} />{/if}
@@ -513,6 +624,14 @@
 				</span>
 			{/each}
 		</button>
+		</div>
+		{#if rollFx}
+			{#key rollFx.seq}
+				<div class="rollfx" aria-hidden="true" out:fade={{ duration: ms(250) }}>
+					{#each rollFx.dice as v, k (k)}<span class="d2" style="background-image:{pipBg(v)};--k:{k}"></span>{/each}
+				</div>
+			{/key}
+		{/if}
 		<div class="cam" role="group" aria-label="Câmera">
 			<button onclick={() => board?.overview()} aria-label="Ver o tabuleiro todo"><GIcon name="expand" size={20} /></button>
 			<button onclick={() => board?.turn()} aria-label="Girar o tabuleiro"><GIcon name="rotate" size={20} /></button>
@@ -522,7 +641,7 @@
 	</div>
 
 	<!-- The dock: what this person can do now -->
-	<section class="dock" class:mine={myTurn}>
+	<section class="dock" class:mine={myTurn} class:auction={match.phase === 'auction'} bind:this={dockEl}>
 		{#if tradeIn}
 			<div class="trade-in" in:fly={{ y: 16, duration: ms(260) }}>
 				<div class="t-hd">
@@ -569,7 +688,12 @@
 
 		{#key dockKey}
 			<div class="dock-body" in:fly={{ y: 18, duration: ms(260) }}>
-				{#if match.phase === 'over'}
+				{#if holding && current}
+					<p class="status wait">
+						<b>{current.id === me ? 'Você' : first(current.id)}</b>
+						está andando<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
+					</p>
+				{:else if match.phase === 'over'}
 					<p class="status">Veja o ranking final abaixo.</p>
 				{:else if match.phase === 'auction' && au}
 					<MiniDeed {match} space={au.space} label="Em leilão" onopen={() => openSpace(au.space)} />
@@ -598,8 +722,10 @@
 						<p class="status ok">Seu lance está ganhando! Esperando os outros…</p>
 					{:else}
 						<div class="bids">
-							{#each bids as v (v)}
-								<button class="btn gold bid" disabled={busy || cooling} onclick={() => send({ type: 'bid', amount: v, over: au.high })}>{money(v)}</button>
+							{#each bids as v, k (k)}
+								<button class="btn gold bid" aria-label="Dar lance de {money(v)}" disabled={busy || cooling} onclick={() => send({ type: 'bid', amount: v, over: au.high })}
+									>{money(v)}</button
+								>
 							{/each}
 						</div>
 						<button class="btn ghost block" disabled={busy} onclick={() => send({ type: 'pass' })}>Sair do leilão</button>
@@ -656,9 +782,16 @@
 					{/if}
 					<div class="row">
 						<button class="btn gold" disabled={busy || (mine?.cash ?? 0) < match.debt.amount} onclick={() => send({ type: 'pay' })}>Pagar</button>
-						<button class="btn ghost" onclick={() => openPanel('wallet')}><GIcon name="wallet" size={16} />Levantar dinheiro</button>
+						{#if match.mine.sell.length || match.mine.mortgage.length}
+							<button class="btn ghost" onclick={() => openPanel('wallet')}><GIcon name="wallet" size={16} />Levantar dinheiro</button>
+						{/if}
 					</div>
-					{#if confirmBankrupt}
+					{#if match.mine.raisable >= match.debt.amount}
+						<p class="status">Dá para pagar: tudo o que você pode levantar soma {money(match.mine.raisable)}.</p>
+					{:else if confirmBankrupt}
+						<p class="status">
+							Tudo o que sobrar vai para {match.debt.to === '' ? 'o Fundo do Igarapé' : match.debt.to === 'bank' ? 'o banco' : first(match.debt.to)}, e você sai da partida.
+						</p>
 						<div class="row">
 							<button class="btn ghost" onclick={() => (confirmBankrupt = false)}>Voltar</button>
 							<button class="btn danger" disabled={busy} onclick={() => send({ type: 'bankrupt' })}>Confirmar falência</button>
@@ -667,6 +800,7 @@
 						<button class="link" onclick={() => (confirmBankrupt = true)}>Não tem como pagar? Declarar falência</button>
 					{/if}
 				{:else if myTurn && match.phase === 'done'}
+					{#if turnNews}<p class="news">{story(turnNews)}</p>{/if}
 					<div class="tips">
 						{#if match.mine.build.length}<button class="tip" onclick={() => openPanel('wallet')}><GIcon name="home" size={14} />Dá para construir</button>{/if}
 						{#if usableNow}<button class="tip" onclick={() => openPanel('cards')}><GIcon name="cards" size={14} />{usableNow} carta{usableNow > 1 ? 's' : ''} para usar</button>{/if}
@@ -676,7 +810,7 @@
 				{:else if match.phase !== 'pick' && current}
 					<p class="status wait">
 						<b>{first(current.id)}</b>
-						{waiting}<span class="dots"><i>.</i><i>.</i><i>.</i></span>
+						{waiting}<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
 					</p>
 				{/if}
 			</div>
@@ -706,13 +840,23 @@
 			<b>Como jogar</b>
 		</button>
 	</nav>
+
+	<!-- The board for the keyboard and screen readers: hidden until it gets the focus. -->
+		<nav class="spaces" aria-label="Casas do tabuleiro">
+		{#each match.board as sp, i (i)}
+			{@const here = match.players.filter((p) => !p.out && p.at === i).map((p) => first(p.id))}
+			<button onclick={() => openSpace(i)}>
+				{sp.name}{sp.price ? `, ${money(sp.price)}` : ''}{match.owner[i] ? `, dono ${first(match.owner[i])}` : ''}{here.length ? `, aqui: ${here.join(', ')}` : ''}
+			</button>
+		{/each}
+	</nav>
 </div>
 
 <!-- Picking characters -->
 {#if match.phase === 'pick'}
 	<section class="pick" transition:fade={{ duration: ms(200) }} aria-labelledby="pick-title">
 		<Title size={44} />
-		<h1 id="pick-title">{mine?.char ? 'Esperando os outros escolherem…' : 'Escolha seu personagem'}</h1>
+		<h1 id="pick-title" tabindex="-1" use:focusOnMount>{mine?.char ? 'Esperando os outros escolherem…' : 'Escolha seu personagem'}</h1>
 		<p class="muted">Cada pessoa joga com um bicho ou personagem da região. Sua foto aparece em cima dele no tabuleiro.</p>
 		<div class="grid">
 			{#each CHARS as c, k (c.id)}
@@ -773,7 +917,7 @@
 
 {#if panel === 'space' && selected >= 0}
 	<Sheet title={spaceName(selected)} icon={match.board[selected].kind === 'prop' ? 'home' : match.board[selected].kind === 'card' ? 'cards' : 'flag'} tone={spaceColor(selected)} onclose={close}>
-		<Deed {match} space={selected} ownerName={match.owner[selected] ? Name(match.owner[selected]) : ''} />
+		<Deed {match} space={selected} ownerName={match.owner[selected] ? Name(match.owner[selected]) : ''} nameOf={(id) => (id === me ? 'você' : first(id))} />
 		{#if match.owner[selected] === me}
 			{@render manage(selected)}
 		{/if}
@@ -786,7 +930,7 @@
 			<div class="stats">
 				<div><span>Dinheiro</span><b><Money value={mine.cash} /></b></div>
 				<div><span>Patrimônio</span><b><Money value={mine.worth} /></b></div>
-				<div><span>Posição</span><b>{mine.out ? 'Faliu' : `${medal(mine.rank)} de ${ranking.length}`}</b></div>
+				<div><span>Posição</span><b>{mine.out ? 'Faliu' : `${place(mine)} de ${ranking.length}`}</b></div>
 			</div>
 			<button class="cofre-row" onclick={() => openPanel('cofre')}>
 				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -808,6 +952,11 @@
 				<p>Você ainda não tem bairros nem transportes. Caia num espaço sem dono para comprar, ou ganhe um leilão.</p>
 			</div>
 		{:else}
+			{#each groupBuilds as gb (gb.k)}
+				<button class="btn gold block" disabled={busy} onclick={() => buildGroup(gb.next)}>
+					<GIcon name="home" size={16} />Construir +1 em todo o {gb.g.name}: {money(gb.cost)}
+				</button>
+			{/each}
 			<ul class="props">
 				{#each myProps as { sp, i } (i)}
 					<li style="--c:{spaceColor(i)}" in:fly={{ y: 10, duration: ms(220) }}>
@@ -816,7 +965,7 @@
 							<span class="pinfo">
 								<b>{sp.name}</b>
 								<small>
-									{#if match.mortgaged[i]}Hipotecado{:else}cobra {sp.kind === 'inst' ? perPoint(match.rent[i]) : money(match.rent[i])}{/if}
+									{#if match.mortgaged[i]}Hipotecado{:else if match.embargo && sp.kind === 'prop' && sp.group === match.embargo.group}Embargado: não cobra agora{:else}cobra {sp.kind === 'inst' ? perPoint(match.rent[i]) : money(match.rent[i])}{/if}
 								</small>
 							</span>
 							{#if sp.kind === 'prop'}
@@ -957,7 +1106,7 @@
 				<span>
 					<b>{charById(p.char).name}</b>
 					<small>
-						{p.out ? 'Faliu' : `${medal(p.rank)} lugar`}{people[p.id]?.is_bot ? ' · bot' : people[p.id]?.online ? ' · online' : ' · offline'}{p.in_jail ? ' · preso na Djalma' : ''}
+						{p.out ? 'Faliu' : `${place(p)} lugar`}{people[p.id]?.is_bot ? ' · bot' : people[p.id]?.online ? ' · online' : ' · offline'}{p.in_jail ? ' · preso na Djalma' : ''}
 					</small>
 					{#if p.behind && !p.out}<small class="up"><GIcon name="up" size={12} />recebe ajuda por estar atrás</small>{/if}
 				</span>
@@ -1237,19 +1386,44 @@
 		position: relative;
 		flex: 1;
 		min-height: 0;
+		container-type: size;
 	}
-	.status-row {
-		flex-wrap: nowrap !important;
-		overflow: hidden;
+	/* A short board (small phones, the auction): fewer things over it. */
+	@container (max-height: 300px) {
+		.tk:not(.latest) {
+			display: none;
+		}
+	}
+	@container (max-height: 220px) {
+		.ticker,
+		.cam {
+			display: none;
+		}
+	}
+	@container (max-height: 120px) {
+		.hud-top {
+			display: none;
+		}
+	}
+	/* The status pills and the news, in one column over the board: pills that don't fit
+	   go to a second line and push the news down instead of covering it. */
+	.hud-top {
 		position: absolute;
 		z-index: 2;
 		left: 10px;
 		right: 10px;
 		top: 8px;
 		display: flex;
-		flex-wrap: wrap;
+		flex-direction: column;
+		align-items: flex-start;
 		gap: 6px;
 		pointer-events: none;
+	}
+	.status-row {
+		max-width: 100%;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
 	}
 	.sp {
 		position: relative;
@@ -1279,9 +1453,13 @@
 		background: var(--gold);
 		transition: width 0.6s ease;
 	}
-	.sp.river {
+	.sp.river,
+	.sp.pot {
 		pointer-events: auto;
 		min-height: 32px;
+		cursor: pointer;
+	}
+	.sp.river {
 		background: rgba(143, 211, 232, 0.92);
 		border-color: #8fd3e8;
 		color: #0b1311;
@@ -1326,11 +1504,8 @@
 		color: #fff;
 	}
 	.ticker {
-		z-index: 2;
-		position: absolute;
-		left: 10px;
-		right: 10px;
-		top: 50px;
+		max-width: 100%;
+		pointer-events: auto;
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
@@ -1474,6 +1649,16 @@
 	}
 	.row > :global(*) {
 		flex: 1;
+	}
+	.row > .btn.gold {
+		flex: 1.6;
+		white-space: nowrap;
+	}
+	@media (max-width: 360px) {
+		.xt small,
+		.tabs b {
+			display: none;
+		}
 	}
 	.btn {
 		position: relative;
@@ -1773,6 +1958,88 @@
 		font-size: 13px;
 	}
 
+	/* The spaces as a list for the keyboard: out of sight until one of them has focus. */
+	.spaces {
+		position: fixed;
+		left: 10px;
+		right: 10px;
+		top: calc(60px + var(--safe-top, 0px));
+		max-height: 50dvh;
+		overflow: auto;
+		z-index: 5;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 8px;
+		border-radius: 14px;
+		background: #0e1714;
+		border: 1px solid var(--line);
+		box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+	}
+	.spaces:not(:focus-within) {
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		border: 0;
+	}
+	.spaces button {
+		min-height: 40px;
+		text-align: left;
+		border-radius: 10px;
+		border: 1px solid var(--line);
+		background: #16211d;
+		color: inherit;
+		font: inherit;
+		font-size: 14px;
+		padding: 6px 10px;
+	}
+	.news {
+		margin: 0;
+		font-size: 14px;
+		line-height: 1.35;
+		color: #e6e0d4;
+		text-align: center;
+	}
+	/* The dice of the last roll tumble over the board, wherever the camera is. */
+	.rollfx {
+		position: absolute;
+		z-index: 3;
+		left: 50%;
+		top: 46%;
+		translate: -50% -50%;
+		display: flex;
+		gap: 14px;
+		pointer-events: none;
+	}
+	.d2 {
+		--pip: 5px;
+		width: 54px;
+		height: 54px;
+		border-radius: 12px;
+		background-color: #fbf7ee;
+		box-shadow:
+			0 10px 22px rgba(0, 0, 0, 0.5),
+			inset 0 0 0 2px #cfc6b3;
+		animation: tumble2 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+		animation-delay: calc(var(--k) * 90ms);
+	}
+	@keyframes tumble2 {
+		from {
+			transform: translateY(-70px) rotate(-220deg) scale(0.5);
+			opacity: 0;
+		}
+		to {
+			transform: none;
+			opacity: 1;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.d2 {
+			animation: none;
+		}
+	}
 	.sr-only {
 		position: absolute;
 		width: 1px;
@@ -1862,8 +2129,9 @@
 		height: 100%;
 	}
 
-	/* Phones lying down: the board on the left, everything else in a column on the right. */
-	@media (orientation: landscape) and (max-height: 520px) {
+	/* Phones lying down and big screens: the board on the left, everything else in a
+	   column on the right. */
+	@media (orientation: landscape) and (max-height: 520px), (min-width: 900px) {
 		.bm {
 			display: grid;
 			grid-template-columns: minmax(0, 1fr) min(380px, 46vw);
@@ -1894,6 +2162,11 @@
 		}
 		.tabs button {
 			min-height: 48px;
+		}
+	}
+	@media (orientation: landscape) and (max-height: 520px) {
+		.dock.auction :global(.mini) {
+			display: none;
 		}
 	}
 

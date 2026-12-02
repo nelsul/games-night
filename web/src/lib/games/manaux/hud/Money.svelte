@@ -5,9 +5,9 @@
 	import { cubicOut } from 'svelte/easing';
 	import { fly } from 'svelte/transition';
 	import { ms } from '$lib/feel.svelte';
-	import { money } from '../types';
+	import { money, moneyShort } from '../types';
 
-	let { value, float = false }: { value: number; float?: boolean } = $props();
+	let { value, float = false, short = false }: { value: number; float?: boolean; short?: boolean } = $props();
 
 	const shown = new Tween(0, { duration: ms(600), easing: cubicOut });
 	let last: number | null = null;
@@ -34,7 +34,7 @@
 </script>
 
 <span class="money {flash}">
-	{money(Math.round(shown.current))}
+	{(short ? moneyShort : money)(Math.round(shown.current))}
 	{#each deltas as d (d.id)}
 		<span class="delta" class:neg={d.v < 0} out:fly={{ y: -24, duration: ms(400) }} in:fly={{ y: 8, duration: ms(250) }}>
 			{d.v > 0 ? '+' : '−'}{money(Math.abs(d.v))}

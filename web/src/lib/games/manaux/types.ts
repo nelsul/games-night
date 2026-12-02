@@ -146,6 +146,16 @@ export const decks: Record<string, { name: string; color: string; icon: string }
 };
 
 /** Reais the way people say them: R$ 60 mil, R$ 1,5 mi (amounts are real reais). */
+/** How long a pawn takes per space when it walks (ms). */
+export const STEP = 330;
+
+/** Money in few characters, for tight spots: no decimals below a million. */
+export const moneyShort = (n: number) => {
+	const a = Math.abs(n);
+	if (a < 1_000_000 && a >= 1000) return (n < 0 ? '−' : '') + 'R$\u00a0' + Math.floor(a / 1000) + '\u00a0mil';
+	return money(n);
+};
+
 export const money = (n: number) => {
 	const a = Math.abs(n);
 	let s: string;

@@ -20,7 +20,7 @@ const (
 	MinPlayers    = 2
 	MaxPlayers    = 6
 	DefaultRounds = 20
-	keepEvents    = 40
+	keepEvents    = 60
 )
 
 // RoundChoices are the match lengths the host can pick.
@@ -111,7 +111,7 @@ type Event struct {
 	Card   string `json:"card,omitempty"`
 	Dice   []int  `json:"dice,omitempty"`
 	Text   string `json:"text,omitempty"`
-	Stake  int    `json:"stake,omitempty"` // Tigrinho: the bet
+	Stake  int    `json:"stake,omitempty"` // Tigrinho: the bet; withdraw: the fee; build: the cost; sell: the refund
 	Trade  *Trade `json:"trade,omitempty"` // a trade that went through
 }
 
@@ -1392,7 +1392,7 @@ func (s *State) manage(me *Player, a Action) error {
 		me.Cash -= cost
 		s.addInvested(i, cost)
 		s.Level[i]++
-		s.log(Event{Type: "build", Player: me.ID, Space: i, Amount: s.Level[i]})
+		s.log(Event{Type: "build", Player: me.ID, Space: i, Amount: s.Level[i], Stake: cost})
 	case "sell":
 		if sp.Kind != KindProp || s.Level[i] == 0 {
 			return ruleErr("Não há construção para vender.")
@@ -1406,7 +1406,7 @@ func (s *State) manage(me *Player, a Action) error {
 		me.Cash += part / 2
 		s.addInvested(i, -part)
 		s.Level[i]--
-		s.log(Event{Type: "sell", Player: me.ID, Space: i, Amount: s.Level[i]})
+		s.log(Event{Type: "sell", Player: me.ID, Space: i, Amount: s.Level[i], Stake: part / 2})
 	case "mortgage":
 		if s.Mortgaged[i] {
 			return ruleErr("Já está hipotecado.")
