@@ -37,7 +37,9 @@
 	} = $props();
 
 	const side = $derived(sidePattern || pattern);
-	const face = (pat: string, shade: number) => `background-color:${wall};${pat ? `background-image:${pat};` : ''}filter:brightness(${shade})`;
+	// Shading by an inset shadow, not a filter: filters on hundreds of 3D faces are slow.
+	const face = (pat: string, shade: number) =>
+		`background-color:${wall};${pat ? `background-image:${pat};` : ''}${shade < 1 ? `box-shadow:inset 0 0 0 999px rgba(0,0,0,${(1 - shade).toFixed(2)})` : ''}`;
 	const gableClip = $derived(
 		gable ? `width:${h + gable}px;clip-path:polygon(0 0,${h}px 0,${h + gable}px 50%,${h}px 100%,0 100%)` : `width:${h}px`
 	);
@@ -58,7 +60,7 @@
 	{#if gable}
 		<div
 			class="roof"
-			style="left:-3px;top:0;width:{w + 6}px;height:{slope}px;transform-origin:50% 0;transform:translateZ({h}px) rotateX({angle}deg);background-color:{roof};filter:brightness(0.8)"
+			style="left:-3px;top:0;width:{w + 6}px;height:{slope}px;transform-origin:50% 0;transform:translateZ({h}px) rotateX({angle}deg);background-color:{roof};box-shadow:inset 0 0 0 999px rgba(0,0,0,0.2)"
 		></div>
 		<div
 			class="roof"

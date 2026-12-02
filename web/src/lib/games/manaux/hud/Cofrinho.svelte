@@ -89,11 +89,11 @@
 		{/if}
 		<span>
 			{#if cofre === 0}
-				Vazio. Todo depósito trava o cofrinho por {turns} vezes suas.
+				Vazio. Todo depósito trava o cofrinho até o começo da sua {turns === 2 ? 'segunda' : `${turns}ª`} vez depois dele.
 			{:else if lock === 0}
 				<b>Liberado</b>: dá para resgatar na sua vez.
 			{:else}
-				<b>Travado</b>: libera em {lock} {lock === 1 ? 'vez sua' : 'vezes suas'}. Até lá, esse dinheiro não paga aluguel.
+				<b>Travado</b>: libera no começo da sua {lock === 1 ? 'próxima vez' : `${lock}ª vez a partir de agora`}. Até lá, esse dinheiro não paga aluguel. Cada bolinha cheia é uma vez já esperada.
 			{/if}
 		</span>
 	</div>
@@ -118,7 +118,7 @@
 				bind:value={amount}
 				aria-label="Quanto guardar"
 			/>
-			<p class="proj">Com isso, em {turns} vezes suas o cofrinho terá <b>{money(after)}</b>, e o dinheiro fica travado até lá.</p>
+			<p class="proj">Quando liberar, o cofrinho terá <b>{money(after)}</b>. Até lá, ele fica travado.</p>
 			<button class="btn pink" disabled={busy || cash < match.extras.min_deposit} onclick={save}>Guardar {money(amount)}</button>
 		</div>
 	{:else if myTurn}
@@ -127,10 +127,8 @@
 		<p class="note">O cofrinho se mexe só na sua vez.</p>
 	{/if}
 
-	{#if cofre > 0}
-		<button class="btn ghost" disabled={busy || !canTake} onclick={take}>
-			{lock > 0 ? `Travado por mais ${lock} ${lock === 1 ? 'vez' : 'vezes'}` : `Resgatar ${money(cofre)}`}
-		</button>
+	{#if cofre > 0 && lock === 0}
+		<button class="btn ghost" disabled={busy || !canTake} onclick={take}>Resgatar {money(cofre)}</button>
 	{/if}
 	<p class="fine">Como uma caixinha de banco: rende sem fazer nada, mas o risco é ficar sem dinheiro na mão quando cair num aluguel caro.</p>
 </Sheet>
@@ -248,7 +246,7 @@
 		gap: 6px;
 	}
 	.chips button {
-		min-height: 40px;
+		min-height: 44px;
 		padding: 0 12px;
 		border-radius: 999px;
 		border: 1px solid #5a3346;

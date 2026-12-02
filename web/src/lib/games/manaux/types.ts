@@ -79,6 +79,8 @@ export interface GameEvent {
 	text?: string;
 	/** Tigrinho: the bet (amount is the net result). */
 	stake?: number;
+	/** A trade that went through. */
+	trade?: Trade;
 }
 
 export interface MatchView {
@@ -115,6 +117,8 @@ export interface MatchView {
 	};
 	leader: string;
 	last: string;
+	/** What selling one construction on each space gives back. */
+	refund: number[];
 	board: Space[];
 	groups: Group[];
 	levels: string[];
@@ -146,7 +150,8 @@ export const money = (n: number) => {
 	if (a >= 1_000_000) s = (a / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi';
 	else if (a >= 1000) s = (a / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil';
 	else s = a.toLocaleString('pt-BR');
-	return (n < 0 ? '−' : '') + 'R$ ' + s;
+	// Non-breaking spaces: "R$ 100 mil" never splits across lines.
+	return (n < 0 ? '−' : '') + 'R$\u00a0' + s.replace(' ', '\u00a0');
 };
 
 /** What an institute charges per point of the dice, with mult = 4 or 10 (in thousands). */

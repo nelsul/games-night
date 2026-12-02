@@ -20,7 +20,7 @@ const (
 	MinPlayers    = 2
 	MaxPlayers    = 6
 	DefaultRounds = 20
-	keepEvents    = 80
+	keepEvents    = 40
 )
 
 // RoundChoices are the match lengths the host can pick.
@@ -112,13 +112,17 @@ type Event struct {
 	Dice   []int  `json:"dice,omitempty"`
 	Text   string `json:"text,omitempty"`
 	Stake  int    `json:"stake,omitempty"` // Tigrinho: the bet
+	Trade  *Trade `json:"trade,omitempty"` // a trade that went through
 }
 
 type State struct {
-	Players    []Player            `json:"players"`
-	Owner      []string            `json:"owner"`
-	Level      []int               `json:"level"`
-	Mortgaged  []bool              `json:"mortgaged"`
+	Players   []Player `json:"players"`
+	Owner     []string `json:"owner"`
+	Level     []int    `json:"level"`
+	Mortgaged []bool   `json:"mortgaged"`
+	// Invested is what was actually paid for the constructions on each space (they can
+	// be built at half price), so worth and refunds follow it.
+	Invested   []int               `json:"invested,omitempty"`
 	Turn       int                 `json:"turn"`  // index in Players
 	First      int                 `json:"first"` // who opens every round
 	Phase      string              `json:"phase"`
@@ -158,6 +162,9 @@ type Action struct {
 	GiveSpaces []int  `json:"give_spaces,omitempty"`
 	GetMoney   int    `json:"get_money,omitempty"`
 	GetSpaces  []int  `json:"get_spaces,omitempty"`
+	// Over is the high bid the player saw when bidding; the bid is refused if someone
+	// bid meanwhile.
+	Over *int `json:"over,omitempty"`
 }
 
 // ---------- setup ----------
@@ -173,7 +180,7 @@ func Setup(players []string, rounds int, rng *rand.Rand, now time.Time) (*State,
 	}
 	n := len(Board)
 	s := &State{
-		Owner: make([]string, n), Level: make([]int, n), Mortgaged: make([]bool, n),
+		Owner: make([]string, n), Level: make([]int, n), Mortgaged: make([]bool, n), Invested: make([]int, n),
 		Phase: PhasePick, Round: 1, MaxRounds: rounds, Pending: -1, Started: now,
 		Decks: map[string][]string{}, Events: []Event{},
 	}
@@ -258,11 +265,42 @@ func (s *State) Worth(id string) int {
 		} else {
 			w += sp.Price
 		}
-		if sp.Kind == KindProp {
-			w += s.Level[i] * Groups[sp.Group].Build
-		}
+		w += s.invested(i)
 	}
 	return w
+}
+
+// invested is what was paid for the constructions on space i.
+func (s *State) invested(i int) int {
+	if i < len(s.Invested) {
+		return s.Invested[i]
+	}
+	// A match saved before Invested existed: everything was built at full price.
+	if Board[i].Kind != KindProp {
+		return 0
+	}
+	return s.Level[i] * Groups[Board[i].Group].Build
+}
+
+func (s *State) addInvested(i, v int) {
+	if len(s.Invested) < len(Board) {
+		inv := make([]int, len(Board))
+		for j := range Board {
+			if Board[j].Kind == KindProp {
+				inv[j] = s.Level[j] * Groups[Board[j].Group].Build
+			}
+		}
+		s.Invested = inv
+	}
+	s.Invested[i] += v
+}
+
+// SellRefund is what selling one construction on space i gives back: half of what it cost.
+func (s *State) SellRefund(i int) int {
+	if s.Level[i] == 0 {
+		return 0
+	}
+	return s.invested(i) / s.Level[i] / 2
 }
 
 // Ranking is the active players, richest first (ties: more cash, then seat order).
@@ -872,9 +910,13 @@ func (s *State) bankrupt(p *Player, to string) {
 	p.Cofre, p.CofreLock = 0, 0
 	for i, sp := range Board {
 		if s.Owner[i] == p.ID && sp.Kind == KindProp && s.Level[i] > 0 {
-			p.Cash += s.Level[i] * Groups[sp.Group].Build / 2
+			p.Cash += s.invested(i) / 2
+			s.addInvested(i, -s.invested(i))
 			s.Level[i] = 0
 		}
+	}
+	if s.Embargo != nil && s.Embargo.By == p.ID {
+		s.Embargo = nil
 	}
 	creditor := s.player(to)
 	if creditor != nil && creditor.Out {
@@ -927,6 +969,36 @@ func (s *State) checkTrade(t *Trade) error {
 	if t.GiveMoney == 0 && t.GetMoney == 0 && len(t.GiveSpaces) == 0 && len(t.GetSpaces) == 0 {
 		return ruleErr("A proposta está vazia.")
 	}
+	// Whoever is winning an auction keeps the money for the bid.
+	if au := s.Auction; au != nil && au.Bidder != "" {
+		if (au.Bidder == t.From && from.Cash-t.GiveMoney+t.GetMoney < au.High) || (au.Bidder == t.To && to.Cash-t.GetMoney+t.GiveMoney < au.High) {
+			return ruleErr("Quem está ganhando o leilão precisa guardar o dinheiro do lance.")
+		}
+	}
+	// Someone in debt only trades to raise money: they give no money and get at least
+	// half the price of each space they hand over.
+	if s.Phase == PhaseDebt && s.Debt != nil {
+		debtor := s.Players[s.Turn].ID
+		var gives []int
+		var gets, pays int
+		switch debtor {
+		case t.From:
+			gives, gets, pays = t.GiveSpaces, t.GetMoney, t.GiveMoney
+		case t.To:
+			gives, gets, pays = t.GetSpaces, t.GiveMoney, t.GetMoney
+		}
+		if debtor == t.From || debtor == t.To {
+			least := 0
+			for _, i := range gives {
+				if i >= 0 && i < len(Board) {
+					least += Board[i].Price / 2
+				}
+			}
+			if pays > 0 || gets < least {
+				return ruleErr("Quem está devendo só negocia para levantar dinheiro: não dá dinheiro e recebe pelo menos " + Reais(least) + ".")
+			}
+		}
+	}
 	seen := map[int]bool{}
 	check := func(spaces []int, owner string) error {
 		for _, i := range spaces {
@@ -959,7 +1031,8 @@ func (s *State) doTrade(t *Trade) {
 	for _, i := range t.GetSpaces {
 		s.Owner[i] = t.From
 	}
-	s.log(Event{Type: "trade", Player: t.From, To: t.To, Space: -1})
+	done := *t
+	s.log(Event{Type: "trade", Player: t.From, To: t.To, Space: -1, Trade: &done})
 }
 
 // ---------- apply ----------
@@ -1063,6 +1136,9 @@ func Apply(s *State, id string, a Action, rng *rand.Rand) error {
 			au.Out = append(au.Out, id)
 			s.log(Event{Type: "auction_pass", Player: id, Space: au.Space})
 		} else {
+			if a.Over != nil && *a.Over != au.High {
+				return ruleErr("Alguém cobriu antes: o lance agora é " + Reais(au.High) + ".")
+			}
 			least := max(MinBid, au.High+MinBid)
 			if a.Amount < least {
 				return ruleErr("O lance mínimo agora é " + Reais(least) + ".")
@@ -1221,6 +1297,11 @@ func (s *State) settleAuction() {
 	switch {
 	case au.Bidder != "" && len(left) == 1 && left[0] == au.Bidder:
 		w := s.player(au.Bidder)
+		if w.Cash < au.High {
+			// Can't happen while trades keep the bid's money, but never go negative.
+			s.log(Event{Type: "unsold", Space: au.Space})
+			break
+		}
 		w.Cash -= au.High
 		s.Owner[au.Space] = w.ID
 		s.log(Event{Type: "won", Player: w.ID, Space: au.Space, Amount: au.High})
@@ -1259,6 +1340,7 @@ func (s *State) manage(me *Player, a Action) error {
 			return ruleErr("Você não tem " + Reais(cost) + ".")
 		}
 		me.Cash -= cost
+		s.addInvested(i, cost)
 		s.Level[i]++
 		s.log(Event{Type: "build", Player: me.ID, Space: i, Amount: s.Level[i]})
 	case "sell":
@@ -1270,8 +1352,10 @@ func (s *State) manage(me *Player, a Action) error {
 				return ruleErr("Venda primeiro onde tem mais construção: o grupo fica sempre equilibrado.")
 			}
 		}
+		part := s.invested(i) / s.Level[i]
+		me.Cash += part / 2
+		s.addInvested(i, -part)
 		s.Level[i]--
-		me.Cash += Groups[sp.Group].Build / 2
 		s.log(Event{Type: "sell", Player: me.ID, Space: i, Amount: s.Level[i]})
 	case "mortgage":
 		if s.Mortgaged[i] {

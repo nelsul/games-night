@@ -20,15 +20,17 @@
 	import Tigrinho from './hud/Tigrinho.svelte';
 	import Cofrinho from './hud/Cofrinho.svelte';
 	import { piggy, tiger } from './art/extras';
+	import { cardArt } from './art/cards';
 	import Money from './hud/Money.svelte';
 	import GIcon from './hud/GIcon.svelte';
 	import { CHARS, charById, charSvg } from './art/chars';
 	import { rules } from './rules';
+	import STATIC from './static.json';
 	import { decks, money, perPoint, seatColors, unmortgageCost, type Card, type GameEvent, type MatchView } from './types';
 
 	let {
 		room,
-		match,
+		match: view,
 		me,
 		isHost,
 		onroom,
@@ -38,7 +40,7 @@
 		onplayer
 	}: {
 		room: Room;
-		match: MatchView;
+		match: Omit<MatchView, keyof typeof STATIC>;
 		me: string;
 		isHost: boolean;
 		onroom: (r: Room) => void;
@@ -48,6 +50,10 @@
 		onplayer?: (userId: string) => void;
 	} = $props();
 
+	// The rules that never change (board, cards...) live in static.json, kept in sync with
+	// the engine by a Go test; the server only sends what changes.
+	const match = $derived({ ...STATIC, ...view } as unknown as MatchView);
+
 	const people = $derived(Object.fromEntries(room.players.map((p) => [p.id, p])) as Record<string, RoomPlayer>);
 	const first = (id?: string) => (!id ? 'Alguém' : id === me ? 'você' : (people[id]?.name ?? 'Alguém').split(' ')[0]);
 	const Name = (id?: string) => {
@@ -55,7 +61,7 @@
 		return n.charAt(0).toUpperCase() + n.slice(1);
 	};
 	const colors = $derived(Object.fromEntries(match.players.map((p, k) => [p.id, seatColors[k % seatColors.length]])) as Record<string, string>);
-	const cardById = $derived(Object.fromEntries(match.cards.map((c) => [c.id, c])) as Record<string, Card>);
+	const cardById = Object.fromEntries((STATIC.cards as unknown as Card[]).map((c) => [c.id, c])) as Record<string, Card>;
 	const spaceName = (i: number) => match.board[i]?.name ?? '';
 	const spaceColor = (i: number) => {
 		const sp = match.board[i];
@@ -103,7 +109,7 @@
 	}
 
 	// ---- panels ----
-	type Panel = 'wallet' | 'cards' | 'rules' | 'trade' | 'player' | 'space' | 'tigrinho' | 'cofre' | null;
+	type Panel = 'wallet' | 'cards' | 'rules' | 'trade' | 'player' | 'space' | 'tigrinho' | 'cofre' | 'history' | null;
 	let panel = $state<Panel>(null);
 	let selected = $state(-1);
 	let who = $state('');
@@ -112,6 +118,12 @@
 	let confirmBankrupt = $state(false);
 	let follow = $state(true);
 	let board = $state<ReturnType<typeof Board>>();
+	let strip = $state<HTMLDivElement>();
+	$effect(() => {
+		const id = match.turn;
+		const el = strip?.querySelector<HTMLElement>(`[data-player="${id}"]`);
+		el?.scrollIntoView({ behavior: ms(1) ? 'smooth' : 'auto', inline: 'center', block: 'nearest' });
+	});
 
 	function openPanel(p: Panel) {
 		panel = p;
@@ -163,6 +175,19 @@
 		return false;
 	};
 	const usableNow = $derived(hand.filter(playable).length);
+	// Why a neighborhood of mine can't get a construction now (empty when it can).
+	function whyNotBuild(i: number): string {
+		const sp = match.board[i];
+		if (sp.kind !== 'prop' || can.build.has(i)) return '';
+		const group = match.board.map((b, j) => ({ b, j })).filter(({ b }) => b.kind === 'prop' && b.group === sp.group);
+		if (group.some(({ j }) => match.owner[j] !== me)) return `Complete o grupo ${match.groups[sp.group].name} para construir.`;
+		if (match.level[i] >= 4) return 'Prédio pronto: o máximo.';
+		if (group.some(({ j }) => match.mortgaged[j])) return 'Tire o grupo da hipoteca para construir.';
+		const low = group.reduce((m, { j }) => Math.min(m, match.level[j]), 9);
+		if (match.level[i] > low) return 'Construa por igual: primeiro nos outros bairros do grupo.';
+		if (!myTurn || (match.phase !== 'roll' && match.phase !== 'done')) return 'Construa na sua vez.';
+		return `Falta dinheiro: ${money(buildCost(i))}.`;
+	}
 	const embargoGroups = $derived(
 		match.groups
 			.map((g, k) => ({ g, k }))
@@ -181,9 +206,20 @@
 	const auOut = $derived(!!au && au.out.includes(me));
 	const minBid = $derived(au ? Math.max(10_000, au.high + 10_000) : 10_000);
 	const bids = $derived([minBid, minBid + 40_000, minBid + 90_000].filter((v) => v <= (mine?.cash ?? 0)));
+	// When someone else bids, the buttons change value: ignore taps for a moment, so a tap
+	// meant for the old value doesn't bid the new one.
+	let cooling = $state(false);
+	let coolTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		void au?.high;
+		cooling = true;
+		clearTimeout(coolTimer);
+		coolTimer = setTimeout(() => (cooling = false), 600);
+	});
 
 	// ---- what happened: sounds, announcements, the ticker ----
 	const announcer = new Announcer(() => match.phase);
+	let live = $state('');
 	let lastSeq = -1;
 	$effect(() => {
 		const events = match.events;
@@ -205,6 +241,7 @@
 				if (e.player === me) {
 					sound('turn');
 					haptic('select');
+					live = 'Sua vez!';
 				}
 				break;
 			case 'roll':
@@ -224,8 +261,9 @@
 				announcer.push({
 					kicker: `${Name(e.player)} · ${decks[c.deck].name}`,
 					title: c.title,
-					text: c.keep ? `${c.text} Foi para a mão.` : c.text,
+					text: c.keep ? `${c.text.replace(/^Guarde\. /, '')} Foi para a mão.` : c.text,
 					tone: decks[c.deck].color,
+					art: c.id,
 					faces: e.player ? [e.player] : []
 				});
 				break;
@@ -234,13 +272,15 @@
 				if (e.player !== me) {
 					const won = (e.amount ?? 0) > 0;
 					sound(won ? 'reveal' : 'rollback');
-					announcer.push({
-						kicker: `Tigrinho · ${e.dice?.join(' ')}`,
-						title: `${Name(e.player)} ${won ? 'ganhou' : 'perdeu'} ${money(Math.abs(e.amount ?? 0))}`,
-						text: `Apostou ${money(e.stake ?? 0)}.${won ? '' : ' Foi para o Fundo do Igarapé.'}`,
-						tone: '#ff8a1f',
-						faces: e.player ? [e.player] : []
-					});
+					if (!people[e.player ?? '']?.is_bot) {
+						announcer.push({
+							kicker: `Tigrinho · ${e.dice?.join(' ')}`,
+							title: `${Name(e.player)} ${won ? 'ganhou' : 'perdeu'} ${money(Math.abs(e.amount ?? 0))}`,
+							text: `Apostou ${money(e.stake ?? 0)}.`,
+							tone: '#ff8a1f',
+							faces: e.player ? [e.player] : []
+						});
+					}
 				}
 				break;
 			case 'river':
@@ -254,6 +294,7 @@
 				if (e.to === me) {
 					sound('chat');
 					haptic('select');
+					live = `${Name(e.player)} propõe uma troca.`;
 				}
 				break;
 			case 'bankrupt':
@@ -290,7 +331,8 @@
 			case 'unsold':
 				return `Ninguém quis ${sp}.`;
 			case 'pay':
-				if (e.to === '') return `${p} pagou ${money(e.amount ?? 0)} (${e.text}) para o Fundo do Igarapé.`;
+				if (!e.to) return `${p} pagou ${money(e.amount ?? 0)} para o Fundo do Igarapé (${e.text}).`;
+				if (e.to === 'bank') return `${p} pagou ${money(e.amount ?? 0)} ao banco (${e.text}).`;
 				if (e.text === 'Aluguel') return `${p} pagou ${money(e.amount ?? 0)} de aluguel para ${first(e.to)}.`;
 				return `${p} pagou ${money(e.amount ?? 0)} para ${first(e.to)} (${e.text}).`;
 			case 'debt':
@@ -322,9 +364,9 @@
 			case 'offer':
 				return `${p} propôs uma troca para ${first(e.to)}.`;
 			case 'reject':
-				return `${p} recusou a troca de ${first(e.to)}.`;
+				return e.to === me ? `${p} recusou sua proposta de troca.` : `${p} recusou a proposta de ${first(e.to)}.`;
 			case 'trade':
-				return `${p} e ${first(e.to)} fizeram uma troca.`;
+				return tradeStory(e);
 			case 'play':
 				return `${p} usou “${cardById[e.card ?? '']?.title ?? ''}”${e.card === 'embargo' ? ` no grupo ${match.groups[e.amount ?? 0]?.name}` : ''}.`;
 			case 'bankrupt':
@@ -338,21 +380,32 @@
 			case 'withdraw':
 				return `${p} resgatou ${money(e.amount ?? 0)} do cofrinho.`;
 			case 'cofre_yield':
-				return `O cofrinho de ${first(e.player)} rendeu ${money(e.amount ?? 0)}.`;
+				return e.player === me ? `Seu cofrinho rendeu ${money(e.amount ?? 0)}.` : `O cofrinho de ${first(e.player)} rendeu ${money(e.amount ?? 0)}.`;
 			case 'over':
 				return `${p} venceu a partida.`;
 		}
 		return '';
 	}
+	function tradeStory(e: GameEvent): string {
+		const t = e.trade;
+		if (!t) return `${Name(e.player)} e ${first(e.to)} fizeram uma troca.`;
+		const side = (spaces: number[], m: number) => [spaces.map(spaceName).join(', '), m ? money(m) : ''].filter(Boolean).join(' + ') || 'nada';
+		return `Troca: ${Name(t.from)} deu ${side(t.give_spaces, t.give_money)} e ${first(t.to)} deu ${side(t.get_spaces, t.get_money)}.`;
+	}
+	// Who still bets: my own Tigrinho line waits for the reels to stop.
 	const ticker = $derived(
 		[...match.events]
 			.reverse()
-			.filter((e) => !['move', 'land', 'auction_pass', 'turn'].includes(e.type))
-			.slice(0, 3)
+			.filter((e) => !['move', 'land', 'auction_pass', 'turn', 'bid', 'choice'].includes(e.type))
+			.filter((e) => !(panel === 'tigrinho' && e.type === 'tigrinho' && e.player === me))
+			.slice(0, 2)
 	);
+
+	const history = $derived([...match.events].reverse().filter((e) => !['move', 'land', 'auction_pass'].includes(e.type)));
 
 	// ---- the dock ----
 	const pendingSpace = $derived(match.pending >= 0 ? match.board[match.pending] : null);
+	const lastRoll = $derived(match.events.findLast((e) => e.type === 'roll'));
 	const dockKey = $derived(`${match.phase}:${match.turn}:${myTurn}`);
 	const waiting = $derived.by(() => {
 		switch (match.phase) {
@@ -377,9 +430,9 @@
 	const roundPct = $derived(Math.round(((match.round - 1) / match.max_rounds) * 100));
 </script>
 
-<div class="bm">
+<div class="bm" inert={panel !== null}>
 	<header class="bar">
-		<a href="/" aria-label="Voltar ao início"><Icon name="back" /></a>
+		<a class="back" href="/" aria-label="Voltar ao início"><Icon name="back" /></a>
 		<Title size={22} />
 		<span class="bar-actions">
 			<button class="pill" onclick={toggleSound} aria-label={feel.sound ? 'Desligar sons' : 'Ligar sons'} aria-pressed={feel.sound}>
@@ -392,7 +445,7 @@
 	</header>
 
 	<!-- Everyone at the table: photo (with the online dot), character, money -->
-	<div class="players" aria-label="Jogadores">
+	<div class="players" role="group" aria-label="Jogadores" bind:this={strip}>
 		{#each match.players as p, k (p.id)}
 			<button
 				class="pl"
@@ -400,14 +453,15 @@
 				class:out={p.out}
 				style="--c:{colors[p.id]}"
 				onclick={() => openPlayer(p.id)}
-				aria-label="{Name(p.id)}: {money(p.cash)}{people[p.id]?.online ? ', online' : ''}"
+				data-player={p.id}
+				aria-label="{Name(p.id)}: {money(p.cash)}, em {spaceName(p.at)}{people[p.id]?.online ? ', online' : ''}"
 				in:fly={{ y: -10, delay: ms(k * 60), duration: ms(260) }}
 			>
 				<span class="ph">
 					{#if people[p.id]}<Avatar user={people[p.id]} size={34} radius={17} online={people[p.id].is_bot ? undefined : people[p.id].online} />{/if}
 					<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 					{#if p.char}<span class="mini">{@html charSvg(p.char, 18)}</span>{/if}
-					{#if p.in_jail}<span class="jail" title="Na Djalma Batista"><GIcon name="lock" size={11} /></span>{/if}
+					{#if p.in_jail}<span class="jail-badge" title="Na Djalma Batista"><GIcon name="lock" size={11} /></span>{/if}
 				</span>
 				<span class="tx">
 					<span class="nm">
@@ -423,33 +477,41 @@
 
 	<div class="arena">
 		<Board bind:this={board} {match} {people} {colors} {selected} {follow} onselect={openSpace} />
+		<nav class="sr-only" aria-label="Casas do tabuleiro">
+			{#each match.board as sp, i (i)}
+				{@const here = match.players.filter((p) => !p.out && p.at === i).map((p) => first(p.id))}
+				<button onclick={() => openSpace(i)}>
+					{sp.name}{sp.price ? `, ${money(sp.price)}` : ''}{match.owner[i] ? `, dono ${first(match.owner[i])}` : ''}{here.length ? `, aqui: ${here.join(', ')}` : ''}
+				</button>
+			{/each}
+		</nav>
 
 		<!-- status of the match, over the board -->
 		<div class="status-row">
 			<span class="sp round">
-				<span>Rodada <b>{match.round}</b>/{match.max_rounds}</span>
+				<span><span class="lbl">Rodada</span> <b>{match.round}</b>/{match.max_rounds}</span>
 				<i class="bar-fill" style="width:{roundPct}%"></i>
 			</span>
 			<button class="sp river" class:low={!match.cheia} onclick={() => openPanel('rules')}>
-				<GIcon name="wave" size={14} />{match.cheia ? 'Cheia' : 'Vazante'} · {match.river_in}
+				<GIcon name="wave" size={14} />{match.cheia ? 'Cheia' : 'Vazante'} · vira em {match.river_in}
 			</button>
-			<span class="sp pot"><GIcon name="coin" size={14} />Igarapé <Money value={match.pot} /></span>
-			{#if match.discount}<span class="sp hot" in:scale={{ duration: ms(240), easing: backOut }}>Construção −50%</span>{/if}
-			{#if match.embargo}<span class="sp emb" in:scale={{ duration: ms(240), easing: backOut }}>Embargo: {match.groups[match.embargo.group].name}</span>{/if}
+			<span class="sp pot" title="Fundo do Igarapé"><GIcon name="coin" size={14} /><span class="lbl">Igarapé</span> <span class="cut"><Money value={match.pot} /></span></span>
+			{#if match.discount}<span class="sp hot" in:scale={{ duration: ms(240), easing: backOut }}><span class="cut">Construção −50%</span></span>{/if}
+			{#if match.embargo}<span class="sp emb" in:scale={{ duration: ms(240), easing: backOut }}><span class="cut">Embargo: {match.groups[match.embargo.group].name}</span></span>{/if}
 		</div>
-		<ol class="ticker" aria-live="polite">
+		<button class="ticker" onclick={() => openPanel('history')} aria-label="Ver o histórico da partida">
 			{#each ticker as e, i (e.seq)}
-				<li class:latest={i === 0} in:fly={{ x: -16, duration: ms(240) }} out:fade={{ duration: ms(120) }}>
+				<span class="tk" class:latest={i === 0} in:fly={{ x: -16, duration: ms(240) }}>
 					{#if e.player && people[e.player]}<Avatar user={people[e.player]} size={16} radius={8} />{/if}
-					<span>{story(e)}</span>
-				</li>
+					<span class="tx1">{story(e)}</span>
+				</span>
 			{/each}
-		</ol>
-		<div class="cam" aria-label="Câmera">
-			<button onclick={() => board?.overview()} aria-label="Ver o tabuleiro todo"><GIcon name="expand" size={18} /></button>
-			<button onclick={() => board?.turn()} aria-label="Girar o tabuleiro"><GIcon name="rotate" size={18} /></button>
-			<button onclick={() => board?.tilt()} aria-label="Mudar a inclinação"><GIcon name="tilt" size={18} /></button>
-			<button aria-pressed={follow} onclick={() => (follow = !follow)} aria-label={follow ? 'Parar de seguir os peões' : 'Seguir os peões'}><GIcon name="eye" size={18} /></button>
+		</button>
+		<div class="cam" role="group" aria-label="Câmera">
+			<button onclick={() => board?.overview()} aria-label="Ver o tabuleiro todo"><GIcon name="expand" size={20} /></button>
+			<button onclick={() => board?.turn()} aria-label="Girar o tabuleiro"><GIcon name="rotate" size={20} /></button>
+			<button onclick={() => board?.tilt()} aria-label="Mudar a inclinação"><GIcon name="tilt" size={20} /></button>
+			<button aria-pressed={follow} onclick={() => (follow = !follow)} aria-label={follow ? 'Parar de seguir os peões' : 'Seguir os peões'}><GIcon name="eye" size={20} /></button>
 		</div>
 	</div>
 
@@ -490,8 +552,8 @@
 					{#if people[current.id]}<Avatar user={people[current.id]} size={20} radius={10} />{/if}Vez de {first(current.id)}
 				</span>
 			{/if}
-			{#if match.dice[0]}
-				{#key match.events.findLast((e) => e.type === 'roll')?.seq}
+			{#if lastRoll && lastRoll.player === match.turn}
+				{#key lastRoll.seq}
 					<span class="dice" in:scale={{ start: 0.4, duration: ms(320), easing: backOut }} aria-label="Últimos dados: {match.dice[0]} e {match.dice[1]}">
 						<i>{match.dice[0]}</i><i>{match.dice[1]}</i>
 					</span>
@@ -529,12 +591,12 @@
 					{:else if au.bidder === me}
 						<p class="status ok">Seu lance está ganhando! Esperando os outros…</p>
 					{:else}
-						<div class="row">
+						<div class="bids">
 							{#each bids as v (v)}
-								<button class="btn gold" disabled={busy} onclick={() => send({ type: 'bid', amount: v })}>{money(v)}</button>
+								<button class="btn gold bid" disabled={busy || cooling} onclick={() => send({ type: 'bid', amount: v, over: au.high })}>{money(v)}</button>
 							{/each}
-							<button class="btn ghost" disabled={busy} onclick={() => send({ type: 'pass' })}>Sair</button>
 						</div>
+						<button class="btn ghost block" disabled={busy} onclick={() => send({ type: 'pass' })}>Sair do leilão</button>
 					{/if}
 				{:else if myTurn && match.phase === 'roll'}
 					{#if mine?.in_jail}
@@ -610,7 +672,6 @@
 				{/if}
 			</div>
 		{/key}
-		{#if error}<p class="error" role="alert" transition:fade={{ duration: ms(150) }}>{error}</p>{/if}
 	</section>
 
 	<nav class="tabs" aria-label="Painéis">
@@ -702,7 +763,7 @@
 {/if}
 
 {#if panel === 'space' && selected >= 0}
-	<Sheet title={spaceName(selected)} icon="home" tone={spaceColor(selected)} onclose={close}>
+	<Sheet title={spaceName(selected)} icon={match.board[selected].kind === 'prop' ? 'home' : match.board[selected].kind === 'card' ? 'cards' : 'flag'} tone={spaceColor(selected)} onclose={close}>
 		<Deed {match} space={selected} ownerName={match.owner[selected] ? Name(match.owner[selected]) : ''} />
 		{#if match.owner[selected] === me}
 			{@render manage(selected)}
@@ -735,7 +796,7 @@
 		{#if myProps.length === 0}
 			<div class="empty">
 				<GIcon name="home" size={28} />
-				<p>Você ainda não tem espaços. Caia num sem dono para comprar, ou ganhe um leilão.</p>
+				<p>Você ainda não tem bairros nem transportes. Caia num espaço sem dono para comprar, ou ganhe um leilão.</p>
 			</div>
 		{:else}
 			<ul class="props">
@@ -756,6 +817,7 @@
 							{/if}
 						</button>
 						{@render manage(i)}
+						{#if whyNotBuild(i)}<small class="why">{whyNotBuild(i)}</small>{/if}
 					</li>
 				{/each}
 			</ul>
@@ -783,7 +845,7 @@
 	{#if can.build.has(i) || can.sell.has(i) || can.mortgage.has(i) || can.unmortgage.has(i)}
 		<div class="acts">
 			{#if can.build.has(i)}<button class="btn gold sm" disabled={busy} onclick={() => send({ type: 'build', space: i })}><GIcon name="home" size={14} />Construir {money(buildCost(i))}</button>{/if}
-			{#if can.sell.has(i)}<button class="btn ghost sm" disabled={busy} onclick={() => send({ type: 'sell', space: i })}>Vender +{money(match.groups[match.board[i].group].build / 2)}</button>{/if}
+			{#if can.sell.has(i)}<button class="btn ghost sm" disabled={busy} onclick={() => send({ type: 'sell', space: i })}>Vender +{money(match.refund[i] ?? 0)}</button>{/if}
 			{#if can.mortgage.has(i)}<button class="btn ghost sm" disabled={busy} onclick={() => send({ type: 'mortgage', space: i })}>Hipotecar +{money((match.board[i].price ?? 0) / 2)}</button>{/if}
 			{#if can.unmortgage.has(i)}<button class="btn ghost sm" disabled={busy} onclick={() => send({ type: 'unmortgage', space: i })}>Tirar da hipoteca {money(unmortgageCost(match.board[i].price ?? 0))}</button>{/if}
 		</div>
@@ -889,7 +951,7 @@
 				<div><span>Cartas</span><b>{p.hand_count}</b></div>
 			</div>
 			{#if p.cofre > 0}
-				<p class="perk pinkp">Cofrinho: <b>{money(p.cofre)}</b>{p.cofre_lock ? `, travado por mais ${p.cofre_lock} ${p.cofre_lock === 1 ? 'vez' : 'vezes'}` : ', liberado'}.</p>
+				<p class="perk pinkp"><span>Cofrinho: <b>{money(p.cofre)}</b>{p.cofre_lock ? `, travado por mais ${p.cofre_lock} ${p.cofre_lock === 1 ? 'vez' : 'vezes'}` : ', liberado'}.</span></p>
 			{/if}
 			<ul class="props">
 				{#each match.board.map((sp, i) => ({ sp, i })).filter(({ i }) => match.owner[i] === p.id) as { sp, i } (i)}
@@ -911,6 +973,19 @@
 			</div>
 		</Sheet>
 	{/if}
+{/if}
+
+{#if panel === 'history'}
+	<Sheet title="Histórico" icon="book" onclose={close}>
+		<ol class="hist">
+			{#each history as e (e.seq)}
+				<li class:turnline={e.type === 'turn'}>
+					{#if e.player && people[e.player] && e.type !== 'turn'}<Avatar user={people[e.player]} size={18} radius={9} />{/if}
+					<span>{story(e)}</span>
+				</li>
+			{/each}
+		</ol>
+	</Sheet>
 {/if}
 
 {#if panel === 'tigrinho'}
@@ -936,7 +1011,23 @@
 	/>
 {/if}
 
-<Announcements {announcer} {people} />
+{#if error}
+	<div class="toast" role="alert" transition:fly={{ y: -20, duration: ms(200) }}>
+		<GIcon name="alert" size={18} /><span>{error}</span>
+		<button class="toast-x" onclick={() => (error = '')} aria-label="Fechar o aviso"><GIcon name="x" size={16} /></button>
+	</div>
+{/if}
+
+<p class="sr-only" role="status" aria-live="polite">{live}</p>
+
+<Announcements {announcer} {people}>
+	{#snippet art(a)}
+		{#if a.art && cardById[a.art]}
+			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+			<div class="ann-art" style="--c:{decks[cardById[a.art].deck].color}">{@html cardArt(a.art)}</div>
+		{/if}
+	{/snippet}
+</Announcements>
 
 <style>
 	.bm {
@@ -954,6 +1045,8 @@
 		color: #f4efe6;
 		font-family: var(--sans);
 		padding-top: var(--safe-top);
+		padding-left: env(safe-area-inset-left);
+		padding-right: env(safe-area-inset-right);
 	}
 	.bar {
 		display: flex;
@@ -961,9 +1054,14 @@
 		gap: 10px;
 		padding: 6px 12px 2px;
 	}
-	.bar a {
+	.back {
 		color: inherit;
 		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 44px;
+		height: 44px;
+		margin-left: -10px;
 	}
 	.bar-actions {
 		display: flex;
@@ -972,8 +1070,8 @@
 	}
 	.pill {
 		position: relative;
-		width: 38px;
-		height: 38px;
+		width: 44px;
+		height: 44px;
 		border-radius: 999px;
 		border: 1px solid var(--line);
 		background: #16211d;
@@ -1011,6 +1109,8 @@
 		padding: 6px 12px 10px;
 		overflow-x: auto;
 		scrollbar-width: none;
+		mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+		-webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
 	}
 	.pl {
 		position: relative;
@@ -1056,7 +1156,7 @@
 		line-height: 0;
 		filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
 	}
-	.jail {
+	.jail-badge {
 		position: absolute;
 		right: -4px;
 		top: -4px;
@@ -1111,6 +1211,8 @@
 		min-height: 0;
 	}
 	.status-row {
+		flex-wrap: nowrap !important;
+		overflow: hidden;
 		position: absolute;
 		z-index: 2;
 		left: 10px;
@@ -1125,17 +1227,17 @@
 		position: relative;
 		display: inline-flex;
 		align-items: center;
-		gap: 5px;
+		gap: 4px;
+		white-space: nowrap;
+		flex: none;
 		font-size: 12px;
 		font-weight: 700;
-		padding: 6px 10px;
+		padding: 6px 9px;
 		border-radius: 999px;
 		background: rgba(16, 26, 23, 0.85);
 		border: 1px solid var(--line);
 		color: #e6e0d4;
 		overflow: hidden;
-		backdrop-filter: blur(6px);
-		-webkit-backdrop-filter: blur(6px);
 		font-family: inherit;
 	}
 	.sp b {
@@ -1151,6 +1253,7 @@
 	}
 	.sp.river {
 		pointer-events: auto;
+		min-height: 32px;
 		background: rgba(143, 211, 232, 0.92);
 		border-color: #8fd3e8;
 		color: #0b1311;
@@ -1161,6 +1264,28 @@
 	}
 	.sp.pot {
 		color: #f2d57a;
+	}
+	/* The last pills give way first when the row is too narrow. */
+	.sp.pot,
+	.sp.hot,
+	.sp.emb {
+		flex: 0 1 auto;
+		min-width: 0;
+	}
+	.sp .cut {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	@media (max-width: 420px) {
+		.sp.pot .lbl {
+			display: none;
+		}
+	}
+	@media (max-width: 360px) {
+		.sp.round .lbl {
+			display: none;
+		}
 	}
 	.sp.hot {
 		background: var(--gold);
@@ -1173,64 +1298,67 @@
 		color: #fff;
 	}
 	.ticker {
-		position: absolute;
 		z-index: 2;
+		position: absolute;
 		left: 10px;
-		right: 60px;
-		top: 46px;
-		margin: 0;
-		padding: 0;
-		list-style: none;
+		right: 10px;
+		top: 50px;
 		display: flex;
 		flex-direction: column;
+		align-items: flex-start;
 		gap: 4px;
-		pointer-events: none;
+		padding: 0;
+		border: none;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
 	}
-	.ticker li {
-		align-self: flex-start;
+	.tk {
 		max-width: 100%;
 		display: flex;
 		align-items: center;
 		gap: 6px;
 		font-size: 12px;
 		line-height: 1.3;
-		color: #d8d0bf;
-		background: rgba(11, 19, 17, 0.8);
+		color: #c9c2b4;
+		background: #0e1714;
+		border: 1px solid #1f2b27;
 		padding: 4px 9px 4px 4px;
 		border-radius: 10px;
-		backdrop-filter: blur(4px);
-		-webkit-backdrop-filter: blur(4px);
 	}
-	.ticker li.latest {
+	.tk .tx1 {
+		min-width: 0;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.tk.latest {
 		font-size: 13px;
 		color: #fff;
 		font-weight: 600;
 		border-left: 3px solid var(--gold);
 	}
-	.ticker li:not(.latest) {
-		opacity: 0.72;
-	}
 	.cam {
-		position: absolute;
 		z-index: 2;
-		right: 8px;
-		bottom: 26px;
+		position: absolute;
+		left: max(8px, env(safe-area-inset-left));
+		bottom: 22px;
 		display: flex;
-		flex-direction: column;
+		flex-direction: row;
 		gap: 6px;
 	}
 	.cam button {
-		width: 38px;
-		height: 38px;
+		width: 44px;
+		height: 44px;
 		border-radius: 12px;
 		border: 1px solid #3a4a44;
-		background: rgba(16, 26, 23, 0.88);
+		background: rgba(16, 26, 23, 0.94);
 		color: #f4efe6;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		backdrop-filter: blur(6px);
-		-webkit-backdrop-filter: blur(6px);
 		transition: transform 0.15s;
 	}
 	.cam button:active {
@@ -1343,6 +1471,9 @@
 	}
 	.btn:active:not(:disabled) {
 		transform: scale(0.97);
+	}
+	.btn :global(svg) {
+		flex: none;
 	}
 	.btn:disabled {
 		opacity: 0.42;
@@ -1462,6 +1593,7 @@
 		font-weight: 800;
 	}
 	.high b {
+		white-space: nowrap;
 		display: inline-block;
 		font-family: 'Bricolage Grotesque', var(--display);
 		font-weight: 800;
@@ -1474,6 +1606,16 @@
 		gap: 6px;
 		font-size: 14px;
 		align-self: center;
+	}
+	.bids {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 6px;
+	}
+	.btn.bid {
+		padding: 0 4px;
+		font-size: clamp(13px, 3.8vw, 15px);
+		white-space: nowrap;
 	}
 	.bidders {
 		display: flex;
@@ -1608,13 +1750,138 @@
 		font-size: 13px;
 	}
 
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+		border: 0;
+	}
+	.toast {
+		position: fixed;
+		left: 12px;
+		right: 12px;
+		top: calc(10px + var(--safe-top));
+		z-index: 90;
+		max-width: 520px;
+		margin: 0 auto;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 12px 14px;
+		border-radius: 14px;
+		border: 1px solid #e23d3d;
+		background: #3a1616;
+		color: #ffd2c7;
+		font: inherit;
+		font-size: 14px;
+		text-align: left;
+		box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+	}
+	.toast span {
+		flex: 1;
+	}
+	.toast-x {
+		width: 44px;
+		height: 44px;
+		margin: -10px -8px -10px 0;
+		border: none;
+		background: none;
+		color: inherit;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.hist {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.hist li {
+		display: flex;
+		align-items: flex-start;
+		gap: 8px;
+		font-size: 14px;
+		line-height: 1.4;
+		color: #e6e0d4;
+	}
+	.hist li.turnline {
+		margin-top: 8px;
+		padding-top: 8px;
+		border-top: 1px solid #26342f;
+		font-weight: 700;
+		color: var(--gold);
+	}
+	.why {
+		font-size: 12px;
+		color: #b7c2bb;
+		padding: 0 4px 2px;
+	}
+	:global(.ann-art) {
+		width: min(260px, 70vw);
+		aspect-ratio: 16 / 9;
+		border-radius: 14px;
+		border: 4px solid var(--c);
+		background: var(--c);
+		overflow: hidden;
+		line-height: 0;
+		margin: 0 auto;
+	}
+	:global(.ann-art svg) {
+		width: 100%;
+		height: 100%;
+	}
+
+	/* Phones lying down: the board on the left, everything else in a column on the right. */
+	@media (orientation: landscape) and (max-height: 520px) {
+		.bm {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) min(380px, 46vw);
+			grid-template-rows: auto auto minmax(0, 1fr) auto;
+		}
+		.bar {
+			grid-column: 2;
+			grid-row: 1;
+		}
+		.players {
+			grid-column: 2;
+			grid-row: 2;
+		}
+		.arena {
+			grid-column: 1;
+			grid-row: 1 / -1;
+		}
+		.dock {
+			grid-column: 2;
+			grid-row: 3;
+			margin-top: 0;
+			border-radius: 18px 18px 0 0;
+			max-height: none;
+		}
+		.tabs {
+			grid-column: 2;
+			grid-row: 4;
+		}
+		.tabs button {
+			min-height: 48px;
+		}
+	}
+
 	/* Tigrinho and Cofrinho, before rolling */
 	.extras {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 8px;
 	}
 	.xbtn {
+		min-width: 0;
 		display: flex;
 		align-items: center;
 		gap: 8px;
@@ -1730,8 +1997,14 @@
 	.tabs span {
 		font-size: 12px;
 		font-weight: 700;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.tabs b {
+		overflow: hidden;
+		text-overflow: ellipsis;
 		font-size: 11px;
 		color: var(--muted);
 		font-weight: 600;
@@ -2007,7 +2280,7 @@
 		font: inherit;
 		text-align: left;
 		padding: 2px;
-		min-height: 40px;
+		min-height: 44px;
 		width: 100%;
 	}
 	.sw {
@@ -2259,7 +2532,8 @@
 		.ch.mine .art,
 		.alert.debt,
 		.error,
-		.tip {
+		.tip,
+		.badge {
 			animation: none;
 		}
 	}

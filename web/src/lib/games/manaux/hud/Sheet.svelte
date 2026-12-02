@@ -15,6 +15,13 @@
 		children
 	}: { title: string; icon?: GIconName; tone?: string; onclose: () => void; children: Snippet } = $props();
 	const id = $props.id();
+	let closeBtn = $state<HTMLButtonElement>();
+	// Focus moves into the sheet when it opens and back to what opened it when it closes.
+	$effect(() => {
+		const opener = document.activeElement as HTMLElement | null;
+		closeBtn?.focus({ preventScroll: true });
+		return () => opener?.focus?.({ preventScroll: true });
+	});
 
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') onclose();
@@ -30,7 +37,7 @@
 		<header>
 			{#if icon}<span class="ico"><GIcon name={icon} size={18} /></span>{/if}
 			<h2 id="t{id}">{title}</h2>
-			<button class="close" onclick={onclose} aria-label="Fechar"><Icon name="close" size={20} /></button>
+			<button class="close" bind:this={closeBtn} onclick={onclose} aria-label="Fechar"><Icon name="close" size={20} /></button>
 		</header>
 		{@render children()}
 	</div>

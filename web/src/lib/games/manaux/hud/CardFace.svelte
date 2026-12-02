@@ -14,7 +14,7 @@
 <article class="card" class:row class:flip style="--c:{deck.color}; --d:{delay}ms">
 	<div class="pic">
 		<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-		{@html cardArt(card.id)}
+		{@html row ? cardArt(card.id).replace('xMidYMid meet', 'xMidYMid slice') : cardArt(card.id)}
 		<span class="ribbon">
 			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 			<i>{@html ART.icon[deck.icon]}</i>{deck.name}
@@ -22,7 +22,7 @@
 	</div>
 	<div class="words">
 		<b>{card.title}</b>
-		<p>{card.text.replace(/^Guarde\. /, '')}</p>
+		<p>{card.text.replace(/^Guarde\. /, '').replace(/R\$ (\d+) mil/g, 'R$\u00a0$1\u00a0mil')}</p>
 		{#if card.keep}<span class="keep">Guarde na mão</span>{/if}
 	</div>
 </article>

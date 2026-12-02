@@ -11,9 +11,14 @@
 	);
 	const kind = $derived(sp.kind === 'prop' ? `Grupo ${match.groups[sp.group].name}` : sp.kind === 'inst' ? 'Instituto' : 'Transporte');
 	const rentLine = $derived.by(() => {
-		if (sp.kind === 'prop' && sp.rent) return `Aluguel ${money(sp.rent[0])} · grupo completo ${money(sp.rent[0] * 2)} · prédio ${money(sp.rent[4])}`;
+		if (sp.kind === 'prop' && sp.rent) {
+			const base = sp.rent[0];
+			const now = sp.river ? (match.cheia ? base / 2 : base * 2) : base;
+			const river = sp.river ? ` (${match.cheia ? 'cheia: metade' : 'vazante: dobro'})` : '';
+			return `Aluguel agora ${money(now)}${river} · prédio ${money(sp.rent[4])}`;
+		}
 		if (sp.kind === 'inst') return 'Aluguel R$ 4 mil por ponto dos dados · R$ 10 mil com os dois';
-		if (sp.kind === 'boat') return `Aluguel ${money(25_000)} a ${money(200_000)} conforme quantos transportes`;
+		if (sp.kind === 'boat') return `Aluguel de ${money(25_000)} a ${money(200_000)}, conforme quantos transportes o dono tem${sp.river ? (match.cheia ? '; na cheia, o dobro' : '; na vazante, metade') : ''}`;
 		return '';
 	});
 </script>
@@ -23,7 +28,7 @@
 	<span class="body">
 		{#if label}<span class="label">{label}</span>{/if}
 		<b>{sp.name}</b>
-		<span class="kind">{kind}{sp.river ? ' · beira-rio' : ''}{sp.price ? ` · ${money(sp.price)}` : ''}</span>
+		<span class="kind">{kind}{sp.river && sp.kind === 'prop' ? ' · beira-rio' : ''}{sp.price ? ` · ${money(sp.price)}` : ''}</span>
 		{#if rentLine}<span class="rent">{rentLine}</span>{/if}
 	</span>
 	<span class="more" aria-hidden="true">›</span>

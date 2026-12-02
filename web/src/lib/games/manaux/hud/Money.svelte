@@ -71,6 +71,11 @@
 		animation: rise 1.4s ease-out forwards;
 		pointer-events: none;
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.delta {
+			animation: none;
+		}
+	}
 	.delta.neg {
 		background: #ff8a7a;
 	}

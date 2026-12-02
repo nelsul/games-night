@@ -39,10 +39,12 @@
 	let cam = $state({ cx: SIZE / 2, cy: SIZE / 2, z: 0.3, tilt: 48, rot: 0 });
 	const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
+	// The stage size, kept by a ResizeObserver so gestures never force a layout.
+	let stageW = 375;
+	let stageH = 500;
 	function fitZoom(tilt = cam.tilt) {
-		if (!stage) return 0.3;
-		const w = stage.clientWidth;
-		const h = stage.clientHeight;
+		const w = stageW;
+		const h = stageH;
 		const t = (tilt * Math.PI) / 180;
 		// The near edge comes closer to the eye, so perspective makes it wider than the board.
 		const m = PERSP / (PERSP - (SIZE / 2) * Math.sin(t));
@@ -84,8 +86,12 @@
 	}
 
 	onMount(() => {
+		stageW = stage.clientWidth;
+		stageH = stage.clientHeight;
 		cam = { ...cam, z: fitZoom() };
 		const ro = new ResizeObserver(() => {
+			stageW = stage.clientWidth;
+			stageH = stage.clientHeight;
 			if (cam.z < fitZoom() * 1.05) cam = { ...cam, z: fitZoom() };
 		});
 		ro.observe(stage);
@@ -203,7 +209,7 @@
 					const at = (from + k) % 40;
 					shown[id] = at;
 					hopping[id] = (hopping[id] ?? 0) + 1;
-					if (follow) focus(at);
+					if (follow && id === match.turn) focus(at);
 				}, (k - 1) * 330)
 			);
 		}
@@ -220,6 +226,30 @@
 		const p = match.players.find((x) => x.id === id);
 		if (p && !first && untrack(() => follow)) focus(p.at, 0.9);
 	});
+
+	// An SVG string as an image source (painted once, no DOM per shape).
+	const svgUrl = (svg: string) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+	const SKY = svgUrl(ART.skyline);
+
+	// A small jump each time the pawn moves one space, without rebuilding it.
+	function hop(node: HTMLElement, n: number) {
+		let last = n;
+		return {
+			update(next: number) {
+				if (next === last || reduced) return;
+				last = next;
+				node.animate(
+					[
+						{ transform: 'translateY(0)' },
+						{ transform: 'translateY(-30px) rotate(-6deg)', offset: 0.45 },
+						{ transform: 'translateY(-12px) rotate(3deg)', offset: 0.7 },
+						{ transform: 'translateY(0)' }
+					],
+					{ duration: 320, easing: 'ease-in-out' }
+				);
+			}
+		};
+	}
 
 	const pawnSpot = (i: number, k: number): [number, number] => {
 		const [x, y] = center(i);
@@ -295,26 +325,25 @@
 	onpointermove={move}
 	onpointerup={up}
 	onpointercancel={up}
-	role="application"
+	role="group"
 	aria-label="Tabuleiro: arraste para mover, pinça para zoom, toque numa casa para ver"
 >
 	<div class="zoomer" style="transform:scale({cam.z})">
 		<div class="persp" style="perspective:{PERSP}px">
 			<div
 				class="board"
-				style="--rot:{cam.rot}deg;--tilt:{cam.tilt}deg;transform:rotateX({cam.tilt}deg) rotateZ({cam.rot}deg) translate({-cam.cx}px,{-cam.cy}px)"
+				style="transform:rotateX({cam.tilt}deg) rotateZ({cam.rot}deg) translate({-cam.cx}px,{-cam.cy}px)"
 			>
 				<!-- the wooden slab's edges -->
-				<i class="slab" style="left:0;top:0;width:{SIZE}px;transform:rotateX(-90deg);filter:brightness(0.7)"></i>
+				<i class="slab" style="left:0;top:0;width:{SIZE}px;transform:rotateX(-90deg);box-shadow:inset 0 0 0 99px rgba(0,0,0,0.3)"></i>
 				<i class="slab" style="left:0;top:{SIZE}px;width:{SIZE}px;transform:rotateX(-90deg)"></i>
-				<i class="slab v" style="left:0;top:0;height:{SIZE}px;transform:rotateY(90deg);filter:brightness(0.85)"></i>
-				<i class="slab v" style="left:{SIZE}px;top:0;height:{SIZE}px;transform:rotateY(90deg);filter:brightness(0.6)"></i>
+				<i class="slab v" style="left:0;top:0;height:{SIZE}px;transform:rotateY(90deg);box-shadow:inset 0 0 0 99px rgba(0,0,0,0.15)"></i>
+				<i class="slab v" style="left:{SIZE}px;top:0;height:{SIZE}px;transform:rotateY(90deg);box-shadow:inset 0 0 0 99px rgba(0,0,0,0.4)"></i>
 				<i class="inner" style="left:{FRAME - 2}px;top:{FRAME - 2}px;width:{RING + 4}px;height:{RING + 4}px"></i>
 
 				<!-- the map, its plaques and 3D landmarks -->
 				<div class="center" style="left:{CENTER_AT}px;top:{CENTER_AT}px;transform:scale3d({MAP_SCALE},{MAP_SCALE},{MAP_SCALE})">
-					<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-					<div class="map">{@html ART.map}</div>
+					<img class="map" src={svgUrl(ART.map)} alt="" draggable="false" />
 					<div class="plaque title">
 						<div class="b2"><small>BANCO</small>MANAU<span>X</span></div>
 						<div class="b3">Rodada {match.round} de {match.max_rounds}</div>
@@ -362,8 +391,7 @@
 						style="left:{r.x + 1}px;top:{r.y + 1}px;width:{r.w - 2}px;height:{r.h - 2}px"
 					>
 						{#if sp.kind === 'prop'}
-							<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-							<div class="sky">{@html ART.skyline}</div>
+							<img class="sky" src={SKY} alt="" draggable="false" />
 							<div class="band" style="background:{groups[sp.group].color}">{groups[sp.group].name}</div>
 							<div class="txt">
 								<b class="nm">{sp.name}</b>
@@ -371,8 +399,7 @@
 								<span class="pr">{subFor(i)}</span>
 							</div>
 						{:else if r.side === 'corner'}
-							<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-							<div class="art">{@html ART.corner[cornerArt[sp.kind]]}</div>
+							<img class="art" src={svgUrl(ART.corner[cornerArt[sp.kind]])} alt="" draggable="false" />
 							<div class="plate"><b>{sp.name}</b><span>{cornerSub(i)}</span></div>
 						{:else}
 							<div class="txt special">
@@ -396,23 +423,25 @@
 				{/each}
 
 				<!-- pawns: the character with the player's photo above -->
-				{#each match.players as p, k (p.id)}
-					{#if !p.out}
-						{@const [px, py] = pawnSpot(shown[p.id] ?? p.at, k)}
-						<i class="base" class:now={match.turn === p.id} style="left:{px - 20}px;top:{py - 20}px;border-color:{colors[p.id]}"></i>
-						<div class="pawn" style="left:{px - 26}px;top:{py - 96}px">
-							{#key hopping[p.id]}
-								<div class="fig" class:hop={(hopping[p.id] ?? 0) > 0}>
-									<span class="face-photo" style="--c:{colors[p.id]}">
-										{#if people[p.id]}<Avatar user={people[p.id]} size={30} radius={15} online={people[p.id].is_bot ? undefined : people[p.id].online} />{/if}
-									</span>
-									<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-									<span class="char">{@html charSvg(p.char, 46)}</span>
+				<div class="pawns" style="--rot:{cam.rot}deg;--tilt:{cam.tilt}deg">
+					{#each match.players as p, k (p.id)}
+						{#if !p.out}
+							{@const [px, py] = pawnSpot(shown[p.id] ?? p.at, k)}
+							<i class="base" class:now={match.turn === p.id} style="transform:translate3d({px - 20}px,{py - 20}px,0.5px);border-color:{colors[p.id]}"></i>
+							<div class="pawn" style="transform:translate3d({px - 24}px,{py - 82}px,2px)">
+								<div class="stand">
+									<div class="fig" use:hop={hopping[p.id] ?? 0}>
+										<span class="face-photo" style="--c:{colors[p.id]}">
+											{#if people[p.id]}<Avatar user={people[p.id]} size={24} radius={12} online={people[p.id].is_bot ? undefined : people[p.id].online} />{/if}
+										</span>
+										<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+										<span class="char">{@html charSvg(p.char, 40)}</span>
+									</div>
 								</div>
-							{/key}
-						</div>
-					{/if}
-				{/each}
+							</div>
+						{/if}
+					{/each}
+				</div>
 			</div>
 		</div>
 	</div>
@@ -489,11 +518,10 @@
 	.map {
 		position: absolute;
 		inset: 0;
-		line-height: 0;
-		overflow: hidden;
-	}
-	.map :global(svg) {
+		width: 744px;
+		height: 744px;
 		display: block;
+		pointer-events: none;
 	}
 	.plaque {
 		position: absolute;
@@ -640,7 +668,7 @@
 		left: 0;
 		top: 0;
 		transform: rotateX(90deg);
-		filter: brightness(0.8);
+		box-shadow: inset 0 0 0 99px rgba(0, 0, 0, 0.2);
 	}
 	.f1 {
 		left: 0;
@@ -651,17 +679,16 @@
 		left: 0;
 		top: 0;
 		transform: rotateY(-90deg);
-		filter: brightness(0.9);
+		box-shadow: inset 0 0 0 99px rgba(0, 0, 0, 0.1);
 	}
 	.f3 {
 		left: 40px;
 		top: 0;
 		transform: rotateY(-90deg);
-		filter: brightness(0.7);
+		box-shadow: inset 0 0 0 99px rgba(0, 0, 0, 0.3);
 	}
 	.face.top {
 		transform: translateZ(40px);
-		filter: brightness(1.04);
 	}
 	.pips {
 		display: grid;
@@ -712,7 +739,7 @@
 		font-size: 10px;
 		font-weight: 800;
 		letter-spacing: 0.12em;
-		color: rgba(11, 19, 17, 0.72);
+		color: #0b1311;
 		text-transform: uppercase;
 	}
 	.bottom .band,
@@ -774,11 +801,11 @@
 	.sky {
 		position: absolute;
 		left: 0;
-		right: 0;
 		bottom: 0;
-		color: #1b2420;
+		width: 100%;
+		height: 30px;
 		opacity: 0.07;
-		line-height: 0;
+		pointer-events: none;
 	}
 	.own {
 		position: absolute;
@@ -833,11 +860,9 @@
 	.art {
 		position: absolute;
 		inset: 0;
-		line-height: 0;
-	}
-	.art :global(svg) {
 		width: 100%;
 		height: 100%;
+		pointer-events: none;
 	}
 	.plate {
 		position: relative;
@@ -867,37 +892,62 @@
 	}
 
 	/* pawns */
+	.pawns {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 0;
+		height: 0;
+		transform-style: preserve-3d;
+		pointer-events: none;
+	}
 	.base {
 		position: absolute;
+		left: 0;
+		top: 0;
 		width: 40px;
 		height: 40px;
 		border-radius: 50%;
 		border: 4px solid;
 		box-sizing: border-box;
 		background: rgba(0, 0, 0, 0.4);
-		transition:
-			left 0.3s ease-in-out,
-			top 0.3s ease-in-out;
+		transition: transform 0.3s ease-in-out;
 		pointer-events: none;
 	}
-	.base.now {
+	.base.now::after {
+		content: '';
+		position: absolute;
+		inset: -10px;
+		border-radius: 50%;
+		border: 3px solid rgba(242, 194, 48, 0.7);
 		animation: pulse 1.4s ease-in-out infinite;
 	}
 	@keyframes pulse {
-		50% {
-			box-shadow: 0 0 0 8px rgba(242, 194, 48, 0.35);
+		0% {
+			transform: scale(0.7);
+			opacity: 0.9;
+		}
+		100% {
+			transform: scale(1.15);
+			opacity: 0;
 		}
 	}
+	/* The pawn moves by transform (cheap); its stand turns to face the camera. */
 	.pawn {
 		position: absolute;
-		width: 52px;
-		height: 96px;
-		transform-origin: 50% 100%;
-		transform: translateZ(2px) rotateZ(calc(-1 * var(--rot))) rotateX(calc(-1 * var(--tilt)));
-		transition:
-			left 0.3s ease-in-out,
-			top 0.3s ease-in-out;
+		left: 0;
+		top: 0;
+		width: 48px;
+		height: 82px;
+		transform-style: preserve-3d;
+		transition: transform 0.3s ease-in-out;
 		pointer-events: none;
+	}
+	.stand {
+		position: absolute;
+		inset: 0;
+		transform-origin: 50% 100%;
+		transform: rotateZ(calc(-1 * var(--rot))) rotateX(calc(-1 * var(--tilt)));
 	}
 	.fig {
 		position: absolute;
@@ -907,24 +957,9 @@
 		align-items: center;
 		justify-content: flex-end;
 	}
-	.fig.hop {
-		animation: hop 0.32s ease-in-out;
-	}
-	@keyframes hop {
-		0%,
-		100% {
-			transform: translateY(0);
-		}
-		45% {
-			transform: translateY(-30px) rotate(-6deg);
-		}
-		70% {
-			transform: translateY(-12px) rotate(3deg);
-		}
-	}
 	.char {
 		line-height: 0;
-		filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.5));
+		filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
 	}
 	.face-photo {
 		display: block;
@@ -940,9 +975,8 @@
 		.pawn {
 			transition: none;
 		}
-		.fig.hop,
 		.die.roll,
-		.base.now {
+		.base.now::after {
 			animation: none;
 		}
 	}

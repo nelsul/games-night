@@ -6,16 +6,16 @@ import "math/rand/v2"
 //
 //   - Tigrinho: bet some money on three dice (they don't move anyone). Three alike pay
 //     5 times the bet (three 6s pay 10 times), two alike pay 70% of it, all different
-//     lose it to the Fundo do Igarapé. Once per turn. Like the real thing, the house wins
-//     in the long run: on average a bet loses about 10%.
-//   - Cofrinho CDB: put money away. It grows 5% at the start of each of your turns, but
-//     every deposit locks the whole cofrinho for your next 2 turns, so that money can't
-//     pay a rent in the meantime.
+//     lose it to the bank. Once per turn. Like the real thing, the house wins in the
+//     long run: on average a bet loses about 10%.
+//   - Cofrinho CDB: put money away. It grows 3% at the start of each of your turns, but
+//     every deposit locks the whole cofrinho: it opens at the start of your second turn
+//     after the deposit, so that money can't pay a rent in the meantime.
 
 const (
 	MinBet         = 10 * K
 	MinDeposit     = 10 * K
-	CofreRate      = 5 // percent, at the start of each of the owner's turns
+	CofreRate      = 3 // percent, at the start of each of the owner's turns
 	CofreLockTurns = 2 // own turns a deposit locks the cofrinho for
 )
 
@@ -70,10 +70,7 @@ func (s *State) bet(me *Player, amount int, rng *rand.Rand) error {
 	d := [3]int{rng.IntN(6) + 1, rng.IntN(6) + 1, rng.IntN(6) + 1}
 	net, kind := TigrinhoPayout(d, amount)
 	me.Bet = true
-	me.Cash += net
-	if net < 0 {
-		s.Pot -= net
-	}
+	me.Cash += net // a lost bet goes to the bank: the house wins
 	s.log(Event{Type: "tigrinho", Player: me.ID, Dice: d[:], Amount: net, Stake: amount, Text: kind, Space: me.At})
 	return nil
 }

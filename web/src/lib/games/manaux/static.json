@@ -1,0 +1,663 @@
+{
+	"board": [
+		{
+			"name": "Encontro das Águas",
+			"kind": "start",
+			"group": -1
+		},
+		{
+			"name": "Jorge Teixeira",
+			"kind": "prop",
+			"group": 0,
+			"price": 60000,
+			"rent": [
+				2000,
+				10000,
+				30000,
+				90000,
+				250000
+			]
+		},
+		{
+			"name": "Conversa de Feira",
+			"kind": "card",
+			"group": -1,
+			"deck": "feira"
+		},
+		{
+			"name": "Zumbi",
+			"kind": "prop",
+			"group": 0,
+			"price": 60000,
+			"rent": [
+				4000,
+				20000,
+				60000,
+				180000,
+				450000
+			]
+		},
+		{
+			"name": "IPTU",
+			"kind": "tax",
+			"group": -1
+		},
+		{
+			"name": "Balsa",
+			"kind": "boat",
+			"group": -1,
+			"price": 200000,
+			"river": true
+		},
+		{
+			"name": "Cidade Nova",
+			"kind": "prop",
+			"group": 1,
+			"price": 100000,
+			"rent": [
+				6000,
+				30000,
+				90000,
+				270000,
+				550000
+			]
+		},
+		{
+			"name": "Notícia do Porto",
+			"kind": "card",
+			"group": -1,
+			"deck": "porto"
+		},
+		{
+			"name": "Santa Etelvina",
+			"kind": "prop",
+			"group": 1,
+			"price": 100000,
+			"rent": [
+				6000,
+				30000,
+				90000,
+				270000,
+				550000
+			]
+		},
+		{
+			"name": "Monte das Oliveiras",
+			"kind": "prop",
+			"group": 1,
+			"price": 120000,
+			"rent": [
+				8000,
+				40000,
+				100000,
+				300000,
+				600000
+			]
+		},
+		{
+			"name": "Djalma Batista",
+			"kind": "jail",
+			"group": -1
+		},
+		{
+			"name": "Educandos",
+			"kind": "prop",
+			"group": 2,
+			"price": 140000,
+			"rent": [
+				10000,
+				50000,
+				150000,
+				450000,
+				750000
+			],
+			"river": true
+		},
+		{
+			"name": "Instituto Sídio",
+			"kind": "inst",
+			"group": -1,
+			"price": 150000
+		},
+		{
+			"name": "Cachoeirinha",
+			"kind": "prop",
+			"group": 2,
+			"price": 140000,
+			"rent": [
+				10000,
+				50000,
+				150000,
+				450000,
+				750000
+			]
+		},
+		{
+			"name": "Centro",
+			"kind": "prop",
+			"group": 2,
+			"price": 160000,
+			"rent": [
+				12000,
+				60000,
+				180000,
+				500000,
+				900000
+			],
+			"river": true
+		},
+		{
+			"name": "Recreio",
+			"kind": "boat",
+			"group": -1,
+			"price": 200000,
+			"river": true
+		},
+		{
+			"name": "Compensa",
+			"kind": "prop",
+			"group": 3,
+			"price": 180000,
+			"rent": [
+				14000,
+				70000,
+				200000,
+				550000,
+				950000
+			],
+			"river": true
+		},
+		{
+			"name": "Edital de P\u0026D",
+			"kind": "card",
+			"group": -1,
+			"deck": "edital"
+		},
+		{
+			"name": "São Raimundo",
+			"kind": "prop",
+			"group": 3,
+			"price": 180000,
+			"rent": [
+				14000,
+				70000,
+				200000,
+				550000,
+				950000
+			],
+			"river": true
+		},
+		{
+			"name": "Glória",
+			"kind": "prop",
+			"group": 3,
+			"price": 200000,
+			"rent": [
+				16000,
+				80000,
+				220000,
+				600000,
+				1000000
+			]
+		},
+		{
+			"name": "Banho no Igarapé",
+			"kind": "pot",
+			"group": -1
+		},
+		{
+			"name": "Planalto",
+			"kind": "prop",
+			"group": 4,
+			"price": 220000,
+			"rent": [
+				18000,
+				90000,
+				250000,
+				700000,
+				1050000
+			]
+		},
+		{
+			"name": "Notícia do Porto",
+			"kind": "card",
+			"group": -1,
+			"deck": "porto"
+		},
+		{
+			"name": "Alvorada",
+			"kind": "prop",
+			"group": 4,
+			"price": 220000,
+			"rent": [
+				18000,
+				90000,
+				250000,
+				700000,
+				1050000
+			]
+		},
+		{
+			"name": "Dom Pedro",
+			"kind": "prop",
+			"group": 4,
+			"price": 240000,
+			"rent": [
+				20000,
+				100000,
+				300000,
+				750000,
+				1100000
+			]
+		},
+		{
+			"name": "Catraia",
+			"kind": "boat",
+			"group": -1,
+			"price": 200000,
+			"river": true
+		},
+		{
+			"name": "Parque 10",
+			"kind": "prop",
+			"group": 5,
+			"price": 260000,
+			"rent": [
+				22000,
+				110000,
+				330000,
+				800000,
+				1150000
+			]
+		},
+		{
+			"name": "Aleixo",
+			"kind": "prop",
+			"group": 5,
+			"price": 260000,
+			"rent": [
+				22000,
+				110000,
+				330000,
+				800000,
+				1150000
+			]
+		},
+		{
+			"name": "Instituto Eldourado",
+			"kind": "inst",
+			"group": -1,
+			"price": 150000
+		},
+		{
+			"name": "Vieiralves",
+			"kind": "prop",
+			"group": 5,
+			"price": 280000,
+			"rent": [
+				24000,
+				120000,
+				360000,
+				850000,
+				1200000
+			]
+		},
+		{
+			"name": "Pegou o ônibus errado",
+			"kind": "gojail",
+			"group": -1
+		},
+		{
+			"name": "Chapada",
+			"kind": "prop",
+			"group": 6,
+			"price": 300000,
+			"rent": [
+				26000,
+				130000,
+				390000,
+				900000,
+				1275000
+			]
+		},
+		{
+			"name": "Nossa Sra. das Graças",
+			"kind": "prop",
+			"group": 6,
+			"price": 300000,
+			"rent": [
+				26000,
+				130000,
+				390000,
+				900000,
+				1275000
+			]
+		},
+		{
+			"name": "Conversa de Feira",
+			"kind": "card",
+			"group": -1,
+			"deck": "feira"
+		},
+		{
+			"name": "Tarumã",
+			"kind": "prop",
+			"group": 6,
+			"price": 320000,
+			"rent": [
+				28000,
+				150000,
+				450000,
+				1000000,
+				1400000
+			],
+			"river": true
+		},
+		{
+			"name": "Aeroporto",
+			"kind": "boat",
+			"group": -1,
+			"price": 200000
+		},
+		{
+			"name": "Edital de P\u0026D",
+			"kind": "card",
+			"group": -1,
+			"deck": "edital"
+		},
+		{
+			"name": "Ponta Negra",
+			"kind": "prop",
+			"group": 7,
+			"price": 350000,
+			"rent": [
+				35000,
+				175000,
+				500000,
+				1100000,
+				1500000
+			],
+			"river": true
+		},
+		{
+			"name": "Zona Franca",
+			"kind": "zf",
+			"group": -1
+		},
+		{
+			"name": "Adrianópolis",
+			"kind": "prop",
+			"group": 7,
+			"price": 400000,
+			"rent": [
+				50000,
+				200000,
+				600000,
+				1400000,
+				2000000
+			]
+		}
+	],
+	"groups": [
+		{
+			"name": "Leste",
+			"color": "#9b6a4a",
+			"build": 50000
+		},
+		{
+			"name": "Norte",
+			"color": "#5fb4e8",
+			"build": 50000
+		},
+		{
+			"name": "Centro",
+			"color": "#e8559a",
+			"build": 100000
+		},
+		{
+			"name": "Oeste",
+			"color": "#f0913a",
+			"build": 100000
+		},
+		{
+			"name": "Centro-Oeste",
+			"color": "#b07cf0",
+			"build": 150000
+		},
+		{
+			"name": "Centro-Sul",
+			"color": "#3fbf6f",
+			"build": 150000
+		},
+		{
+			"name": "Nobre",
+			"color": "#e23d3d",
+			"build": 200000
+		},
+		{
+			"name": "Luxo",
+			"color": "#f2c230",
+			"build": 200000
+		}
+	],
+	"levels": [
+		"Terreno",
+		"Puxadinho",
+		"Casa",
+		"Sobrado",
+		"Prédio"
+	],
+	"cards": [
+		{
+			"id": "atraso",
+			"deck": "porto",
+			"title": "A balsa atrasou",
+			"text": "Volte 3 casas."
+		},
+		{
+			"id": "carona",
+			"deck": "porto",
+			"title": "Carona de lancha",
+			"text": "Avance até o Encontro das Águas e receba o dinheiro da largada."
+		},
+		{
+			"id": "onibus",
+			"deck": "porto",
+			"title": "Pegou o ônibus errado",
+			"text": "Vá direto para a Djalma Batista, sem passar pela largada."
+		},
+		{
+			"id": "parintins",
+			"deck": "porto",
+			"title": "Festival de Parintins",
+			"text": "Passagem e abadá: pague R$ 100 mil para o Fundo do Igarapé."
+		},
+		{
+			"id": "show",
+			"deck": "porto",
+			"title": "Show na Ponta Negra",
+			"text": "Avance até a Ponta Negra. Se passar pela largada, receba."
+		},
+		{
+			"id": "aeroporto",
+			"deck": "porto",
+			"title": "Voo marcado",
+			"text": "Avance até o Aeroporto. Se passar pela largada, receba."
+		},
+		{
+			"id": "chuva",
+			"deck": "porto",
+			"title": "Chuva das três da tarde",
+			"text": "O rio vira agora: se estava na cheia, entra na vazante, e vice-versa."
+		},
+		{
+			"id": "reforma",
+			"deck": "porto",
+			"title": "Reforma da rua",
+			"text": "Pague R$ 30 mil por nível de construção em todos os seus bairros (um prédio são 4 níveis)."
+		},
+		{
+			"id": "catraia",
+			"deck": "porto",
+			"title": "Catraia expressa",
+			"text": "Guarde. No começo da sua vez, em vez de jogar os dados, vá até o próximo transporte.",
+			"keep": true
+		},
+		{
+			"id": "embargo",
+			"deck": "porto",
+			"title": "Embargo da prefeitura",
+			"text": "Guarde. Na sua vez, escolha um grupo de bairros de outro jogador: ninguém paga aluguel nele até a sua próxima vez.",
+			"keep": true
+		},
+		{
+			"id": "cupuacu",
+			"deck": "feira",
+			"title": "Cupuaçu do quintal",
+			"text": "Vendeu tudo na feira: receba R$ 100 mil."
+		},
+		{
+			"id": "tambaqui",
+			"deck": "feira",
+			"title": "Tambaqui na promoção",
+			"text": "Economizou no almoço de domingo: receba R$ 50 mil."
+		},
+		{
+			"id": "aniversario",
+			"deck": "feira",
+			"title": "Seu aniversário",
+			"text": "Cada jogador te dá R$ 20 mil."
+		},
+		{
+			"id": "luz",
+			"deck": "feira",
+			"title": "Conta de luz",
+			"text": "O ar-condicionado não perdoa: pague R$ 80 mil para o Fundo do Igarapé."
+		},
+		{
+			"id": "rifa",
+			"deck": "feira",
+			"title": "Rifa do bairro",
+			"text": "Ganhou a rifa: receba R$ 150 mil."
+		},
+		{
+			"id": "mutirao",
+			"deck": "feira",
+			"title": "Mutirão",
+			"text": "Cada jogador dá R$ 20 mil para quem tem menos dinheiro na mão (pode ser você)."
+		},
+		{
+			"id": "acai",
+			"deck": "feira",
+			"title": "Açaí derramado",
+			"text": "Pague R$ 30 mil para o Fundo do Igarapé."
+		},
+		{
+			"id": "devolucao",
+			"deck": "feira",
+			"title": "Restituição do imposto",
+			"text": "Receba R$ 60 mil."
+		},
+		{
+			"id": "vaquinha",
+			"deck": "feira",
+			"title": "Vaquinha",
+			"text": "Cada jogador te dá R$ 10 mil."
+		},
+		{
+			"id": "habeas",
+			"deck": "feira",
+			"title": "Habeas corpus",
+			"text": "Guarde. Use para sair da Djalma Batista sem pagar.",
+			"keep": true
+		},
+		{
+			"id": "projeto",
+			"deck": "edital",
+			"title": "Projeto aprovado",
+			"text": "Receba R$ 150 mil."
+		},
+		{
+			"id": "bolsa",
+			"deck": "edital",
+			"title": "Bolsa de pesquisa",
+			"text": "Receba R$ 100 mil."
+		},
+		{
+			"id": "hackathon",
+			"deck": "edital",
+			"title": "Hackathon",
+			"text": "Receba R$ 200 mil se você está na metade de baixo do ranking; senão, R$ 50 mil."
+		},
+		{
+			"id": "startup",
+			"deck": "edital",
+			"title": "A startup quebrou",
+			"text": "Pague R$ 100 mil para o Fundo do Igarapé."
+		},
+		{
+			"id": "patente",
+			"deck": "edital",
+			"title": "Patente licenciada",
+			"text": "Cada jogador te paga R$ 20 mil."
+		},
+		{
+			"id": "visita",
+			"deck": "edital",
+			"title": "Visita técnica",
+			"text": "Avance até o próximo instituto. Se tiver dono, pague R$ 10 mil por ponto dos dados que você jogou."
+		},
+		{
+			"id": "auditoria",
+			"deck": "edital",
+			"title": "Auditoria",
+			"text": "Pague R$ 50 mil por grupo completo de bairros que você tem."
+		},
+		{
+			"id": "contrato",
+			"deck": "edital",
+			"title": "Contrato com a indústria",
+			"text": "Receba R$ 75 mil."
+		},
+		{
+			"id": "incubadora",
+			"deck": "edital",
+			"title": "Incubadora",
+			"text": "Receba R$ 150 mil se você ainda não tem nenhum grupo completo; senão, R$ 25 mil."
+		},
+		{
+			"id": "promo",
+			"deck": "edital",
+			"title": "Promoção da Zona Franca",
+			"text": "Guarde. Na sua vez, use para construir pela metade do preço até o fim da vez.",
+			"keep": true
+		}
+	],
+	"characters": [
+		"boto",
+		"sauim",
+		"tucano",
+		"onca",
+		"peixeboi",
+		"boi",
+		"arara",
+		"jacare",
+		"preguica",
+		"pirarucu",
+		"ariranha",
+		"curupira"
+	],
+	"boat_rent": [
+		0,
+		25000,
+		50000,
+		100000,
+		200000
+	],
+	"extras": {
+		"min_bet": 10000,
+		"min_deposit": 10000,
+		"cofre_rate": 3,
+		"cofre_lock": 2
+	}
+}

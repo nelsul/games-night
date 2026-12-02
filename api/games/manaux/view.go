@@ -65,7 +65,15 @@ type View struct {
 	Leader    string         `json:"leader"`
 	Last      string         `json:"last"`
 
-	// The rules, so the screen never repeats them: board, groups, levels, cards.
+	// Refund is what selling one construction on each space gives back (0 when none).
+	Refund []int `json:"refund"`
+}
+
+// Static is the part of the rules that never changes during a match: the board, groups,
+// levels, cards, characters and the extras' numbers. It isn't sent with every view; the
+// web keeps a copy in web/src/lib/games/manaux/static.json, which TestWebStaticCopy keeps
+// in sync (run it with UPDATE=1 to rewrite the copy).
+type Static struct {
 	Board      []Space  `json:"board"`
 	Groups     []Group  `json:"groups"`
 	Levels     []string `json:"levels"`
@@ -73,6 +81,13 @@ type View struct {
 	Characters []string `json:"characters"`
 	BoatRent   []int    `json:"boat_rent"`
 	Extras     Extras   `json:"extras"`
+}
+
+func StaticData() Static {
+	return Static{
+		Board: Board, Groups: Groups, Levels: Levels, Cards: Cards, Characters: Characters, BoatRent: BoatRent,
+		Extras: Extras{MinBet: MinBet, MinDeposit: MinDeposit, CofreRate: CofreRate, CofreLock: CofreLockTurns},
+	}
 }
 
 // Extras are the numbers of the Tigrinho and the Cofrinho CDB.
@@ -91,9 +106,7 @@ func ViewFor(s *State, me string) View {
 		Pot: s.Pot, Cheia: s.Cheia(), RiverIn: 3 - (s.Round-1)%3, Embargo: s.Embargo, Discount: s.Discount,
 		Winner: s.Winner, Events: append([]Event{}, s.Events...), DeckSizes: map[string]int{},
 		Leader: s.leader(), Last: s.last(),
-		Board: Board, Groups: Groups, Levels: Levels, Cards: Cards, Characters: Characters, BoatRent: BoatRent,
-		Extras: Extras{MinBet: MinBet, MinDeposit: MinDeposit, CofreRate: CofreRate, CofreLock: CofreLockTurns},
-		Mine:   Mine{Build: []int{}, Sell: []int{}, Mortgage: []int{}, Unmortgage: []int{}},
+		Mine: Mine{Build: []int{}, Sell: []int{}, Mortgage: []int{}, Unmortgage: []int{}},
 	}
 	if s.Players[s.Turn].ID == me && len(s.Choice) == 2 {
 		v.Choice = slices.Clone(s.Choice)
@@ -131,6 +144,7 @@ func ViewFor(s *State, me string) View {
 			}
 		}
 		v.Rent = append(v.Rent, r)
+		v.Refund = append(v.Refund, s.SellRefund(i))
 	}
 	// What the viewer may do with their spaces right now.
 	if p := s.player(me); p != nil && !p.Out && s.Players[s.Turn].ID == me {

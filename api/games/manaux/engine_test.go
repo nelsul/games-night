@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -601,8 +603,8 @@ func TestTigrinhoOncePerTurnBeforeRolling(t *testing.T) {
 	if s.Players[0].Cash != StartCash+e.Amount {
 		t.Fatalf("cash %d after %+v", s.Players[0].Cash, e)
 	}
-	if e.Amount < 0 && s.Pot != -e.Amount {
-		t.Fatalf("a lost bet goes to the pot: %d", s.Pot)
+	if s.Pot != 0 {
+		t.Fatalf("a lost bet goes to the bank, not the pot: %d", s.Pot)
 	}
 	mustFail(t, s, "p0", Action{Type: "bet", Amount: 10 * K})
 	must(t, s, "p0", Action{Type: "roll"})
@@ -630,21 +632,21 @@ func TestCofrinhoGrowsAndLocksForTwoTurns(t *testing.T) {
 			must(t, s, s.Players[s.Turn].ID, Action{Type: "end"})
 		}
 	}
-	next() // p0's next turn: +5%, one turn of lock left
-	if p.Cofre != 420*K || p.CofreLock != 1 {
+	next() // p0's next turn: +3%, one turn of lock left
+	if p.Cofre != 412*K || p.CofreLock != 1 {
 		t.Fatalf("after one turn: cofre %d lock %d", p.Cofre, p.CofreLock)
 	}
 	mustFail(t, s, "p0", Action{Type: "withdraw"})
 	next()
-	if p.Cofre != 441*K || p.CofreLock != 0 {
+	if p.Cofre != 424360 || p.CofreLock != 0 {
 		t.Fatalf("after two turns: cofre %d lock %d", p.Cofre, p.CofreLock)
 	}
-	must(t, s, "p0", Action{Type: "withdraw", Amount: 41 * K})
-	if p.Cofre != 400*K || p.Cash != StartCash-400*K+41*K {
+	must(t, s, "p0", Action{Type: "withdraw", Amount: 24360})
+	if p.Cofre != 400*K || p.Cash != StartCash-400*K+24360 {
 		t.Fatalf("partial withdraw: cofre %d cash %d", p.Cofre, p.Cash)
 	}
 	must(t, s, "p0", Action{Type: "withdraw"})
-	if p.Cofre != 0 || p.Cash != StartCash+41*K {
+	if p.Cofre != 0 || p.Cash != StartCash+24360 {
 		t.Fatalf("withdraw all: cofre %d cash %d", p.Cofre, p.Cash)
 	}
 	mustFail(t, s, "p1", Action{Type: "deposit", Amount: 10 * K}) // not their turn
@@ -665,4 +667,124 @@ func TestLockedCofrinhoCantPayDebtButGoesToTheCreditor(t *testing.T) {
 	if got := s.Players[1].Cash - before; got != 1500*K {
 		t.Fatalf("creditor got %d, want the cash and the cofrinho", got)
 	}
+}
+
+// The web keeps a copy of the static rules (board, cards...) instead of getting them
+// with every view; this keeps the copy in sync. UPDATE=1 rewrites it.
+func TestWebStaticCopy(t *testing.T) {
+	path := filepath.Join("..", "..", "..", "web", "src", "lib", "games", "manaux", "static.json")
+	if st := StaticData(); len(st.Board) != 40 || len(st.Cards) == 0 || st.Extras.CofreRate == 0 {
+		t.Fatal("StaticData is incomplete")
+	}
+	want, err := json.MarshalIndent(StaticData(), "", "\t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = append(want, '\n')
+	if os.Getenv("UPDATE") != "" {
+		if err := os.WriteFile(path, want, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
+		t.Fatalf("%s is out of date: run UPDATE=1 go test ./games/manaux -run TestWebStaticCopy", path)
+	}
+}
+
+func TestAuctionBidderKeepsTheBidsMoney(t *testing.T) {
+	s := started(t, 3)
+	landOn(s, 39)
+	must(t, s, "p0", Action{Type: "decline"})
+	must(t, s, "p1", Action{Type: "bid", Amount: 400 * K})
+	// p1 can't give away the money of the bid while winning.
+	mustFail(t, s, "p1", Action{Type: "offer", To: "p2", GiveMoney: 1200 * K})
+	must(t, s, "p1", Action{Type: "offer", To: "p2", GiveMoney: 1100 * K})
+	// A bid made against an old high bid is refused.
+	old := 0
+	mustFail(t, s, "p2", Action{Type: "bid", Amount: 410 * K, Over: &old})
+	seen := 400 * K
+	must(t, s, "p2", Action{Type: "bid", Amount: 410 * K, Over: &seen})
+}
+
+func TestDebtorOnlyTradesToRaiseMoney(t *testing.T) {
+	s := started(t, 3)
+	s.Owner[39], s.Level[39] = "p1", 4
+	s.Owner[37] = "p1"
+	s.Owner[1], s.Owner[3] = "p0", "p0"
+	s.Players[0].Cash = 100 * K
+	landOn(s, 39)
+	if s.Phase != PhaseDebt {
+		t.Fatalf("phase %s", s.Phase)
+	}
+	mustFail(t, s, "p0", Action{Type: "offer", To: "p2", GiveSpaces: []int{1, 3}})                // for nothing
+	mustFail(t, s, "p0", Action{Type: "offer", To: "p2", GiveMoney: 50 * K, GetMoney: 200 * K})   // gives money
+	mustFail(t, s, "p0", Action{Type: "offer", To: "p2", GiveSpaces: []int{1}, GetMoney: 20 * K}) // under half the price
+	must(t, s, "p0", Action{Type: "offer", To: "p2", GiveSpaces: []int{1}, GetMoney: 30 * K})     // half the price is fine
+}
+
+func TestEmbargoEndsWhenItsPlayerGoesBankrupt(t *testing.T) {
+	s := started(t, 3)
+	s.Owner[37], s.Owner[39] = "p1", "p1"
+	s.Embargo = &Embargo{Group: 7, By: "p0"}
+	s.Players[0].Cash = 0
+	s.Owner[38] = ""
+	landOn(s, 4) // IPTU, can't pay
+	must(t, s, "p0", Action{Type: "bankrupt"})
+	if s.Embargo != nil {
+		t.Fatal("the embargo should end with its player")
+	}
+}
+
+func TestDiscountedBuildingsCountWhatTheyCost(t *testing.T) {
+	s := started(t, 2)
+	s.Owner[1], s.Owner[3] = "p0", "p0"
+	s.Discount = true
+	before := s.Worth("p0")
+	must(t, s, "p0", Action{Type: "build", Space: 1})
+	if got := s.Worth("p0"); got != before {
+		t.Fatalf("building at half price: worth %d, want %d (cash out, construction in)", got, before)
+	}
+	cash := s.Players[0].Cash
+	must(t, s, "p0", Action{Type: "sell", Space: 1})
+	if got := s.Players[0].Cash - cash; got != 25*K/2 {
+		t.Fatalf("selling refunds half of what was paid: %d", got)
+	}
+}
+
+func TestBotsRejectATradeThatNoLongerWorks(t *testing.T) {
+	s := started(t, 2)
+	s.Owner[5] = "p1"
+	must(t, s, "p0", Action{Type: "offer", To: "p1", GiveMoney: 900 * K, GetSpaces: []int{5}})
+	must(t, s, "p0", Action{Type: "deposit", Amount: 1000 * K})
+	a := BotAction(s, "p1", rng(3))
+	if a == nil || a.Type != "reject" {
+		t.Fatalf("bot should reject an offer the other side can't pay: %+v", a)
+	}
+}
+
+// A match saved before Invested existed has no Invested at all: owning a boat or an
+// institute must not crash the view.
+func TestOldMatchWithoutInvested(t *testing.T) {
+	s := started(t, 2)
+	s.Invested = nil
+	for i, sp := range Board {
+		if sp.Kind == KindBoat || sp.Kind == KindInst {
+			s.Owner[i] = "p0"
+		}
+	}
+	s.Owner[1], s.Level[1] = "p0", 2
+	want := s.Players[0].Cash + 2*Groups[Board[1].Group].Build + Board[1].Price
+	for i, sp := range Board {
+		if (sp.Kind == KindBoat || sp.Kind == KindInst) && s.Owner[i] == "p0" {
+			want += sp.Price
+		}
+	}
+	if got := s.Worth("p0"); got != want {
+		t.Fatalf("worth %d, want %d", got, want)
+	}
+	ViewFor(s, "p0")
 }

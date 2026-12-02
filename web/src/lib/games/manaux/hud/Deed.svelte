@@ -59,8 +59,8 @@
 			{#if sp.river}<p class="note river">Barco: o dobro na cheia, metade na vazante. Agora: {match.cheia ? 'cheia' : 'vazante'}.</p>{/if}
 		{:else if sp.kind === 'inst'}
 			<div class="row head"><span>Preço</span><b>{money(sp.price ?? 0)}</b></div>
-			<div class="row"><span>Com 1 instituto</span><b>R$ 4 mil por ponto dos dados</b></div>
-			<div class="row"><span>Com os 2</span><b>R$ 10 mil por ponto</b></div>
+			<div class="row"><span>Com 1 instituto</span><b>R$ 4 mil/ponto</b></div>
+			<div class="row"><span>Com os 2</span><b>R$ 10 mil/ponto</b></div>
 			<p class="note">Lei de Informática: o dono recebe R$ 50 mil sempre que alguém tira um Edital de P&D.</p>
 		{:else}
 			<p class="note">{about[sp.kind] ?? ''}</p>
@@ -125,6 +125,8 @@
 	}
 	.row b {
 		font-variant-numeric: tabular-nums;
+		text-align: right;
+		white-space: nowrap;
 	}
 	.row.head {
 		border-bottom: 1px solid #ddd5c6;

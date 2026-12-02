@@ -32,7 +32,7 @@ func BotAction(s *State, bot string, rng *rand.Rand) *Action {
 		return &Action{Type: "pick", Char: free[rng.IntN(len(free))]}
 	}
 	if t := s.Trade; t != nil && t.To == bot {
-		if botLikes(s, t) {
+		if s.checkTrade(t) == nil && botLikes(s, t) {
 			return &Action{Type: "accept"}
 		}
 		return &Action{Type: "reject"}
@@ -42,11 +42,12 @@ func BotAction(s *State, bot string, rng *rand.Rand) *Action {
 		if slices.Contains(au.Out, bot) || au.Bidder == bot {
 			return nil
 		}
+		// A bot says its price at once (so the bids don't race people's taps), a little
+		// under the space's price.
 		next := max(MinBid, au.High+MinBid)
-		limit := min(Board[au.Space].Price, me.Cash-100*K)
+		limit := min(Board[au.Space].Price*(8+rng.IntN(3))/10/MinBid*MinBid, me.Cash-100*K)
 		if next <= limit {
-			step := MinBid * (1 + rng.IntN(3))
-			return &Action{Type: "bid", Amount: min(limit, max(next, au.High+step))}
+			return &Action{Type: "bid", Amount: limit}
 		}
 		return &Action{Type: "pass"}
 	}
@@ -122,7 +123,7 @@ func botManage(s *State, me *Player) *Action {
 	}
 	if slices.Contains(me.Hand, "embargo") && s.Embargo == nil {
 		if lead := s.leader(); lead != "" && lead != me.ID {
-			for g := range Groups {
+			for g := len(Groups) - 1; g >= 0; g-- {
 				if s.OwnsGroup(lead, g) {
 					return &Action{Type: "play", Card: "embargo", Group: g}
 				}
@@ -183,7 +184,11 @@ func botLikes(s *State, t *Trade) bool {
 			}
 		}
 		if full {
-			need = give * 3 / 2
+			need = max(need, give*5/2)
+		}
+		// Breaking up a full group of its own costs a lot more.
+		if s.OwnsGroup(t.To, g) {
+			need = max(need, give*2)
 		}
 	}
 	return get >= need

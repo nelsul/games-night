@@ -162,14 +162,12 @@
 
 	{#if step === 'result'}
 		<p class="note" in:fly={{ y: 8, duration: ms(220) }}>
-			{(result?.amount ?? 0) > 0 ? 'Saiu do banco direto para a sua carteira.' : 'A aposta foi para o Fundo do Igarapé.'} Uma vez por vez: agora é jogar os dados.
+			{(result?.amount ?? 0) > 0 ? 'O prêmio saiu do banco direto para a sua carteira.' : 'A aposta ficou com o banco.'} Só uma aposta por vez. Agora jogue os dados.
 		</p>
 		<button class="btn gold" onclick={onclose}>Voltar ao jogo</button>
-	{:else if step === 'spin'}
-		<p class="note spinning-note">Girando… boa sorte!</p>
-	{:else if !myTurn}
+	{:else if !myTurn && step !== 'spin'}
 		<p class="note">O Tigrinho é só na sua vez, antes de jogar os dados.</p>
-	{:else if mine?.bet}
+	{:else if mine?.bet && step !== 'spin'}
 		<p class="note">Você já jogou no Tigrinho nesta vez.</p>
 	{:else}
 		<div class="stake">
@@ -197,7 +195,7 @@
 	{/if}
 
 	<div class="table">
-		{#each [{ d: [6, 6, 6], t: 'Três 6', p: '10× a aposta' }, { d: [3, 3, 3], t: 'Três iguais', p: '5× a aposta' }, { d: [4, 4, 1], t: 'Dois iguais', p: '+70% da aposta' }, { d: [1, 3, 5], t: 'Tudo diferente', p: 'perde a aposta', neg: true }] as row (row.t)}
+		{#each [{ d: [6, 6, 6], t: 'Três 6', p: 'ganha 10×' }, { d: [3, 3, 3], t: 'Três iguais', p: 'ganha 5×' }, { d: [4, 4, 1], t: 'Dois iguais', p: 'ganha 70%' }, { d: [1, 3, 5], t: 'Tudo diferente', p: 'perde a aposta', neg: true }] as row (row.t)}
 			<div class:neg={row.neg}>
 				<span class="dd" aria-hidden="true">
 					{#each row.d as f, j (j)}<span class="md">{#each Array(9) as _, n (n)}<i class:on={PIPS[f]?.includes(n)}></i>{/each}</span>{/each}
@@ -206,7 +204,7 @@
 			</div>
 		{/each}
 	</div>
-	<p class="fine">Os dados do Tigrinho não andam com o seu peão. A casa sempre ganha no fim: em média, cada aposta perde uns 10%.</p>
+	<p class="fine">Os dados do Tigrinho não andam com o seu peão. Quando ganha, a aposta volta junto com o prêmio; quando perde, ela fica com o banco. A casa sempre ganha no fim: em média, cada aposta perde uns 10%.</p>
 </Sheet>
 
 <style>
@@ -376,7 +374,7 @@
 		gap: 6px;
 	}
 	.chips button {
-		min-height: 40px;
+		min-height: 44px;
 		padding: 0 12px;
 		border-radius: 999px;
 		border: 1px solid #4a3a2a;

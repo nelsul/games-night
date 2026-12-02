@@ -18,7 +18,7 @@ Every amount is in real reais (the board is written in thousands, `K`, in `api/g
 - **4 transports** (Balsa, Recreio, Catraia, Aeroporto), R$ 200 mil each; rent R$ 25 mil/50/100/200 mil for 1–4 owned.
 - **2 technology institutes** (Instituto Sídio, Instituto Eldourado), R$ 150 mil each; rent R$ 4 mil per point of the dice, R$ 10 mil with both.
 - **6 card spaces**, 2 per deck: Notícia do Porto, Conversa de Feira, Edital de P&D.
-- **IPTU**: pay 10% of everything you own (rounded up to R$ 1 mil).
+- **IPTU**: pay 10% of everything you own, cofrinho included (rounded up to R$ 1 mil, at least R$ 10 mil).
 - **Zona Franca**: building costs half until the end of the turn; with no complete group yet, also R$ 100 mil.
 - Corners: **Encontro das Águas** (start), **Djalma Batista** (jail), **Banho no Igarapé** (takes the pot), **Pegou o ônibus errado** (go to jail).
 
@@ -35,14 +35,14 @@ Every amount is in real reais (the board is written in thousands, `K`, in `api/g
 
 **Before rolling: Tigrinho and Cofrinho CDB** (`api/games/manaux/extras.go`)
 
-- **Tigrinho:** once per turn, bet from R$ 10 mil up to all your cash on three dice that don't move your pawn. Three 6s pay 10× the bet, three alike 5×, two alike +70%, all different lose the bet to the Fundo do Igarapé. Like the real thing, the house wins in the long run: a bet loses about 10% on average.
-- **Cofrinho CDB:** deposit from R$ 10 mil before rolling. It grows 5% at the start of each of your turns, but every deposit locks the whole cofrinho for your next 2 turns, so it can't pay a rent or a debt meanwhile. Unlocked, withdraw it on your turn (before or after rolling, or to pay a debt). It counts in your worth and goes to your creditor if you go bankrupt.
+- **Tigrinho:** once per turn, bet from R$ 10 mil up to all your cash on three dice that don't move your pawn. Three 6s pay 10× the bet, three alike 5×, two alike +70%, all different lose the bet to the bank (not the pot, so the house really wins). Like the real thing, the house wins in the long run: a bet loses about 10% on average.
+- **Cofrinho CDB:** deposit from R$ 10 mil before rolling. It grows 3% at the start of each of your turns (5% made a saver who never buys anything win about two thirds of 3–4 player matches), but every deposit locks the whole cofrinho until the start of your second turn after it, so it can't pay a rent or a debt meanwhile. Unlocked, withdraw it on your turn (before or after rolling, or to pay a debt). It counts in your worth and goes to your creditor if you go bankrupt.
 
-**Auctions:** everyone bids (minimum R$ 10 mil, each bid at least R$ 10 mil more); a pass is final. The last bidder standing pays and takes the space; with no bid it stays with the bank.
+**Auctions:** everyone bids (minimum R$ 10 mil, each bid at least R$ 10 mil more); a pass is final. The last bidder standing pays and takes the space; with no bid it stays with the bank. Whoever is winning can't trade away the money of the bid, and a bid sent against an outdated high bid is refused.
 
 **Rent of a neighborhood:** the deed has a rent per level (terreno, puxadinho, casa, sobrado, prédio). With the whole group and no construction, the terreno rent doubles.
 
-**Building:** only on a full group with no mortgaged space, evenly (a space only goes up when the others are at its level), up to 4 levels. Each level costs the group's build price (R$ 50 mil to R$ 200 mil). Selling gives half back, also evenly. Build and pay mortgages back only at the start or the end of your own turn.
+**Building:** only on a full group with no mortgaged space, evenly (a space only goes up when the others are at its level), up to 4 levels. Each level costs the group's build price (R$ 50 mil to R$ 200 mil). Selling gives back half of what was paid (constructions bought at half price in the Zona Franca refund half of that), also evenly. Worth counts constructions at what was paid. Build and pay mortgages back only at the start or the end of your own turn.
 
 **Mortgage:** gives half the price; paying it back costs half plus 10%. A group with constructions can't be mortgaged or traded.
 
@@ -69,14 +69,14 @@ The ranking is by worth: cash + spaces at price (half if mortgaged) + constructi
 
 - R$ 300 mil instead of R$ 200 mil at the start.
 - On a card space, see two cards and keep one (the other goes to the bottom).
-- Hackathon and Incubadora pay more to whoever is behind; the Mutirão moves R$ 20 mil from everyone to the player with the least cash.
+- The Hackathon pays more to whoever is behind, the Incubadora to whoever has no complete group yet; the Mutirão moves R$ 20 mil from everyone to the player with the least cash.
 - **Aluguel social:** the last player (alone in last place) pays half rent on a space of the leader (alone in first place).
 - The IPTU takes 10% of everything, so it weighs on the rich; the Auditoria and the Reforma da rua charge per complete group and per construction level.
 - Strategy: cheap auctions, embargoing the leader's best group, and trades that close a group.
 
 ## Debt, bankruptcy and the end
 
-- Owing more than you have stops the match on you: sell, mortgage or trade, then pay. Or declare bankruptcy: constructions go back at half price, and everything left goes to whoever you owed (or to the pot). You are out and watch.
+- Owing more than you have stops the match on you: sell, mortgage or trade, then pay. While in debt you only trade to raise money: no money out, and at least half the price for each space you hand over. Or declare bankruptcy (an embargo you played ends with you): constructions go back at half price, and everything left goes to whoever you owed (or to the pot). You are out and watch.
 - One trade offer at a time on the table, from anyone to anyone, at any moment of the match.
 - The match ends after the last round, or when one player is left. The highest worth wins; ties go to more cash.
 

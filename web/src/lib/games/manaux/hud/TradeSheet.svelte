@@ -73,7 +73,7 @@
 			<div class="list">
 				{#each tradeable(me) as { sp, i } (i)}
 					<button type="button" class="space" aria-pressed={give.includes(i)} onclick={() => (give = toggle(give, i))}>
-						<i style="background:{dot(i)}"></i>{sp.name}{match.mortgaged[i] ? ' (hipotecado)' : ''}
+						<i style="background:{dot(i)}"></i>{sp.name} · {money(match.mortgaged[i] ? (sp.price ?? 0) / 2 : (sp.price ?? 0))}{match.mortgaged[i] ? ' (hipotecado)' : ''}
 					</button>
 				{:else}
 					<p class="muted">Nenhum espaço seu pode ser trocado agora.</p>
@@ -86,7 +86,7 @@
 			<div class="list">
 				{#each tradeable(to) as { sp, i } (i)}
 					<button type="button" class="space" aria-pressed={get.includes(i)} onclick={() => (get = toggle(get, i))}>
-						<i style="background:{dot(i)}"></i>{sp.name}{match.mortgaged[i] ? ' (hipotecado)' : ''}
+						<i style="background:{dot(i)}"></i>{sp.name} · {money(match.mortgaged[i] ? (sp.price ?? 0) / 2 : (sp.price ?? 0))}{match.mortgaged[i] ? ' (hipotecado)' : ''}
 					</button>
 				{:else}
 					<p class="muted">{first(to)} não tem espaços que possam ser trocados.</p>
@@ -144,7 +144,7 @@
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		min-height: 40px;
+		min-height: 44px;
 		padding: 4px 10px;
 		border-radius: 10px;
 		border: 1px solid #2a3833;
