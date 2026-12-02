@@ -57,6 +57,7 @@ Terms used in code, issues and PRs. The site shows the Portuguese word in parent
 - **Boats** (*barcos*, `boat`): Balsa, Recreio, Catraia and Aeroporto. Rent grows with how many one person owns.
 - **Institutes** (*institutos*, `inst`): Instituto Sídio and Instituto Eldourado. Rent is the dice times 4 or 10, and they pay out when someone draws an Edital de P&D.
 - **River** (*rio*): turns every three rounds between **cheia** (high: riverside rents halve, boats double) and **vazante** (low: the other way round).
+- **IPCA** (*IPCA de Manaus*): every four rounds (from round 5), rents, the cards' money and the Lei de Informática go up 25% over what they already were. Prices, constructions, the start money and the bail don't change.
 - **Corners**: **Encontro das Águas** (start, paid when you pass), **Djalma Batista** (jail, stuck in traffic), **Banho no Igarapé** (takes the pot) and **Pegou o ônibus errado** (go to the Djalma Batista).
 - **Pot** (*Fundo do Igarapé*): taxes and fines collect here for whoever lands on the Banho no Igarapé.
 - **IPTU**: pay 10% of everything you own. **Zona Franca**: build at half price this turn.
@@ -64,7 +65,7 @@ Terms used in code, issues and PRs. The site shows the Portuguese word in parent
 - **Worth** (*patrimônio*): cash, cofrinho, spaces and buildings. The highest worth after the last round wins.
 - **Behind** (*atrás no ranking*): in the bottom half of the ranking (ties don't count). Gets more at the Encontro das Águas and picks one of two cards (phase `card`).
 - **Social rent** (*aluguel social*): the last player pays half rent to the leader.
-- **Auction** (*leilão*): a space nobody buys goes to bids from everyone (phase `auction`).
+- **Leave with the bank** (*não comprar*): a space for sale that the player who lands on it doesn't buy stays with the bank for whoever lands there next. There are no auctions.
 - **Mortgage** (*hipoteca*), **trade** (*troca*), **debt** (*dívida*, phase `debt`) and **bankruptcy** (*falência*): raising money, swapping spaces and money, owing more than you have, and leaving the match when you can't pay. Bankruptcy is refused while the debt can still be paid.
 - **Embargo** (*Embargo da prefeitura*): a kept card that picks another player's group: nobody pays rent there until the card's owner plays again. One at a time.
 - **Tigrinho**: before rolling, a bet of up to 10% of your worth on three dice that don't move the pawn. Once per turn.
