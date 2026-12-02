@@ -357,6 +357,14 @@
 	function look(id: string, space: number, zoom?: number) {
 		if (follow && id) board?.focus(space, zoom);
 	}
+	// The free view lets go of the pawns: the camera backs off to the whole board, turning
+	// around its middle, and stays wherever the player takes it. Following again goes back
+	// to whoever plays now.
+	function toggleFollow() {
+		follow = !follow;
+		if (follow) board?.focus(spotOf(match.turn), 0.9);
+		else board?.overview();
+	}
 	// Until it plays, new news stays off screen: pawns about to move stay where they were
 	// (the view already has them where they end up), the ticker shows what was shown, and
 	// the dock says who is about to roll instead of what the view says comes after.
@@ -826,7 +834,7 @@
 			<button onclick={() => board?.overview()} aria-label="Ver o tabuleiro todo"><GIcon name="expand" size={20} /></button>
 			<button onclick={() => board?.turn()} aria-label="Girar o tabuleiro"><GIcon name="rotate" size={20} /></button>
 			<button onclick={() => board?.tilt()} aria-label="Mudar a inclinação"><GIcon name="tilt" size={20} /></button>
-			<button aria-pressed={follow} onclick={() => (follow = !follow)} aria-label={follow ? 'Parar de seguir os peões' : 'Seguir os peões'}><GIcon name="eye" size={20} /></button>
+			<button aria-pressed={follow} onclick={toggleFollow} aria-label={follow ? 'Visão livre: parar de seguir os peões' : 'Seguir os peões'}><GIcon name="eye" size={20} /></button>
 		</div>
 	</div>
 

@@ -13,7 +13,7 @@
 	import Box from './Box.svelte';
 	import Building from './Building.svelte';
 	import Landmarks from './Landmarks.svelte';
-	import { CENTER_AT, FRAME, MAP_SCALE, RING, SIZE, buildingAt, center, rect } from './geometry';
+	import { CENTER_AT, FRAME, MAP_SCALE, PAWN_LEAN, RING, SIZE, buildingAt, center, pawnAt, rect } from './geometry';
 
 	let {
 		match,
@@ -219,11 +219,6 @@
 		};
 	}
 
-	const pawnSpot = (i: number, k: number): [number, number] => {
-		const [x, y] = center(i);
-		return [x + ((k % 3) - 1) * 30, y + Math.floor(k / 3) * 34 - 4];
-	};
-
 	// ---------- dice tumble on every roll ----------
 	// The same dice tumble again on every roll, without being rebuilt.
 	function tumble(node: HTMLElement, n: number) {
@@ -246,6 +241,12 @@
 
 	// ---------- looks ----------
 	const ownerColor = (i: number) => (match.owner[i] ? colors[match.owner[i]] : '');
+	// The owner's character on their spaces, painted once per character.
+	const charImg: Record<string, string> = {};
+	const ownerArt = (i: number) => {
+		const id = match.players.find((p) => p.id === match.owner[i])?.char ?? '';
+		return (charImg[id] ??= svgUrl(charSvg(id, 40)));
+	};
 	const iconFor = (i: number) => {
 		const sp = board[i];
 		if (sp.kind === 'boat') return board[i].name === 'Aeroporto' ? 'plane' : 'boat';
@@ -309,7 +310,7 @@
 		<div class="persp" style="perspective:{PERSP}px">
 			<div
 				class="board"
-				style="transform:rotateX({cam.tilt}deg) rotateZ({cam.rot}deg) translate({-cam.cx}px,{-cam.cy}px)"
+				style="width:{SIZE}px;height:{SIZE}px;transform:rotateX({cam.tilt}deg) rotateZ({cam.rot}deg) translate({-cam.cx}px,{-cam.cy}px)"
 			>
 				<!-- the wooden slab's edges -->
 				<i class="slab" style="left:0;top:0;width:{SIZE}px;transform:rotateX(-90deg);box-shadow:inset 0 0 0 99px rgba(0,0,0,0.3)"></i>
@@ -355,15 +356,23 @@
 					{/each}
 				</div>
 
-				<!-- the 40 spaces -->
+				<!-- the 40 spaces; an owned one takes its owner's color and shows their character -->
+				{#snippet price(i: number)}
+					{#if match.owner[i]}
+						<span class="pr owner"><img src={ownerArt(i)} alt="" draggable="false" />{subFor(i)}</span>
+					{:else}
+						<span class="pr">{subFor(i)}</span>
+					{/if}
+				{/snippet}
 				{#each board as sp, i (i)}
 					{@const r = rect(i)}
 					<div
 						class="cell {r.side} {sp.kind}"
 						class:sel={selected === i}
 						class:mort={match.mortgaged[i]}
+						class:owned={!!match.owner[i]}
 						data-space={i}
-						style="left:{r.x + 1}px;top:{r.y + 1}px;width:{r.w - 2}px;height:{r.h - 2}px"
+						style="left:{r.x + 1}px;top:{r.y + 1}px;width:{r.w - 2}px;height:{r.h - 2}px;--own:{ownerColor(i)}"
 					>
 						{#if sp.kind === 'prop'}
 							<img class="sky" src={SKY} alt="" draggable="false" />
@@ -371,7 +380,7 @@
 							<div class="txt">
 								<b class="nm">{sp.name}</b>
 								{#if sp.river}<span class="rv">≈ beira-rio</span>{/if}
-								<span class="pr">{subFor(i)}</span>
+								{@render price(i)}
 							</div>
 						{:else if r.side === 'corner'}
 							<img class="art" src={svgUrl(ART.corner[cornerArt[sp.kind]])} alt="" draggable="false" />
@@ -381,10 +390,9 @@
 								<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 								<span class="ico" style="background:{iconColor(i)}">{@html icon(iconFor(i))}</span>
 								<b class="nm">{sp.name}</b>
-								<span class="pr">{subFor(i)}</span>
+								{@render price(i)}
 							</div>
 						{/if}
-						{#if ownerColor(i)}<i class="own" style="background:{ownerColor(i)}"></i>{/if}
 						{#if match.embargo && sp.kind === 'prop' && sp.group === match.embargo.group}<i class="emb">Embargo</i>{/if}
 					</div>
 				{/each}
@@ -398,11 +406,12 @@
 				{/each}
 
 				<!-- pawns: the character with the player's photo above -->
-				<div class="pawns" style="--rot:{cam.rot}deg;--tilt:{cam.tilt}deg">
+				<!-- A pawn faces the camera, but never leans back further than PAWN_LEAN allows. -->
+				<div class="pawns" style="--rot:{cam.rot}deg;--lean:{Math.max(cam.tilt, PAWN_LEAN)}deg">
 					{#each match.players as p, k (p.id)}
 						{#if !p.out}
 							{@const spot = at[p.id] ?? p.at}
-							{@const [px, py] = pawnSpot(spot, k)}
+							{@const [px, py] = pawnAt(spot, k)}
 							<i class="base" class:now={match.turn === p.id} style="transform:translate3d({px - 20}px,{py - 20}px,0.5px);border-color:{colors[p.id]}"></i>
 							<div class="pawn" style="transform:translate3d({px - 24}px,{py - 82}px,2px)">
 								<div class="stand">
@@ -458,8 +467,6 @@
 		position: absolute;
 		left: 0;
 		top: 0;
-		width: 1200px;
-		height: 1200px;
 		transform-origin: 0 0;
 		transform-style: preserve-3d;
 		border-radius: 14px;
@@ -749,33 +756,32 @@
 		opacity: 0.07;
 		pointer-events: none;
 	}
-	.own {
-		position: absolute;
-		box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.2);
+	/* An owned space takes its owner's color, so even from afar the board shows who has
+	   what; its price becomes a plate with the owner's character. */
+	.cell.owned {
+		background: color-mix(in srgb, var(--own) 42%, #f1ead9);
 	}
-	.bottom .own {
-		left: 0;
-		right: 0;
-		bottom: 0;
-		height: 8px;
+	.cell.owned .txt.special {
+		background: color-mix(in srgb, var(--own) 42%, #e7dfcc);
 	}
-	.top .own {
-		left: 0;
-		right: 0;
-		top: 0;
-		height: 8px;
+	.pr.owner {
+		align-self: stretch;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 1px;
+		padding: 3px 4px 5px;
+		border-radius: 8px;
+		background: var(--own);
+		color: #0b1311;
+		font-size: 12px;
+		font-weight: 800;
+		line-height: 1.1;
+		box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18);
 	}
-	.left .own {
-		top: 0;
-		bottom: 0;
-		left: 0;
-		width: 8px;
-	}
-	.right .own {
-		top: 0;
-		bottom: 0;
-		right: 0;
-		width: 8px;
+	.pr.owner img {
+		width: 22px;
+		height: 27.5px;
 	}
 	.cell.mort .txt {
 		background: repeating-linear-gradient(135deg, #e3dccb 0 8px, #d6cfbd 8px 16px);
@@ -889,7 +895,7 @@
 		position: absolute;
 		inset: 0;
 		transform-origin: 50% 100%;
-		transform: rotateZ(calc(-1 * var(--rot))) rotateX(calc(-1 * var(--tilt)));
+		transform: rotateZ(calc(-1 * var(--rot))) rotateX(calc(-1 * var(--lean)));
 	}
 	.fig {
 		position: absolute;
