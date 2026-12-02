@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
+	<defs>
+		<linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05030f"/><stop offset="1" stop-color="#150a2e"/></linearGradient>
+		<radialGradient id="g" cx="0.5" cy="0.5" r="0.7"><stop offset="0" stop-color="#ff2bd6" stop-opacity="0.28"/><stop offset="1" stop-color="#000" stop-opacity="0.6"/></radialGradient>
+	</defs>
+	<rect width="400" height="300" fill="url(#n)"/>
+	<g stroke="#3fe6ff" stroke-opacity="0.28" stroke-width="1"><path d="M0 60H400M0 120H400M0 180H400M0 240H400"/><path d="M60 0V300M140 0V300M220 0V300M300 0V300M380 0V300"/></g>
+	<g stroke="#3fe6ff" stroke-opacity="0.35" stroke-width="2" opacity="0.7"><path d="M20 0l-8 22M90 20l-8 22M170 6l-8 22M250 30l-8 22M330 4l-8 22M390 40l-8 22M50 110l-8 22M200 130l-8 22M350 150l-8 22M120 220l-8 22M290 240l-8 22"/></g>
+	<rect x="110" y="95" width="180" height="110" rx="14" fill="none" stroke="#ff2bd6" stroke-width="4" opacity="0.8"/>
+	<rect x="124" y="109" width="152" height="82" rx="8" fill="none" stroke="#3fe6ff" stroke-width="2" opacity="0.7"/>
+	<rect width="400" height="300" fill="url(#g)"/>
+</svg>

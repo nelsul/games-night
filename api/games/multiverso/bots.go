@@ -10,7 +10,7 @@ func BotAction(s *State, bot string, env Env) *Action {
 	switch s.Phase {
 	case PhasePick:
 		if s.Players[me].Collection == "" {
-			return &Action{Type: "deck", Collection: Collections[env.Rng.IntN(len(Collections))].ID, Draft: s.Quick && env.Rng.IntN(2) == 0}
+			return &Action{Type: "deck", Collection: Collections[env.Rng.IntN(len(Collections))].ID, Draft: false}
 		}
 		if p := s.Players[me]; p.Drafting && len(p.Offer) > 0 {
 			return &Action{Type: "pick", Card: p.Offer[env.Rng.IntN(len(p.Offer))]}
@@ -65,7 +65,7 @@ func BotAction(s *State, bot string, env Env) *Action {
 		if p == me || !foe.Alive || s.allied(me, p) {
 			continue
 		}
-		if !s.Quick && slices.ContainsFunc(foe.Field, func(t *Creature) bool { return t.has(KwProtector) && !t.Hidden }) {
+		if slices.ContainsFunc(foe.Field, func(t *Creature) bool { return t.has(KwProtector) && !t.Hidden }) {
 			continue
 		}
 		total, first := 0, -1

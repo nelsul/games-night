@@ -91,7 +91,7 @@ func TestCardsAreWellFormed(t *testing.T) {
 				if c.OnAttacked == nil {
 					t.Errorf("%s: an attack reaction needs an effect", id)
 				}
-			case "destroyed", "damage", "lethal":
+			case "destroyed", "damage", "lethal", "roll":
 			default:
 				t.Errorf("%s: unknown trigger %q", id, c.Trigger)
 			}
