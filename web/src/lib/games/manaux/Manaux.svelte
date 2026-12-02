@@ -119,8 +119,10 @@
 	let follow = $state(true);
 	let board = $state<ReturnType<typeof Board>>();
 	let strip = $state<HTMLDivElement>();
+	// Only when the turn changes (match is a new object on every update).
+	const turnId = $derived(match.turn);
 	$effect(() => {
-		const id = match.turn;
+		const id = turnId;
 		const el = strip?.querySelector<HTMLElement>(`[data-player="${id}"]`);
 		el?.scrollIntoView({ behavior: ms(1) ? 'smooth' : 'auto', inline: 'center', block: 'nearest' });
 	});
@@ -1148,12 +1150,23 @@
 	.pl:active {
 		transform: scale(0.96);
 	}
+	/* Behind an open panel, the looping animations stop: nobody sees them there. */
+	.bm[inert] :global(*),
+	.bm[inert] :global(*::after) {
+		animation-play-state: paused !important;
+	}
 	.pl.turn {
 		border-color: var(--gold);
 		background: linear-gradient(180deg, #2e3a22, #1a2420);
-		box-shadow:
-			inset 0 -3px 0 var(--c),
-			0 0 0 0 rgba(242, 194, 48, 0.5);
+	}
+	/* The glow is a ring whose opacity changes: no repaint of the chip every frame. */
+	.pl.turn::after {
+		content: '';
+		position: absolute;
+		inset: -1px;
+		border-radius: inherit;
+		box-shadow: 0 0 0 4px rgba(242, 194, 48, 0.3);
+		pointer-events: none;
 		animation: glow 1.8s ease-in-out infinite;
 	}
 	.pl.out {
@@ -1510,6 +1523,7 @@
 		left: -60%;
 		background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
 		animation: shine 2.6s ease-in-out infinite;
+		pointer-events: none;
 	}
 	.btn.danger {
 		background: #e23d3d;
@@ -2446,10 +2460,12 @@
 	}
 
 	@keyframes glow {
+		0%,
+		100% {
+			opacity: 0;
+		}
 		50% {
-			box-shadow:
-				inset 0 -3px 0 var(--c),
-				0 0 0 4px rgba(242, 194, 48, 0.25);
+			opacity: 1;
 		}
 	}
 	@keyframes pulse {
@@ -2468,13 +2484,14 @@
 			transform: translateY(-3px);
 		}
 	}
+	/* 190% of the button is 475% of the 40%-wide streak; transform, not left, so no layout */
 	@keyframes shine {
 		0% {
-			left: -60%;
+			transform: translateX(0);
 		}
 		60%,
 		100% {
-			left: 130%;
+			transform: translateX(475%);
 		}
 	}
 	@keyframes blink {

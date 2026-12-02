@@ -258,7 +258,29 @@
 
 	// ---------- dice tumble on every roll ----------
 	const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-	const lastRoll = $derived([...match.events].reverse().find((e) => e.type === 'roll'));
+	const lastRoll = $derived(match.events.findLast((e) => e.type === 'roll'));
+	// Pips are painted as gradients: one element per face instead of nine.
+	const POS = [26.7, 50, 73.3];
+	const pipBg = (v: number) =>
+		(PIPS[v] ?? []).map((n) => `radial-gradient(circle at ${POS[n % 3]}% ${POS[Math.floor(n / 3)]}%, #1d1d1d 3.3px, transparent 3.9px)`).join(',');
+	// The same dice tumble again on every roll, without being rebuilt.
+	function tumble(node: HTMLElement, n: number) {
+		return {
+			update(next: number) {
+				if (next === n || reduced) return;
+				n = next;
+				node.animate(
+					[
+						{ transform: 'none' },
+						{ transform: 'translateZ(90px) rotateZ(160deg) rotateX(140deg)', offset: 0.35 },
+						{ transform: 'translateZ(30px) rotateZ(300deg) rotateY(240deg)', offset: 0.7 },
+						{ transform: 'rotateZ(360deg)' }
+					],
+					{ duration: 700, easing: 'ease-out' }
+				);
+			}
+		};
+	}
 	let rolling = $state(0);
 	let lastRollSeq = -1;
 	$effect(() => {
@@ -369,14 +391,12 @@
 						</Box>
 					{/each}
 					{#each match.dice as v, k (k)}
-						{#key `${rolling}-${k}`}
-							<div class="die" class:roll={rolling > 0} style="left:{80 + k * 56}px;top:{470 + k * 10}px">
-								{#each [0, 1, 2, 3] as f (f)}
-									<div class="face f{f}"><div class="pips">{#each Array(9) as _, n (n)}<i class:on={PIPS[((v + f) % 6) + 1]?.includes(n)}></i>{/each}</div></div>
-								{/each}
-								<div class="face top"><div class="pips">{#each Array(9) as _, n (n)}<i class:on={PIPS[v || 1]?.includes(n)}></i>{/each}</div></div>
-							</div>
-						{/key}
+						<div class="die" use:tumble={rolling} style="left:{80 + k * 56}px;top:{470 + k * 10}px">
+							{#each [0, 1, 2, 3] as f (f)}
+								<div class="face f{f}" style="background-image:{pipBg(((v + f) % 6) + 1)}"></div>
+							{/each}
+							<div class="face top" style="background-image:{pipBg(v || 1)}"></div>
+						</div>
 					{/each}
 				</div>
 
@@ -638,23 +658,6 @@
 		height: 40px;
 		transform-style: preserve-3d;
 	}
-	.die.roll {
-		animation: tumble 0.7s ease-out;
-	}
-	@keyframes tumble {
-		0% {
-			transform: none;
-		}
-		35% {
-			transform: translateZ(90px) rotateZ(160deg) rotateX(140deg);
-		}
-		70% {
-			transform: translateZ(30px) rotateZ(300deg) rotateY(240deg);
-		}
-		100% {
-			transform: rotateZ(360deg);
-		}
-	}
 	.face {
 		position: absolute;
 		width: 40px;
@@ -689,24 +692,6 @@
 	}
 	.face.top {
 		transform: translateZ(40px);
-	}
-	.pips {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		grid-template-rows: repeat(3, 1fr);
-		padding: 6px;
-		box-sizing: border-box;
-		width: 100%;
-		height: 100%;
-	}
-	.pips i {
-		width: 7px;
-		height: 7px;
-		border-radius: 50%;
-		place-self: center;
-	}
-	.pips i.on {
-		background: #1d1d1d;
 	}
 
 	/* spaces */
@@ -975,7 +960,6 @@
 		.pawn {
 			transition: none;
 		}
-		.die.roll,
 		.base.now::after {
 			animation: none;
 		}

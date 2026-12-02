@@ -294,7 +294,7 @@
 	}
 	.reel.spinning .face {
 		animation: roll 0.14s linear infinite;
-		filter: blur(1.5px);
+		opacity: 0.85;
 	}
 	.reel.landed .face {
 		animation: land 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);

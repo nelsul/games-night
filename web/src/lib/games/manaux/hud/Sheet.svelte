@@ -51,9 +51,8 @@
 		display: flex;
 		align-items: flex-end;
 		justify-content: center;
-		background: rgba(0, 0, 0, 0.55);
-		backdrop-filter: blur(3px);
-		-webkit-backdrop-filter: blur(3px);
+		/* no backdrop blur: the board keeps moving behind it and the blur would be redone every frame */
+		background: rgba(0, 0, 0, 0.62);
 	}
 	.backdrop {
 		position: absolute;
