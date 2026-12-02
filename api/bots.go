@@ -13,7 +13,8 @@ import (
 
 // Bots are house players that fill a room. The host adds and removes them in the
 // lobby; during a match the room's game decides their moves (games.BotPlayer), and
-// the runner below plays them one at a time with a short, human-like pause.
+// the runner below plays them one at a time with a short, human-like pause (longer
+// when the game says a move takes a while to show: games.BotPacer).
 
 func (a *App) handleAddBots(w http.ResponseWriter, r *http.Request) {
 	rr, _, ok := a.hostRoom(w, r, "lobby")
@@ -109,12 +110,14 @@ func (a *App) wakeBots(roomID string) {
 func (a *App) playBots(roomID string) {
 	for {
 		time.Sleep(time.Duration(900+rand.IntN(1100)) * time.Millisecond)
-		acted, err := a.botStep(roomID)
+		acted, pause, err := a.botStep(roomID)
 		if err != nil {
 			a.log.Error("bot step", "room", roomID, "err", err)
 		}
 		if acted {
 			a.broadcastRoom(roomID)
+			// The game's screens are still showing that move (games.BotPacer).
+			time.Sleep(min(max(pause, 0), games.MaxBotPause))
 			continue
 		}
 		a.bots.mu.Lock()
@@ -129,38 +132,48 @@ func (a *App) playBots(roomID string) {
 	}
 }
 
-func (a *App) botStep(roomID string) (bool, error) {
+// botStep lets one bot act, and says how long its move takes to show (0 unless the
+// game is a games.BotPacer).
+func (a *App) botStep(roomID string) (bool, time.Duration, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	var gameID, status string
 	if err := a.db.QueryRow(ctx, `SELECT game, status FROM rooms WHERE id = $1`, roomID).Scan(&gameID, &status); err != nil {
-		return false, err
+		return false, 0, err
 	}
 	e, ok := findEngine(gameID)
 	bp, canBots := e.(games.BotPlayer)
 	if !ok || !canBots || status != "playing" {
-		return false, nil
+		return false, 0, nil
 	}
 	rows, err := a.db.Query(ctx, `SELECT p.user_id::text FROM room_players p JOIN users u ON u.id = p.user_id WHERE p.room_id = $1 AND u.is_bot`, roomID)
 	if err != nil {
-		return false, err
+		return false, 0, err
 	}
 	bots, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil || len(bots) == 0 {
-		return false, err
+		return false, 0, err
 	}
 	var acted bool
+	var pause time.Duration
 	err = pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
 		if err := asGame(ctx, tx, e, func() error {
 			var err error
-			acted, err = bp.BotStep(ctx, tx, roomID, bots, time.Now())
+			if paced, ok := bp.(games.BotPacer); ok {
+				acted, pause, err = paced.BotStepPaced(ctx, tx, roomID, bots, time.Now())
+			} else {
+				acted, err = bp.BotStep(ctx, tx, roomID, bots, time.Now())
+			}
 			return err
 		}); err != nil || !acted {
 			return err
 		}
 		return markIfOver(ctx, tx, e, roomID)
 	})
-	return acted, err
+	if err != nil {
+		pause = 0
+	}
+	return acted, pause, err
 }
 
 // wakeAllBots runs at startup: matches that were waiting on a bot when the server

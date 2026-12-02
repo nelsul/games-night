@@ -70,6 +70,19 @@ type BotPlayer interface {
 	BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (bool, error)
 }
 
+// BotPacer is a BotPlayer whose moves take a while to show, like dice that tumble and
+// a pawn that walks across the board. BotStepPaced is BotStep that also says how long
+// the screens need to show what the bot just did; the hub waits that long (at most
+// MaxBotPause) on top of its usual pause, so the next bot move doesn't start while
+// people are still watching this one.
+type BotPacer interface {
+	BotPlayer
+	BotStepPaced(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (acted bool, pause time.Duration, err error)
+}
+
+// MaxBotPause caps the pause a BotPacer may ask for, so one bad number can't freeze a room.
+const MaxBotPause = 15 * time.Second
+
 // idRe is what a game id may look like; it is also its schema name.
 var idRe = regexp.MustCompile(`^[a-z][a-z0-9_]{1,30}$`)
 

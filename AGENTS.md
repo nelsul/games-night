@@ -20,7 +20,7 @@ Key ideas:
 - **The server is authoritative.** Phones send actions; the server validates them and decides outcomes.
 - **Hidden information never leaves the server.** Each player only receives their own view of the game state. Never send another player's secret role "to hide it in the UI".
 - **Every live message is a full snapshot**, so reconnecting (Safari drops sockets when the screen locks) needs no replay. Data that never changes in a match (a board, a deck) can ship with the web code instead.
-- **Bots:** a game that implements `games.BotPlayer` lets the host fill seats with bots; the hub runs them.
+- **Bots:** a game that implements `games.BotPlayer` lets the host fill seats with bots; the hub runs them. If a move takes a while to show (dice, a pawn walking), also implement `games.BotPacer` so the next bot waits for it.
 - **Creators:** each game's `info.creators` (in `web/src/lib/games/<id>/index.ts`) lists the GitHub usernames of who made it. CI fails if it's missing or names an account that doesn't exist.
 - **People come from the account service** ([nelsul/accounts](https://github.com/nelsul/accounts), accounts.nelsul.com), shared by every nelsul.com app: login, name, @, photo and friends live there. The site calls it from the browser (`accounts` in `web/src/lib/api.ts`); the API asks it who a session belongs to (`api/accounts.go`) and keeps a local `users` row per account (`account_id`, a copy of name, @ and photo) for its own tables. Games Night sends no email.
 
