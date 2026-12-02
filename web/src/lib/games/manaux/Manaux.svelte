@@ -21,7 +21,7 @@
 	import GIcon from './hud/GIcon.svelte';
 	import { CHARS, charById, charSvg } from './art/chars';
 	import { rules } from './rules';
-	import { decks, money, seatColors, unmortgageCost, type Card, type GameEvent, type MatchView } from './types';
+	import { decks, money, perPoint, seatColors, unmortgageCost, type Card, type GameEvent, type MatchView } from './types';
 
 	let {
 		room,
@@ -176,8 +176,8 @@
 	// ---- auction ----
 	const au = $derived(match.auction);
 	const auOut = $derived(!!au && au.out.includes(me));
-	const minBid = $derived(au ? Math.max(10, au.high + 10) : 10);
-	const bids = $derived([minBid, minBid + 40, minBid + 90].filter((v) => v <= (mine?.cash ?? 0)));
+	const minBid = $derived(au ? Math.max(10_000, au.high + 10_000) : 10_000);
+	const bids = $derived([minBid, minBid + 40_000, minBid + 90_000].filter((v) => v <= (mine?.cash ?? 0)));
 
 	// ---- what happened: sounds, announcements, the ticker ----
 	const announcer = new Announcer(() => match.phase);
@@ -517,7 +517,7 @@
 						<div class="alert jail"><GIcon name="lock" size={18} /><span>Preso na Djalma Batista · tentativa {(mine?.jail_tries ?? 0) + 1} de 3</span></div>
 						<div class="row">
 							<button class="btn gold shine" disabled={busy} onclick={() => send({ type: 'roll' })}><GIcon name="dice" size={18} />Tentar dupla</button>
-							<button class="btn ghost" disabled={busy || (mine?.cash ?? 0) < 50} onclick={() => send({ type: 'pay_jail' })}>Pagar R$ 50</button>
+							<button class="btn ghost" disabled={busy || (mine?.cash ?? 0) < 50_000} onclick={() => send({ type: 'pay_jail' })}>Pagar R$ 50 mil</button>
 						</div>
 						{#if hand.includes('habeas')}<button class="btn ghost block" disabled={busy} onclick={() => play('habeas')}>Usar o habeas corpus</button>{/if}
 					{:else}
@@ -687,7 +687,7 @@
 				<div><span>Posição</span><b>{mine.out ? 'Faliu' : `${medal(mine.rank)} de ${ranking.length}`}</b></div>
 			</div>
 			{#if mine.behind && !mine.out}
-				<p class="perk"><GIcon name="up" size={16} /><span>Você está na metade de baixo do ranking: recebe R$ 300 na largada e escolhe entre duas cartas{match.last === me ? ', e paga metade do aluguel ao primeiro colocado' : ''}.</span></p>
+				<p class="perk"><GIcon name="up" size={16} /><span>Você está na metade de baixo do ranking: recebe R$ 300 mil na largada e escolhe entre duas cartas{match.last === me ? ', e paga metade do aluguel ao primeiro colocado' : ''}.</span></p>
 			{/if}
 			{#if match.discount && myTurn}<p class="perk hot">Construção pela metade até o fim desta vez.</p>{/if}
 		{/if}
@@ -705,7 +705,7 @@
 							<span class="pinfo">
 								<b>{sp.name}</b>
 								<small>
-									{#if match.mortgaged[i]}Hipotecado{:else}cobra {sp.kind === 'inst' ? `${match.rent[i]}× dados` : money(match.rent[i])}{/if}
+									{#if match.mortgaged[i]}Hipotecado{:else}cobra {sp.kind === 'inst' ? perPoint(match.rent[i]) : money(match.rent[i])}{/if}
 								</small>
 							</span>
 							{#if sp.kind === 'prop'}
@@ -1045,6 +1045,7 @@
 	}
 	.status-row {
 		position: absolute;
+		z-index: 2;
 		left: 10px;
 		right: 10px;
 		top: 8px;
@@ -1106,6 +1107,7 @@
 	}
 	.ticker {
 		position: absolute;
+		z-index: 2;
 		left: 10px;
 		right: 60px;
 		top: 46px;
@@ -1143,6 +1145,7 @@
 	}
 	.cam {
 		position: absolute;
+		z-index: 2;
 		right: 8px;
 		bottom: 26px;
 		display: flex;

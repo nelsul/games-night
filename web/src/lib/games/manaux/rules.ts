@@ -14,31 +14,31 @@ export const rules: RuleSection[] = [
 		title: 'Começo',
 		items: [
 			'De 2 a 6 pessoas. O host escolhe a duração: 12, 20 ou 30 rodadas. Numa rodada, cada pessoa joga uma vez.',
-			'Cada pessoa escolhe um personagem (não pode repetir) e começa com R$ 1.500 no Encontro das Águas. Quem abre as rodadas é sorteado.'
+			'Cada pessoa escolhe um personagem (não pode repetir) e começa com R$ 1,5 milhão no Encontro das Águas. Quem abre as rodadas é sorteado.'
 		]
 	},
 	{
 		title: 'Sua vez',
 		items: [
 			'Jogue os dois dados e ande o total. Tirou dois números iguais (dupla)? Depois de resolver a casa, jogue de novo. Na terceira dupla seguida você vai direto para a Djalma Batista.',
-			'Passou pelo Encontro das Águas (ou parou nele)? Receba R$ 200, ou R$ 300 se você estiver na metade de baixo do ranking.',
+			'Passou pelo Encontro das Águas (ou parou nele)? Receba R$ 200 mil, ou R$ 300 mil se você estiver na metade de baixo do ranking.',
 			'Depois de andar, você pode construir, vender construções, hipotecar, tirar da hipoteca, propor trocas e usar cartas guardadas. Quando terminar, toque em Encerrar a vez.'
 		]
 	},
 	{
 		title: 'Bairros, barcos e institutos',
 		items: [
-			'Caiu num espaço sem dono? Compre pelo preço ou mande para leilão. No leilão todo mundo pode dar lance (o mínimo é R$ 10 e cada lance sobe pelo menos R$ 10); quem sai do leilão não volta. Ganha o último lance. Se ninguém der lance, o espaço continua do banco.',
+			'Caiu num espaço sem dono? Compre pelo preço ou mande para leilão. No leilão todo mundo pode dar lance (o mínimo é R$ 10 mil e cada lance sobe pelo menos R$ 10 mil); quem sai do leilão não volta. Ganha o último lance. Se ninguém der lance, o espaço continua do banco.',
 			'Caiu num espaço de outra pessoa? Pague o aluguel mostrado na casa. Espaço hipotecado não cobra aluguel.',
 			'Os 22 bairros estão em 8 grupos de cores, do mais barato (Leste) ao mais caro (Luxo). Com todos os bairros de um grupo, o aluguel do terreno dobra e você pode construir.',
-			'Barcos (Balsa, Recreio, Catraia) e o Aeroporto custam R$ 200. O aluguel é R$ 25, 50, 100 ou 200 conforme você tenha 1, 2, 3 ou 4 transportes.',
-			'Institutos de tecnologia (Instituto Sídio e Instituto Eldourado) custam R$ 150. O aluguel é 4 vezes o valor dos dados, ou 10 vezes se você tiver os dois. Lei de Informática: sempre que alguém tira uma carta do Edital de P&D, o dono de cada instituto recebe R$ 50.'
+			'Barcos (Balsa, Recreio, Catraia) e o Aeroporto custam R$ 200 mil. O aluguel é R$ 25 mil, 50 mil, 100 mil ou 200 mil conforme você tenha 1, 2, 3 ou 4 transportes.',
+			'Institutos de tecnologia (Instituto Sídio e Instituto Eldourado) custam R$ 150 mil. O aluguel é R$ 4 mil por ponto dos dados, ou R$ 10 mil por ponto se você tiver os dois. Lei de Informática: sempre que alguém tira uma carta do Edital de P&D, o dono de cada instituto recebe R$ 50 mil.'
 		]
 	},
 	{
 		title: 'Construções',
 		items: [
-			'Em cada bairro de um grupo completo dá para construir 4 níveis: puxadinho, casa, sobrado e prédio. Cada nível custa o valor de construção do grupo (de R$ 50 no Leste a R$ 200 no Luxo) e o aluguel sobe bastante.',
+			'Em cada bairro de um grupo completo dá para construir 4 níveis: puxadinho, casa, sobrado e prédio. Cada nível custa o valor de construção do grupo (de R$ 50 mil no Leste a R$ 200 mil no Luxo) e o aluguel sobe bastante.',
 			'Construa por igual: um bairro só ganha mais um nível quando os outros do grupo estão no mesmo nível. Nenhum bairro do grupo pode estar hipotecado.',
 			'Vender uma construção devolve metade do que ela custou; venda sempre onde tem mais. Construa no começo ou no fim da sua vez.'
 		]
@@ -56,9 +56,9 @@ export const rules: RuleSection[] = [
 		items: [
 			'IPTU: pague 10% de tudo o que você tem (dinheiro, espaços e construções). Quem tem mais paga mais.',
 			'Banho no Igarapé: todo imposto, multa e carta que manda pagar vai para o Fundo do Igarapé. Quem para aqui leva o fundo inteiro.',
-			'Zona Franca: até o fim da sua vez, construir custa metade. Se você ainda não tem nenhum grupo completo, recebe também R$ 100 de incentivo.',
+			'Zona Franca: até o fim da sua vez, construir custa metade. Se você ainda não tem nenhum grupo completo, recebe também R$ 100 mil de incentivo.',
 			'Pegou o ônibus errado: vá direto para a Djalma Batista, sem passar pela largada.',
-			'Djalma Batista: quem só passa por ela não acontece nada. Quem está preso pode pagar R$ 50 antes de jogar, usar o Habeas corpus, ou tentar tirar uma dupla (até 3 vezes; na terceira falha paga R$ 50 e anda). Preso também recebe aluguel.'
+			'Djalma Batista: quem só passa por ela não acontece nada. Quem está preso pode pagar R$ 50 mil antes de jogar, usar o Habeas corpus, ou tentar tirar uma dupla (até 3 vezes; na terceira falha paga R$ 50 mil e anda). Preso também recebe aluguel.'
 		]
 	},
 	{
@@ -73,11 +73,11 @@ export const rules: RuleSection[] = [
 		title: 'Dar a volta por cima',
 		items: [
 			'O ranking é pelo patrimônio (dinheiro + espaços pelo preço, metade se hipotecado + construções). A metade de baixo do ranking (o último com 2 ou 3 pessoas, os dois últimos com 4 ou 5, os três últimos com 6) tem ajudas. Empate não conta: no começo, com todo mundo igual, ninguém está atrás.',
-			'Recebe R$ 300 em vez de R$ 200 ao passar pelo Encontro das Águas.',
+			'Recebe R$ 300 mil em vez de R$ 200 mil ao passar pelo Encontro das Águas.',
 			'Ao cair numa casa de carta, vê duas cartas e escolhe uma (a outra volta para o fim do monte).',
 			'Hackathon e Incubadora pagam mais para quem está atrás, e o Mutirão junta dinheiro para quem tem menos.',
 			'Aluguel social: o último colocado paga só metade do aluguel quando cai num espaço do primeiro colocado (se houver empate no primeiro ou no último lugar, não vale).',
-			'Estratégia: o leilão começa em R$ 10, então dá para pegar espaços baratos que os outros recusam; o Embargo trava o grupo mais caro do líder por uma rodada; e uma boa troca pode fechar um grupo que muda a partida.'
+			'Estratégia: o leilão começa em R$ 10 mil, então dá para pegar espaços baratos que os outros recusam; o Embargo trava o grupo mais caro do líder por uma rodada; e uma boa troca pode fechar um grupo que muda a partida.'
 		]
 	},
 	{

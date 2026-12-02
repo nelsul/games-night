@@ -131,10 +131,21 @@ export const decks: Record<string, { name: string; color: string; icon: string }
 	edital: { name: 'Edital de P&D', color: '#39d0b8', icon: 'lab' }
 };
 
-export const money = (n: number) => 'R$ ' + n.toLocaleString('pt-BR');
+/** Reais the way people say them: R$ 60 mil, R$ 1,5 mi (amounts are real reais). */
+export const money = (n: number) => {
+	const a = Math.abs(n);
+	let s: string;
+	if (a >= 1_000_000) s = (a / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi';
+	else if (a >= 1000) s = (a / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil';
+	else s = a.toLocaleString('pt-BR');
+	return (n < 0 ? '−' : '') + 'R$ ' + s;
+};
 
-/** Half the price plus 10%, as in the engine. */
+/** What an institute charges per point of the dice, with mult = 4 or 10 (in thousands). */
+export const perPoint = (mult: number) => `${money(mult * 1000)} por ponto dos dados`;
+
+/** Half the price plus 10% (rounded up to R$ 1 mil), as in the engine. */
 export const unmortgageCost = (price: number) => {
 	const m = Math.floor(price / 2);
-	return m + Math.ceil(Math.floor(m / 10) / 10) * 10;
+	return m + Math.ceil(Math.floor(m / 10) / 1000) * 1000;
 };

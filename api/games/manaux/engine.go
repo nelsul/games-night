@@ -370,12 +370,13 @@ func (s *State) countKind(id, kind string) int {
 	return n
 }
 
-func roundUp10(n int) int { return (n + 9) / 10 * 10 }
+// roundUpK rounds up to a thousand reais.
+func roundUpK(n int) int { return (n + K - 1) / K * K }
 
 // UnmortgageCost is half the price plus 10%.
 func UnmortgageCost(i int) int {
 	m := Board[i].Price / 2
-	return m + roundUp10(m/10)
+	return m + roundUpK(m/10)
 }
 
 // BuildCost is what one construction step costs now (half with a discount).
@@ -387,9 +388,9 @@ func (s *State) BuildCost(i int) int {
 	return c
 }
 
-// Tax is the IPTU: 10% of everything the player has, rounded up to R$ 10.
+// Tax is the IPTU: 10% of everything the player has, rounded up to R$ 1 mil.
 func (s *State) Tax(id string) int {
-	return max(10, roundUp10(s.Worth(id)*TaxPercent/100))
+	return max(10*K, roundUpK(s.Worth(id)*TaxPercent/100))
 }
 
 // Rent is what payer owes for landing on space i with that dice total. Embargo,
@@ -431,7 +432,7 @@ func (s *State) Rent(i int, payer string, dice int) int {
 		if s.countKind(owner, KindInst) == 2 {
 			mult = 10
 		}
-		r = dice * mult
+		r = dice * mult * K
 	}
 	if payer != "" && owner != "" && payer == s.last() && owner == s.leader() {
 		r /= 2
@@ -725,7 +726,7 @@ func (s *State) cardEffect(id string, dice int) {
 		s.sendToJail()
 		s.afterLanding()
 	case "parintins":
-		s.payCard(100, c.Title)
+		s.payCard(100*K, c.Title)
 	case "show":
 		s.moveTo(37, dice)
 	case "aeroporto":
@@ -741,20 +742,20 @@ func (s *State) cardEffect(id string, dice int) {
 				n += s.Level[i]
 			}
 		}
-		s.payCard(30*n, c.Title)
+		s.payCard(30*K*n, c.Title)
 	case "cupuacu":
-		s.gain(100, c.Title)
+		s.gain(100*K, c.Title)
 		s.afterLanding()
 	case "tambaqui":
-		s.gain(50, c.Title)
+		s.gain(50*K, c.Title)
 		s.afterLanding()
 	case "aniversario":
-		s.collectFromEach(20, c.Title)
+		s.collectFromEach(20*K, c.Title)
 		s.afterLanding()
 	case "luz":
-		s.payCard(80, c.Title)
+		s.payCard(80*K, c.Title)
 	case "rifa":
-		s.gain(150, c.Title)
+		s.gain(150*K, c.Title)
 		s.afterLanding()
 	case "mutirao":
 		poorest := ""
@@ -769,37 +770,37 @@ func (s *State) cardEffect(id string, dice int) {
 			if o.Out || o.ID == poorest {
 				continue
 			}
-			v := min(20, o.Cash)
+			v := min(20*K, o.Cash)
 			o.Cash -= v
 			to.Cash += v
 			s.log(Event{Type: "pay", Player: o.ID, To: poorest, Amount: v, Text: c.Title, Space: p.At})
 		}
 		s.afterLanding()
 	case "acai":
-		s.payCard(30, c.Title)
+		s.payCard(30*K, c.Title)
 	case "devolucao":
-		s.gain(60, c.Title)
+		s.gain(60*K, c.Title)
 		s.afterLanding()
 	case "vaquinha":
-		s.collectFromEach(10, c.Title)
+		s.collectFromEach(10*K, c.Title)
 		s.afterLanding()
 	case "projeto":
-		s.gain(150, c.Title)
+		s.gain(150*K, c.Title)
 		s.afterLanding()
 	case "bolsa":
-		s.gain(100, c.Title)
+		s.gain(100*K, c.Title)
 		s.afterLanding()
 	case "hackathon":
 		if s.Behind(p.ID) {
-			s.gain(200, c.Title)
+			s.gain(200*K, c.Title)
 		} else {
-			s.gain(50, c.Title)
+			s.gain(50*K, c.Title)
 		}
 		s.afterLanding()
 	case "startup":
-		s.payCard(100, c.Title)
+		s.payCard(100*K, c.Title)
 	case "patente":
-		s.collectFromEach(20, c.Title)
+		s.collectFromEach(20*K, c.Title)
 		s.afterLanding()
 	case "visita":
 		target := 12
@@ -820,22 +821,22 @@ func (s *State) cardEffect(id string, dice int) {
 			s.Pending = target
 			s.Phase = PhaseBuy
 		case owner != p.ID && !s.Mortgaged[target]:
-			if s.charge(10*dice, owner, "Visita técnica", "") {
+			if s.charge(10*dice*K, owner, "Visita técnica", "") {
 				s.afterLanding()
 			}
 		default:
 			s.afterLanding()
 		}
 	case "auditoria":
-		s.payCard(50*s.completeGroups(p.ID), c.Title)
+		s.payCard(50*K*s.completeGroups(p.ID), c.Title)
 	case "contrato":
-		s.gain(75, c.Title)
+		s.gain(75*K, c.Title)
 		s.afterLanding()
 	case "incubadora":
 		if s.completeGroups(p.ID) == 0 {
-			s.gain(150, c.Title)
+			s.gain(150*K, c.Title)
 		} else {
-			s.gain(25, c.Title)
+			s.gain(25*K, c.Title)
 		}
 		s.afterLanding()
 	default:
@@ -1054,7 +1055,7 @@ func Apply(s *State, id string, a Action, rng *rand.Rand) error {
 		} else {
 			least := max(MinBid, au.High+MinBid)
 			if a.Amount < least {
-				return ruleErr("O lance mínimo agora é R$ " + itoa(least) + ".")
+				return ruleErr("O lance mínimo agora é " + Reais(least) + ".")
 			}
 			if a.Amount > me.Cash {
 				return ruleErr("Você não tem esse dinheiro.")
@@ -1117,7 +1118,7 @@ func Apply(s *State, id string, a Action, rng *rand.Rand) error {
 			return ruleErr("Você não está na Djalma Batista.")
 		}
 		if me.Cash < JailFine {
-			return ruleErr("Você não tem R$ 50.")
+			return ruleErr("Você não tem " + Reais(JailFine) + ".")
 		}
 		s.transfer(me, ToPot, JailFine, "Saída da Djalma Batista")
 		me.InJail, me.JailTries = false, 0
@@ -1239,7 +1240,7 @@ func (s *State) manage(me *Player, a Action) error {
 		}
 		cost := s.BuildCost(i)
 		if me.Cash < cost {
-			return ruleErr("Você não tem R$ " + itoa(cost) + ".")
+			return ruleErr("Você não tem " + Reais(cost) + ".")
 		}
 		me.Cash -= cost
 		s.Level[i]++
@@ -1272,7 +1273,7 @@ func (s *State) manage(me *Player, a Action) error {
 		}
 		cost := UnmortgageCost(i)
 		if me.Cash < cost {
-			return ruleErr("Você não tem R$ " + itoa(cost) + ".")
+			return ruleErr("Você não tem " + Reais(cost) + ".")
 		}
 		me.Cash -= cost
 		s.Mortgaged[i] = false
@@ -1365,6 +1366,21 @@ func (s *State) play(me *Player, a Action) error {
 		return ruleErr("Essa carta não se joga assim.")
 	}
 	return nil
+}
+
+// Reais writes an amount the way players read it: R$ 60 mil, R$ 1,5 mi.
+func Reais(n int) string {
+	switch {
+	case n >= 1000*K && n%(100*K) == 0:
+		mi := itoa(n / (1000 * K))
+		if d := n / (100 * K) % 10; d != 0 {
+			mi += "," + itoa(d)
+		}
+		return "R$ " + mi + " mi"
+	case n >= K && n%K == 0:
+		return "R$ " + itoa(n/K) + " mil"
+	}
+	return "R$ " + itoa(n)
 }
 
 func itoa(n int) string {

@@ -123,7 +123,7 @@ func TestBuyOrAuction(t *testing.T) {
 	}
 	mustFail(t, s, "p1", Action{Type: "buy"})
 	must(t, s, "p0", Action{Type: "buy"})
-	if s.Owner[1] != "p0" || s.Players[0].Cash != StartCash-60 || s.Phase != PhaseDone {
+	if s.Owner[1] != "p0" || s.Players[0].Cash != StartCash-60*K || s.Phase != PhaseDone {
 		t.Fatalf("owner %q cash %d phase %s", s.Owner[1], s.Players[0].Cash, s.Phase)
 	}
 
@@ -132,14 +132,14 @@ func TestBuyOrAuction(t *testing.T) {
 	if s.Phase != PhaseAuction {
 		t.Fatal("no auction")
 	}
-	mustFail(t, s, "p1", Action{Type: "bid", Amount: 5})
-	must(t, s, "p1", Action{Type: "bid", Amount: 10})
-	mustFail(t, s, "p1", Action{Type: "pass"})            // winning bidder can't pass
-	mustFail(t, s, "p2", Action{Type: "bid", Amount: 15}) // must raise by R$ 10
-	must(t, s, "p2", Action{Type: "bid", Amount: 30})
+	mustFail(t, s, "p1", Action{Type: "bid", Amount: 5 * K})
+	must(t, s, "p1", Action{Type: "bid", Amount: 10 * K})
+	mustFail(t, s, "p1", Action{Type: "pass"})                // winning bidder can't pass
+	mustFail(t, s, "p2", Action{Type: "bid", Amount: 15 * K}) // must raise by R$ 10
+	must(t, s, "p2", Action{Type: "bid", Amount: 30 * K})
 	must(t, s, "p0", Action{Type: "pass"})
 	must(t, s, "p1", Action{Type: "pass"})
-	if s.Owner[3] != "p2" || s.Players[2].Cash != StartCash-30 || s.Phase != PhaseDone || s.Auction != nil {
+	if s.Owner[3] != "p2" || s.Players[2].Cash != StartCash-30*K || s.Phase != PhaseDone || s.Auction != nil {
 		t.Fatalf("owner %q cash %d phase %s", s.Owner[3], s.Players[2].Cash, s.Phase)
 	}
 }
@@ -158,13 +158,13 @@ func TestAuctionNobodyWants(t *testing.T) {
 func TestRentDoublesOnFullGroupAndGrowsWithBuildings(t *testing.T) {
 	s := started(t, 3)
 	s.Owner[1], s.Owner[3] = "p1", "p1"
-	s.Players[1].Cash = 1000
-	s.Players[2].Cash = 1000 // p0 is in the middle of the ranking: no half rent
-	if r := s.Rent(3, "p0", 7); r != 8 {
+	s.Players[1].Cash = 1000 * K
+	s.Players[2].Cash = 1000 * K // p0 is in the middle of the ranking: no half rent
+	if r := s.Rent(3, "p0", 7); r != 8*K {
 		t.Fatalf("full group, no building: %d, want 8", r)
 	}
 	s.Level[3] = 2
-	if r := s.Rent(3, "p0", 7); r != 60 {
+	if r := s.Rent(3, "p0", 7); r != 60*K {
 		t.Fatalf("casa: %d, want 60", r)
 	}
 	s.Mortgaged[1] = true
@@ -177,18 +177,18 @@ func TestRiverChangesRent(t *testing.T) {
 	s := started(t, 3)
 	s.Owner[11] = "p1" // Educandos, riverside, rent 10
 	s.Owner[5] = "p1"  // Balsa, rent 25
-	s.Players[2].Cash = 900
+	s.Players[2].Cash = 900 * K
 	if !s.Cheia() {
 		t.Fatal("round 1 is cheia")
 	}
-	if a, b := s.Rent(11, "p0", 0), s.Rent(5, "p0", 0); a != 5 || b != 50 {
+	if a, b := s.Rent(11, "p0", 0), s.Rent(5, "p0", 0); a != 5*K || b != 50*K {
 		t.Fatalf("cheia: riverside %d (want 5), boat %d (want 50)", a, b)
 	}
 	s.Round = 4
 	if s.Cheia() {
 		t.Fatal("round 4 is vazante")
 	}
-	if a, b := s.Rent(11, "p0", 0), s.Rent(5, "p0", 0); a != 20 || b != 12 {
+	if a, b := s.Rent(11, "p0", 0), s.Rent(5, "p0", 0); a != 20*K || b != 12500 {
 		t.Fatalf("vazante: riverside %d (want 20), boat %d (want 12)", a, b)
 	}
 	s.RiverFlip = true
@@ -200,19 +200,19 @@ func TestRiverChangesRent(t *testing.T) {
 func TestLastPaysHalfToTheLeader(t *testing.T) {
 	s := started(t, 3)
 	s.Owner[39] = "p1"
-	s.Players[1].Cash = 3000 // leader
-	s.Players[0].Cash = 100  // last
-	if r := s.Rent(39, "p0", 0); r != 25 {
+	s.Players[1].Cash = 3000 * K // leader
+	s.Players[0].Cash = 100 * K  // last
+	if r := s.Rent(39, "p0", 0); r != 25*K {
 		t.Fatalf("last to leader: %d, want 25", r)
 	}
-	if r := s.Rent(39, "p2", 0); r != 50 {
+	if r := s.Rent(39, "p2", 0); r != 50*K {
 		t.Fatalf("middle to leader: %d, want 50", r)
 	}
 }
 
 func TestBehindGetsMoreAtTheStartAndChoosesCards(t *testing.T) {
 	s := started(t, 2)
-	s.Players[1].Cash = 3000
+	s.Players[1].Cash = 3000 * K
 	s.cur().At = 38
 	s.Phase = PhaseRoll
 	s.move(4, 4) // passes the start onto Conversa de Feira (2)
@@ -236,7 +236,7 @@ func TestBehindGetsMoreAtTheStartAndChoosesCards(t *testing.T) {
 
 	// The leader just draws.
 	s2 := started(t, 2)
-	s2.Players[0].Cash = 3000
+	s2.Players[0].Cash = 3000 * K
 	s2.cur().At = 38
 	s2.Phase = PhaseRoll
 	s2.move(4, 4)
@@ -308,13 +308,13 @@ func TestBuildEvenlyAndOnlyOnFullGroups(t *testing.T) {
 	mustFail(t, s, "p0", Action{Type: "build", Space: 1}) // the other one first
 	must(t, s, "p0", Action{Type: "build", Space: 3})
 	must(t, s, "p0", Action{Type: "build", Space: 1})
-	if s.Level[1] != 2 || s.Level[3] != 1 || s.Players[0].Cash != StartCash-150 {
+	if s.Level[1] != 2 || s.Level[3] != 1 || s.Players[0].Cash != StartCash-150*K {
 		t.Fatalf("levels %d %d cash %d", s.Level[1], s.Level[3], s.Players[0].Cash)
 	}
 	mustFail(t, s, "p0", Action{Type: "mortgage", Space: 3}) // buildings in the group
 	mustFail(t, s, "p0", Action{Type: "sell", Space: 3})     // sell the taller one first
 	must(t, s, "p0", Action{Type: "sell", Space: 1})
-	if s.Players[0].Cash != StartCash-150+25 {
+	if s.Players[0].Cash != StartCash-150*K+25*K {
 		t.Fatalf("sell refunds half: %d", s.Players[0].Cash)
 	}
 	mustFail(t, s, "p1", Action{Type: "build", Space: 1})
@@ -328,7 +328,7 @@ func TestZonaFrancaHalvesBuildingAndHelpsBeginners(t *testing.T) {
 	}
 	s.Owner[1], s.Owner[3] = "p0", "p0"
 	must(t, s, "p0", Action{Type: "build", Space: 1})
-	if s.Players[0].Cash != StartCash+ZFIncentive-25 {
+	if s.Players[0].Cash != StartCash+ZFIncentive-25*K {
 		t.Fatalf("half price: %d", s.Players[0].Cash)
 	}
 	must(t, s, "p0", Action{Type: "end"})
@@ -341,11 +341,11 @@ func TestMortgage(t *testing.T) {
 	s := started(t, 2)
 	s.Owner[39] = "p0"
 	must(t, s, "p0", Action{Type: "mortgage", Space: 39})
-	if !s.Mortgaged[39] || s.Players[0].Cash != StartCash+200 {
+	if !s.Mortgaged[39] || s.Players[0].Cash != StartCash+200*K {
 		t.Fatal("mortgage pays half")
 	}
 	must(t, s, "p0", Action{Type: "unmortgage", Space: 39})
-	if s.Mortgaged[39] || s.Players[0].Cash != StartCash+200-220 {
+	if s.Mortgaged[39] || s.Players[0].Cash != StartCash+200*K-220*K {
 		t.Fatalf("unmortgage costs half plus 10%%: %d", s.Players[0].Cash)
 	}
 }
@@ -354,7 +354,7 @@ func TestIPTUIsTenPercentOfEverything(t *testing.T) {
 	s := started(t, 2)
 	s.Owner[39] = "p0" // worth 1500 + 400
 	landOn(s, 4)
-	if s.Players[0].Cash != StartCash-190 || s.Pot != 190 {
+	if s.Players[0].Cash != StartCash-190*K || s.Pot != 190*K {
 		t.Fatalf("cash %d pot %d", s.Players[0].Cash, s.Pot)
 	}
 	// Banho no Igarapé takes the pot.
@@ -369,16 +369,16 @@ func TestDebtThenPayOrBankrupt(t *testing.T) {
 	s.Owner[39], s.Level[39] = "p1", 4
 	s.Owner[37] = "p1"
 	s.Owner[1] = "p0"
-	s.Players[0].Cash = 100
+	s.Players[0].Cash = 100 * K
 	landOn(s, 39)
-	if s.Phase != PhaseDebt || s.Debt.Amount != 1000 { // 2000, halved: last pays the leader
+	if s.Phase != PhaseDebt || s.Debt.Amount != 1000*K { // 2000, halved: last pays the leader
 		t.Fatalf("phase %s debt %+v", s.Phase, s.Debt)
 	}
 	mustFail(t, s, "p0", Action{Type: "pay"})
 	mustFail(t, s, "p0", Action{Type: "end"})
 	must(t, s, "p0", Action{Type: "mortgage", Space: 1})
 	must(t, s, "p0", Action{Type: "bankrupt"})
-	if !s.Players[0].Out || s.Owner[1] != "p1" || s.Players[1].Cash != StartCash+130 {
+	if !s.Players[0].Out || s.Owner[1] != "p1" || s.Players[1].Cash != StartCash+130*K {
 		t.Fatalf("out %v owner %q cash %d", s.Players[0].Out, s.Owner[1], s.Players[1].Cash)
 	}
 	if s.Players[s.Turn].ID != "p1" || s.Phase != PhaseRoll {
@@ -391,14 +391,14 @@ func TestTrades(t *testing.T) {
 	s := started(t, 3)
 	s.Owner[1], s.Owner[3] = "p0", "p1"
 	mustFail(t, s, "p0", Action{Type: "offer", To: "p1", GiveSpaces: []int{3}})
-	mustFail(t, s, "p0", Action{Type: "offer", To: "p1", GiveMoney: 99999})
-	must(t, s, "p2", Action{Type: "offer", To: "p1", GiveMoney: 50, GetSpaces: []int{3}})
-	mustFail(t, s, "p0", Action{Type: "offer", To: "p1", GiveMoney: 10}) // one at a time
+	mustFail(t, s, "p0", Action{Type: "offer", To: "p1", GiveMoney: 99999 * K})
+	must(t, s, "p2", Action{Type: "offer", To: "p1", GiveMoney: 50 * K, GetSpaces: []int{3}})
+	mustFail(t, s, "p0", Action{Type: "offer", To: "p1", GiveMoney: 10 * K}) // one at a time
 	mustFail(t, s, "p0", Action{Type: "accept"})
 	must(t, s, "p1", Action{Type: "reject"})
-	must(t, s, "p0", Action{Type: "offer", To: "p1", GiveMoney: 80, GetSpaces: []int{3}})
+	must(t, s, "p0", Action{Type: "offer", To: "p1", GiveMoney: 80 * K, GetSpaces: []int{3}})
 	must(t, s, "p1", Action{Type: "accept"})
-	if s.Owner[3] != "p0" || s.Players[0].Cash != StartCash-80 || s.Players[1].Cash != StartCash+80 {
+	if s.Owner[3] != "p0" || s.Players[0].Cash != StartCash-80*K || s.Players[1].Cash != StartCash+80*K {
 		t.Fatal("trade not applied")
 	}
 	s.Level[3], s.Level[1] = 1, 0
@@ -441,7 +441,7 @@ func TestKeptCards(t *testing.T) {
 func TestLeiDeInformatica(t *testing.T) {
 	s := started(t, 2)
 	s.Owner[12], s.Owner[28] = "p1", "p1"
-	s.Players[0].Cash = 5000 // not behind: draws one card
+	s.Players[0].Cash = 5000 * K // not behind: draws one card
 	before := s.Players[1].Cash
 	landOn(s, 17)
 	got := s.Players[1].Cash - before
@@ -453,7 +453,7 @@ func TestLeiDeInformatica(t *testing.T) {
 func TestRoundsEndTheMatch(t *testing.T) {
 	s := started(t, 2)
 	s.MaxRounds = 1
-	s.Players[1].Cash = 9000
+	s.Players[1].Cash = 9000 * K
 	s.Phase = PhaseDone
 	must(t, s, "p0", Action{Type: "end"})
 	s.Phase = PhaseDone
@@ -539,12 +539,20 @@ func TestTiesAreNeitherBehindNorLeading(t *testing.T) {
 	if s.leader() != "" || s.last() != "" {
 		t.Fatal("no leader or last while everyone ties")
 	}
-	s.Players[0].Cash, s.Players[1].Cash = 100, 200
+	s.Players[0].Cash, s.Players[1].Cash = 100*K, 200*K
 	if !s.Behind("p0") || !s.Behind("p1") || s.Behind("p2") || s.last() != "p0" {
 		t.Fatalf("with 4 players the two poorest are behind")
 	}
 	s.Owner[39] = "p2" // p2 leads alone
-	if s.Rent(39, "p0", 0) != 25 || s.Rent(39, "p1", 0) != 50 {
+	if s.Rent(39, "p0", 0) != 25*K || s.Rent(39, "p1", 0) != 50*K {
 		t.Fatal("only the last pays half to the leader")
+	}
+}
+
+func TestReaisReadLikePeopleSayThem(t *testing.T) {
+	for n, want := range map[int]string{60 * K: "R$ 60 mil", 1500 * K: "R$ 1,5 mi", 2000 * K: "R$ 2 mi", 12500: "R$ 12.500", 0: "R$ 0"} {
+		if got := Reais(n); got != want {
+			t.Errorf("Reais(%d) = %q, want %q", n, got, want)
+		}
 	}
 }

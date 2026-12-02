@@ -43,7 +43,7 @@ export const info: GameInfo = {
 			team: 'Sídio e Eldourado',
 			tone: 'good',
 			art: RoleInstituto,
-			text: 'Cobram 4 ou 10 vezes os dados, e pela Lei de Informática rendem R$ 50 a cada Edital de P&D tirado.'
+			text: 'Cobram R$ 4 mil ou R$ 10 mil por ponto dos dados, e pela Lei de Informática rendem R$ 50 mil a cada Edital de P&D tirado.'
 		},
 		{
 			name: 'Cartas guardadas',

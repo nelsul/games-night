@@ -12,8 +12,8 @@
 	const kind = $derived(sp.kind === 'prop' ? `Grupo ${match.groups[sp.group].name}` : sp.kind === 'inst' ? 'Instituto' : 'Transporte');
 	const rentLine = $derived.by(() => {
 		if (sp.kind === 'prop' && sp.rent) return `Aluguel ${money(sp.rent[0])} · grupo completo ${money(sp.rent[0] * 2)} · prédio ${money(sp.rent[4])}`;
-		if (sp.kind === 'inst') return 'Aluguel 4× os dados · 10× com os dois';
-		if (sp.kind === 'boat') return `Aluguel ${money(25)} a ${money(200)} conforme quantos transportes`;
+		if (sp.kind === 'inst') return 'Aluguel R$ 4 mil por ponto dos dados · R$ 10 mil com os dois';
+		if (sp.kind === 'boat') return `Aluguel ${money(25_000)} a ${money(200_000)} conforme quantos transportes`;
 		return '';
 	});
 </script>

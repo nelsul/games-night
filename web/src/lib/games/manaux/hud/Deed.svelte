@@ -1,7 +1,7 @@
 <script lang="ts">
 	// A space's deed: its band, price and what it charges at each level, with the level it
 	// is at now highlighted, plus who owns it and how the river and the rules change it.
-	import { money, type MatchView } from '../types';
+	import { money, perPoint, type MatchView } from '../types';
 
 	let { match, space, ownerName = '' }: { match: MatchView; space: number; ownerName?: string } = $props();
 
@@ -25,11 +25,11 @@
 		zf: 'Zona Franca'
 	};
 	const about: Record<string, string> = {
-		start: 'Quem passa ou para aqui recebe R$ 200 (R$ 300 se estiver na metade de baixo do ranking).',
-		jail: 'Só de passagem, nada acontece. Preso: pague R$ 50, use o Habeas corpus ou tente uma dupla (até 3 vezes).',
+		start: 'Quem passa ou para aqui recebe R$ 200 mil (R$ 300 mil se estiver na metade de baixo do ranking).',
+		jail: 'Só de passagem, nada acontece. Preso: pague R$ 50 mil, use o Habeas corpus ou tente uma dupla (até 3 vezes).',
 		pot: 'Leve todo o Fundo do Igarapé: impostos, multas e cartas que mandam pagar.',
 		gojail: 'Vá direto para a Djalma Batista, sem passar pela largada.',
-		zf: 'Até o fim da sua vez, construir custa metade. Sem nenhum grupo completo, receba R$ 100 de incentivo.',
+		zf: 'Até o fim da sua vez, construir custa metade. Sem nenhum grupo completo, receba R$ 100 mil de incentivo.',
 		tax: 'Pague 10% de tudo o que você tem: dinheiro, espaços e construções.',
 		card: 'Tire uma carta. Quem está na metade de baixo do ranking vê duas e escolhe uma.'
 	};
@@ -59,9 +59,9 @@
 			{#if sp.river}<p class="note river">Barco: o dobro na cheia, metade na vazante. Agora: {match.cheia ? 'cheia' : 'vazante'}.</p>{/if}
 		{:else if sp.kind === 'inst'}
 			<div class="row head"><span>Preço</span><b>{money(sp.price ?? 0)}</b></div>
-			<div class="row"><span>Com 1 instituto</span><b>4× os dados</b></div>
-			<div class="row"><span>Com os 2</span><b>10× os dados</b></div>
-			<p class="note">Lei de Informática: o dono recebe R$ 50 sempre que alguém tira um Edital de P&D.</p>
+			<div class="row"><span>Com 1 instituto</span><b>R$ 4 mil por ponto dos dados</b></div>
+			<div class="row"><span>Com os 2</span><b>R$ 10 mil por ponto</b></div>
+			<p class="note">Lei de Informática: o dono recebe R$ 50 mil sempre que alguém tira um Edital de P&D.</p>
 		{:else}
 			<p class="note">{about[sp.kind] ?? ''}</p>
 			{#if sp.kind === 'tax'}<p class="note">Para você, agora: {money(match.tax)}.</p>{/if}
@@ -72,7 +72,7 @@
 				{#if owner}
 					Dono: <b>{ownerName}</b>{full ? ' · grupo completo' : ''}{match.mortgaged[space] ? ' · hipotecado' : ''}
 					{#if !match.mortgaged[space] && match.rent[space] >= 0}
-						· cobra agora <b>{sp.kind === 'inst' ? `${match.rent[space]}× os dados` : money(match.rent[space])}</b>
+						· cobra agora <b>{sp.kind === 'inst' ? perPoint(match.rent[space]) : money(match.rent[space])}</b>
 					{/if}
 				{:else}
 					Sem dono: quem cair aqui pode comprar.

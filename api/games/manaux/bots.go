@@ -43,7 +43,7 @@ func BotAction(s *State, bot string, rng *rand.Rand) *Action {
 			return nil
 		}
 		next := max(MinBid, au.High+MinBid)
-		limit := min(Board[au.Space].Price, me.Cash-100)
+		limit := min(Board[au.Space].Price, me.Cash-100*K)
 		if next <= limit {
 			step := MinBid * (1 + rng.IntN(3))
 			return &Action{Type: "bid", Amount: min(limit, max(next, au.High+step))}
@@ -59,7 +59,7 @@ func BotAction(s *State, bot string, rng *rand.Rand) *Action {
 			if slices.Contains(me.Hand, "habeas") {
 				return &Action{Type: "play", Card: "habeas"}
 			}
-			if me.Cash > 300 {
+			if me.Cash > 300*K {
 				return &Action{Type: "pay_jail"}
 			}
 			return &Action{Type: "roll"}
@@ -69,7 +69,7 @@ func BotAction(s *State, bot string, rng *rand.Rand) *Action {
 		}
 		return &Action{Type: "roll"}
 	case PhaseBuy:
-		if me.Cash-Board[s.Pending].Price >= 100 {
+		if me.Cash-Board[s.Pending].Price >= 100*K {
 			return &Action{Type: "buy"}
 		}
 		return &Action{Type: "decline"}
@@ -110,7 +110,7 @@ func botManage(s *State, me *Player) *Action {
 			return &Action{Type: "play", Card: "promo"}
 		}
 		i := v.Mine.Build[0]
-		if me.Cash-s.BuildCost(i) >= 250 {
+		if me.Cash-s.BuildCost(i) >= 250*K {
 			return &Action{Type: "build", Space: i}
 		}
 	}
@@ -124,7 +124,7 @@ func botManage(s *State, me *Player) *Action {
 		}
 	}
 	for _, i := range v.Mine.Unmortgage {
-		if me.Cash-UnmortgageCost(i) >= 400 {
+		if me.Cash-UnmortgageCost(i) >= 400*K {
 			return &Action{Type: "unmortgage", Space: i}
 		}
 	}
@@ -164,7 +164,7 @@ func botLikes(s *State, t *Trade) bool {
 	}
 	get := value(t.GiveSpaces) + t.GiveMoney
 	give := value(t.GetSpaces) + t.GetMoney
-	need := give*11/10 + 20
+	need := give*11/10 + 20*K
 	for _, i := range t.GetSpaces {
 		if Board[i].Kind != KindProp {
 			continue

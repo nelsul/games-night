@@ -2,30 +2,30 @@
 
 A property trading game for 2 to 6 people, each on their own phone, set in Manaus. Same genre as the classic property games (a 40-space board, groups of streets, houses and hotels), with its own city, its own river and rules that give players who fall behind a way back in. The board is 3D (plain CSS 3D, so it works in Safari and Chrome on phones): drag to move, pinch to zoom, two fingers to turn.
 
-The numbers below live in `api/games/manaux/board.go`; the text people read is in `web/src/lib/games/manaux/rules.ts`.
+Every amount is in real reais (the board is written in thousands, `K`, in `api/games/manaux/board.go`): a neighborhood costs R$ 60 mil to R$ 400 mil. The numbers below live in `api/games/manaux/board.go`; the text people read is in `web/src/lib/games/manaux/rules.ts`.
 
 ## Setup
 
 - The host picks 12, 20 or 30 rounds (default 20). In a round everyone plays once.
 - Everyone picks a different character (Boto, Sauim, Tucano, Onça, Peixe-boi, Boi-bumbá, Arara, Jacaré, Preguiça, Pirarucu, Ariranha, Curupira). On the board the player's photo floats above it.
-- Everyone starts with R$ 1.500 on the Encontro das Águas. Who opens the rounds is drawn.
+- Everyone starts with R$ 1,5 milhão (1.5 million reais) on the Encontro das Águas. Who opens the rounds is drawn.
 
 ## The board
 
 40 spaces, clockwise from the Encontro das Águas:
 
 - **22 neighborhoods in 8 groups**, priced by how expensive the neighborhood is: Leste (Jorge Teixeira, Zumbi), Norte (Cidade Nova, Santa Etelvina, Monte das Oliveiras), Centro (Educandos, Cachoeirinha, Centro), Oeste (Compensa, São Raimundo, Glória), Centro-Oeste (Planalto, Alvorada, Dom Pedro), Centro-Sul (Parque 10, Aleixo, Vieiralves), Nobre (Chapada, Nossa Sra. das Graças, Tarumã) and Luxo (Ponta Negra, Adrianópolis).
-- **4 transports** (Balsa, Recreio, Catraia, Aeroporto), R$ 200 each; rent R$ 25/50/100/200 for 1–4 owned.
-- **2 technology institutes** (Instituto Sídio, Instituto Eldourado), R$ 150 each; rent 4× the dice, 10× with both.
+- **4 transports** (Balsa, Recreio, Catraia, Aeroporto), R$ 200 mil each; rent R$ 25 mil/50/100/200 mil for 1–4 owned.
+- **2 technology institutes** (Instituto Sídio, Instituto Eldourado), R$ 150 mil each; rent R$ 4 mil per point of the dice, R$ 10 mil with both.
 - **6 card spaces**, 2 per deck: Notícia do Porto, Conversa de Feira, Edital de P&D.
-- **IPTU**: pay 10% of everything you own (rounded up to R$ 10).
-- **Zona Franca**: building costs half until the end of the turn; with no complete group yet, also R$ 100.
+- **IPTU**: pay 10% of everything you own (rounded up to R$ 1 mil).
+- **Zona Franca**: building costs half until the end of the turn; with no complete group yet, also R$ 100 mil.
 - Corners: **Encontro das Águas** (start), **Djalma Batista** (jail), **Banho no Igarapé** (takes the pot), **Pegou o ônibus errado** (go to jail).
 
 ## A turn
 
 1. Roll two dice and move. Doubles roll again after the space is resolved; the third double in a row goes to the Djalma Batista.
-2. Passing (or landing on) the start pays R$ 200, or R$ 300 to someone in the bottom half of the ranking.
+2. Passing (or landing on) the start pays R$ 200 mil, or R$ 300 mil to someone in the bottom half of the ranking.
 3. The space:
    - unowned: buy at its price, or send it to auction;
    - someone else's: pay the rent (mortgaged spaces charge nothing);
@@ -33,15 +33,15 @@ The numbers below live in `api/games/manaux/board.go`; the text people read is i
    - the others as described above.
 4. Then build, sell constructions, mortgage, pay a mortgage back, trade and play kept cards, and end the turn.
 
-**Auctions:** everyone bids (minimum R$ 10, each bid at least R$ 10 more); a pass is final. The last bidder standing pays and takes the space; with no bid it stays with the bank.
+**Auctions:** everyone bids (minimum R$ 10 mil, each bid at least R$ 10 mil more); a pass is final. The last bidder standing pays and takes the space; with no bid it stays with the bank.
 
 **Rent of a neighborhood:** the deed has a rent per level (terreno, puxadinho, casa, sobrado, prédio). With the whole group and no construction, the terreno rent doubles.
 
-**Building:** only on a full group with no mortgaged space, evenly (a space only goes up when the others are at its level), up to 4 levels. Each level costs the group's build price (R$ 50 to R$ 200). Selling gives half back, also evenly. Build and pay mortgages back only at the start or the end of your own turn.
+**Building:** only on a full group with no mortgaged space, evenly (a space only goes up when the others are at its level), up to 4 levels. Each level costs the group's build price (R$ 50 mil to R$ 200 mil). Selling gives half back, also evenly. Build and pay mortgages back only at the start or the end of your own turn.
 
 **Mortgage:** gives half the price; paying it back costs half plus 10%. A group with constructions can't be mortgaged or traded.
 
-**Djalma Batista:** pay R$ 50 before rolling, use a Habeas corpus, or try for doubles (3 tries; after the third miss, pay R$ 50 and move). Prisoners still collect rent.
+**Djalma Batista:** pay R$ 50 mil before rolling, use a Habeas corpus, or try for doubles (3 tries; after the third miss, pay R$ 50 mil and move). Prisoners still collect rent.
 
 ## The river
 
@@ -54,7 +54,7 @@ Rounds 1–3 are cheia, 4–6 vazante, and so on. The "Chuva das três da tarde"
 
 30 cards, 10 per deck, all listed in `board.go` with their text (and in the Cartas panel during a match). Payments to the bank from cards, taxes and fines go to the **Fundo do Igarapé**, which whoever lands on Banho no Igarapé takes. When a card makes others pay you, whoever can't pay pays what they have.
 
-**Lei de Informática:** every time someone draws an Edital de P&D card, the owner of each (unmortgaged) institute gets R$ 50.
+**Lei de Informática:** every time someone draws an Edital de P&D card, the owner of each (unmortgaged) institute gets R$ 50 mil.
 
 **Kept cards** go to the hand and are played on your turn: Catraia expressa (instead of rolling, go to the next transport), Embargo da prefeitura (pick a group where someone else owns a space: no rent there until your next turn), Habeas corpus (out of jail for free), Promoção da Zona Franca (build at half price until the end of the turn).
 
@@ -62,9 +62,9 @@ Rounds 1–3 are cheia, 4–6 vazante, and so on. The "Chuva das três da tarde"
 
 The ranking is by worth: cash + spaces at price (half if mortgaged) + constructions at cost. The **bottom half** is whoever has at least half the other players (rounded up) strictly richer: only the last with 2 or 3 players, the last two with 4 or 5, the last three with 6. Ties don't count, so nobody is behind at the start.
 
-- R$ 300 instead of R$ 200 at the start.
+- R$ 300 mil instead of R$ 200 mil at the start.
 - On a card space, see two cards and keep one (the other goes to the bottom).
-- Hackathon and Incubadora pay more to whoever is behind; the Mutirão moves R$ 20 from everyone to the player with the least cash.
+- Hackathon and Incubadora pay more to whoever is behind; the Mutirão moves R$ 20 mil from everyone to the player with the least cash.
 - **Aluguel social:** the last player (alone in last place) pays half rent on a space of the leader (alone in first place).
 - The IPTU takes 10% of everything, so it weighs on the rich; the Auditoria and the Reforma da rua charge per complete group and per construction level.
 - Strategy: cheap auctions, embargoing the leader's best group, and trades that close a group.

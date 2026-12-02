@@ -34,14 +34,14 @@ type Group struct {
 }
 
 var Groups = []Group{
-	{"Leste", "#9b6a4a", 50},
-	{"Norte", "#5fb4e8", 50},
-	{"Centro", "#e8559a", 100},
-	{"Oeste", "#f0913a", 100},
-	{"Centro-Oeste", "#b07cf0", 150},
-	{"Centro-Sul", "#3fbf6f", 150},
-	{"Nobre", "#e23d3d", 200},
-	{"Luxo", "#f2c230", 200},
+	{"Leste", "#9b6a4a", 50 * K},
+	{"Norte", "#5fb4e8", 50 * K},
+	{"Centro", "#e8559a", 100 * K},
+	{"Oeste", "#f0913a", 100 * K},
+	{"Centro-Oeste", "#b07cf0", 150 * K},
+	{"Centro-Sul", "#3fbf6f", 150 * K},
+	{"Nobre", "#e23d3d", 200 * K},
+	{"Luxo", "#f2c230", 200 * K},
 }
 
 // Levels are the construction steps on a neighborhood; Rent has one value per level.
@@ -62,15 +62,24 @@ type Space struct {
 	Deck  string `json:"deck,omitempty"`
 }
 
+// K is a thousand reais: the board is written in thousands and played in reais.
+const K = 1000
+
 func prop(name string, g, price int, river bool, rent ...int) Space {
-	return Space{Name: name, Kind: KindProp, Group: g, Price: price, Rent: rent, River: river}
+	r := make([]int, len(rent))
+	for i, v := range rent {
+		r[i] = v * K
+	}
+	return Space{Name: name, Kind: KindProp, Group: g, Price: price * K, Rent: r, River: river}
 }
 func other(name, kind string) Space { return Space{Name: name, Kind: kind, Group: -1} }
 func card(name, deck string) Space  { return Space{Name: name, Kind: KindCard, Group: -1, Deck: deck} }
 func boat(name string, river bool) Space {
-	return Space{Name: name, Kind: KindBoat, Group: -1, Price: 200, River: river}
+	return Space{Name: name, Kind: KindBoat, Group: -1, Price: 200 * K, River: river}
 }
-func institute(name string) Space { return Space{Name: name, Kind: KindInst, Group: -1, Price: 150} }
+func institute(name string) Space {
+	return Space{Name: name, Kind: KindInst, Group: -1, Price: 150 * K}
+}
 
 var Board = []Space{
 	other("Encontro das Águas", KindStart),
@@ -123,18 +132,18 @@ const (
 )
 
 // BoatRent is a transport's rent by how many transports the owner has.
-var BoatRent = []int{0, 25, 50, 100, 200}
+var BoatRent = []int{0, 25 * K, 50 * K, 100 * K, 200 * K}
 
 // Money.
 const (
-	StartCash   = 1500
-	PassStart   = 200
-	PassStartUp = 300 // for whoever is in the bottom half of the ranking
-	JailFine    = 50
+	StartCash   = 1500 * K
+	PassStart   = 200 * K
+	PassStartUp = 300 * K // for whoever is in the bottom half of the ranking
+	JailFine    = 50 * K
 	TaxPercent  = 10
-	ZFIncentive = 100 // Zona Franca pays this to someone with no complete group yet
-	EditalBonus = 50  // Lei de Informática: per institute owned, whenever an Edital is drawn
-	MinBid      = 10
+	ZFIncentive = 100 * K // Zona Franca pays this to someone with no complete group yet
+	EditalBonus = 50 * K  // Lei de Informática: per institute owned, whenever an Edital is drawn
+	MinBid      = 10 * K
 )
 
 // Card is one card of a deck. Keep cards go to your hand and are played when you choose.
@@ -150,32 +159,32 @@ var Cards = []Card{
 	{"atraso", DeckPorto, "A balsa atrasou", "Volte 3 casas.", false},
 	{"carona", DeckPorto, "Carona de lancha", "Avance até o Encontro das Águas e receba o dinheiro da largada.", false},
 	{"onibus", DeckPorto, "Pegou o ônibus errado", "Vá direto para a Djalma Batista, sem passar pela largada.", false},
-	{"parintins", DeckPorto, "Festival de Parintins", "Passagem e abadá: pague R$ 100 para o Fundo do Igarapé.", false},
+	{"parintins", DeckPorto, "Festival de Parintins", "Passagem e abadá: pague R$ 100 mil para o Fundo do Igarapé.", false},
 	{"show", DeckPorto, "Show na Ponta Negra", "Avance até a Ponta Negra. Se passar pela largada, receba.", false},
 	{"aeroporto", DeckPorto, "Voo marcado", "Avance até o Aeroporto. Se passar pela largada, receba.", false},
 	{"chuva", DeckPorto, "Chuva das três da tarde", "O rio vira agora: se estava na cheia, entra na vazante, e vice-versa.", false},
-	{"reforma", DeckPorto, "Reforma da rua", "Pague R$ 30 por nível de construção em todos os seus bairros (um prédio são 4 níveis).", false},
+	{"reforma", DeckPorto, "Reforma da rua", "Pague R$ 30 mil por nível de construção em todos os seus bairros (um prédio são 4 níveis).", false},
 	{"catraia", DeckPorto, "Catraia expressa", "Guarde. No começo da sua vez, em vez de jogar os dados, vá até o próximo transporte.", true},
 	{"embargo", DeckPorto, "Embargo da prefeitura", "Guarde. Na sua vez, escolha um grupo de bairros de outro jogador: ninguém paga aluguel nele até a sua próxima vez.", true},
-	{"cupuacu", DeckFeira, "Cupuaçu do quintal", "Vendeu tudo na feira: receba R$ 100.", false},
-	{"tambaqui", DeckFeira, "Tambaqui na promoção", "Economizou no almoço de domingo: receba R$ 50.", false},
-	{"aniversario", DeckFeira, "Seu aniversário", "Cada jogador te dá R$ 20.", false},
-	{"luz", DeckFeira, "Conta de luz", "O ar-condicionado não perdoa: pague R$ 80 para o Fundo do Igarapé.", false},
-	{"rifa", DeckFeira, "Rifa do bairro", "Ganhou a rifa: receba R$ 150.", false},
-	{"mutirao", DeckFeira, "Mutirão", "Cada jogador dá R$ 20 para quem tem menos dinheiro na mão (pode ser você).", false},
-	{"acai", DeckFeira, "Açaí derramado", "Pague R$ 30 para o Fundo do Igarapé.", false},
-	{"devolucao", DeckFeira, "Restituição do imposto", "Receba R$ 60.", false},
-	{"vaquinha", DeckFeira, "Vaquinha", "Cada jogador te dá R$ 10.", false},
+	{"cupuacu", DeckFeira, "Cupuaçu do quintal", "Vendeu tudo na feira: receba R$ 100 mil.", false},
+	{"tambaqui", DeckFeira, "Tambaqui na promoção", "Economizou no almoço de domingo: receba R$ 50 mil.", false},
+	{"aniversario", DeckFeira, "Seu aniversário", "Cada jogador te dá R$ 20 mil.", false},
+	{"luz", DeckFeira, "Conta de luz", "O ar-condicionado não perdoa: pague R$ 80 mil para o Fundo do Igarapé.", false},
+	{"rifa", DeckFeira, "Rifa do bairro", "Ganhou a rifa: receba R$ 150 mil.", false},
+	{"mutirao", DeckFeira, "Mutirão", "Cada jogador dá R$ 20 mil para quem tem menos dinheiro na mão (pode ser você).", false},
+	{"acai", DeckFeira, "Açaí derramado", "Pague R$ 30 mil para o Fundo do Igarapé.", false},
+	{"devolucao", DeckFeira, "Restituição do imposto", "Receba R$ 60 mil.", false},
+	{"vaquinha", DeckFeira, "Vaquinha", "Cada jogador te dá R$ 10 mil.", false},
 	{"habeas", DeckFeira, "Habeas corpus", "Guarde. Use para sair da Djalma Batista sem pagar.", true},
-	{"projeto", DeckEdital, "Projeto aprovado", "Receba R$ 150.", false},
-	{"bolsa", DeckEdital, "Bolsa de pesquisa", "Receba R$ 100.", false},
-	{"hackathon", DeckEdital, "Hackathon", "Receba R$ 200 se você está na metade de baixo do ranking; senão, R$ 50.", false},
-	{"startup", DeckEdital, "A startup quebrou", "Pague R$ 100 para o Fundo do Igarapé.", false},
-	{"patente", DeckEdital, "Patente licenciada", "Cada jogador te paga R$ 20.", false},
-	{"visita", DeckEdital, "Visita técnica", "Avance até o próximo instituto. Se tiver dono, pague 10 vezes o valor dos dados que você jogou.", false},
-	{"auditoria", DeckEdital, "Auditoria", "Pague R$ 50 por grupo completo de bairros que você tem.", false},
-	{"contrato", DeckEdital, "Contrato com a indústria", "Receba R$ 75.", false},
-	{"incubadora", DeckEdital, "Incubadora", "Receba R$ 150 se você ainda não tem nenhum grupo completo; senão, R$ 25.", false},
+	{"projeto", DeckEdital, "Projeto aprovado", "Receba R$ 150 mil.", false},
+	{"bolsa", DeckEdital, "Bolsa de pesquisa", "Receba R$ 100 mil.", false},
+	{"hackathon", DeckEdital, "Hackathon", "Receba R$ 200 mil se você está na metade de baixo do ranking; senão, R$ 50 mil.", false},
+	{"startup", DeckEdital, "A startup quebrou", "Pague R$ 100 mil para o Fundo do Igarapé.", false},
+	{"patente", DeckEdital, "Patente licenciada", "Cada jogador te paga R$ 20 mil.", false},
+	{"visita", DeckEdital, "Visita técnica", "Avance até o próximo instituto. Se tiver dono, pague R$ 10 mil por ponto dos dados que você jogou.", false},
+	{"auditoria", DeckEdital, "Auditoria", "Pague R$ 50 mil por grupo completo de bairros que você tem.", false},
+	{"contrato", DeckEdital, "Contrato com a indústria", "Receba R$ 75 mil.", false},
+	{"incubadora", DeckEdital, "Incubadora", "Receba R$ 150 mil se você ainda não tem nenhum grupo completo; senão, R$ 25 mil.", false},
 	{"promo", DeckEdital, "Promoção da Zona Franca", "Guarde. Na sua vez, use para construir pela metade do preço até o fim da vez.", true},
 }
 

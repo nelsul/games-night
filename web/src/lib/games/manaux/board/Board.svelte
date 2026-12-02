@@ -260,13 +260,13 @@
 		if (sp.kind === 'card') return 'Tire uma carta';
 		if (sp.kind === 'tax') return '10% de tudo';
 		if (sp.kind === 'zf') return 'Construa pela metade';
-		if (match.owner[i]) return match.mortgaged[i] ? 'Hipotecado' : sp.kind === 'inst' ? `${match.rent[i]}× dados` : money(match.rent[i]);
+		if (match.owner[i]) return match.mortgaged[i] ? 'Hipotecado' : sp.kind === 'inst' ? `${money(match.rent[i] * 1000)} × dados` : money(match.rent[i]);
 		return money(sp.price ?? 0);
 	};
 	const cornerArt: Record<string, string> = { start: 'start', jail: 'jam', pot: 'igarape', gojail: 'bus' };
 	const cornerSub = (i: number) => {
 		const subs: Record<string, string> = {
-			start: 'Passou? Receba R$ 200',
+			start: 'Passou? Receba R$ 200 mil',
 			jail: 'Ou só de passagem',
 			pot: `Fundo: ${money(match.pot)}`,
 			gojail: 'Vá para a Djalma'
@@ -422,6 +422,8 @@
 	.stage {
 		position: absolute;
 		inset: 0;
+		z-index: 0;
+		isolation: isolate;
 		overflow: hidden;
 		touch-action: none;
 		cursor: grab;

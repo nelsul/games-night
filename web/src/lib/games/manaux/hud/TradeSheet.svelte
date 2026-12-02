@@ -32,8 +32,11 @@
 	let to = $state(untrack(() => partner));
 	let give = $state<number[]>([]);
 	let get = $state<number[]>([]);
-	let giveMoney = $state(0);
-	let getMoney = $state(0);
+	// Money is typed in thousands of reais.
+	let giveMil = $state(0);
+	let getMil = $state(0);
+	const giveMoney = $derived(Math.round((giveMil || 0) * 1000));
+	const getMoney = $derived(Math.round((getMil || 0) * 1000));
 
 	const built = (g: number) => match.board.some((b, i) => b.kind === 'prop' && b.group === g && match.level[i] > 0);
 	const tradeable = (owner: string) =>
@@ -58,7 +61,7 @@
 <Sheet title="Propor troca" icon="swap" {onclose}>
 	<div class="who" role="radiogroup" aria-label="Com quem">
 		{#each others as p (p.id)}
-			<button type="button" role="radio" aria-checked={to === p.id} class:on={to === p.id} style="--c:{colors[p.id]}" onclick={() => ((to = p.id), (get = []), (getMoney = 0))}>
+			<button type="button" role="radio" aria-checked={to === p.id} class:on={to === p.id} style="--c:{colors[p.id]}" onclick={() => ((to = p.id), (get = []), (getMil = 0))}>
 				{#if people[p.id]}<Avatar user={people[p.id]} size={28} radius={14} />{/if}
 				<span>{first(p.id)}</span>
 			</button>
@@ -76,7 +79,7 @@
 					<p class="muted">Nenhum espaço seu pode ser trocado agora.</p>
 				{/each}
 			</div>
-			<label class="money">Dinheiro <input type="number" inputmode="numeric" min="0" max={myCash} step="10" bind:value={giveMoney} /></label>
+			<label class="money">Dinheiro <input type="number" inputmode="numeric" min="0" max={myCash / 1000} step="10" bind:value={giveMil} /><span class="unit">mil</span></label>
 		</section>
 		<section>
 			<h3>Você recebe de {first(to)}</h3>
@@ -89,7 +92,7 @@
 					<p class="muted">{first(to)} não tem espaços que possam ser trocados.</p>
 				{/each}
 			</div>
-			<label class="money">Dinheiro <input type="number" inputmode="numeric" min="0" max={theirCash} step="10" bind:value={getMoney} /></label>
+			<label class="money">Dinheiro <input type="number" inputmode="numeric" min="0" max={theirCash / 1000} step="10" bind:value={getMil} /><span class="unit">mil</span></label>
 			<p class="muted small">{first(to)} tem {money(theirCash)}; você tem {money(myCash)}.</p>
 		</section>
 		<button class="send" disabled={!ok || busy} onclick={send}>Enviar proposta</button>
@@ -164,6 +167,10 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
+		font-weight: 600;
+	}
+	.unit {
+		color: #b7c2bb;
 		font-weight: 600;
 	}
 	.money input {

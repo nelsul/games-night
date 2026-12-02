@@ -42,7 +42,7 @@
 		<rect x="18" y="168" width="96" height="8" fill="#f2c230" />
 		<text x="66" y="167" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="10" letter-spacing="1.5" fill="#3a2a00">LUXO</text>
 		<text x="66" y="200" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="13" fill="#1b2420">Ponta Negra</text>
-		<text x="66" y="222" text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" font-size="12" fill="#4a5650">R$ 350</text>
+		<text x="66" y="222" text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" font-size="12" fill="#4a5650">R$ 350 mil</text>
 		<g fill="#1f6f8b" opacity="0.8"><rect x="34" y="236" width="64" height="4" rx="2" /><rect x="34" y="246" width="50" height="4" rx="2" /></g>
 	</g>
 	<!-- a pawn with a photo bubble -->
