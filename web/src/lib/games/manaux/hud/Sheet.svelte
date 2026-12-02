@@ -5,8 +5,15 @@
 	import { fade, fly } from 'svelte/transition';
 	import { ms } from '$lib/feel.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import GIcon, { type GIconName } from './GIcon.svelte';
 
-	let { title, onclose, children }: { title: string; onclose: () => void; children: Snippet } = $props();
+	let {
+		title,
+		icon,
+		tone = '#f2c230',
+		onclose,
+		children
+	}: { title: string; icon?: GIconName; tone?: string; onclose: () => void; children: Snippet } = $props();
 	const id = $props.id();
 
 	function onkeydown(e: KeyboardEvent) {
@@ -18,8 +25,10 @@
 
 <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="t{id}" transition:fade={{ duration: ms(140) }}>
 	<button class="backdrop" onclick={onclose} aria-label="Fechar"></button>
-	<div class="card" in:fly={{ y: 60, duration: ms(240) }}>
+	<div class="card" style="--tone:{tone}" in:fly={{ y: 80, duration: ms(300), opacity: 1 }} out:fly={{ y: 80, duration: ms(180), opacity: 1 }}>
+		<span class="grip" aria-hidden="true"></span>
 		<header>
+			{#if icon}<span class="ico"><GIcon name={icon} size={18} /></span>{/if}
 			<h2 id="t{id}">{title}</h2>
 			<button class="close" onclick={onclose} aria-label="Fechar"><Icon name="close" size={20} /></button>
 		</header>
@@ -36,6 +45,8 @@
 		align-items: flex-end;
 		justify-content: center;
 		background: rgba(0, 0, 0, 0.55);
+		backdrop-filter: blur(3px);
+		-webkit-backdrop-filter: blur(3px);
 	}
 	.backdrop {
 		position: absolute;
@@ -51,11 +62,14 @@
 		max-height: calc(100dvh - 40px - var(--safe-top));
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		background: #121c19;
+		background:
+			radial-gradient(140% 60% at 50% 0%, color-mix(in srgb, var(--tone) 12%, transparent), transparent 60%),
+			#101a17;
 		color: #f4efe6;
-		border-radius: 18px 18px 0 0;
-		border-top: 1px solid #2a3833;
-		padding: 14px 16px calc(18px + var(--safe-bottom));
+		border-radius: 22px 22px 0 0;
+		border-top: 1px solid color-mix(in srgb, var(--tone) 40%, #2a3833);
+		box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5);
+		padding: 8px 16px calc(18px + var(--safe-bottom));
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
@@ -67,12 +81,31 @@
 		justify-content: space-between;
 		gap: 8px;
 		position: sticky;
-		top: -14px;
-		background: #121c19;
+		top: -8px;
+		background: #101a17;
 		padding: 2px 0;
 		z-index: 1;
 	}
+	.grip {
+		align-self: center;
+		width: 40px;
+		height: 4px;
+		border-radius: 2px;
+		background: #3a4843;
+	}
+	.ico {
+		width: 32px;
+		height: 32px;
+		border-radius: 10px;
+		flex: none;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: var(--tone);
+		color: #0b1311;
+	}
 	h2 {
+		flex: 1;
 		margin: 0;
 		font-family: 'Bricolage Grotesque', var(--display);
 		font-weight: 800;

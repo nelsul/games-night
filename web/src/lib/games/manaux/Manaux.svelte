@@ -1,8 +1,9 @@
 <script lang="ts">
 	// A Banco Manaux match. The 3D board fills the middle; everything you read or tap to
-	// play (money, cards, deeds, trades, auctions, rules) lives in plain panels around it.
+	// play (money, cards, deeds, trades, auctions, rules) lives in panels around it.
 	// Everything shown comes from the server's view; this file never decides a rule.
-	import { fade, fly } from 'svelte/transition';
+	import { fade, fly, scale } from 'svelte/transition';
+	import { backOut } from 'svelte/easing';
 	import { feel, haptic, ms, saveFeel, sound } from '$lib/feel.svelte';
 	import { api, ApiError, type Room, type RoomPlayer } from '$lib/api';
 	import Avatar from '$lib/components/Avatar.svelte';
@@ -13,8 +14,11 @@
 	import Board from './board/Board.svelte';
 	import Sheet from './hud/Sheet.svelte';
 	import Deed from './hud/Deed.svelte';
+	import MiniDeed from './hud/MiniDeed.svelte';
 	import CardFace from './hud/CardFace.svelte';
 	import TradeSheet from './hud/TradeSheet.svelte';
+	import Money from './hud/Money.svelte';
+	import GIcon from './hud/GIcon.svelte';
 	import { CHARS, charById, charSvg } from './art/chars';
 	import { rules } from './rules';
 	import { decks, money, seatColors, unmortgageCost, type Card, type GameEvent, type MatchView } from './types';
@@ -50,12 +54,18 @@
 	const colors = $derived(Object.fromEntries(match.players.map((p, k) => [p.id, seatColors[k % seatColors.length]])) as Record<string, string>);
 	const cardById = $derived(Object.fromEntries(match.cards.map((c) => [c.id, c])) as Record<string, Card>);
 	const spaceName = (i: number) => match.board[i]?.name ?? '';
+	const spaceColor = (i: number) => {
+		const sp = match.board[i];
+		if (!sp) return '#f2c230';
+		return sp.kind === 'prop' ? match.groups[sp.group].color : sp.kind === 'inst' ? '#39d0b8' : sp.kind === 'boat' ? '#8fd3e8' : '#f2c230';
+	};
 
 	const mine = $derived(match.players.find((p) => p.id === me));
 	const playing = $derived(!!mine && !mine.out);
 	const current = $derived(match.players.find((p) => p.id === match.turn));
 	const myTurn = $derived(playing && match.turn === me && match.phase !== 'over' && match.phase !== 'pick');
 	const ranking = $derived([...match.players].filter((p) => !p.out).sort((a, b) => a.rank - b.rank));
+	const medal = (rank: number) => (rank === 1 ? '1º' : rank === 2 ? '2º' : rank === 3 ? '3º' : `${rank}º`);
 
 	// ---- sending actions ----
 	let error = $state('');
@@ -100,18 +110,21 @@
 	let follow = $state(true);
 	let board = $state<ReturnType<typeof Board>>();
 
+	function openPanel(p: Panel) {
+		panel = p;
+		sound('tap');
+	}
 	function openSpace(i: number) {
 		selected = i;
-		panel = 'space';
-		sound('tap');
+		openPanel('space');
 	}
 	function openPlayer(id: string) {
 		who = id;
-		panel = 'player';
+		openPanel('player');
 	}
 	function openTrade(id = '') {
 		tradeWith = id;
-		panel = 'trade';
+		openPanel('trade');
 	}
 	function close() {
 		panel = null;
@@ -146,6 +159,7 @@
 		}
 		return false;
 	};
+	const usableNow = $derived(hand.filter(playable).length);
 	const embargoGroups = $derived(
 		match.groups
 			.map((g, k) => ({ g, k }))
@@ -309,25 +323,25 @@
 	const ticker = $derived(
 		[...match.events]
 			.reverse()
-			.filter((e) => !['move', 'land', 'auction_pass'].includes(e.type))
+			.filter((e) => !['move', 'land', 'auction_pass', 'turn'].includes(e.type))
 			.slice(0, 3)
 	);
 
 	// ---- the dock ----
 	const pendingSpace = $derived(match.pending >= 0 ? match.board[match.pending] : null);
+	const dockKey = $derived(`${match.phase}:${match.turn}:${myTurn}`);
 	const waiting = $derived.by(() => {
-		const n = Name(match.turn);
 		switch (match.phase) {
 			case 'roll':
-				return current?.in_jail ? `${n} está na Djalma Batista…` : `${n} vai jogar os dados…`;
+				return current?.in_jail ? 'está preso na Djalma Batista' : 'vai jogar os dados';
 			case 'buy':
-				return `${n} decide se compra ${pendingSpace?.name ?? ''}…`;
+				return `decide se compra ${pendingSpace?.name ?? ''}`;
 			case 'card':
-				return `${n} está escolhendo uma carta…`;
+				return 'está escolhendo uma carta';
 			case 'debt':
-				return `${n} está levantando dinheiro para pagar uma dívida…`;
+				return 'está levantando dinheiro para pagar uma dívida';
 			case 'done':
-				return `${n} está construindo e negociando…`;
+				return 'está construindo e negociando';
 		}
 		return '';
 	});
@@ -336,18 +350,13 @@
 	const listSpaces = (spaces: number[]) => spaces.map(spaceName).join(', ');
 	const tradeSummary = (give: number[], giveMoney: number) =>
 		[listSpaces(give), giveMoney ? money(giveMoney) : ''].filter(Boolean).join(' + ') || 'nada';
+	const roundPct = $derived(Math.round(((match.round - 1) / match.max_rounds) * 100));
 </script>
 
 <div class="bm">
 	<header class="bar">
 		<a href="/" aria-label="Voltar ao início"><Icon name="back" /></a>
 		<Title size={22} />
-		<span class="chips">
-			<span class="chip">Rodada {match.round}/{match.max_rounds}</span>
-			<button class="chip river" class:low={!match.cheia} onclick={() => (panel = 'rules')} aria-label="Rio: {match.cheia ? 'cheia' : 'vazante'}, vira em {match.river_in} rodadas">
-				{match.cheia ? 'Cheia' : 'Vazante'}
-			</button>
-		</span>
 		<span class="bar-actions">
 			<button class="pill" onclick={toggleSound} aria-label={feel.sound ? 'Desligar sons' : 'Ligar sons'} aria-pressed={feel.sound}>
 				<Icon name={feel.sound ? 'sound' : 'mute'} size={18} />
@@ -358,184 +367,294 @@
 		</span>
 	</header>
 
-	<!-- Everyone at the table: photo, character, money -->
+	<!-- Everyone at the table: photo (with the online dot), character, money -->
 	<div class="players" aria-label="Jogadores">
-		{#each match.players as p (p.id)}
-			<button class="pl" class:turn={match.turn === p.id && match.phase !== 'over'} class:out={p.out} style="--c:{colors[p.id]}" onclick={() => openPlayer(p.id)} aria-label="{Name(p.id)}: {money(p.cash)}">
+		{#each match.players as p, k (p.id)}
+			<button
+				class="pl"
+				class:turn={match.turn === p.id && match.phase !== 'over' && match.phase !== 'pick'}
+				class:out={p.out}
+				style="--c:{colors[p.id]}"
+				onclick={() => openPlayer(p.id)}
+				aria-label="{Name(p.id)}: {money(p.cash)}{people[p.id]?.online ? ', online' : ''}"
+				in:fly={{ y: -10, delay: ms(k * 60), duration: ms(260) }}
+			>
 				<span class="ph">
-					{#if people[p.id]}<Avatar user={people[p.id]} size={26} radius={13} />{/if}
+					{#if people[p.id]}<Avatar user={people[p.id]} size={34} radius={17} online={people[p.id].is_bot ? undefined : people[p.id].online} />{/if}
 					<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-					{#if p.char}<span class="mini">{@html charSvg(p.char, 16)}</span>{/if}
+					{#if p.char}<span class="mini">{@html charSvg(p.char, 18)}</span>{/if}
+					{#if p.in_jail}<span class="jail" title="Na Djalma Batista"><GIcon name="lock" size={11} /></span>{/if}
 				</span>
 				<span class="tx">
-					<span class="nm">{p.id === me ? 'Você' : first(p.id)}{#if p.behind && !p.out}<i class="up" title="Na metade de baixo: recebe ajudas">↑</i>{/if}</span>
-					<b>{p.out ? 'Faliu' : money(p.cash)}</b>
+					<span class="nm">
+						{p.id === me ? 'Você' : first(p.id)}
+						{#if !p.out && p.rank === 1 && match.leader === p.id}<span class="crown"><GIcon name="crown" size={12} /></span>{/if}
+					</span>
+					<b>{#if p.out}Faliu{:else}<Money value={p.cash} />{/if}</b>
 				</span>
+				{#if p.behind && !p.out}<span class="help" title="Na metade de baixo do ranking: recebe ajudas"><GIcon name="up" size={11} /></span>{/if}
 			</button>
 		{/each}
 	</div>
 
 	<div class="arena">
 		<Board bind:this={board} {match} {people} {colors} {selected} {follow} onselect={openSpace} />
+
+		<!-- status of the match, over the board -->
+		<div class="status-row">
+			<span class="sp round">
+				<span>Rodada <b>{match.round}</b>/{match.max_rounds}</span>
+				<i class="bar-fill" style="width:{roundPct}%"></i>
+			</span>
+			<button class="sp river" class:low={!match.cheia} onclick={() => openPanel('rules')}>
+				<GIcon name="wave" size={14} />{match.cheia ? 'Cheia' : 'Vazante'} · {match.river_in}
+			</button>
+			<span class="sp pot"><GIcon name="coin" size={14} />Igarapé <Money value={match.pot} /></span>
+			{#if match.discount}<span class="sp hot" in:scale={{ duration: ms(240), easing: backOut }}>Construção −50%</span>{/if}
+			{#if match.embargo}<span class="sp emb" in:scale={{ duration: ms(240), easing: backOut }}>Embargo: {match.groups[match.embargo.group].name}</span>{/if}
+		</div>
 		<ol class="ticker" aria-live="polite">
 			{#each ticker as e, i (e.seq)}
-				<li class:latest={i === 0} in:fly={{ y: -8, duration: ms(200) }}>{story(e)}</li>
+				<li class:latest={i === 0} in:fly={{ x: -16, duration: ms(240) }} out:fade={{ duration: ms(120) }}>
+					{#if e.player && people[e.player]}<Avatar user={people[e.player]} size={16} radius={8} />{/if}
+					<span>{story(e)}</span>
+				</li>
 			{/each}
 		</ol>
 		<div class="cam" aria-label="Câmera">
-			<button onclick={() => board?.overview()}>Ver tudo</button>
-			<button onclick={() => board?.turn()}>Girar</button>
-			<button onclick={() => board?.tilt()}>Inclinar</button>
-			<button aria-pressed={follow} onclick={() => (follow = !follow)}>{follow ? 'Seguindo' : 'Seguir'}</button>
+			<button onclick={() => board?.overview()} aria-label="Ver o tabuleiro todo"><GIcon name="expand" size={18} /></button>
+			<button onclick={() => board?.turn()} aria-label="Girar o tabuleiro"><GIcon name="rotate" size={18} /></button>
+			<button onclick={() => board?.tilt()} aria-label="Mudar a inclinação"><GIcon name="tilt" size={18} /></button>
+			<button aria-pressed={follow} onclick={() => (follow = !follow)} aria-label={follow ? 'Parar de seguir os peões' : 'Seguir os peões'}><GIcon name="eye" size={18} /></button>
 		</div>
 	</div>
 
 	<!-- The dock: what this person can do now -->
-	<div class="dock">
+	<section class="dock" class:mine={myTurn}>
 		{#if tradeIn}
-			<div class="trade-in" in:fly={{ y: 12, duration: ms(200) }}>
-				<p><b>{Name(tradeIn.from)}</b> propõe: você recebe <b>{tradeSummary(tradeIn.give_spaces, tradeIn.give_money)}</b> e dá <b>{tradeSummary(tradeIn.get_spaces, tradeIn.get_money)}</b>.</p>
+			<div class="trade-in" in:fly={{ y: 16, duration: ms(260) }}>
+				<div class="t-hd">
+					{#if people[tradeIn.from]}<Avatar user={people[tradeIn.from]} size={24} radius={12} />{/if}
+					<b>{Name(tradeIn.from)} propõe uma troca</b>
+				</div>
+				<div class="t-sides">
+					<div><span>Você recebe</span><b>{tradeSummary(tradeIn.give_spaces, tradeIn.give_money)}</b></div>
+					<GIcon name="swap" size={18} />
+					<div><span>Você dá</span><b>{tradeSummary(tradeIn.get_spaces, tradeIn.get_money)}</b></div>
+				</div>
 				<div class="row">
-					<button class="btn ghost" disabled={busy} onclick={() => send({ type: 'reject' })}>Recusar</button>
-					<button class="btn gold" disabled={busy} onclick={() => send({ type: 'accept' })}>Aceitar</button>
+					<button class="btn ghost" disabled={busy} onclick={() => send({ type: 'reject' })}><GIcon name="x" size={16} />Recusar</button>
+					<button class="btn gold" disabled={busy} onclick={() => send({ type: 'accept' })}><GIcon name="check" size={16} />Aceitar</button>
 				</div>
 			</div>
 		{:else if tradeOut}
-			<div class="trade-in">
+			<div class="trade-in out" in:fly={{ y: 16, duration: ms(260) }}>
 				<p>Proposta para <b>{first(tradeOut.to)}</b>: você dá {tradeSummary(tradeOut.give_spaces, tradeOut.give_money)} e recebe {tradeSummary(tradeOut.get_spaces, tradeOut.get_money)}.</p>
-				<button class="btn ghost" disabled={busy} onclick={() => send({ type: 'cancel' })}>Cancelar proposta</button>
+				<button class="btn ghost sm" disabled={busy} onclick={() => send({ type: 'cancel' })}>Cancelar proposta</button>
 			</div>
 		{/if}
 
-		{#if match.phase === 'over'}
-			<p class="status">Fim da partida.</p>
-		{:else if match.phase === 'auction' && au}
-			<div class="auction">
-				<button class="what" onclick={() => openSpace(au.space)}>
-					<span class="k">Leilão</span>
-					<b>{spaceName(au.space)}</b>
-					<span class="k">Preço de tabela {money(match.board[au.space].price ?? 0)} · ver</span>
-				</button>
-				<div class="high">
-					{#if au.bidder}
-						{#if people[au.bidder]}<Avatar user={people[au.bidder]} size={28} radius={14} />{/if}
-						<span><b>{money(au.high)}</b> · {Name(au.bidder)}</span>
-					{:else}
-						<span>Ninguém deu lance ainda. Mínimo: {money(10)}.</span>
-					{/if}
-				</div>
-				{#if !playing}
-					<p class="status">Você está assistindo.</p>
-				{:else if auOut}
-					<p class="status">Você saiu deste leilão. Esperando os outros…</p>
-				{:else if au.bidder === me}
-					<p class="status">Seu lance está ganhando. Esperando os outros…</p>
-				{:else}
-					<div class="row">
-						{#each bids as v (v)}
-							<button class="btn gold" disabled={busy} onclick={() => send({ type: 'bid', amount: v })}>{money(v)}</button>
-						{/each}
-						<button class="btn ghost" disabled={busy} onclick={() => send({ type: 'pass' })}>Sair</button>
+		<div class="dock-hd">
+			{#if match.phase === 'over'}
+				<span class="who"><GIcon name="flag" size={16} />Fim da partida</span>
+			{:else if match.phase === 'auction'}
+				<span class="who auc"><GIcon name="hammer" size={16} />Leilão · todos dão lance</span>
+			{:else if myTurn}
+				<span class="who you"><i class="dot"></i>Sua vez</span>
+			{:else if current && match.phase !== 'pick'}
+				<span class="who">
+					{#if people[current.id]}<Avatar user={people[current.id]} size={20} radius={10} />{/if}Vez de {first(current.id)}
+				</span>
+			{/if}
+			{#if match.dice[0]}
+				{#key match.events.findLast((e) => e.type === 'roll')?.seq}
+					<span class="dice" in:scale={{ start: 0.4, duration: ms(320), easing: backOut }} aria-label="Últimos dados: {match.dice[0]} e {match.dice[1]}">
+						<i>{match.dice[0]}</i><i>{match.dice[1]}</i>
+					</span>
+				{/key}
+			{/if}
+		</div>
+
+		{#key dockKey}
+			<div class="dock-body" in:fly={{ y: 18, duration: ms(260) }}>
+				{#if match.phase === 'over'}
+					<p class="status">Veja o ranking final abaixo.</p>
+				{:else if match.phase === 'auction' && au}
+					<MiniDeed {match} space={au.space} label="Em leilão" onopen={() => openSpace(au.space)} />
+					<div class="high">
+						<span class="k">Maior lance</span>
+						{#key au.high}
+							<b in:scale={{ start: 1.5, duration: ms(300), easing: backOut }}>{au.bidder ? money(au.high) : '—'}</b>
+						{/key}
+						{#if au.bidder && people[au.bidder]}
+							<span class="by"><Avatar user={people[au.bidder]} size={22} radius={11} />{first(au.bidder)}</span>
+						{/if}
 					</div>
+					<div class="bidders">
+						{#each match.players.filter((p) => !p.out) as p (p.id)}
+							<span class="bidder" class:gone={au.out.includes(p.id)} class:top={au.bidder === p.id} style="--c:{colors[p.id]}">
+								{#if people[p.id]}<Avatar user={people[p.id]} size={26} radius={13} />{/if}
+								{#if au.out.includes(p.id)}<i class="x"><GIcon name="x" size={10} /></i>{/if}
+							</span>
+						{/each}
+					</div>
+					{#if !playing}
+						<p class="status">Você está assistindo.</p>
+					{:else if auOut}
+						<p class="status">Você saiu deste leilão. Esperando os outros…</p>
+					{:else if au.bidder === me}
+						<p class="status ok">Seu lance está ganhando! Esperando os outros…</p>
+					{:else}
+						<div class="row">
+							{#each bids as v (v)}
+								<button class="btn gold" disabled={busy} onclick={() => send({ type: 'bid', amount: v })}>{money(v)}</button>
+							{/each}
+							<button class="btn ghost" disabled={busy} onclick={() => send({ type: 'pass' })}>Sair</button>
+						</div>
+					{/if}
+				{:else if myTurn && match.phase === 'roll'}
+					{#if mine?.in_jail}
+						<div class="alert jail"><GIcon name="lock" size={18} /><span>Preso na Djalma Batista · tentativa {(mine?.jail_tries ?? 0) + 1} de 3</span></div>
+						<div class="row">
+							<button class="btn gold shine" disabled={busy} onclick={() => send({ type: 'roll' })}><GIcon name="dice" size={18} />Tentar dupla</button>
+							<button class="btn ghost" disabled={busy || (mine?.cash ?? 0) < 50} onclick={() => send({ type: 'pay_jail' })}>Pagar R$ 50</button>
+						</div>
+						{#if hand.includes('habeas')}<button class="btn ghost block" disabled={busy} onclick={() => play('habeas')}>Usar o habeas corpus</button>{/if}
+					{:else}
+						<button class="btn gold block big shine" disabled={busy} onclick={() => send({ type: 'roll' })}>
+							<GIcon name="dice" size={22} />{match.again ? 'Dupla! Jogar de novo' : 'Jogar dados'}
+						</button>
+						{#if hand.includes('catraia')}<button class="btn ghost block" disabled={busy} onclick={() => play('catraia')}>Usar a catraia expressa no lugar dos dados</button>{/if}
+					{/if}
+				{:else if myTurn && match.phase === 'buy' && pendingSpace}
+					<MiniDeed {match} space={match.pending} label="Você caiu em · sem dono" onopen={() => openSpace(match.pending)} />
+					<div class="row">
+						<button class="btn gold shine" disabled={busy || (mine?.cash ?? 0) < (pendingSpace.price ?? 0)} onclick={() => send({ type: 'buy' })}>
+							<GIcon name="home" size={18} />Comprar {money(pendingSpace.price ?? 0)}
+						</button>
+						<button class="btn ghost" disabled={busy} onclick={() => send({ type: 'decline' })}><GIcon name="hammer" size={16} />Leiloar</button>
+					</div>
+				{:else if myTurn && match.phase === 'card' && match.choice}
+					<p class="status">Você está atrás no ranking: <b>escolha uma das duas</b>.</p>
+					<div class="choices">
+						{#each match.choice as id, k (id)}
+							<button class="choice" disabled={busy} onclick={() => send({ type: 'choose', index: k })}>
+								{#if cardById[id]}<CardFace card={cardById[id]} flip delay={k * 160} />{/if}
+							</button>
+						{/each}
+					</div>
+				{:else if myTurn && match.phase === 'debt' && match.debt}
+					<div class="alert debt">
+						<GIcon name="alert" size={20} />
+						<span>
+							Você deve <b>{money(match.debt.amount)}</b> ({match.debt.reason}) para {match.debt.to === '' ? 'o Fundo do Igarapé' : match.debt.to === 'bank' ? 'o banco' : first(match.debt.to)}. Faltam
+							<b>{money(Math.max(0, match.debt.amount - (mine?.cash ?? 0)))}</b>.
+						</span>
+					</div>
+					<div class="row">
+						<button class="btn gold" disabled={busy || (mine?.cash ?? 0) < match.debt.amount} onclick={() => send({ type: 'pay' })}>Pagar</button>
+						<button class="btn ghost" onclick={() => openPanel('wallet')}><GIcon name="wallet" size={16} />Vender ou hipotecar</button>
+					</div>
+					{#if confirmBankrupt}
+						<div class="row">
+							<button class="btn ghost" onclick={() => (confirmBankrupt = false)}>Voltar</button>
+							<button class="btn danger" disabled={busy} onclick={() => send({ type: 'bankrupt' })}>Confirmar falência</button>
+						</div>
+					{:else}
+						<button class="link" onclick={() => (confirmBankrupt = true)}>Não tem como pagar? Declarar falência</button>
+					{/if}
+				{:else if myTurn && match.phase === 'done'}
+					<div class="tips">
+						{#if match.mine.build.length}<button class="tip" onclick={() => openPanel('wallet')}><GIcon name="home" size={14} />Dá para construir</button>{/if}
+						{#if usableNow}<button class="tip" onclick={() => openPanel('cards')}><GIcon name="cards" size={14} />{usableNow} carta{usableNow > 1 ? 's' : ''} para usar</button>{/if}
+						{#if match.discount}<span class="tip hot">Construção pela metade</span>{/if}
+					</div>
+					<button class="btn gold block big" disabled={busy} onclick={() => send({ type: 'end' })}>Encerrar a vez<GIcon name="arrow" size={20} /></button>
+				{:else if match.phase !== 'pick' && current}
+					<p class="status wait">
+						<b>{first(current.id)}</b>
+						{waiting}<span class="dots"><i>.</i><i>.</i><i>.</i></span>
+					</p>
 				{/if}
 			</div>
-		{:else if myTurn && match.phase === 'roll'}
-			{#if mine?.in_jail}
-				<p class="status">Você está preso na Djalma Batista (tentativa {(mine?.jail_tries ?? 0) + 1} de 3).</p>
-				<div class="row">
-					<button class="btn gold" disabled={busy} onclick={() => send({ type: 'roll' })}>Tentar uma dupla</button>
-					<button class="btn ghost" disabled={busy || (mine?.cash ?? 0) < 50} onclick={() => send({ type: 'pay_jail' })}>Pagar R$ 50</button>
-				</div>
-				{#if hand.includes('habeas')}<button class="btn ghost block" disabled={busy} onclick={() => play('habeas')}>Usar habeas corpus</button>{/if}
-			{:else}
-				<button class="btn gold block big" disabled={busy} onclick={() => send({ type: 'roll' })}>{match.again ? 'Dupla! Jogar de novo' : 'Jogar dados'}</button>
-				{#if hand.includes('catraia')}<button class="btn ghost block" disabled={busy} onclick={() => play('catraia')}>Usar a catraia expressa (no lugar dos dados)</button>{/if}
-			{/if}
-		{:else if myTurn && match.phase === 'buy' && pendingSpace}
-			<button class="what" onclick={() => openSpace(match.pending)}>
-				<span class="k">Você caiu em</span>
-				<b>{pendingSpace.name}</b>
-				<span class="k">Sem dono · ver o que cobra</span>
-			</button>
-			<div class="row">
-				<button class="btn gold" disabled={busy || (mine?.cash ?? 0) < (pendingSpace.price ?? 0)} onclick={() => send({ type: 'buy' })}>Comprar por {money(pendingSpace.price ?? 0)}</button>
-				<button class="btn ghost" disabled={busy} onclick={() => send({ type: 'decline' })}>Leiloar</button>
-			</div>
-		{:else if myTurn && match.phase === 'card' && match.choice}
-			<p class="status">Você está atrás no ranking: escolha uma das duas cartas.</p>
-			<div class="choices">
-				{#each match.choice as id, k (id)}
-					<button class="choice" disabled={busy} onclick={() => send({ type: 'choose', index: k })}>
-						{#if cardById[id]}<CardFace card={cardById[id]} small />{/if}
-					</button>
-				{/each}
-			</div>
-		{:else if myTurn && match.phase === 'debt' && match.debt}
-			<p class="status warn">
-				Você deve <b>{money(match.debt.amount)}</b> ({match.debt.reason}) para {match.debt.to === '' ? 'o Fundo do Igarapé' : match.debt.to === 'bank' ? 'o banco' : first(match.debt.to)} e tem {money(mine?.cash ?? 0)}.
-			</p>
-			<div class="row">
-				<button class="btn gold" disabled={busy || (mine?.cash ?? 0) < match.debt.amount} onclick={() => send({ type: 'pay' })}>Pagar</button>
-				<button class="btn ghost" onclick={() => (panel = 'wallet')}>Vender ou hipotecar</button>
-			</div>
-			{#if confirmBankrupt}
-				<div class="row">
-					<button class="btn ghost" onclick={() => (confirmBankrupt = false)}>Voltar</button>
-					<button class="btn danger" disabled={busy} onclick={() => send({ type: 'bankrupt' })}>Confirmar falência</button>
-				</div>
-			{:else}
-				<button class="link" onclick={() => (confirmBankrupt = true)}>Não tem como pagar? Declarar falência</button>
-			{/if}
-		{:else if myTurn && match.phase === 'done'}
-			<button class="btn gold block big" disabled={busy} onclick={() => send({ type: 'end' })}>Encerrar a vez</button>
-			<p class="hint">Antes de encerrar: construa, negocie ou use cartas na Carteira e em Cartas.{match.discount ? ' Construção pela metade nesta vez!' : ''}</p>
-		{:else if match.phase !== 'pick'}
-			<p class="status">{waiting}</p>
-		{/if}
+		{/key}
 		{#if error}<p class="error" role="alert" transition:fade={{ duration: ms(150) }}>{error}</p>{/if}
-	</div>
+	</section>
 
 	<nav class="tabs" aria-label="Painéis">
-		<button onclick={() => (panel = 'wallet')}><span>Carteira</span><b>{money(mine?.cash ?? 0)}</b></button>
-		<button onclick={() => (panel = 'cards')}><span>Cartas</span><b>{hand.length} na mão</b></button>
-		<button onclick={() => openTrade()} disabled={!playing || match.phase === 'pick' || match.phase === 'over' || !!match.trade}><span>Trocar</span><b>Propor</b></button>
-		<button onclick={() => (panel = 'rules')}><span>Regras</span><b>Como jogar</b></button>
+		<button onclick={() => openPanel('wallet')}>
+			<GIcon name="wallet" size={20} />
+			<span>Carteira</span>
+			<b><Money value={mine?.cash ?? 0} float /></b>
+		</button>
+		<button onclick={() => openPanel('cards')}>
+			<GIcon name="cards" size={20} />
+			<span>Cartas</span>
+			{#key hand.length}<b in:scale={{ start: 1.6, duration: ms(300), easing: backOut }}>{hand.length} na mão</b>{/key}
+			{#if usableNow}<i class="ping" aria-hidden="true"></i>{/if}
+		</button>
+		<button onclick={() => openTrade()} disabled={!playing || match.phase === 'pick' || match.phase === 'over' || !!match.trade}>
+			<GIcon name="swap" size={20} />
+			<span>Trocar</span>
+			<b>Propor</b>
+		</button>
+		<button onclick={() => openPanel('rules')}>
+			<GIcon name="book" size={20} />
+			<span>Regras</span>
+			<b>Como jogar</b>
+		</button>
 	</nav>
 </div>
 
 <!-- Picking characters -->
 {#if match.phase === 'pick'}
-	<section class="pick" transition:fade={{ duration: ms(160) }} aria-labelledby="pick-title">
+	<section class="pick" transition:fade={{ duration: ms(200) }} aria-labelledby="pick-title">
 		<Title size={44} />
 		<h1 id="pick-title">{mine?.char ? 'Esperando os outros escolherem…' : 'Escolha seu personagem'}</h1>
 		<p class="muted">Cada pessoa joga com um bicho ou personagem da região. Sua foto aparece em cima dele no tabuleiro.</p>
 		<div class="grid">
-			{#each CHARS as c (c.id)}
+			{#each CHARS as c, k (c.id)}
 				{@const owner = match.players.find((p) => p.char === c.id)}
-				<button class="ch" class:mine={owner?.id === me} disabled={busy || !playing || (!!owner && owner.id !== me)} onclick={() => send({ type: 'pick', char: c.id })} aria-pressed={owner?.id === me}>
+				<button
+					class="ch"
+					class:mine={owner?.id === me}
+					disabled={busy || !playing || (!!owner && owner.id !== me)}
+					onclick={() => send({ type: 'pick', char: c.id })}
+					aria-pressed={owner?.id === me}
+					in:scale={{ start: 0.8, delay: ms(k * 35), duration: ms(280), easing: backOut }}
+				>
 					<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-					{@html charSvg(c.id, 56)}
+					<span class="art">{@html charSvg(c.id, 56)}</span>
 					<span>{c.name}</span>
-					{#if owner && people[owner.id]}<span class="taken"><Avatar user={people[owner.id]} size={22} radius={11} /></span>{/if}
+					{#if owner && people[owner.id]}<span class="taken" in:scale={{ duration: ms(240), easing: backOut }}><Avatar user={people[owner.id]} size={22} radius={11} /></span>{/if}
 				</button>
 			{/each}
 		</div>
-		<p class="muted small">
-			Faltam: {match.players.filter((p) => !p.char).map((p) => (p.id === me ? 'você' : first(p.id))).join(', ') || 'ninguém'}.
-		</p>
+		<div class="waiting">
+			{#each match.players as p (p.id)}
+				<span class="w" class:done={!!p.char}>
+					{#if people[p.id]}<Avatar user={people[p.id]} size={28} radius={14} online={people[p.id].is_bot ? undefined : people[p.id].online} />{/if}
+					{#if p.char}<i in:scale={{ duration: ms(240), easing: backOut }}><GIcon name="check" size={10} /></i>{/if}
+				</span>
+			{/each}
+		</div>
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 	</section>
 {/if}
 
 <!-- End of the match -->
 {#if match.phase === 'over'}
-	<section class="over" in:fly={{ y: 20, duration: ms(320) }}>
+	{@const final = [...match.players].sort((a, b) => (a.out ? 1 : 0) - (b.out ? 1 : 0) || b.worth - a.worth)}
+	<section class="over" in:fly={{ y: 40, duration: ms(420), easing: backOut }}>
+		<span class="kicker">Fim da partida</span>
 		<h1>{Name(match.winner)} venceu!</h1>
 		<ol class="rank">
-			{#each [...match.players].sort((a, b) => (a.out ? 1 : 0) - (b.out ? 1 : 0) || b.worth - a.worth) as p, k (p.id)}
-				<li class:win={p.id === match.winner}>
-					<span class="pos">{p.out ? '–' : k + 1}</span>
-					{#if people[p.id]}<Avatar user={people[p.id]} size={30} radius={15} />{/if}
+			{#each final as p, k (p.id)}
+				<li class:win={p.id === match.winner} in:fly={{ x: -20, delay: ms(200 + k * 90), duration: ms(280) }}>
+					<span class="pos">{#if p.id === match.winner}<GIcon name="crown" size={16} />{:else}{p.out ? '–' : k + 1}{/if}</span>
+					{#if people[p.id]}<Avatar user={people[p.id]} size={32} radius={16} />{/if}
+					<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+					<span class="c">{@html charSvg(p.char, 18)}</span>
 					<span class="nm">{p.id === me ? 'Você' : first(p.id)}</span>
 					<b>{p.out ? 'Faliu' : money(p.worth)}</b>
 				</li>
@@ -551,7 +670,7 @@
 {/if}
 
 {#if panel === 'space' && selected >= 0}
-	<Sheet title={spaceName(selected)} onclose={close}>
+	<Sheet title={spaceName(selected)} icon="home" tone={spaceColor(selected)} onclose={close}>
 		<Deed {match} space={selected} ownerName={match.owner[selected] ? Name(match.owner[selected]) : ''} />
 		{#if match.owner[selected] === me}
 			{@render manage(selected)}
@@ -560,32 +679,40 @@
 {/if}
 
 {#if panel === 'wallet'}
-	<Sheet title="Sua carteira" onclose={close}>
+	<Sheet title="Sua carteira" icon="wallet" onclose={close}>
 		{#if mine}
 			<div class="stats">
-				<div><span>Dinheiro</span><b>{money(mine.cash)}</b></div>
-				<div><span>Patrimônio</span><b>{money(mine.worth)}</b></div>
-				<div><span>Posição</span><b>{mine.out ? 'Faliu' : `${mine.rank}º de ${ranking.length}`}</b></div>
+				<div><span>Dinheiro</span><b><Money value={mine.cash} /></b></div>
+				<div><span>Patrimônio</span><b><Money value={mine.worth} /></b></div>
+				<div><span>Posição</span><b>{mine.out ? 'Faliu' : `${medal(mine.rank)} de ${ranking.length}`}</b></div>
 			</div>
 			{#if mine.behind && !mine.out}
-				<p class="perk">Você está na metade de baixo do ranking: recebe R$ 300 na largada, escolhe entre duas cartas{match.last === me ? ' e paga metade do aluguel ao primeiro colocado' : ''}.</p>
+				<p class="perk"><GIcon name="up" size={16} /><span>Você está na metade de baixo do ranking: recebe R$ 300 na largada e escolhe entre duas cartas{match.last === me ? ', e paga metade do aluguel ao primeiro colocado' : ''}.</span></p>
 			{/if}
-			{#if match.discount && myTurn}<p class="perk">Construção pela metade até o fim desta vez.</p>{/if}
+			{#if match.discount && myTurn}<p class="perk hot">Construção pela metade até o fim desta vez.</p>{/if}
 		{/if}
 		{#if myProps.length === 0}
-			<p class="muted">Você ainda não tem espaços. Caia num sem dono para comprar, ou ganhe um leilão.</p>
+			<div class="empty">
+				<GIcon name="home" size={28} />
+				<p>Você ainda não tem espaços. Caia num sem dono para comprar, ou ganhe um leilão.</p>
+			</div>
 		{:else}
 			<ul class="props">
 				{#each myProps as { sp, i } (i)}
-					<li>
+					<li style="--c:{spaceColor(i)}" in:fly={{ y: 10, duration: ms(220) }}>
 						<button class="pname" onclick={() => openSpace(i)}>
-							<i style="background:{sp.kind === 'prop' ? match.groups[sp.group].color : sp.kind === 'inst' ? '#39d0b8' : '#8fd3e8'}"></i>
-							<span>
+							<i class="sw"></i>
+							<span class="pinfo">
 								<b>{sp.name}</b>
 								<small>
-									{#if match.mortgaged[i]}Hipotecado{:else}{sp.kind === 'prop' ? match.levels[match.level[i]] : ''} · cobra {sp.kind === 'inst' ? `${match.rent[i]}× dados` : money(match.rent[i])}{/if}
+									{#if match.mortgaged[i]}Hipotecado{:else}cobra {sp.kind === 'inst' ? `${match.rent[i]}× dados` : money(match.rent[i])}{/if}
 								</small>
 							</span>
+							{#if sp.kind === 'prop'}
+								<span class="lv" aria-label={match.levels[match.level[i]]}>
+									{#each [1, 2, 3, 4] as l (l)}<i class:on={match.level[i] >= l}></i>{/each}
+								</span>
+							{/if}
 						</button>
 						{@render manage(i)}
 					</li>
@@ -599,7 +726,7 @@
 {#snippet manage(i: number)}
 	{#if can.build.has(i) || can.sell.has(i) || can.mortgage.has(i) || can.unmortgage.has(i)}
 		<div class="acts">
-			{#if can.build.has(i)}<button class="btn gold sm" disabled={busy} onclick={() => send({ type: 'build', space: i })}>Construir {money(buildCost(i))}</button>{/if}
+			{#if can.build.has(i)}<button class="btn gold sm" disabled={busy} onclick={() => send({ type: 'build', space: i })}><GIcon name="home" size={14} />Construir {money(buildCost(i))}</button>{/if}
 			{#if can.sell.has(i)}<button class="btn ghost sm" disabled={busy} onclick={() => send({ type: 'sell', space: i })}>Vender +{money(match.groups[match.board[i].group].build / 2)}</button>{/if}
 			{#if can.mortgage.has(i)}<button class="btn ghost sm" disabled={busy} onclick={() => send({ type: 'mortgage', space: i })}>Hipotecar +{money((match.board[i].price ?? 0) / 2)}</button>{/if}
 			{#if can.unmortgage.has(i)}<button class="btn ghost sm" disabled={busy} onclick={() => send({ type: 'unmortgage', space: i })}>Tirar da hipoteca {money(unmortgageCost(match.board[i].price ?? 0))}</button>{/if}
@@ -608,32 +735,46 @@
 {/snippet}
 
 {#if panel === 'cards'}
-	<Sheet title="Cartas" onclose={close}>
+	<Sheet title="Cartas" icon="cards" tone="#7aa7ff" onclose={close}>
 		<h3 class="sub">Na sua mão</h3>
 		{#if hand.length === 0}
-			<p class="muted">Nenhuma carta guardada. As cartas marcadas “Guarde” vêm para cá.</p>
+			<div class="empty">
+				<GIcon name="cards" size={28} />
+				<p>Nenhuma carta guardada. As cartas marcadas “Guarde na mão” vêm para cá.</p>
+			</div>
 		{/if}
-		{#each hand as id (id)}
-			{#if cardById[id]}
-				<CardFace card={cardById[id]} />
-				{#if id === 'embargo' && embargoPick}
-					<div class="acts">
-						{#each embargoGroups as { g, k } (k)}
-							<button class="btn sm" style="background:{g.color};color:#0b1311" disabled={busy} onclick={async () => { if (await send({ type: 'play', card: 'embargo', group: k })) close(); }}>{g.name}</button>
-						{:else}
-							<p class="muted small">Nenhum outro jogador tem bairros ainda.</p>
-						{/each}
+		<div class="hand">
+			{#each hand as id, k (id)}
+				{#if cardById[id]}
+					<div class="held">
+						<CardFace card={cardById[id]} flip delay={k * 120} />
+						{#if id === 'embargo' && embargoPick}
+							<div class="acts" in:fly={{ y: 8, duration: ms(200) }}>
+								{#each embargoGroups as { g, k: gi } (gi)}
+									<button
+										class="btn sm"
+										style="background:{g.color};border-color:{g.color};color:#0b1311"
+										disabled={busy}
+										onclick={async () => {
+											if (await send({ type: 'play', card: 'embargo', group: gi })) close();
+										}}>{g.name}</button
+									>
+								{:else}
+									<p class="muted small">Nenhum outro jogador tem bairros ainda.</p>
+								{/each}
+							</div>
+						{:else if playable(id)}
+							<button class="btn gold block shine" disabled={busy} onclick={() => play(id)}>Usar agora</button>
+						{/if}
 					</div>
-				{:else if playable(id)}
-					<button class="btn gold block" disabled={busy} onclick={() => play(id)}>Usar agora</button>
 				{/if}
-			{/if}
-		{/each}
+			{/each}
+		</div>
 		{#each Object.entries(decks) as [key, d] (key)}
-			<h3 class="sub">{d.name} <small>· {match.deck_sizes[key] ?? 0} no monte</small></h3>
+			<h3 class="sub" style="--c:{d.color}"><i class="deckdot"></i>{d.name} <small>· {match.deck_sizes[key] ?? 0} no monte</small></h3>
 			<div class="catalog">
 				{#each match.cards.filter((c) => c.deck === key) as c (c.id)}
-					<CardFace card={c} small />
+					<CardFace card={c} row />
 				{/each}
 			</div>
 		{/each}
@@ -641,17 +782,18 @@
 {/if}
 
 {#if panel === 'rules'}
-	<Sheet title="Como jogar" onclose={close}>
-		<p class="river-now">
-			Agora: <b>{match.cheia ? 'cheia' : 'vazante'}</b>, vira em {match.river_in} {match.river_in === 1 ? 'rodada' : 'rodadas'}. {riverText(match.cheia)} Fundo do Igarapé: <b>{money(match.pot)}</b>.
-		</p>
-		{#each rules as s (s.title)}
-			<section class="rules">
-				<h3 class="sub">{s.title}</h3>
+	<Sheet title="Como jogar" icon="book" tone="#8fd3e8" onclose={close}>
+		<div class="river-now" class:low={!match.cheia}>
+			<GIcon name="wave" size={22} />
+			<span>Agora: <b>{match.cheia ? 'cheia' : 'vazante'}</b>, vira em {match.river_in} {match.river_in === 1 ? 'rodada' : 'rodadas'}. {riverText(match.cheia)} Fundo do Igarapé: <b>{money(match.pot)}</b>.</span>
+		</div>
+		{#each rules as s, k (s.title)}
+			<details class="rules" open={k < 2}>
+				<summary>{s.title}</summary>
 				<ul>
-					{#each s.items as item, k (k)}<li>{item}</li>{/each}
+					{#each s.items as item, j (j)}<li>{item}</li>{/each}
 				</ul>
-			</section>
+			</details>
 		{/each}
 		{#if isHost && match.phase !== 'over'}
 			{#if confirmStop}
@@ -670,14 +812,19 @@
 {#if panel === 'player' && who}
 	{@const p = match.players.find((x) => x.id === who)}
 	{#if p}
-		<Sheet title={p.id === me ? 'Você' : Name(p.id)} onclose={close}>
+		<Sheet title={p.id === me ? 'Você' : Name(p.id)} tone={colors[p.id]} onclose={close}>
 			<div class="pcard" style="--c:{colors[p.id]}">
-				{#if people[p.id]}<Avatar user={people[p.id]} size={56} radius={28} />{/if}
-				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-				<span class="pchar">{@html charSvg(p.char, 44)}</span>
+				<span class="pphoto">
+					{#if people[p.id]}<Avatar user={people[p.id]} size={64} radius={32} online={people[p.id].is_bot ? undefined : people[p.id].online} />{/if}
+					<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+					<span class="pchar">{@html charSvg(p.char, 36)}</span>
+				</span>
 				<span>
 					<b>{charById(p.char).name}</b>
-					<small>{p.out ? 'Faliu' : `${p.rank}º lugar${p.behind ? ' · recebe ajudas de quem está atrás' : ''}`}{p.in_jail ? ' · preso na Djalma' : ''}</small>
+					<small>
+						{p.out ? 'Faliu' : `${medal(p.rank)} lugar`}{people[p.id]?.is_bot ? ' · bot' : people[p.id]?.online ? ' · online' : ' · offline'}{p.in_jail ? ' · preso na Djalma' : ''}
+					</small>
+					{#if p.behind && !p.out}<small class="up"><GIcon name="up" size={12} />recebe as ajudas de quem está atrás</small>{/if}
 				</span>
 			</div>
 			<div class="stats">
@@ -687,10 +834,10 @@
 			</div>
 			<ul class="props">
 				{#each match.board.map((sp, i) => ({ sp, i })).filter(({ i }) => match.owner[i] === p.id) as { sp, i } (i)}
-					<li>
+					<li style="--c:{spaceColor(i)}">
 						<button class="pname" onclick={() => openSpace(i)}>
-							<i style="background:{sp.kind === 'prop' ? match.groups[sp.group].color : sp.kind === 'inst' ? '#39d0b8' : '#8fd3e8'}"></i>
-							<span><b>{sp.name}</b><small>{match.mortgaged[i] ? 'Hipotecado' : sp.kind === 'prop' ? match.levels[match.level[i]] : ''}</small></span>
+							<i class="sw"></i>
+							<span class="pinfo"><b>{sp.name}</b><small>{match.mortgaged[i] ? 'Hipotecado' : sp.kind === 'prop' ? match.levels[match.level[i]] : ''}</small></span>
 						</button>
 					</li>
 				{:else}
@@ -699,7 +846,7 @@
 			</ul>
 			<div class="row">
 				{#if p.id !== me && playing && !p.out && match.phase !== 'pick' && match.phase !== 'over' && !match.trade}
-					<button class="btn gold" onclick={() => openTrade(p.id)}>Propor troca</button>
+					<button class="btn gold" onclick={() => openTrade(p.id)}><GIcon name="swap" size={16} />Propor troca</button>
 				{/if}
 				{#if onplayer}<button class="btn ghost" onclick={() => onplayer?.(p.id)}>Ver perfil</button>{/if}
 			</div>
@@ -726,6 +873,12 @@
 
 <style>
 	.bm {
+		--gold: #f2c230;
+		--paper: #fbf7ee;
+		--ink: #0b1311;
+		--panel: #121c19;
+		--line: #26342f;
+		--muted: #b7c2bb;
 		position: fixed;
 		inset: 0;
 		display: flex;
@@ -738,51 +891,33 @@
 	.bar {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		padding: 6px 12px 4px;
+		gap: 10px;
+		padding: 6px 12px 2px;
 	}
 	.bar a {
 		color: inherit;
 		display: flex;
 	}
-	.chips {
+	.bar-actions {
 		display: flex;
 		gap: 6px;
 		margin-left: auto;
 	}
-	.chip {
-		font-size: 12px;
-		font-weight: 700;
-		padding: 5px 9px;
-		border-radius: 999px;
-		background: #17231f;
-		color: #b7c2bb;
-		white-space: nowrap;
-		border: none;
-		font-family: inherit;
-	}
-	.chip.river {
-		background: #8fd3e8;
-		color: #0b1311;
-	}
-	.chip.river.low {
-		background: #c9a26b;
-	}
-	.bar-actions {
-		display: flex;
-		gap: 6px;
-	}
 	.pill {
 		position: relative;
-		width: 36px;
-		height: 36px;
+		width: 38px;
+		height: 38px;
 		border-radius: 999px;
-		border: 1px solid #2a3833;
-		background: #17231f;
+		border: 1px solid var(--line);
+		background: #16211d;
 		color: inherit;
 		display: flex;
 		align-items: center;
 		justify-content: center;
+		transition: transform 0.15s;
+	}
+	.pill:active {
+		transform: scale(0.92);
 	}
 	.badge {
 		position: absolute;
@@ -799,33 +934,49 @@
 		align-items: center;
 		justify-content: center;
 		padding: 0 4px;
+		animation: bump 0.4s ease;
 	}
+
+	/* players */
 	.players {
 		display: flex;
-		gap: 6px;
-		padding: 2px 12px 8px;
+		gap: 8px;
+		padding: 6px 12px 10px;
 		overflow-x: auto;
 		scrollbar-width: none;
 	}
 	.pl {
+		position: relative;
 		flex: none;
 		display: flex;
 		align-items: center;
-		gap: 6px;
-		padding: 4px 8px 4px 4px;
-		border-radius: 12px;
+		gap: 8px;
+		padding: 6px 12px 6px 6px;
+		border-radius: 16px;
 		border: 2px solid transparent;
-		background: #17231f;
+		background: linear-gradient(180deg, #1a2723, #131d1a);
 		color: inherit;
 		font: inherit;
 		box-shadow: inset 0 -3px 0 var(--c);
+		transition:
+			transform 0.2s,
+			border-color 0.3s,
+			background 0.3s;
+	}
+	.pl:active {
+		transform: scale(0.96);
 	}
 	.pl.turn {
-		border-color: #f2c230;
-		background: #26342f;
+		border-color: var(--gold);
+		background: linear-gradient(180deg, #2e3a22, #1a2420);
+		box-shadow:
+			inset 0 -3px 0 var(--c),
+			0 0 0 0 rgba(242, 194, 48, 0.5);
+		animation: glow 1.8s ease-in-out infinite;
 	}
 	.pl.out {
 		opacity: 0.45;
+		filter: grayscale(0.8);
 	}
 	.ph {
 		position: relative;
@@ -833,9 +984,23 @@
 	}
 	.mini {
 		position: absolute;
-		right: -6px;
-		bottom: -6px;
+		left: -8px;
+		bottom: -8px;
 		line-height: 0;
+		filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
+	}
+	.jail {
+		position: absolute;
+		right: -4px;
+		top: -4px;
+		width: 18px;
+		height: 18px;
+		border-radius: 50%;
+		background: #e23d3d;
+		color: #fff;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 	}
 	.tx {
 		display: flex;
@@ -844,86 +1009,238 @@
 		line-height: 1.15;
 	}
 	.tx .nm {
+		display: flex;
+		align-items: center;
+		gap: 3px;
 		font-size: 12px;
-		color: #b7c2bb;
+		color: var(--muted);
+	}
+	.crown {
+		color: var(--gold);
+		display: flex;
 	}
 	.tx b {
-		font-size: 13px;
-		font-variant-numeric: tabular-nums;
+		font-size: 15px;
 	}
-	.up {
-		font-style: normal;
-		color: #3fbf6f;
-		font-weight: 800;
-		margin-left: 3px;
+	.help {
+		position: absolute;
+		top: -6px;
+		right: -6px;
+		width: 18px;
+		height: 18px;
+		border-radius: 50%;
+		background: #3fbf6f;
+		color: #0b1311;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		animation: bob 1.6s ease-in-out infinite;
 	}
+
+	/* arena */
 	.arena {
 		position: relative;
 		flex: 1;
 		min-height: 0;
 	}
-	.ticker {
+	.status-row {
 		position: absolute;
 		left: 10px;
 		right: 10px;
 		top: 8px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		pointer-events: none;
+	}
+	.sp {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		font-size: 12px;
+		font-weight: 700;
+		padding: 6px 10px;
+		border-radius: 999px;
+		background: rgba(16, 26, 23, 0.85);
+		border: 1px solid var(--line);
+		color: #e6e0d4;
+		overflow: hidden;
+		backdrop-filter: blur(6px);
+		-webkit-backdrop-filter: blur(6px);
+		font-family: inherit;
+	}
+	.sp b {
+		color: #fff;
+	}
+	.round .bar-fill {
+		position: absolute;
+		left: 0;
+		bottom: 0;
+		height: 3px;
+		background: var(--gold);
+		transition: width 0.6s ease;
+	}
+	.sp.river {
+		pointer-events: auto;
+		background: rgba(143, 211, 232, 0.92);
+		border-color: #8fd3e8;
+		color: #0b1311;
+	}
+	.sp.river.low {
+		background: rgba(201, 162, 107, 0.95);
+		border-color: #c9a26b;
+	}
+	.sp.pot {
+		color: #f2d57a;
+	}
+	.sp.hot {
+		background: var(--gold);
+		color: #0b1311;
+		border-color: var(--gold);
+	}
+	.sp.emb {
+		background: #e23d3d;
+		border-color: #e23d3d;
+		color: #fff;
+	}
+	.ticker {
+		position: absolute;
+		left: 10px;
+		right: 60px;
+		top: 46px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
 		display: flex;
 		flex-direction: column;
-		gap: 3px;
+		gap: 4px;
 		pointer-events: none;
 	}
 	.ticker li {
 		align-self: flex-start;
 		max-width: 100%;
+		display: flex;
+		align-items: center;
+		gap: 6px;
 		font-size: 12px;
 		line-height: 1.3;
 		color: #d8d0bf;
-		background: rgba(11, 19, 17, 0.78);
-		padding: 4px 8px;
-		border-radius: 8px;
+		background: rgba(11, 19, 17, 0.8);
+		padding: 4px 9px 4px 4px;
+		border-radius: 10px;
+		backdrop-filter: blur(4px);
+		-webkit-backdrop-filter: blur(4px);
 	}
 	.ticker li.latest {
 		font-size: 13px;
-		color: #f4efe6;
+		color: #fff;
 		font-weight: 600;
+		border-left: 3px solid var(--gold);
 	}
 	.ticker li:not(.latest) {
-		opacity: 0.75;
+		opacity: 0.72;
 	}
 	.cam {
 		position: absolute;
 		right: 8px;
-		bottom: 8px;
+		bottom: 26px;
 		display: flex;
+		flex-direction: column;
 		gap: 6px;
 	}
 	.cam button {
-		min-height: 36px;
-		padding: 0 10px;
-		border-radius: 999px;
-		border: 1px solid #4a5a54;
-		background: rgba(23, 35, 31, 0.9);
+		width: 38px;
+		height: 38px;
+		border-radius: 12px;
+		border: 1px solid #3a4a44;
+		background: rgba(16, 26, 23, 0.88);
 		color: #f4efe6;
-		font: inherit;
-		font-size: 12px;
-		font-weight: 600;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		backdrop-filter: blur(6px);
+		-webkit-backdrop-filter: blur(6px);
+		transition: transform 0.15s;
+	}
+	.cam button:active {
+		transform: scale(0.9);
 	}
 	.cam button[aria-pressed='true'] {
-		border-color: #f2c230;
-		color: #f2c230;
+		border-color: var(--gold);
+		color: var(--gold);
 	}
+
+	/* dock */
 	.dock {
-		padding: 10px 12px 6px;
+		position: relative;
+		padding: 10px 12px 8px;
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-		background: #0e1714;
-		border-top: 1px solid #2a3833;
-		max-height: 52dvh;
+		background: linear-gradient(180deg, #14201c, #0e1714);
+		border-top: 1px solid var(--line);
+		border-radius: 22px 22px 0 0;
+		margin-top: -14px;
+		box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+		max-height: 56dvh;
 		overflow-y: auto;
+		z-index: 2;
+	}
+	.dock.mine {
+		border-top-color: rgba(242, 194, 48, 0.6);
+	}
+	.dock-hd {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		min-height: 26px;
+	}
+	.who {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 12px;
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--muted);
+	}
+	.who.you {
+		color: var(--gold);
+	}
+	.who.auc {
+		color: #ff8a5c;
+	}
+	.dot {
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: var(--gold);
+		animation: pulse 1.2s ease-in-out infinite;
+	}
+	.dice {
+		display: flex;
+		gap: 4px;
+	}
+	.dice i {
+		width: 24px;
+		height: 24px;
+		border-radius: 6px;
+		background: var(--paper);
+		color: var(--ink);
+		font-style: normal;
+		font-weight: 800;
+		font-size: 14px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		box-shadow: inset 0 -2px 0 #cfc6b3;
+	}
+	.dock-body {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
 	}
 	.row {
 		display: flex;
@@ -933,10 +1250,12 @@
 		flex: 1;
 	}
 	.btn {
+		position: relative;
+		overflow: hidden;
 		min-height: 48px;
-		border-radius: 12px;
+		border-radius: 14px;
 		border: 1px solid #4a5a54;
-		background: transparent;
+		background: rgba(255, 255, 255, 0.02);
 		color: #f4efe6;
 		font: inherit;
 		font-weight: 700;
@@ -944,17 +1263,37 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: 6px;
+		gap: 8px;
 		padding: 0 12px;
 		cursor: pointer;
+		transition:
+			transform 0.12s,
+			filter 0.2s,
+			opacity 0.2s;
+	}
+	.btn:active:not(:disabled) {
+		transform: scale(0.97);
 	}
 	.btn:disabled {
-		opacity: 0.45;
+		opacity: 0.42;
 	}
 	.btn.gold {
-		background: #f2c230;
+		background: linear-gradient(180deg, #f7d258, #e6b21f);
 		border-color: #f2c230;
-		color: #14201c;
+		color: #1c1600;
+		box-shadow:
+			0 6px 16px rgba(242, 194, 48, 0.22),
+			inset 0 1px 0 rgba(255, 255, 255, 0.5);
+	}
+	.btn.shine:not(:disabled)::after {
+		content: '';
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		width: 40%;
+		left: -60%;
+		background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+		animation: shine 2.6s ease-in-out infinite;
 	}
 	.btn.danger {
 		background: #e23d3d;
@@ -965,105 +1304,235 @@
 		width: 100%;
 	}
 	.btn.big {
-		min-height: 54px;
-		font-size: 17px;
+		min-height: 56px;
+		font-size: 18px;
+		font-family: 'Bricolage Grotesque', var(--display);
+		font-weight: 800;
 	}
 	.btn.sm {
 		min-height: 40px;
 		font-size: 13px;
 		padding: 0 10px;
+		border-radius: 11px;
 	}
 	.link {
 		background: none;
 		border: none;
-		color: #b7c2bb;
+		color: var(--muted);
 		text-decoration: underline;
 		font: inherit;
 		font-size: 13px;
 		min-height: 40px;
 	}
-	.status,
-	.hint {
+	.status {
 		margin: 0;
 		font-size: 14px;
 		color: #d8d0bf;
 		text-align: center;
 	}
-	.hint {
-		font-size: 12px;
-		color: #b7c2bb;
+	.status.ok {
+		color: #6ee39a;
 	}
-	.status.warn {
-		color: #ffd2c7;
-		text-align: left;
+	.status.wait {
+		padding: 10px 0;
+	}
+	.dots i {
+		font-style: normal;
+		animation: blink 1.2s infinite;
+	}
+	.dots i:nth-child(2) {
+		animation-delay: 0.2s;
+	}
+	.dots i:nth-child(3) {
+		animation-delay: 0.4s;
 	}
 	.error {
 		margin: 0;
 		color: #ff8a7a;
 		font-size: 14px;
 		text-align: center;
+		animation: shake 0.4s;
 	}
-	.what {
+	.alert {
 		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 2px;
-		background: #17231f;
-		border: 1px solid #2a3833;
-		border-radius: 12px;
-		padding: 8px 12px;
-		color: inherit;
-		font: inherit;
-		text-align: left;
+		align-items: center;
+		gap: 10px;
+		border-radius: 14px;
+		padding: 10px 12px;
+		font-size: 14px;
+		line-height: 1.4;
 	}
-	.what b {
-		font-family: 'Bricolage Grotesque', var(--display);
-		font-weight: 800;
-		font-size: 22px;
+	.alert.jail {
+		background: #2a1f24;
+		border: 1px solid #6a3a44;
+		color: #ffd2d8;
 	}
-	.what .k {
-		font-size: 12px;
-		color: #b7c2bb;
-	}
-	.auction {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
+	.alert.debt {
+		background: #3a1616;
+		border: 1px solid #e23d3d;
+		color: #ffd2c7;
+		animation: shake 0.5s;
 	}
 	.high {
 		display: flex;
+		align-items: baseline;
+		gap: 10px;
+	}
+	.high .k {
+		font-size: 12px;
+		color: var(--muted);
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		font-weight: 800;
+	}
+	.high b {
+		display: inline-block;
+		font-family: 'Bricolage Grotesque', var(--display);
+		font-weight: 800;
+		font-size: 28px;
+		color: var(--gold);
+	}
+	.by {
+		display: inline-flex;
 		align-items: center;
+		gap: 6px;
+		font-size: 14px;
+		align-self: center;
+	}
+	.bidders {
+		display: flex;
 		gap: 8px;
-		font-size: 15px;
+	}
+	.bidder {
+		position: relative;
+		border-radius: 50%;
+		box-shadow: 0 0 0 2px var(--c);
+		transition:
+			opacity 0.3s,
+			transform 0.3s;
+	}
+	.bidder.top {
+		transform: scale(1.15);
+		box-shadow: 0 0 0 3px var(--gold);
+	}
+	.bidder.gone {
+		opacity: 0.35;
+		filter: grayscale(1);
+	}
+	.bidder .x {
+		position: absolute;
+		right: -4px;
+		bottom: -4px;
+		width: 14px;
+		height: 14px;
+		border-radius: 50%;
+		background: #e23d3d;
+		color: #fff;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 	}
 	.choices {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
+		gap: 10px;
 	}
 	.choice {
+		display: flex;
 		border: none;
 		background: none;
 		padding: 0;
-		text-align: left;
 		font: inherit;
 		color: inherit;
 		cursor: pointer;
+		transition: transform 0.15s;
+	}
+	.choice:active {
+		transform: scale(0.97);
+	}
+	.choice :global(.card) {
+		flex: 1;
+	}
+	.choice :global(.card b) {
+		font-size: 15px;
+	}
+	.choice :global(.card p) {
+		font-size: 12.5px;
+	}
+	.tips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		justify-content: center;
+	}
+	.tip {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		font: inherit;
+		font-size: 12px;
+		font-weight: 700;
+		padding: 6px 10px;
+		border-radius: 999px;
+		border: 1px solid #3a4a44;
+		background: #16211d;
+		color: #e6e0d4;
+		animation: pop 0.35s ease;
+	}
+	.tip.hot {
+		background: var(--gold);
+		border-color: var(--gold);
+		color: #0b1311;
 	}
 	.trade-in {
-		background: #26342f;
-		border: 1px solid #f2c230;
-		border-radius: 12px;
+		background: linear-gradient(180deg, #2e3a22, #1f2a20);
+		border: 1px solid var(--gold);
+		border-radius: 16px;
 		padding: 10px;
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
+		box-shadow: 0 8px 24px rgba(242, 194, 48, 0.15);
+	}
+	.trade-in.out {
+		border-color: #3a4a44;
+		background: #16211d;
+		box-shadow: none;
 	}
 	.trade-in p {
 		margin: 0;
-		font-size: 14px;
+		font-size: 13px;
 		line-height: 1.4;
 	}
+	.t-hd {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.t-sides {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+		gap: 8px;
+		color: var(--gold);
+	}
+	.t-sides div {
+		background: rgba(0, 0, 0, 0.25);
+		border-radius: 10px;
+		padding: 6px 8px;
+		display: flex;
+		flex-direction: column;
+		color: #f4efe6;
+	}
+	.t-sides span {
+		font-size: 11px;
+		color: var(--muted);
+	}
+	.t-sides b {
+		font-size: 13px;
+	}
+
+	/* tabs */
 	.tabs {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1072,35 +1541,47 @@
 		background: #0e1714;
 	}
 	.tabs button {
-		min-height: 48px;
-		border-radius: 12px;
-		border: 1px solid #2a3833;
-		background: #17231f;
-		color: inherit;
+		position: relative;
+		min-height: 58px;
+		border-radius: 14px;
+		border: 1px solid var(--line);
+		background: linear-gradient(180deg, #18241f, #121b18);
+		color: #e6e0d4;
 		font: inherit;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 1px;
+		gap: 2px;
 		min-width: 0;
+		transition: transform 0.15s;
+	}
+	.tabs button:active {
+		transform: scale(0.95);
 	}
 	.tabs button:disabled {
-		opacity: 0.45;
+		opacity: 0.4;
 	}
 	.tabs span {
-		font-size: 13px;
+		font-size: 12px;
 		font-weight: 700;
 	}
 	.tabs b {
 		font-size: 11px;
-		color: #b7c2bb;
+		color: var(--muted);
 		font-weight: 600;
-		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
 		max-width: 100%;
+	}
+	.ping {
+		position: absolute;
+		top: 6px;
+		right: 10px;
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: var(--gold);
+		animation: pulse 1.2s ease-in-out infinite;
 	}
 
 	/* picking characters */
@@ -1108,7 +1589,9 @@
 		position: fixed;
 		inset: 0;
 		z-index: 50;
-		background: #0b1311;
+		background:
+			radial-gradient(120% 50% at 50% 0%, #1c3329, transparent 60%),
+			#0b1311;
 		overflow-y: auto;
 		padding: calc(20px + var(--safe-top)) 16px calc(20px + var(--safe-bottom));
 		display: flex;
@@ -1125,15 +1608,15 @@
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 8px;
+		gap: 10px;
 		max-width: 520px;
 	}
 	.ch {
 		position: relative;
-		background: #17231f;
-		border: 2px solid #2a3833;
-		border-radius: 14px;
-		padding: 10px 4px 8px;
+		background: linear-gradient(180deg, #1a2723, #121b18);
+		border: 2px solid #26342f;
+		border-radius: 18px;
+		padding: 12px 4px 10px;
 		color: inherit;
 		font: inherit;
 		font-weight: 700;
@@ -1141,27 +1624,65 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 4px;
-		line-height: 0;
+		gap: 6px;
+		transition:
+			transform 0.15s,
+			border-color 0.2s;
 	}
-	.ch span {
-		line-height: 1.2;
+	.ch .art {
+		line-height: 0;
+		transition: transform 0.25s;
+	}
+	.ch:not(:disabled):active {
+		transform: scale(0.95);
+	}
+	.ch:not(:disabled):hover .art {
+		transform: translateY(-3px) rotate(-3deg);
 	}
 	.ch.mine {
-		border-color: #f2c230;
-		background: #26342f;
+		border-color: var(--gold);
+		background: linear-gradient(180deg, #2e3a22, #1a2420);
+	}
+	.ch.mine .art {
+		animation: hopc 1.2s ease-in-out infinite;
 	}
 	.ch:disabled:not(.mine) {
-		opacity: 0.45;
+		opacity: 0.4;
 	}
 	.taken {
 		position: absolute;
 		top: 6px;
 		right: 6px;
 	}
+	.waiting {
+		display: flex;
+		gap: 10px;
+		flex-wrap: wrap;
+	}
+	.w {
+		position: relative;
+		opacity: 0.5;
+		transition: opacity 0.3s;
+	}
+	.w.done {
+		opacity: 1;
+	}
+	.w i {
+		position: absolute;
+		right: -3px;
+		bottom: -3px;
+		width: 14px;
+		height: 14px;
+		border-radius: 50%;
+		background: #3fbf6f;
+		color: #0b1311;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
 	.muted {
 		margin: 0;
-		color: #b7c2bb;
+		color: var(--muted);
 		font-size: 14px;
 	}
 	.small {
@@ -1180,20 +1701,29 @@
 		z-index: 45;
 		max-width: 520px;
 		margin: 0 auto;
-		background: #121c19;
-		border: 1px solid #f2c230;
-		border-radius: 18px;
+		background:
+			radial-gradient(120% 60% at 50% 0%, rgba(242, 194, 48, 0.22), transparent 60%),
+			#121c19;
+		border: 1px solid var(--gold);
+		border-radius: 22px;
 		padding: 16px;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
+		box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+	}
+	.over .kicker {
+		font-size: 12px;
+		font-weight: 800;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--gold);
 	}
 	.over h1 {
 		margin: 0;
 		font-family: 'Bricolage Grotesque', var(--display);
 		font-weight: 800;
-		font-size: 28px;
-		color: #f2c230;
+		font-size: 30px;
 	}
 	.rank {
 		list-style: none;
@@ -1208,15 +1738,21 @@
 		align-items: center;
 		gap: 8px;
 		background: #17231f;
-		border-radius: 10px;
+		border-radius: 12px;
 		padding: 6px 10px;
 	}
 	.rank li.win {
-		background: #3a3212;
+		background: linear-gradient(90deg, #4a3d10, #2a2410);
+		box-shadow: inset 0 0 0 1px var(--gold);
 	}
 	.rank .pos {
-		width: 18px;
+		width: 20px;
 		font-weight: 800;
+		color: var(--gold);
+		display: flex;
+	}
+	.rank .c {
+		line-height: 0;
 	}
 	.rank .nm {
 		flex: 1;
@@ -1229,30 +1765,54 @@
 		gap: 6px;
 	}
 	.stats div {
-		background: #17231f;
-		border-radius: 10px;
-		padding: 8px;
+		background: linear-gradient(180deg, #1a2723, #141e1b);
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		padding: 8px 10px;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
 	}
 	.stats span {
 		font-size: 11px;
-		color: #b7c2bb;
+		color: var(--muted);
 	}
 	.stats b {
-		font-size: 15px;
+		font-size: 16px;
 		font-variant-numeric: tabular-nums;
 	}
 	.perk {
 		margin: 0;
+		display: flex;
+		gap: 8px;
+		align-items: flex-start;
 		background: #183126;
 		border: 1px solid #2f5a44;
-		border-radius: 10px;
+		border-radius: 12px;
 		padding: 8px 10px;
 		font-size: 13px;
 		line-height: 1.4;
 		color: #dff2e6;
+	}
+	.perk.hot {
+		background: #3a3212;
+		border-color: var(--gold);
+		color: #fff3c4;
+	}
+	.empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		text-align: center;
+		color: var(--muted);
+		padding: 14px;
+		border: 1px dashed #3a4a44;
+		border-radius: 14px;
+	}
+	.empty p {
+		margin: 0;
+		font-size: 14px;
 	}
 	.props {
 		list-style: none;
@@ -1263,9 +1823,11 @@
 		gap: 8px;
 	}
 	.props li {
-		background: #17231f;
-		border-radius: 12px;
-		padding: 8px;
+		background: linear-gradient(180deg, #1a2723, #141e1b);
+		border: 1px solid var(--line);
+		border-left: 6px solid var(--c);
+		border-radius: 14px;
+		padding: 6px 8px;
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
@@ -1281,20 +1843,32 @@
 		text-align: left;
 		padding: 2px;
 		min-height: 40px;
+		width: 100%;
 	}
-	.pname i {
-		width: 10px;
-		height: 32px;
-		border-radius: 4px;
-		flex: none;
+	.sw {
+		display: none;
 	}
-	.pname span {
+	.pinfo {
+		flex: 1;
 		display: flex;
 		flex-direction: column;
 	}
-	.pname small {
-		color: #b7c2bb;
+	.pinfo small {
+		color: var(--muted);
 		font-size: 12px;
+	}
+	.lv {
+		display: flex;
+		gap: 3px;
+	}
+	.lv i {
+		width: 8px;
+		height: 14px;
+		border-radius: 2px;
+		background: #2a3833;
+	}
+	.lv i.on {
+		background: var(--c);
 	}
 	.acts {
 		display: flex;
@@ -1302,51 +1876,226 @@
 		gap: 6px;
 	}
 	.sub {
-		margin: 6px 0 0;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin: 8px 0 0;
 		font-size: 13px;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
-		color: #b7c2bb;
+		color: var(--muted);
 	}
 	.sub small {
 		text-transform: none;
 		letter-spacing: 0;
 	}
+	.deckdot {
+		width: 10px;
+		height: 10px;
+		border-radius: 3px;
+		background: var(--c);
+	}
+	.hand {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.held {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
 	.catalog {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: 8px;
+	}
+	.rules {
+		background: #16211d;
+		border: 1px solid var(--line);
+		border-radius: 14px;
+		padding: 0 12px;
+	}
+	.rules summary {
+		cursor: pointer;
+		font-family: 'Bricolage Grotesque', var(--display);
+		font-weight: 800;
+		font-size: 16px;
+		padding: 12px 0;
+		list-style: none;
+		display: flex;
+		justify-content: space-between;
+	}
+	.rules summary::after {
+		content: '+';
+		color: var(--gold);
+	}
+	.rules[open] summary::after {
+		content: '–';
 	}
 	.rules ul {
-		margin: 4px 0 0;
+		margin: 0 0 12px;
 		padding-left: 18px;
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
 		font-size: 14px;
 		line-height: 1.45;
+		color: #e6e0d4;
 	}
 	.river-now {
-		margin: 0;
-		background: #17231f;
-		border-radius: 10px;
-		padding: 8px 10px;
+		display: flex;
+		gap: 10px;
+		align-items: flex-start;
+		background: #12303a;
+		border: 1px solid #2f6a7e;
+		color: #d9f3fb;
+		border-radius: 14px;
+		padding: 10px 12px;
 		font-size: 13px;
 		line-height: 1.4;
+	}
+	.river-now.low {
+		background: #3a2e1a;
+		border-color: #8a6a3a;
+		color: #f8e6c4;
 	}
 	.pcard {
 		display: flex;
 		align-items: center;
-		gap: 10px;
+		gap: 14px;
 	}
-	.pcard span {
-		display: flex;
-		flex-direction: column;
-	}
-	.pcard small {
-		color: #b7c2bb;
+	.pphoto {
+		position: relative;
+		padding: 3px;
+		border-radius: 50%;
+		background: var(--c);
 	}
 	.pchar {
+		position: absolute;
+		right: -14px;
+		bottom: -10px;
 		line-height: 0;
+		filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff);
+	}
+	.pcard > span:last-child {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.pcard b {
+		font-family: 'Bricolage Grotesque', var(--display);
+		font-weight: 800;
+		font-size: 20px;
+	}
+	.pcard small {
+		color: var(--muted);
+	}
+	.pcard small.up {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		color: #6ee39a;
+	}
+
+	@keyframes glow {
+		50% {
+			box-shadow:
+				inset 0 -3px 0 var(--c),
+				0 0 0 4px rgba(242, 194, 48, 0.25);
+		}
+	}
+	@keyframes pulse {
+		0%,
+		100% {
+			transform: scale(1);
+			opacity: 1;
+		}
+		50% {
+			transform: scale(1.5);
+			opacity: 0.6;
+		}
+	}
+	@keyframes bob {
+		50% {
+			transform: translateY(-3px);
+		}
+	}
+	@keyframes shine {
+		0% {
+			left: -60%;
+		}
+		60%,
+		100% {
+			left: 130%;
+		}
+	}
+	@keyframes blink {
+		0%,
+		100% {
+			opacity: 0.2;
+		}
+		50% {
+			opacity: 1;
+		}
+	}
+	@keyframes shake {
+		0%,
+		100% {
+			transform: none;
+		}
+		20% {
+			transform: translateX(-6px);
+		}
+		40% {
+			transform: translateX(6px);
+		}
+		60% {
+			transform: translateX(-4px);
+		}
+		80% {
+			transform: translateX(3px);
+		}
+	}
+	@keyframes pop {
+		0% {
+			transform: scale(0.6);
+			opacity: 0;
+		}
+		100% {
+			transform: none;
+			opacity: 1;
+		}
+	}
+	@keyframes bump {
+		0% {
+			transform: scale(1.6);
+		}
+		100% {
+			transform: none;
+		}
+	}
+	@keyframes hopc {
+		0%,
+		100% {
+			transform: translateY(0);
+		}
+		40% {
+			transform: translateY(-6px) rotate(-4deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.pl.turn,
+		.dot,
+		.help,
+		.btn.shine::after,
+		.dots i,
+		.ping,
+		.ch.mine .art,
+		.alert.debt,
+		.error,
+		.tip {
+			animation: none;
+		}
 	}
 </style>

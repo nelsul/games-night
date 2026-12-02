@@ -404,7 +404,7 @@
 							{#key hopping[p.id]}
 								<div class="fig" class:hop={(hopping[p.id] ?? 0) > 0}>
 									<span class="face-photo" style="--c:{colors[p.id]}">
-										{#if people[p.id]}<Avatar user={people[p.id]} size={30} radius={15} />{/if}
+										{#if people[p.id]}<Avatar user={people[p.id]} size={30} radius={15} online={people[p.id].is_bot ? undefined : people[p.id].online} />{/if}
 									</span>
 									<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 									<span class="char">{@html charSvg(p.char, 46)}</span>

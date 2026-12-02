@@ -55,7 +55,7 @@
 	}
 </script>
 
-<Sheet title="Propor troca" {onclose}>
+<Sheet title="Propor troca" icon="swap" {onclose}>
 	<div class="who" role="radiogroup" aria-label="Com quem">
 		{#each others as p (p.id)}
 			<button type="button" role="radio" aria-checked={to === p.id} class:on={to === p.id} style="--c:{colors[p.id]}" onclick={() => ((to = p.id), (get = []), (getMoney = 0))}>
