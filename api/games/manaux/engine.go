@@ -28,14 +28,13 @@ var RoundChoices = []int{12, 20, 30}
 
 // Phases.
 const (
-	PhasePick    = "pick"    // everyone picks a character
-	PhaseRoll    = "roll"    // the current player rolls (or pays the fine, or plays a card)
-	PhaseBuy     = "buy"     // the current player buys the space they landed on, sends it to auction or leaves it
-	PhaseAuction = "auction" // everyone bids on the space
-	PhaseCard    = "card"    // the current player picks one of two cards (bottom half of the ranking)
-	PhaseDebt    = "debt"    // the current player owes more than they have
-	PhaseDone    = "done"    // the current player is done moving; they manage and end the turn
-	PhaseOver    = "over"
+	PhasePick = "pick" // everyone picks a character
+	PhaseRoll = "roll" // the current player rolls (or pays the fine, or plays a card)
+	PhaseBuy  = "buy"  // the current player buys the space they landed on or leaves it with the bank
+	PhaseCard = "card" // the current player picks one of two cards (bottom half of the ranking)
+	PhaseDebt = "debt" // the current player owes more than they have
+	PhaseDone = "done" // the current player is done moving; they manage and end the turn
+	PhaseOver = "over"
 )
 
 // Who receives a payment besides a player.
@@ -65,14 +64,6 @@ type Player struct {
 	Cofre     int  `json:"cofre"`
 	CofreLock int  `json:"cofre_lock"`
 	Bet       bool `json:"bet"`
-}
-
-// Auction sells a space nobody bought. Everyone bids; a pass is final.
-type Auction struct {
-	Space  int      `json:"space"`
-	High   int      `json:"high"`
-	Bidder string   `json:"bidder,omitempty"`
-	Out    []string `json:"out"`
 }
 
 // Debt is what the current player owes and can't pay yet.
@@ -135,7 +126,6 @@ type State struct {
 	Doubles    int                 `json:"doubles"`
 	Again      bool                `json:"again"` // rolled doubles: rolls again after this landing
 	Pending    int                 `json:"pending"`
-	Auction    *Auction            `json:"auction,omitempty"`
 	Choice     []string            `json:"choice,omitempty"`
 	ChoiceDeck string              `json:"choice_deck,omitempty"`
 	Debt       *Debt               `json:"debt,omitempty"`
@@ -171,9 +161,6 @@ type Action struct {
 	GiveSpaces []int  `json:"give_spaces,omitempty"`
 	GetMoney   int    `json:"get_money,omitempty"`
 	GetSpaces  []int  `json:"get_spaces,omitempty"`
-	// Over is the high bid the player saw when bidding; the bid is refused if someone
-	// bid meanwhile.
-	Over *int `json:"over,omitempty"`
 }
 
 // ---------- setup ----------
@@ -680,9 +667,16 @@ func Finish(s *State) error {
 	return nil
 }
 
+// upgrade brings a match saved by an older version up to date. Auctions are gone: one
+// left open ends like an auction nobody bid in, the space staying with the bank.
+func (s *State) upgrade() {
+	if s.Phase == "auction" {
+		s.afterLanding()
+	}
+}
+
 func (s *State) finish(reason string) {
 	s.Phase = PhaseOver
-	s.Auction = nil
 	s.Debt = nil
 	s.Trade = nil
 	s.Winner = s.Ranking()[0]
@@ -1052,12 +1046,6 @@ func (s *State) checkTrade(t *Trade) error {
 	if t.GiveMoney == 0 && t.GetMoney == 0 && len(t.GiveSpaces) == 0 && len(t.GetSpaces) == 0 {
 		return ruleErr("A proposta está vazia.")
 	}
-	// Whoever is winning an auction keeps the money for the bid.
-	if au := s.Auction; au != nil && au.Bidder != "" {
-		if (au.Bidder == t.From && from.Cash-t.GiveMoney+t.GetMoney < au.High) || (au.Bidder == t.To && to.Cash-t.GetMoney+t.GiveMoney < au.High) {
-			return ruleErr("Quem está ganhando o leilão precisa guardar o dinheiro do lance.")
-		}
-	}
 	// Someone in debt only trades to raise money: they give no money and get at least
 	// half the price of each space they hand over.
 	if s.Phase == PhaseDebt && s.Debt != nil {
@@ -1212,36 +1200,6 @@ func Apply(s *State, id string, a Action, rng *rand.Rand) error {
 		s.Trade = nil
 		return nil
 
-	case "bid", "pass":
-		if s.Phase != PhaseAuction || s.Auction == nil {
-			return ruleErr("Não há leilão agora.")
-		}
-		au := s.Auction
-		if slices.Contains(au.Out, id) {
-			return ruleErr("Você já saiu deste leilão.")
-		}
-		if a.Type == "pass" {
-			if au.Bidder == id {
-				return ruleErr("Você está ganhando o leilão.")
-			}
-			au.Out = append(au.Out, id)
-			s.log(Event{Type: "auction_pass", Player: id, Space: au.Space})
-		} else {
-			if a.Over != nil && *a.Over != au.High {
-				return ruleErr("Alguém cobriu antes: o lance agora é " + Reais(au.High) + ".")
-			}
-			least := max(MinBid, au.High+MinBid)
-			if a.Amount < least {
-				return ruleErr("O lance mínimo agora é " + Reais(least) + ".")
-			}
-			if a.Amount > me.Cash {
-				return ruleErr("Você não tem esse dinheiro.")
-			}
-			au.High, au.Bidder = a.Amount, id
-			s.log(Event{Type: "bid", Player: id, Amount: a.Amount, Space: au.Space})
-		}
-		s.settleAuction()
-		return nil
 	}
 
 	// Everything else belongs to the player whose turn it is.
@@ -1320,20 +1278,12 @@ func Apply(s *State, id string, a Action, rng *rand.Rand) error {
 		s.afterLanding()
 		return nil
 	case "skip":
-		// Neither buy nor auction: the space stays with the bank for whoever lands next.
+		// Not buying: the space stays with the bank for whoever lands next.
 		if s.Phase != PhaseBuy {
 			return ruleErr("Não há nada para deixar de comprar agora.")
 		}
 		s.log(Event{Type: "skip", Player: id, Space: s.Pending})
 		s.afterLanding()
-		return nil
-	case "decline":
-		if s.Phase != PhaseBuy {
-			return ruleErr("Não há nada para leiloar agora.")
-		}
-		s.Auction = &Auction{Space: s.Pending, Out: []string{}}
-		s.Phase = PhaseAuction
-		s.log(Event{Type: "auction", Player: id, Space: s.Pending})
 		return nil
 	case "choose":
 		if s.Phase != PhaseCard || len(s.Choice) != 2 || a.Index < 0 || a.Index > 1 {
@@ -1387,36 +1337,6 @@ func Apply(s *State, id string, a Action, rng *rand.Rand) error {
 		return s.play(me, a)
 	}
 	return ruleErr("Ação desconhecida.")
-}
-
-// settleAuction ends the auction once only the highest bidder is left (or nobody bid
-// and everyone passed).
-func (s *State) settleAuction() {
-	au := s.Auction
-	var left []string
-	for _, id := range s.active() {
-		if !slices.Contains(au.Out, id) {
-			left = append(left, id)
-		}
-	}
-	switch {
-	case au.Bidder != "" && len(left) == 1 && left[0] == au.Bidder:
-		w := s.player(au.Bidder)
-		if w.Cash < au.High {
-			// Can't happen while trades keep the bid's money, but never go negative.
-			s.log(Event{Type: "unsold", Space: au.Space})
-			break
-		}
-		w.Cash -= au.High
-		s.Owner[au.Space] = w.ID
-		s.log(Event{Type: "won", Player: w.ID, Space: au.Space, Amount: au.High})
-	case au.Bidder == "" && len(left) == 0:
-		s.log(Event{Type: "unsold", Space: au.Space})
-	default:
-		return
-	}
-	s.Auction = nil
-	s.afterLanding()
 }
 
 func (s *State) manage(me *Player, a Action) error {

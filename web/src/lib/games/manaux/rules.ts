@@ -35,7 +35,7 @@ export const rules: RuleSection[] = [
 	{
 		title: 'Bairros, barcos e institutos',
 		items: [
-			'Caiu num espaço sem dono? Compre pelo preço, mande para leilão ou deixe com o banco (aí ninguém compra agora, e quem cair ali depois tem a mesma escolha). No leilão todo mundo pode dar lance (o mínimo é R$ 10 mil e cada lance sobe pelo menos R$ 10 mil); quem sai do leilão não volta. Ganha o último lance. Quem está ganhando não pode gastar o dinheiro do lance numa troca. Se ninguém der lance, o espaço continua do banco.',
+			'Caiu num espaço sem dono? Compre pelo preço ou deixe com o banco: aí ninguém compra agora, e quem cair ali depois tem a mesma escolha.',
 			'Caiu num espaço de outra pessoa? Pague o aluguel mostrado na casa. Espaço hipotecado não cobra aluguel. Aluguel social: o último colocado paga só metade ao primeiro, e o histórico avisa.',
 			'Os 22 bairros estão em 8 grupos de cores, do mais barato (Leste) ao mais caro (Luxo). Com todos os bairros de um grupo, o aluguel do terreno dobra e você pode construir.',
 			'Barcos (Balsa, Recreio, Catraia) e o Aeroporto custam R$ 200 mil. O aluguel é R$ 25 mil, 50 mil, 100 mil ou 200 mil conforme você tenha 1, 2, 3 ou 4 transportes.',
@@ -85,7 +85,7 @@ export const rules: RuleSection[] = [
 			'Ao cair numa casa de carta, vê duas cartas e escolhe uma (a outra volta para o fim do monte).',
 			'O Hackathon paga mais para quem está atrás, a Incubadora paga mais para quem ainda não tem grupo completo, e o Mutirão junta dinheiro para quem tem menos na mão.',
 			'Aluguel social: o último colocado paga só metade do aluguel quando cai num espaço do primeiro colocado (se houver empate no primeiro ou no último lugar, não vale).',
-			'Estratégia: o leilão começa em R$ 10 mil, então às vezes dá para pegar barato um espaço que os outros recusam; o Embargo trava o grupo mais caro do líder por uma rodada; e uma boa troca pode fechar um grupo que muda a partida.'
+			'Estratégia: um espaço que ninguém quis continua à venda, então dá para voltar nele depois com mais dinheiro; o Embargo trava o grupo mais caro do líder por uma rodada; e uma boa troca pode fechar um grupo que muda a partida.'
 		]
 	},
 	{

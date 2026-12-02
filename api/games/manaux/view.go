@@ -54,7 +54,6 @@ type View struct {
 	Dice      [2]int         `json:"dice"`
 	Again     bool           `json:"again"`
 	Pending   int            `json:"pending"`
-	Auction   *Auction       `json:"auction,omitempty"`
 	Choice    []string       `json:"choice,omitempty"`
 	Debt      *Debt          `json:"debt,omitempty"`
 	Trade     *Trade         `json:"trade,omitempty"`
@@ -117,7 +116,7 @@ func ViewFor(s *State, me string) View {
 	v := View{
 		Phase: s.Phase, Round: s.Round, MaxRounds: s.MaxRounds, Turn: s.Players[s.Turn].ID,
 		Owner: slices.Clone(s.Owner), Level: slices.Clone(s.Level), Mortgaged: slices.Clone(s.Mortgaged),
-		Dice: s.Dice, Again: s.Again, Pending: s.Pending, Auction: s.Auction, Debt: s.Debt, Trade: s.Trade,
+		Dice: s.Dice, Again: s.Again, Pending: s.Pending, Debt: s.Debt, Trade: s.Trade,
 		Pot: s.Pot, Cheia: s.Cheia(), RiverIn: 3 - (s.Round-1)%3, Embargo: s.Embargo, Discount: s.Discount,
 		Winner: s.Winner, Events: append([]Event{}, s.Events...), DeckSizes: map[string]int{},
 		Leader: s.leader(), Last: s.last(), Inflation: s.Infl(),
