@@ -5,9 +5,15 @@
 	// over when it appears.
 	import { ART } from '../art/art';
 	import { cardArt } from '../art/cards';
-	import { decks, type Card } from '../types';
+	import { decks, inflateText, type Card } from '../types';
 
-	let { card, row = false, flip = false, delay = 0 }: { card: Card; row?: boolean; flip?: boolean; delay?: number } = $props();
+	let {
+		card,
+		row = false,
+		flip = false,
+		delay = 0,
+		infl = 100
+	}: { card: Card; row?: boolean; flip?: boolean; delay?: number; /** The IPCA index: the money in the text follows it. */ infl?: number } = $props();
 	const deck = $derived(decks[card.deck]);
 </script>
 
@@ -22,7 +28,7 @@
 	</div>
 	<div class="words">
 		<b>{card.title}</b>
-		<p>{card.text.replace(/^Guarde\. /, '').replace(/R\$ (\d+) mil/g, 'R$\u00a0$1\u00a0mil')}</p>
+		<p>{inflateText(card.text, infl).replace(/^Guarde\. /, '').replace(/R\$ ([\d,]+) (mil|mi)/g, 'R$\u00a0$1\u00a0$2')}</p>
 		{#if card.keep}<span class="keep">Guarde na mão</span>{/if}
 	</div>
 </article>

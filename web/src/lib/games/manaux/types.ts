@@ -88,6 +88,8 @@ export interface MatchView {
 	phase: 'pick' | 'roll' | 'buy' | 'auction' | 'card' | 'debt' | 'done' | 'over';
 	round: number;
 	max_rounds: number;
+	/** The IPCA index in percent (100 at the start): rents and the cards' money follow it. */
+	inflation: number;
 	turn: string;
 	players: PlayerView[];
 	owner: string[];
@@ -128,7 +130,15 @@ export interface MatchView {
 	cards: Card[];
 	characters: string[];
 	boat_rent: number[];
-	extras: { min_bet: number; min_deposit: number; cofre_rate: number; cofre_lock: number; cofre_fee: number };
+	extras: {
+		min_bet: number;
+		min_deposit: number;
+		cofre_rate: number;
+		cofre_lock: number;
+		cofre_fee: number;
+		inflation_every: number;
+		inflation_step: number;
+	};
 	pace: Pace;
 }
 
@@ -162,6 +172,20 @@ export const decks: Record<string, { name: string; color: string; icon: string }
 	porto: { name: 'Notícia do Porto', color: '#7aa7ff', icon: 'news' },
 	feira: { name: 'Conversa de Feira', color: '#ff8a5c', icon: 'feira' },
 	edital: { name: 'Edital de P&D', color: '#39d0b8', icon: 'lab' }
+};
+
+/** A rent or a card's money corrected by the IPCA index (percent), to the nearest R$ 1
+ * mil, exactly as the server does (api/games/manaux/engine.go, inflate). */
+export const inflated = (v: number, infl: number) => Math.floor((Math.floor((v * infl) / 100) + 500) / 1000) * 1000;
+
+/** A card's text with its amounts corrected by the index ("R$ 100 mil" → "R$ 125 mil"). */
+export const inflateText = (text: string, infl: number) =>
+	infl === 100 ? text : text.replace(/R\$ (\d+) mil/g, (_, n: string) => money(inflated(Number(n) * 1000, infl)));
+
+/** The next round the IPCA goes up, or 0 when it won't before the end. */
+export const nextInflation = (round: number, maxRounds: number, every: number) => {
+	const next = round + every - ((round - 1) % every);
+	return next <= maxRounds ? next : 0;
 };
 
 /** Money in few characters, for tight spots: no decimals below a million. */

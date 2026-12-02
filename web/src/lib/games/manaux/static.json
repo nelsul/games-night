@@ -659,7 +659,9 @@
 		"min_deposit": 10000,
 		"cofre_rate": 2,
 		"cofre_lock": 2,
-		"cofre_fee": 10
+		"cofre_fee": 10,
+		"inflation_every": 4,
+		"inflation_step": 25
 	},
 	"pace": {
 		"roll": 1300,

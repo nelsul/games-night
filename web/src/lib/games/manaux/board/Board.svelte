@@ -323,7 +323,7 @@
 					<img class="map" src={svgUrl(ART.map)} alt="" draggable="false" />
 					<div class="plaque title">
 						<div class="b2"><small>BANCO</small>MANAU<span>X</span></div>
-						<div class="b3">Rodada {match.round} de {match.max_rounds}</div>
+						<div class="b3">Rodada {match.round} de {match.max_rounds}{#if match.inflation > 100} · IPCA +{match.inflation - 100}%{/if}</div>
 					</div>
 					<div class="plaque gauge">
 						<div class="hd">Rio <b>{match.cheia ? 'Cheia' : 'Vazante'}</b></div>

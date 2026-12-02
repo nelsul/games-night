@@ -11,7 +11,7 @@ type Pace struct {
 	Step     int `json:"step"`     // a pawn's hop from one space to the next
 	Walk     int `json:"walk"`     // the longest move walked space by space; longer ones jump
 	Land     int `json:"land"`     // after the last hop, before the news of the landing
-	Announce int `json:"announce"` // a card, the river turning, a trade or a bankruptcy, shown full screen
+	Announce int `json:"announce"` // a card, the river turning, the IPCA, a trade or a bankruptcy, shown full screen
 }
 
 var Pacing = Pace{Roll: 1300, Step: 330, Walk: 12, Land: 450, Announce: 4500}
@@ -28,7 +28,7 @@ func showTime(events []Event) time.Duration {
 				ms += steps * Pacing.Step
 			}
 			ms += Pacing.Land
-		case "card", "river", "trade", "bankrupt":
+		case "card", "river", "trade", "bankrupt", "inflation":
 			ms += Pacing.Announce
 		}
 	}

@@ -143,7 +143,13 @@ const (
 	TaxPercent  = 10
 	ZFIncentive = 100 * K // Zona Franca pays this to someone with no complete group yet
 	EditalBonus = 50 * K  // Lei de Informática: per institute owned, whenever an Edital is drawn
-	MinBid      = 10 * K
+	// IPCA de Manaus: every InflationEvery rounds, from round 1+InflationEvery on,
+	// rents, the cards' money and the Lei de Informática go up InflationStep percent over
+	// what they already were. Prices, constructions, the pass-start money and the bail
+	// stay, so rents weigh more and more as the players get richer.
+	InflationEvery = 4
+	InflationStep  = 25
+	MinBid         = 10 * K
 )
 
 // Card is one card of a deck. Keep cards go to your hand and are played when you choose.

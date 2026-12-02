@@ -51,11 +51,12 @@ export const rules: RuleSection[] = [
 		]
 	},
 	{
-		title: 'O rio',
+		title: 'O rio e o IPCA',
 		items: [
 			'As rodadas 1 a 3 são de cheia, 4 a 6 de vazante, e assim por diante. A carta “Chuva das três da tarde” vira o rio na hora.',
 			'Na cheia, os bairros da beira-rio (Educandos, Centro, Compensa, São Raimundo, Tarumã e Ponta Negra) cobram metade do aluguel, e os barcos cobram o dobro.',
-			'Na vazante, a praia aparece: a beira-rio cobra o dobro e os barcos cobram metade. O Aeroporto não muda.'
+			'Na vazante, a praia aparece: a beira-rio cobra o dobro e os barcos cobram metade. O Aeroporto não muda.',
+			'IPCA de Manaus: a cada 4 rodadas (no começo das rodadas 5, 9, 13...), os aluguéis, o dinheiro das cartas e a Lei de Informática sobem 25% sobre o que já valiam. Os preços de compra e de construção, o dinheiro do Encontro das Águas e a fiança da Djalma Batista não mudam: quanto mais a partida avança, mais pesa o aluguel.'
 		]
 	},
 	{

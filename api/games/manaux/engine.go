@@ -140,12 +140,15 @@ type State struct {
 	Decks      map[string][]string `json:"decks"`
 	Pot        int                 `json:"pot"`
 	RiverFlip  bool                `json:"river_flip"`
-	Embargo    *Embargo            `json:"embargo,omitempty"`
-	Discount   bool                `json:"discount"`
-	Winner     string              `json:"winner,omitempty"`
-	Events     []Event             `json:"events"`
-	Seq        int                 `json:"seq"`
-	Started    time.Time           `json:"started"`
+	// Inflation is the price index in percent (100 at the start; 0 in matches saved
+	// before it existed, read as 100). See Infl and inflate.
+	Inflation int       `json:"inflation,omitempty"`
+	Embargo   *Embargo  `json:"embargo,omitempty"`
+	Discount  bool      `json:"discount"`
+	Winner    string    `json:"winner,omitempty"`
+	Events    []Event   `json:"events"`
+	Seq       int       `json:"seq"`
+	Started   time.Time `json:"started"`
 }
 
 // Action is what a player sends.
@@ -441,6 +444,20 @@ func (s *State) countKind(id, kind string) int {
 // roundUpK rounds up to a thousand reais.
 func roundUpK(n int) int { return (n + K - 1) / K * K }
 
+// Infl is the price index in percent: 100 at the start, up InflationStep percent every
+// InflationEvery rounds.
+func (s *State) Infl() int {
+	if s.Inflation == 0 {
+		return 100
+	}
+	return s.Inflation
+}
+
+// inflate corrects a rent or a card's money by the index, to the nearest R$ 1 mil.
+func (s *State) inflate(v int) int {
+	return (v*s.Infl()/100 + K/2) / K * K
+}
+
 // UnmortgageCost is half the price plus 10%.
 func UnmortgageCost(i int) int {
 	m := Board[i].Price / 2
@@ -475,7 +492,7 @@ func (s *State) Rent(i int, payer string, dice int) int {
 		if s.Embargo != nil && s.Embargo.Group == sp.Group {
 			return 0
 		}
-		r = sp.Rent[s.Level[i]]
+		r = s.inflate(sp.Rent[s.Level[i]])
 		if s.Level[i] == 0 && s.OwnsGroup(owner, sp.Group) {
 			r *= 2
 		}
@@ -487,7 +504,7 @@ func (s *State) Rent(i int, payer string, dice int) int {
 			}
 		}
 	case KindBoat:
-		r = BoatRent[s.countKind(owner, KindBoat)]
+		r = s.inflate(BoatRent[s.countKind(owner, KindBoat)])
 		if sp.River {
 			if s.Cheia() {
 				r *= 2
@@ -500,7 +517,7 @@ func (s *State) Rent(i int, payer string, dice int) int {
 		if s.countKind(owner, KindInst) == 2 {
 			mult = 10
 		}
-		r = dice * mult * K
+		r = dice * s.inflate(mult*K)
 	}
 	if s.social(payer, owner) {
 		r /= 2
@@ -627,6 +644,10 @@ func (s *State) nextTurn() {
 		}
 		if s.Cheia() != wasRiver {
 			s.log(Event{Type: "river", Text: riverName(s.Cheia())})
+		}
+		if (s.Round-1)%InflationEvery == 0 {
+			s.Inflation = s.Infl() * (100 + InflationStep) / 100
+			s.log(Event{Type: "inflation", Amount: s.Inflation})
 		}
 	}
 	s.Turn = next
@@ -788,8 +809,9 @@ func (s *State) useCard(id string, dice int) {
 		for i, sp := range Board {
 			if sp.Kind == KindInst && s.Owner[i] != "" && !s.Mortgaged[i] {
 				if o := s.player(s.Owner[i]); o != nil && !o.Out {
-					o.Cash += EditalBonus
-					s.log(Event{Type: "lei", Player: o.ID, Amount: EditalBonus, Space: i})
+					bonus := s.inflate(EditalBonus)
+					o.Cash += bonus
+					s.log(Event{Type: "lei", Player: o.ID, Amount: bonus, Space: i})
 				}
 			}
 		}
@@ -823,7 +845,7 @@ func (s *State) cardEffect(id string, dice int) {
 		s.sendToJail()
 		s.afterLanding()
 	case "parintins":
-		s.payCard(100*K, c.Title)
+		s.payCard(s.inflate(100*K), c.Title)
 	case "show":
 		s.moveTo(37, dice)
 	case "aeroporto":
@@ -839,20 +861,20 @@ func (s *State) cardEffect(id string, dice int) {
 				n += s.Level[i]
 			}
 		}
-		s.payCard(30*K*n, c.Title)
+		s.payCard(s.inflate(30*K)*n, c.Title)
 	case "cupuacu":
-		s.gain(100*K, c.Title)
+		s.gain(s.inflate(100*K), c.Title)
 		s.afterLanding()
 	case "tambaqui":
-		s.gain(50*K, c.Title)
+		s.gain(s.inflate(50*K), c.Title)
 		s.afterLanding()
 	case "aniversario":
-		s.collectFromEach(20*K, c.Title)
+		s.collectFromEach(s.inflate(20*K), c.Title)
 		s.afterLanding()
 	case "luz":
-		s.payCard(80*K, c.Title)
+		s.payCard(s.inflate(80*K), c.Title)
 	case "rifa":
-		s.gain(150*K, c.Title)
+		s.gain(s.inflate(150*K), c.Title)
 		s.afterLanding()
 	case "mutirao":
 		poorest := ""
@@ -867,37 +889,37 @@ func (s *State) cardEffect(id string, dice int) {
 			if o.Out || o.ID == poorest {
 				continue
 			}
-			v := min(20*K, o.Cash)
+			v := min(s.inflate(20*K), o.Cash)
 			o.Cash -= v
 			to.Cash += v
 			s.log(Event{Type: "pay", Player: o.ID, To: poorest, Amount: v, Text: c.Title, Space: p.At})
 		}
 		s.afterLanding()
 	case "acai":
-		s.payCard(30*K, c.Title)
+		s.payCard(s.inflate(30*K), c.Title)
 	case "devolucao":
-		s.gain(60*K, c.Title)
+		s.gain(s.inflate(60*K), c.Title)
 		s.afterLanding()
 	case "vaquinha":
-		s.collectFromEach(10*K, c.Title)
+		s.collectFromEach(s.inflate(10*K), c.Title)
 		s.afterLanding()
 	case "projeto":
-		s.gain(150*K, c.Title)
+		s.gain(s.inflate(150*K), c.Title)
 		s.afterLanding()
 	case "bolsa":
-		s.gain(100*K, c.Title)
+		s.gain(s.inflate(100*K), c.Title)
 		s.afterLanding()
 	case "hackathon":
 		if s.Behind(p.ID) {
-			s.gain(200*K, c.Title)
+			s.gain(s.inflate(200*K), c.Title)
 		} else {
-			s.gain(50*K, c.Title)
+			s.gain(s.inflate(50*K), c.Title)
 		}
 		s.afterLanding()
 	case "startup":
-		s.payCard(100*K, c.Title)
+		s.payCard(s.inflate(100*K), c.Title)
 	case "patente":
-		s.collectFromEach(20*K, c.Title)
+		s.collectFromEach(s.inflate(20*K), c.Title)
 		s.afterLanding()
 	case "visita":
 		target := 12
@@ -918,7 +940,7 @@ func (s *State) cardEffect(id string, dice int) {
 			s.Pending = target
 			s.Phase = PhaseBuy
 		case owner != p.ID && !s.Mortgaged[target]:
-			amount := 10 * dice * K
+			amount := dice * s.inflate(10*K)
 			if s.social(p.ID, owner) {
 				amount /= 2
 			}
@@ -929,15 +951,15 @@ func (s *State) cardEffect(id string, dice int) {
 			s.afterLanding()
 		}
 	case "auditoria":
-		s.payCard(50*K*s.completeGroups(p.ID), c.Title)
+		s.payCard(s.inflate(50*K)*s.completeGroups(p.ID), c.Title)
 	case "contrato":
-		s.gain(75*K, c.Title)
+		s.gain(s.inflate(75*K), c.Title)
 		s.afterLanding()
 	case "incubadora":
 		if s.completeGroups(p.ID) == 0 {
-			s.gain(150*K, c.Title)
+			s.gain(s.inflate(150*K), c.Title)
 		} else {
-			s.gain(25*K, c.Title)
+			s.gain(s.inflate(25*K), c.Title)
 		}
 		s.afterLanding()
 	default:

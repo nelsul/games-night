@@ -1,7 +1,7 @@
 <script lang="ts">
 	// A space's deed: its band, price and what it charges at each level, with the level it
 	// is at now highlighted, plus who owns it and how the river and the rules change it.
-	import { money, perPoint, type MatchView } from '../types';
+	import { inflated, money, perPoint, type MatchView } from '../types';
 
 	let {
 		match,
@@ -21,6 +21,9 @@
 	);
 	const boats = $derived(owner ? match.board.filter((b, i) => b.kind === 'boat' && match.owner[i] === owner).length : 0);
 	const rentNow = $derived(match.rent[space]);
+	// The printed tables, corrected by the IPCA like the rents the server charges.
+	const infl = $derived(match.inflation ?? 100);
+	const ipca = (v: number) => inflated(v, infl);
 	const band = $derived(
 		group?.color ?? (sp.kind === 'boat' ? '#8fd3e8' : sp.kind === 'inst' ? '#39d0b8' : sp.kind === 'card' ? '#7aa7ff' : '#f2c230')
 	);
@@ -60,7 +63,7 @@
 				<div class="row" class:now>
 					<span>{name}{l === 0 ? ' (grupo completo: dobro)' : ''}</span>
 					<b>
-						{#if now && !match.mortgaged[space] && rentNow !== sp.rent[l]}<s>{money(sp.rent[l])}</s> {money(rentNow)}{:else}{money(sp.rent[l])}{/if}
+						{#if now && !match.mortgaged[space] && rentNow !== ipca(sp.rent[l])}<s>{money(ipca(sp.rent[l]))}</s> {money(rentNow)}{:else}{money(ipca(sp.rent[l]))}{/if}
 					</b>
 				</div>
 			{/each}
@@ -73,18 +76,21 @@
 		{:else if sp.kind === 'boat'}
 			<div class="row head"><span>Preço</span><b>{money(sp.price ?? 0)}</b></div>
 			{#each [1, 2, 3, 4] as n (n)}
-				<div class="row" class:now={n === boats}><span>Com {n} transporte{n > 1 ? 's' : ''}</span><b>{money(match.boat_rent[n])}</b></div>
+				<div class="row" class:now={n === boats}><span>Com {n} transporte{n > 1 ? 's' : ''}</span><b>{money(ipca(match.boat_rent[n]))}</b></div>
 			{/each}
 			{#if sp.river}<p class="note river">Barco: o dobro na cheia, metade na vazante. Agora: {match.cheia ? 'cheia' : 'vazante'}.</p>{/if}
 		{:else if sp.kind === 'inst'}
 			<div class="row head"><span>Preço</span><b>{money(sp.price ?? 0)}</b></div>
-			<div class="row"><span>Com 1 instituto</span><b>R$ 4 mil/ponto</b></div>
-			<div class="row"><span>Com os 2</span><b>R$ 10 mil/ponto</b></div>
-			<p class="note">Lei de Informática: o dono de cada instituto não hipotecado recebe R$ 50 mil sempre que alguém tira um Edital de P&D.</p>
+			<div class="row"><span>Com 1 instituto</span><b>{money(ipca(4000))}/ponto</b></div>
+			<div class="row"><span>Com os 2</span><b>{money(ipca(10_000))}/ponto</b></div>
+			<p class="note">Lei de Informática: o dono de cada instituto não hipotecado recebe {money(ipca(50_000))} sempre que alguém tira um Edital de P&D.</p>
 		{:else}
 			<p class="note">{about[sp.kind] ?? ''}</p>
 			{#if sp.kind === 'tax'}<p class="note">Para você, agora: {money(match.tax)}.</p>{/if}
 			{#if sp.kind === 'pot'}<p class="note">No fundo agora: {money(match.pot)}.</p>{/if}
+		{/if}
+		{#if infl > 100 && (sp.kind === 'prop' || sp.kind === 'boat' || sp.kind === 'inst')}
+			<p class="note">Aluguéis corrigidos pelo IPCA: +{infl - 100}% desde o começo da partida. O preço não muda.</p>
 		{/if}
 		{#if sp.price}
 			<p class="owner">

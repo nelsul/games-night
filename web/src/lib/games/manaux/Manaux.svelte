@@ -30,7 +30,7 @@
 	import { pipBg } from './dice';
 	import { Music, type Piece } from './music/engine';
 	import { BOSSA, COFRINHO, IGARAPE, TIGRINHO, TOADA } from './music/pieces';
-	import { PACE, decks, money, perPoint, seatColors, unmortgageCost, type Card, type GameEvent, type MatchView, type PlayerView } from './types';
+	import { PACE, decks, inflateText, money, nextInflation, perPoint, seatColors, unmortgageCost, type Card, type GameEvent, type MatchView, type PlayerView } from './types';
 
 	let {
 		room,
@@ -477,7 +477,7 @@
 	const riverText = (cheia: boolean) =>
 		cheia ? 'Beira-rio cobra metade do aluguel; barcos cobram o dobro.' : 'A praia apareceu: beira-rio cobra o dobro; barcos cobram metade.';
 
-	const SPOKEN = ['turn', 'roll', 'start', 'buy', 'won', 'unsold', 'skip', 'pay', 'debt', 'gain', 'card', 'jail', 'free', 'pot', 'trade', 'offer', 'reject', 'bankrupt', 'over', 'river', 'tigrinho', 'cofre_yield', 'lei', 'zf'];
+	const SPOKEN = ['turn', 'roll', 'start', 'buy', 'won', 'unsold', 'skip', 'inflation', 'pay', 'debt', 'gain', 'card', 'jail', 'free', 'pot', 'trade', 'offer', 'reject', 'bankrupt', 'over', 'river', 'tigrinho', 'cofre_yield', 'lei', 'zf'];
 	function react(e: GameEvent) {
 		if (SPOKEN.includes(e.type) && (e.type !== 'offer' || e.to === me)) say(story(e));
 		switch (e.type) {
@@ -504,7 +504,7 @@
 				announcer.push({
 					kicker: `${Name(e.player)} · ${decks[c.deck].name}`,
 					title: c.title,
-					text: c.keep ? `${c.text.replace(/^Guarde\. /, '')} Foi para a mão.` : c.text,
+					text: inflateText(c.keep ? `${c.text.replace(/^Guarde\. /, '')} Foi para a mão.` : c.text, match.inflation),
 					tone: decks[c.deck].color,
 					art: c.id,
 					faces: e.player ? [e.player] : []
@@ -535,6 +535,15 @@
 						});
 					}
 				}
+				break;
+			case 'inflation':
+				sound('push');
+				announcer.push({
+					kicker: 'IPCA de Manaus',
+					title: `Tudo subiu ${match.extras.inflation_step}%`,
+					text: `Aluguéis e o dinheiro das cartas agora valem ${e.amount}% do começo da partida. Preços de compra e de construção não mudam.`,
+					tone: '#ff7a6b'
+				});
 				break;
 			case 'river':
 				cheiaShown = e.text === 'cheia';
@@ -635,6 +644,8 @@
 				return `${p} faliu.`;
 			case 'river':
 				return `O rio virou: ${e.text}.`;
+			case 'inflation':
+				return `O IPCA subiu ${match.extras.inflation_step}%: aluguéis e cartas agora valem ${e.amount}% do começo.`;
 			case 'tigrinho':
 				return `${p} jogou ${money(e.stake ?? 0)} no Tigrinho (${e.dice?.join(' ')}) e ${(e.amount ?? 0) > 0 ? `ganhou ${money(e.amount ?? 0)}` : `perdeu ${money(-(e.amount ?? 0))}`}.`;
 			case 'deposit':
@@ -723,6 +734,7 @@
 	// My latest Tigrinho bet, for the tiger's face on the button.
 	const lastBet = $derived(match.events.findLast((e) => e.type === 'tigrinho' && e.player === me));
 	const roundPct = $derived(Math.round(((match.round - 1) / match.max_rounds) * 100));
+	const nextIpca = $derived(nextInflation(match.round, match.max_rounds, match.extras.inflation_every));
 </script>
 
 <div class="bm" inert={panel !== null || match.phase === 'pick'}>
@@ -949,7 +961,7 @@
 					<div class="choices">
 						{#each match.choice as id, k (id)}
 							<button class="choice" disabled={busy} onclick={() => send({ type: 'choose', index: k })}>
-								{#if cardById[id]}<CardFace card={cardById[id]} flip delay={k * 160} />{/if}
+								{#if cardById[id]}<CardFace card={cardById[id]} flip delay={k * 160} infl={match.inflation} />{/if}
 							</button>
 						{/each}
 					</div>
@@ -1235,7 +1247,7 @@
 			{#each hand as id, k (id)}
 				{#if cardById[id]}
 					<div class="held">
-						<CardFace card={cardById[id]} flip delay={k * 120} />
+						<CardFace card={cardById[id]} flip delay={k * 120} infl={match.inflation} />
 						{#if id === 'embargo' && embargoPick}
 							<div class="acts" in:fly={{ y: 8, duration: ms(200) }}>
 								{#each embargoGroups as { g, k: gi } (gi)}
@@ -1262,7 +1274,7 @@
 			<h3 class="sub" style="--c:{d.color}"><i class="deckdot"></i>{d.name} <small>· {match.deck_sizes[key] ?? 0} no monte</small></h3>
 			<div class="catalog">
 				{#each match.cards.filter((c) => c.deck === key) as c (c.id)}
-					<CardFace card={c} row />
+					<CardFace card={c} row infl={match.inflation} />
 				{/each}
 			</div>
 		{/each}
@@ -1273,7 +1285,8 @@
 	<Sheet title="Como jogar" icon="book" tone="#8fd3e8" onclose={close}>
 		<div class="river-now" class:low={!match.cheia}>
 			<GIcon name="wave" size={22} />
-			<span>Agora: <b>{match.cheia ? 'cheia' : 'vazante'}</b>, vira em {match.river_in} {match.river_in === 1 ? 'rodada' : 'rodadas'}. {riverText(match.cheia)} Fundo do Igarapé: <b>{money(match.pot)}</b>.</span>
+			<span>Agora: <b>{match.cheia ? 'cheia' : 'vazante'}</b>, vira em {match.river_in} {match.river_in === 1 ? 'rodada' : 'rodadas'}. {riverText(match.cheia)} Fundo do Igarapé: <b>{money(match.pot)}</b>.
+				IPCA: <b>{match.inflation > 100 ? `+${match.inflation - 100}%` : 'ainda nada'}</b>{nextIpca ? `, sobe ${match.extras.inflation_step}% na rodada ${nextIpca}` : ''}.</span>
 		</div>
 		{#each rules as s, k (s.title)}
 			<details class="rules" open={k < 2}>

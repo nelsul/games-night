@@ -36,16 +36,20 @@ type Mine struct {
 }
 
 type View struct {
-	Phase     string       `json:"phase"`
-	Round     int          `json:"round"`
-	MaxRounds int          `json:"max_rounds"`
+	Phase     string `json:"phase"`
+	Round     int    `json:"round"`
+	MaxRounds int    `json:"max_rounds"`
+	// Inflation is the price index in percent (100 at the start): rents and the cards'
+	// money are corrected by it.
+	Inflation int          `json:"inflation"`
 	Turn      string       `json:"turn"`
 	Players   []PlayerView `json:"players"`
 	Owner     []string     `json:"owner"`
 	Level     []int        `json:"level"`
 	Mortgaged []bool       `json:"mortgaged"`
 	// Rent is what landing on each space costs now (before the half rent of the last
-	// player); for institutes it is the dice multiplier (4 or 10); -1 for unowned spaces.
+	// player); for institutes it is what each point of the dice costs, in R$ mil; -1 for
+	// unowned spaces.
 	Rent      []int          `json:"rent"`
 	Dice      [2]int         `json:"dice"`
 	Again     bool           `json:"again"`
@@ -90,18 +94,23 @@ type Static struct {
 func StaticData() Static {
 	return Static{
 		Board: Board, Groups: Groups, Levels: Levels, Cards: Cards, Characters: Characters, BoatRent: BoatRent,
-		Extras: Extras{MinBet: MinBet, MinDeposit: MinDeposit, CofreRate: CofreRate, CofreLock: CofreLockTurns, CofreFee: CofreEarlyFee},
-		Pace:   Pacing,
+		Extras: Extras{
+			MinBet: MinBet, MinDeposit: MinDeposit, CofreRate: CofreRate, CofreLock: CofreLockTurns, CofreFee: CofreEarlyFee,
+			InflationEvery: InflationEvery, InflationStep: InflationStep,
+		},
+		Pace: Pacing,
 	}
 }
 
-// Extras are the numbers of the Tigrinho and the Cofrinho CDB.
+// Extras are the numbers of the Tigrinho, the Cofrinho CDB and the IPCA.
 type Extras struct {
-	MinBet     int `json:"min_bet"`
-	MinDeposit int `json:"min_deposit"`
-	CofreRate  int `json:"cofre_rate"`
-	CofreLock  int `json:"cofre_lock"`
-	CofreFee   int `json:"cofre_fee"`
+	MinBet         int `json:"min_bet"`
+	MinDeposit     int `json:"min_deposit"`
+	CofreRate      int `json:"cofre_rate"`
+	CofreLock      int `json:"cofre_lock"`
+	CofreFee       int `json:"cofre_fee"`
+	InflationEvery int `json:"inflation_every"`
+	InflationStep  int `json:"inflation_step"`
 }
 
 func ViewFor(s *State, me string) View {
@@ -111,7 +120,7 @@ func ViewFor(s *State, me string) View {
 		Dice: s.Dice, Again: s.Again, Pending: s.Pending, Auction: s.Auction, Debt: s.Debt, Trade: s.Trade,
 		Pot: s.Pot, Cheia: s.Cheia(), RiverIn: 3 - (s.Round-1)%3, Embargo: s.Embargo, Discount: s.Discount,
 		Winner: s.Winner, Events: append([]Event{}, s.Events...), DeckSizes: map[string]int{},
-		Leader: s.leader(), Last: s.last(),
+		Leader: s.leader(), Last: s.last(), Inflation: s.Infl(),
 		Mine: Mine{Build: []int{}, Sell: []int{}, Mortgage: []int{}, Unmortgage: []int{}},
 	}
 	if s.Players[s.Turn].ID == me && len(s.Choice) == 2 {
@@ -142,6 +151,7 @@ func ViewFor(s *State, me string) View {
 				if s.countKind(s.Owner[i], KindInst) == 2 {
 					r = 10
 				}
+				r = s.inflate(r*K) / K
 				if s.Mortgaged[i] {
 					r = 0
 				}
