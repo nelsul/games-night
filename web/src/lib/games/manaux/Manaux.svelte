@@ -386,7 +386,8 @@
 		}
 	}
 	// The money on the chips and in the Igarapé changes when the news that moved it shows
-	// (not while the dice still tumble toward the tax).
+	// (not while the dice still tumble toward the tax). money0 is what they showed when
+	// the news began: taken when news is over, and on updates with no news.
 	let money0 = $state<{ cash: Record<string, number>; pot: number }>({ cash: {}, pot: 0 });
 	const keepMoney = () => (money0 = { cash: Object.fromEntries(match.players.map((p) => [p.id, p.cash])), pot: match.pot });
 	const cashOf = (p: PlayerView) => (shownSeq === Infinity ? p.cash : (money0.cash[p.id] ?? p.cash));
@@ -427,6 +428,9 @@
 			shownSeq = Infinity;
 			at = {};
 			cheiaShown = match.cheia;
+			// What the chips show now is the new starting point: without this, the next news
+			// would start from an older amount and count the same change again.
+			keepMoney();
 		}
 	}
 	async function show(e: GameEvent, late: boolean) {
