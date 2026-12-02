@@ -1,90 +1,104 @@
 # Games Night
 
-A hub of party games to play with friends, each person on their own phone. Someone creates a room, the others join with a 4-letter code or a QR code, and the game runs live on everyone's screen.
+A hub of party games to play with friends, each person on their own phone. Someone creates a room, the others join with a 4-letter code, a link or a QR code, and the game runs live on everyone's screen.
 
-Live at **https://gamesnight.nelsul.com**. Mobile first (Safari and Chrome), dark only. The site's interface is in Brazilian Portuguese; code and docs are in English.
-
-## The hub
+Live at **https://gamesnight.nelsul.com**. Mobile first (Safari and Chrome), dark only. The site is in Brazilian Portuguese; code and docs are in English.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/inicio.jpg" alt="Início: the featured game, rooms to continue and the games row" width="250"></td>
-    <td><img src="docs/screenshots/sala.jpg" alt="A room's lobby: who's in, who's online, the code and QR, bots and invites" width="250"></td>
-    <td><img src="docs/screenshots/chat.jpg" alt="The room chat with emojis" width="250"></td>
+    <td><img src="docs/screenshots/inicio.jpg" alt="Início: the games carousel and rooms to continue" width="180"></td>
+    <td><img src="docs/screenshots/sala.jpg" alt="A room's lobby: who's in and online, the code, bots and the game's options" width="180"></td>
+    <td><img src="docs/screenshots/jogo.jpg" alt="A game's page: synopsis, creator, characters and rules" width="180"></td>
+    <td><img src="docs/screenshots/chat.jpg" alt="The room chat with emojis" width="180"></td>
   </tr>
   <tr>
-    <td align="center"><b>Início</b><br>Featured game and rooms to continue</td>
-    <td align="center"><b>Sala</b><br>Code, QR, invites, bots and who's online</td>
+    <td align="center"><b>Início</b><br>Every game, and rooms to continue</td>
+    <td align="center"><b>Sala</b><br>Code, QR, invites, bots and options</td>
+    <td align="center"><b>Página do jogo</b><br>Synopsis, creators, characters, rules</td>
     <td align="center"><b>Chat</b><br>In the lobby and during matches</td>
   </tr>
-  <tr>
-    <td><img src="docs/screenshots/amigos.jpg" alt="Amigos: a friend request, friends and sent requests" width="250"></td>
-    <td><img src="docs/screenshots/jogo.jpg" alt="The Backdoor page with its synopsis and characters" width="250"></td>
-    <td></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Amigos</b><br>Find people by @ and add them</td>
-    <td align="center"><b>Página do jogo</b><br>Synopsis, characters and rules</td>
-    <td></td>
-  </tr>
 </table>
-
-## Backdoor
-
-<table>
-  <tr>
-    <td><img src="docs/screenshots/cracha.jpg" alt="The secret badge, shown while held" width="250"></td>
-    <td><img src="docs/screenshots/review.jpg" alt="Reviewing the squad as a pull request: approve or request changes" width="250"></td>
-    <td><img src="docs/screenshots/push.jpg" alt="Votes revealed after the review, then the secret push" width="250"></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Crachá</b><br>Your secret role, while you hold it</td>
-    <td align="center"><b>Review</b><br>The Scrum Master's squad as a PR</td>
-    <td align="center"><b>Push</b><br>Votes revealed, then a secret push</td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/postmortem.jpg" alt="Post-mortem: who won, why, and every badge revealed" width="250"></td>
-    <td></td>
-    <td></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Post-mortem</b><br>Who won and every badge</td>
-    <td></td>
-    <td></td>
-  </tr>
-</table>
-
-<sub>Screenshots at iPhone size from a local copy with test people and bots.</sub>
 
 ## Games
 
-| Game | Status | What it is |
-|---|---|---|
-| **Backdoor** | playable | Social deduction for 5–12 people. The devs at Cudia ship sprints for their client Samgung while hidden hackers in the squad try to slip in a backdoor. The Scrum Master proposes squads like pull requests, everyone reviews them, and each sprint is pushed in secret: Deploy or Rollback. Optional roles: Product Owner, Zero-day, Freelancer. |
+| Game | Players | What it is | Made by |
+|---|---|---|---|
+| **Backdoor** | 5–16 | Social deduction. The devs at Cudia ship sprints for their client Samgung while hidden hackers in the squad try to slip in a backdoor. Squads are reviewed like pull requests, and each sprint is pushed in secret: Deploy or Rollback. | [nelsul](https://github.com/nelsul) |
+| **Banco Manaux** | 2–6 | A property trading game across Manaus on a 3D board: buy neighborhoods, build up to a prédio, charge rent, and watch the river change the rents every three rounds. Bet on the Tigrinho or save in the Cofrinho before rolling. | [nelsul](https://github.com/nelsul) |
+| **Crazy Capybaras** | 2–8 | A card game of luck and mischief: there are jaguars in the deck, and whoever draws one without a Mergulho is out. The last capybara standing wins. | [nelsul](https://github.com/nelsul), [sisouza](https://github.com/sisouza) |
+| **Escala** | 3–16 | Cooperative. Everyone gets a secret number from 1 to 100 and a theme, gives a creative clue, and the table tries to line up from lowest to highest. | [EmmusSouza](https://github.com/EmmusSouza) |
+| **Fofoca** | 4–12 | Two teams of neighbors race to find where their own people live behind 25 windows, from a one-word, one-number gossip. Opening the síndico's window loses on the spot. | [nelsul](https://github.com/nelsul), [estherVS](https://github.com/estherVS) |
+| **Língua Presa** | 4–16 | Teams take turns getting their partners to say a word without using its five forbidden words, while the other teams listen with a buzzer. | [EmmusSouza](https://github.com/EmmusSouza) |
+| **Multiverso Clash** | 2–4 | A quick duel card game: decks from different universes play by the same rules, with creatures, actions, face-down reactions and dice. | [EmmusSouza](https://github.com/EmmusSouza) |
 
-More games will plug into the same hub: rooms, lobby, profiles and live updates are shared; each game brings its own rules and look.
+Every game except Fofoca can fill empty seats with bots. Full rules are on each game's page on the site, and in `docs/games/<id>/` for some games.
 
-## What's here today
+<table>
+  <tr>
+    <td><img src="web/static/games/backdoor/screens/review.jpg" alt="Backdoor: the squad as a pull request, to approve or request changes" width="180"></td>
+    <td><img src="docs/screenshots/manaux.jpg" alt="Banco Manaux: the 3D board, the players' money and the turn's actions" width="180"></td>
+    <td><img src="web/static/games/capybaras/screens/mesa.jpg" alt="Crazy Capybaras: the deck, the jaguars left and your hand" width="180"></td>
+    <td><img src="web/static/games/escala/screens/fila.jpg" alt="Escala: the table lines up the cards from lowest to highest" width="180"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Backdoor</b><br>The squad as a pull request</td>
+    <td align="center"><b>Banco Manaux</b><br>The 3D board on your turn</td>
+    <td align="center"><b>Crazy Capybaras</b><br>The deck and your hand</td>
+    <td align="center"><b>Escala</b><br>Lining up the clues</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/fofoca.jpg" alt="Fofoca: the gossip and the building's 25 windows" width="180"></td>
+    <td><img src="web/static/games/linguapresa/screens/narrador.jpg" alt="Língua Presa: the word, the five forbidden words and the timer" width="180"></td>
+    <td><img src="web/static/games/multiverso/screens/mesa.webp" alt="Multiverso Clash: creatures, a face-down reaction and the graveyard" width="180"></td>
+    <td></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Fofoca</b><br>The gossip and the windows</td>
+    <td align="center"><b>Língua Presa</b><br>The narrator's card</td>
+    <td align="center"><b>Multiverso Clash</b><br>The table mid-duel</td>
+    <td></td>
+  </tr>
+</table>
 
-- Sign in with a code sent by email (no passwords)
-- Profile with a name, a unique @handle and a photo
-- Friends: search people by @, send and answer friend requests
-- Create a room for a game; friends join by invite, code, link or QR code
-- Live notifications of friend requests and room invites
-- Room chat, in the lobby and during matches
-- Live lobby: who is in the room and who is online, updated over a WebSocket
-- **Backdoor**, playable end to end: secret badges, live squad picking, open reviews, secret pushes, the Social Engineer's last guess, post-mortem, and play again
+<sub>Screenshots at phone size from a local copy with test people and bots.</sub>
+
+## The hub
+
+What every game gets for free:
+
+- **Sign-in and people:** a login code by email (no passwords), a name, a unique @handle and a photo, and friends found by @. These come from [accounts.nelsul.com](https://github.com/nelsul/accounts), shared by every nelsul.com app.
+- **Rooms:** create one for a game; friends join by invite, code, link or QR code. The lobby shows who is in and who is online, live over a WebSocket. Hosts set the game's options and can fill seats with bots.
+- **Playing:** the server runs the match and sends each person only what they may see; reconnecting after the phone locks picks up where it left off. Room chat works in the lobby and during matches.
+- **Finding games:** a carousel of every game on the home page, rooms to continue, and a page per game with its synopsis, characters, rules, screenshots and creators.
+- **Feedback:** a button inside every room and a page to send feedback, bug reports or game ideas, with your name or anonymously. Admins read them at `/admin/feedbacks`.
+- **Notifications:** friend requests and room invites arrive live.
 
 ## Stack
 
 | Part | Stack |
 |---|---|
-| `api/` | Go (chi, pgx, coder/websocket). JSON API under `/api`, WebSocket per room, and it serves the built web app |
-| `web/` | SvelteKit 2 static SPA, Svelte 5, TypeScript |
-| Database | PostgreSQL 17, migrations embedded in the API (`api/migrations/`), applied on start |
+| `api/` | Go (chi, pgx, coder/websocket). JSON API under `/api`, one WebSocket per room, and it serves the built web app |
+| `web/` | SvelteKit 2 static SPA, Svelte 5 runes, TypeScript |
+| Database | PostgreSQL 17. Hub migrations in `api/migrations/`, each game's in its own schema; applied when the API starts |
 | People | [accounts.nelsul.com](https://github.com/nelsul/accounts): one login, profile and friends list for every nelsul.com app |
 | Hosting | Docker Compose on a VPS behind nginx; every merge into `main` deploys |
 
+## How it's organized
+
+The hub doesn't know any game's rules. Each game lives in its own folders and is found automatically, with its own Postgres schema and role so it can't touch the hub or other games:
+
+| Folder | What |
+|---|---|
+| `api/games/<id>/` | the game's rules engine, bots and migrations |
+| `api/games/all/<id>.go` | one import line that adds the game to the hub |
+| `web/src/lib/games/<id>/` | the game's screens, art and page info |
+| `web/static/games/<id>/` | images and other files |
+| `docs/games/<id>/` | rules and notes |
+
+Everything else is the hub: rooms, lobby, profiles, chat, the site shell, CI and docs. Each pull request changes either the hub or exactly one game, and CI checks it.
+
 ## Develop
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for running it locally and how changes ship. AI agents: see [AGENTS.md](AGENTS.md).
+- [CONTRIBUTING.md](CONTRIBUTING.md): running it locally, how changes ship, and adding a game.
+- [GLOSSARY.md](GLOSSARY.md): the words used in code, issues and PRs.
+- AI agents: [AGENTS.md](AGENTS.md).
