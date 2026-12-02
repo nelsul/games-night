@@ -1001,7 +1001,7 @@
 			<span class="xart">{@html tiger(mine?.bet ? ((lastBet?.amount ?? 0) > 0 ? 'happy' : 'sad') : 'idle')}</span>
 			<span class="xt"
 				><b>Tigrinho</b><small
-					>{mine?.bet ? 'Já apostou nesta vez' : (mine?.cash ?? 0) < match.extras.min_bet ? `Mínimo ${money(match.extras.min_bet)}` : 'Aposte nos dados'}</small
+					>{mine?.bet ? 'Já apostou' : (mine?.cash ?? 0) < match.extras.min_bet ? `Mínimo ${money(match.extras.min_bet)}` : 'Aposte nos dados'}</small
 				></span
 			>
 		</button>
@@ -1010,7 +1010,9 @@
 			<span class="xart">{@html piggy}</span>
 			<span class="xt"
 				><b>Cofrinho</b><small
-					>{#if (mine?.cofre ?? 0) > 0}<Money value={mine?.cofre ?? 0} float />{mine?.cofre_lock ? ' · travado' : ' · livre'}{:else}Rende {match.extras.cofre_rate}% por vez{/if}</small
+					>{#if (mine?.cofre ?? 0) > 0}<Money value={mine?.cofre ?? 0} float />{#if mine?.cofre_lock}<span class="lock" title="Travado"
+								><GIcon name="lock" size={11} /><span class="sr-only">, travado</span></span
+							>{:else}{' · livre'}{/if}{:else}Rende {match.extras.cofre_rate}% por vez{/if}</small
 				></span
 			>
 		</button>
@@ -1426,23 +1428,6 @@
 		min-height: 0;
 		container-type: size;
 	}
-	/* A short board (small phones, the auction): fewer things over it. */
-	@container (max-height: 300px) {
-		.tk:not(.latest) {
-			display: none;
-		}
-	}
-	@container (max-height: 220px) {
-		.ticker,
-		.cam {
-			display: none;
-		}
-	}
-	@container (max-height: 120px) {
-		.hud-top {
-			display: none;
-		}
-	}
 	/* The status pills and the news, in one column over the board: pills that don't fit
 	   go to a second line and push the news down instead of covering it. */
 	.hud-top {
@@ -1520,16 +1505,6 @@
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
-	}
-	@media (max-width: 420px) {
-		.sp.pot .lbl {
-			display: none;
-		}
-	}
-	@media (max-width: 360px) {
-		.sp.round .lbl {
-			display: none;
-		}
 	}
 	.sp.hot {
 		background: var(--gold);
@@ -2198,14 +2173,6 @@
 			grid-column: 2;
 			grid-row: 4;
 		}
-		.tabs button {
-			min-height: 48px;
-		}
-	}
-	@media (orientation: landscape) and (max-height: 520px) {
-		.dock.auction :global(.mini) {
-			display: none;
-		}
 	}
 
 	/* Tigrinho and Cofrinho, before rolling */
@@ -2265,6 +2232,12 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	.xt .lock {
+		display: inline-flex;
+		vertical-align: -1px;
+		margin-left: 4px;
+		color: #ffb3cc;
 	}
 	.btn.pinkb {
 		border-color: #ff8fb3;
@@ -2872,6 +2845,132 @@
 		.tip,
 		.badge {
 			animation: none;
+		}
+	}
+
+	/* Phones lying down, short phones and a short or narrow board: last, so they win over
+	   the rules above (a media or container query adds nothing to a selector's weight). */
+	@media (orientation: landscape) and (max-height: 520px) {
+		.dock.auction :global(.mini) {
+			display: none;
+		}
+		/* The column is narrow: each chip puts the money under the photo and the name. */
+		.players.fit .pl {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr);
+			grid-template-areas: 'ph nm' 'b b';
+			align-items: center;
+			column-gap: 6px;
+			row-gap: 3px;
+		}
+		.players.fit .tx {
+			display: contents;
+		}
+		.players.fit .ph {
+			grid-area: ph;
+		}
+		.players.fit .nm {
+			grid-area: nm;
+			min-width: 0;
+		}
+		.players.fit .tx b {
+			grid-area: b;
+		}
+		.tabs b {
+			display: none;
+		}
+		.tabs button {
+			min-height: 44px;
+		}
+	}
+	/* Short phones (an iPhone SE, standing up in Safari or lying down): slimmer bars and
+	   buttons, so the board keeps room for the pawns. */
+	@media (orientation: portrait) and (max-height: 620px), (orientation: landscape) and (max-height: 520px) {
+		.bar {
+			padding: 0 12px;
+		}
+		.players,
+		.players.fit {
+			padding-top: 2px;
+			padding-bottom: 6px;
+		}
+		.dock {
+			padding: 8px 12px 6px;
+			gap: 6px;
+		}
+		.btn.big {
+			min-height: 48px;
+		}
+		.xbtn {
+			min-height: 44px;
+			padding: 4px 10px 4px 6px;
+		}
+		.xart {
+			width: 32px;
+		}
+		.tabs {
+			padding: 4px 12px calc(6px + var(--safe-bottom));
+		}
+	}
+	@media (orientation: portrait) and (max-height: 620px) {
+		.tabs button {
+			min-height: 48px;
+			gap: 0;
+			line-height: 1.1;
+		}
+		.dock-body {
+			gap: 6px;
+		}
+		/* The auction fits without scrolling the dock: the header already says "Leilão". */
+		.dock.auction :global(.mini .label) {
+			display: none;
+		}
+		.dock.auction .btn.ghost.block {
+			min-height: 40px;
+		}
+	}
+	/* A short board (small phones, the auction): fewer things over it, and the camera
+	   looks a bit lower, so a pawn and the photo over it stay clear of the news. */
+	@container (max-height: 380px) {
+		.arena > :global(.stage) {
+			--focus-y: 57%;
+		}
+	}
+	@container (max-height: 340px) {
+		.tk:not(.latest) {
+			display: none;
+		}
+	}
+	@container (max-height: 260px) {
+		.ticker {
+			display: none;
+		}
+	}
+	@container (max-height: 240px) {
+		.cam {
+			display: none;
+		}
+		.arena > :global(.stage) {
+			--focus-y: 66%;
+		}
+	}
+	@container (max-height: 120px) {
+		.hud-top {
+			display: none;
+		}
+		.arena > :global(.stage) {
+			--focus-y: 72%;
+		}
+	}
+	/* A narrow board (small phones, phones lying down): shorter pills. */
+	@container (max-width: 420px) {
+		.sp.pot .lbl {
+			display: none;
+		}
+	}
+	@container (max-width: 360px) {
+		.sp.round .lbl {
+			display: none;
 		}
 	}
 </style>

@@ -489,10 +489,11 @@
 		-webkit-user-select: none;
 		background: radial-gradient(120% 80% at 50% 45%, #13211d 0%, #0b1311 70%);
 	}
+	/* Where the camera's center sits; a short board moves it down, under the news over it. */
 	.zoomer {
 		position: absolute;
 		left: 50%;
-		top: 48%;
+		top: var(--focus-y, 48%);
 		width: 0;
 		height: 0;
 		transform-origin: 0 0;

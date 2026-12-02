@@ -13,6 +13,7 @@
 	import { haptic, ms, reducedMotion, sound } from '$lib/feel.svelte';
 	import { coin, tiger, type Mood } from '../art/extras';
 	import { money, type GameEvent, type MatchView } from '../types';
+	import Foot from './Foot.svelte';
 	import Sheet from './Sheet.svelte';
 	import { radios } from './radios';
 
@@ -188,7 +189,7 @@
 		<p class="note" in:fly={{ y: 8, duration: ms(220) }}>
 			{(result?.amount ?? 0) > 0 ? 'O prêmio saiu do banco direto para a sua carteira.' : 'A aposta ficou com o banco.'} Agora jogue os dados; na sua próxima vez, dá para apostar de novo.
 		</p>
-		<button class="btn gold" onclick={onclose}>Voltar ao jogo</button>
+		<Foot><button class="btn gold" onclick={onclose}>Voltar ao jogo</button></Foot>
 	{:else if !myTurn && step !== 'spin'}
 		<p class="note">O Tigrinho é só na sua vez, antes de jogar os dados.</p>
 	{:else if mine?.bet && step !== 'spin'}
@@ -218,9 +219,11 @@
 			aria-label="Valor da aposta"
 		/>
 		<p class="cap">Aposta máxima agora: {money(top)} (10% do que você tem).</p>
-		<button class="btn gold big" disabled={busy || spinning || cash < min} onclick={spin}>
-			{spinning ? 'Girando…' : `Girar ${money(stake)}`}
-		</button>
+		<Foot>
+			<button class="btn gold big" disabled={busy || spinning || cash < min} onclick={spin}>
+				{spinning ? 'Girando…' : `Girar ${money(stake)}`}
+			</button>
+		</Foot>
 	{/if}
 
 	<div class="table">
@@ -473,12 +476,7 @@
 	.btn:disabled {
 		opacity: 0.45;
 	}
-	/* The main button stays in reach at the bottom of the sheet on short screens. */
 	.btn.big {
-		position: sticky;
-		bottom: 0;
-		z-index: 1;
-		box-shadow: 0 -10px 18px rgba(16, 12, 8, 0.85);
 		min-height: 56px;
 		font-size: 19px;
 		font-family: 'Bricolage Grotesque', var(--display);
@@ -598,6 +596,38 @@
 		}
 		80% {
 			transform: translateX(4px);
+		}
+	}
+	/* Short screens: the tiger sits beside smaller reels instead of on top of them. */
+	@media (max-height: 640px) {
+		.machine {
+			flex-direction: row;
+			flex-wrap: wrap;
+			justify-content: center;
+			padding: 14px 8px 12px;
+			gap: 8px;
+		}
+		.mascot {
+			width: 60px;
+		}
+		.reels {
+			gap: 8px;
+			padding: 8px;
+		}
+		.reel {
+			width: 64px;
+			height: 64px;
+		}
+		.face {
+			width: 46px;
+			height: 46px;
+		}
+		.face i {
+			width: 9px;
+			height: 9px;
+		}
+		.banner {
+			flex-basis: 100%;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

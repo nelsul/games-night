@@ -8,6 +8,7 @@
 	import { coin, piggy } from '../art/extras';
 	import { money, type MatchView } from '../types';
 	import Money from './Money.svelte';
+	import Foot from './Foot.svelte';
 	import Sheet from './Sheet.svelte';
 	import { radios } from './radios';
 
@@ -148,6 +149,9 @@
 				aria-label="Quanto guardar"
 			/>
 			<p class="proj">Quando liberar, o cofrinho terá <b>{money(after)}</b>.</p>
+		</div>
+		<!-- The warnings go with the button, so they are seen whenever it is. -->
+		<Foot>
 			{#if cofre > 0}
 				<p class="warn">Guardar trava de novo tudo: os {money(cofre)} que já estão aí também ficam presos por {turns} vezes.</p>
 			{/if}
@@ -155,7 +159,7 @@
 				<p class="warn">Vai sobrar só {money(cash - amount)} na mão. Um aluguel pode te deixar devendo.</p>
 			{/if}
 			<button class="btn" class:pink={!canTake} class:ghost={canTake} disabled={busy || cooling} onclick={save}>Guardar {money(amount)}</button>
-		</div>
+		</Foot>
 	{:else if myTurn && !canBreak}
 		<p class="note">Depósitos só antes de jogar os dados.</p>
 	{:else if !myTurn}
@@ -388,6 +392,19 @@
 		}
 		75% {
 			transform: rotate(-3deg);
+		}
+	}
+	/* Short screens: a smaller pig, so the amounts and the button fit without scrolling. */
+	@media (max-height: 640px) {
+		.hero {
+			padding: 8px 12px;
+		}
+		.pig {
+			width: 80px;
+		}
+		.drop {
+			left: 28px;
+			width: 22px;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

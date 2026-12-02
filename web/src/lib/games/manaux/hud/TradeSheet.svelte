@@ -5,6 +5,7 @@
 	import type { RoomPlayer } from '$lib/api';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { money, type MatchView } from '../types';
+	import Foot from './Foot.svelte';
 	import Sheet from './Sheet.svelte';
 	import { radios } from './radios';
 
@@ -132,8 +133,10 @@
 		{#if inDebt}
 			<p class="muted small">Devendo, você só negocia para levantar dinheiro: não dá dinheiro e recebe pelo menos metade do preço de cada espaço não hipotecado que entrega.</p>
 		{/if}
-		<button class="send" disabled={!ok || busy} onclick={send}>Enviar proposta</button>
-		{#if why}<p class="why" role="status">{why}</p>{/if}
+		<Foot>
+			<button class="send" disabled={!ok || busy} onclick={send}>Enviar proposta</button>
+			{#if why}<p class="why" role="status">{why}</p>{/if}
+		</Foot>
 	{:else}
 		<p class="muted">Escolha com quem você quer negociar.</p>
 	{/if}
