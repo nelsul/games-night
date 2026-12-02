@@ -171,9 +171,32 @@ export class Music {
 	private timer: ReturnType<typeof setInterval> | undefined;
 	private volume = 0.5;
 	private wanted: Piece | null = null;
+	private keepAwake: HTMLAudioElement | null = null;
 	private unlock = () => {
+		if (this.wanted) this.loud(true);
 		if (this.ac?.state === 'suspended' && !document.hidden) this.ac.resume().catch(() => {});
 	};
+	// iPhones mute web sound with the silent switch unless the page says it plays media.
+	// While music plays, the page says so: the audio session (Safari 16.4 and later), or
+	// on older iPhones a silent <audio> loop, which does the same. With the music off it
+	// goes back to normal, and the switch silences the game's sounds again.
+	private loud(on: boolean) {
+		const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+		if (session) {
+			try {
+				session.type = on ? 'playback' : 'auto';
+			} catch {
+				// an older or stricter browser: the switch keeps muting
+			}
+			return;
+		}
+		if (!on) {
+			this.keepAwake?.pause();
+			return;
+		}
+		this.keepAwake ??= silentLoop();
+		this.keepAwake.play().catch(() => {});
+	}
 	private visibility = () => {
 		if (!this.ac) return;
 		if (document.hidden) this.ac.suspend().catch(() => {});
@@ -184,6 +207,7 @@ export class Music {
 		if (this.ac) return true;
 		const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
 		if (!AC) return false;
+		this.loud(true);
 		const ac = (this.ac = new AC());
 		this.master = ac.createGain();
 		this.master.gain.value = this.volume;
@@ -218,6 +242,7 @@ export class Music {
 		if (piece === this.wanted) return;
 		this.wanted = piece;
 		if (!piece) {
+			this.loud(false);
 			this.session?.fadeOut(fade);
 			this.session = null;
 			clearInterval(this.timer);
@@ -241,6 +266,8 @@ export class Music {
 		document.removeEventListener('pointerdown', this.unlock, true);
 		document.removeEventListener('keydown', this.unlock, true);
 		document.removeEventListener('visibilitychange', this.visibility);
+		this.loud(false);
+		this.keepAwake = null;
 		this.ac?.close().catch(() => {});
 		this.ac = null;
 		this.session = null;
@@ -278,6 +305,30 @@ export class Music {
 		b.Q.value = q;
 		return b;
 	}
+}
+
+// Half a second of silence as a WAV, looped by an <audio> element.
+function silentLoop() {
+	const n = 4000;
+	const wav = new DataView(new ArrayBuffer(44 + n));
+	const text = (at: number, str: string) => [...str].forEach((c, k) => wav.setUint8(at + k, c.charCodeAt(0)));
+	text(0, 'RIFF');
+	wav.setUint32(4, 36 + n, true);
+	text(8, 'WAVEfmt ');
+	wav.setUint32(16, 16, true);
+	wav.setUint16(20, 1, true); // PCM
+	wav.setUint16(22, 1, true); // mono
+	wav.setUint32(24, 8000, true); // samples per second
+	wav.setUint32(28, 8000, true); // bytes per second
+	wav.setUint16(32, 1, true);
+	wav.setUint16(34, 8, true); // 8 bits: 128 is silence
+	text(36, 'data');
+	wav.setUint32(40, n, true);
+	for (let i = 0; i < n; i++) wav.setUint8(44 + i, 128);
+	const a = new Audio(URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })));
+	a.loop = true;
+	a.setAttribute('playsinline', '');
+	return a;
 }
 
 function impulse(ac: AudioContext, seconds: number, decay: number) {
