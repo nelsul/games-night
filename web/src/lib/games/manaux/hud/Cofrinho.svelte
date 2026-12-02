@@ -310,8 +310,17 @@
 		font-size: 13px;
 		color: #e6e0d4;
 	}
+	/* The site's own .btn lays its content in one line; here the amount goes under the
+	   label, so two buttons side by side fit a small phone. */
 	.btn {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		white-space: normal;
+		line-height: 1.2;
 		min-height: 50px;
+		padding: 6px 10px;
 		border-radius: 14px;
 		font: inherit;
 		font-weight: 800;
