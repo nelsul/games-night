@@ -33,6 +33,18 @@ export const info: GameInfo = {
 	]
 };
 
-const game: GameModule = { info, Title, KeyArt, Match };
+const game: GameModule = {
+	info,
+	Title,
+	KeyArt,
+	Match,
+	screenshots: [
+		{ src: '/games/fofoca/screens/fonte.jpg', caption: 'Só a Fonte vê quem mora atrás de cada janela' },
+		{ src: '/games/fofoca/screens/fofoca.jpg', caption: 'A fofoca: uma palavra e um número' },
+		{ src: '/games/fofoca/screens/janelas.jpg', caption: 'A turma conversa e abre as janelas' },
+		{ src: '/games/fofoca/screens/sindico.jpg', caption: 'Abriu a janela do síndico? A turma perde na hora' },
+		{ src: '/games/fofoca/screens/fim.jpg', caption: 'No fim, todo mundo vê quem morava onde' }
+	]
+};
 
 export default game;
