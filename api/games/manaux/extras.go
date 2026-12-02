@@ -10,13 +10,15 @@ import "math/rand/v2"
 //     long run: on average a bet loses about 10%.
 //   - Cofrinho CDB: put money away. It grows 3% at the start of each of your turns, but
 //     every deposit locks the whole cofrinho: it opens at the start of your second turn
-//     after the deposit, so that money can't pay a rent in the meantime.
+//     after the deposit. While it is locked it only opens to pay a debt, and then the bank
+//     keeps 10% of it as a fee.
 
 const (
 	MinBet         = 10 * K
 	MinDeposit     = 10 * K
 	CofreRate      = 3 // percent, at the start of each of the owner's turns
-	CofreLockTurns = 2 // own turns a deposit locks the cofrinho for
+	CofreLockTurns = 2  // own turns a deposit locks the cofrinho for
+	CofreEarlyFee  = 10 // percent the bank keeps when a locked cofrinho is opened to pay a debt
 )
 
 // Tigrinho results.
@@ -100,14 +102,24 @@ func (s *State) withdraw(me *Player, amount int) error {
 	if me.Cofre == 0 {
 		return ruleErr("O cofrinho está vazio.")
 	}
-	if me.CofreLock > 0 {
-		return ruleErr("O cofrinho ainda está travado.")
+	early := me.CofreLock > 0
+	if early && s.Phase != PhaseDebt {
+		return ruleErr("O cofrinho ainda está travado. Antes disso, só abre para pagar uma dívida, com multa de " + itoa(CofreEarlyFee) + "%.")
 	}
 	if amount <= 0 || amount > me.Cofre {
 		amount = me.Cofre
 	}
+	fee := 0
+	if early {
+		fee = EarlyFee(amount)
+	}
 	me.Cofre -= amount
-	me.Cash += amount
-	s.log(Event{Type: "withdraw", Player: me.ID, Amount: amount, Space: me.At})
+	me.Cash += amount - fee
+	s.log(Event{Type: "withdraw", Player: me.ID, Amount: amount - fee, Stake: fee, Space: me.At})
 	return nil
+}
+
+// EarlyFee is what the bank keeps when amount leaves a locked cofrinho.
+func EarlyFee(amount int) int {
+	return amount * CofreEarlyFee / 100
 }

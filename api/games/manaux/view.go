@@ -86,7 +86,7 @@ type Static struct {
 func StaticData() Static {
 	return Static{
 		Board: Board, Groups: Groups, Levels: Levels, Cards: Cards, Characters: Characters, BoatRent: BoatRent,
-		Extras: Extras{MinBet: MinBet, MinDeposit: MinDeposit, CofreRate: CofreRate, CofreLock: CofreLockTurns},
+		Extras: Extras{MinBet: MinBet, MinDeposit: MinDeposit, CofreRate: CofreRate, CofreLock: CofreLockTurns, CofreFee: CofreEarlyFee},
 	}
 }
 
@@ -96,6 +96,7 @@ type Extras struct {
 	MinDeposit int `json:"min_deposit"`
 	CofreRate  int `json:"cofre_rate"`
 	CofreLock  int `json:"cofre_lock"`
+	CofreFee   int `json:"cofre_fee"`
 }
 
 func ViewFor(s *State, me string) View {

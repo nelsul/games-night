@@ -658,6 +658,7 @@
 		"min_bet": 10000,
 		"min_deposit": 10000,
 		"cofre_rate": 3,
-		"cofre_lock": 2
+		"cofre_lock": 2,
+		"cofre_fee": 10
 	}
 }

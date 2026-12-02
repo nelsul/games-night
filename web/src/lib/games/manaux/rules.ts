@@ -29,7 +29,7 @@ export const rules: RuleSection[] = [
 		title: 'Antes de jogar os dados: Tigrinho e Cofrinho',
 		items: [
 			'Tigrinho: uma vez por vez, antes de jogar os dados, aposte de R$ 10 mil até todo o seu dinheiro e jogue três dados (eles não andam com o peão). Três 6: você ganha 10 vezes a aposta; três iguais: ganha 5 vezes; dois iguais: ganha 70% da aposta (e a aposta volta junto); tudo diferente: perde a aposta para o banco. A casa sempre ganha no fim: em média, cada aposta perde uns 10%.',
-			'Cofrinho CDB: antes de jogar os dados, guarde a partir de R$ 10 mil. O cofrinho rende 3% no começo de cada vez sua, mas todo depósito trava o cofrinho inteiro: ele só libera no começo da sua segunda vez depois do depósito. Travado, ele não paga aluguel nem dívida; liberado, dá para resgatar na sua vez (antes ou depois dos dados, ou para pagar uma dívida). O cofrinho conta no patrimônio e, numa falência, vai para quem você devia.'
+			'Cofrinho CDB: antes de jogar os dados, guarde a partir de R$ 10 mil. O cofrinho rende 3% no começo de cada vez sua, mas todo depósito trava o cofrinho inteiro: ele só libera no começo da sua segunda vez depois do depósito. Liberado, dá para resgatar tudo ou metade na sua vez (antes ou depois dos dados, ou para pagar uma dívida). Travado, ele só abre para pagar uma dívida, e o banco fica com 10% como multa. O cofrinho conta no patrimônio e, numa falência, vai para quem você devia.'
 		]
 	},
 	{

@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The Cofrinho CDB: put money away before rolling; it grows a little at the start of
-	// each of your turns, but every deposit locks it for your next turns, so it can't pay
-	// a rent in the meantime. Coins drop into the piggy when you save.
+	// each of your turns, but every deposit locks it for your next turns. Locked, it only
+	// opens to pay a debt, with a fee. Coins drop into the piggy when you save.
 	import { fly, scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
 	import { haptic, ms, sound } from '$lib/feel.svelte';
@@ -33,6 +33,13 @@
 	const myTurn = $derived(match.turn === me);
 	const canSave = $derived(myTurn && match.phase === 'roll');
 	const canTake = $derived(myTurn && cofre > 0 && lock === 0 && (match.phase === 'roll' || match.phase === 'done' || match.phase === 'debt'));
+	// Locked, the cofrinho still opens to pay a debt, and the bank keeps a fee.
+	const canBreak = $derived(myTurn && cofre > 0 && lock > 0 && match.phase === 'debt');
+	const fee = $derived(Math.floor((cofre * match.extras.cofre_fee) / 100));
+	const half = $derived(Math.floor(cofre / 2 / 1000) * 1000);
+	const nextYield = $derived(Math.floor((cofre * rate) / 100));
+	// Little cash left after saving: one rent away from a debt.
+	const LOW = 50_000;
 	const chips = $derived([50_000, 100_000, 200_000, 500_000].filter((v) => v <= cash));
 
 	let amount = $state(100_000);
@@ -47,6 +54,8 @@
 	const after = $derived(grow(cofre + (canSave ? amount : 0), turns));
 
 	let drops = $state(0);
+	// Right after a withdrawal the save button moves to where the finger is: hold it a moment.
+	let cooling = $state(false);
 	async function save() {
 		if (await send({ type: 'deposit', amount })) {
 			drops++;
@@ -54,10 +63,12 @@
 			haptic('success');
 		}
 	}
-	async function take() {
-		if (await send({ type: 'withdraw' })) {
+	async function take(v = 0) {
+		if (await send({ type: 'withdraw', amount: v })) {
 			sound('reveal');
 			haptic('success');
+			cooling = true;
+			setTimeout(() => (cooling = false), 1200);
 		}
 	}
 </script>
@@ -77,7 +88,9 @@
 		<div class="bal">
 			<span class="k">Guardado</span>
 			<b><Money value={cofre} /></b>
-			<span class="rate">Rende {rate}% no começo de cada vez sua</span>
+			<span class="rate">
+				{#if cofre > 0}+{money(nextYield)} no começo da sua próxima vez ({rate}%){:else}Rende {rate}% no começo de cada vez sua{/if}
+			</span>
 		</div>
 	</div>
 
@@ -89,16 +102,31 @@
 		{/if}
 		<span>
 			{#if cofre === 0}
-				Vazio. Todo depósito trava o cofrinho até o começo da sua {turns === 2 ? 'segunda' : `${turns}ª`} vez depois dele.
+				Vazio. Cada depósito trava o cofrinho por {turns} vezes suas.
 			{:else if lock === 0}
 				<b>Liberado</b>: dá para resgatar na sua vez.
 			{:else}
-				<b>Travado</b>: libera no começo da sua {lock === 1 ? 'próxima vez' : `${lock}ª vez a partir de agora`}. Até lá, esse dinheiro não paga aluguel. Cada bolinha cheia é uma vez já esperada.
+				<b>Travado</b>: libera {lock === 1 ? 'na sua próxima vez' : `daqui a ${lock} vezes suas`}. Antes disso, só abre para pagar uma dívida, com multa de {match.extras.cofre_fee}%.
 			{/if}
 		</span>
 	</div>
 
-	{#if canSave}
+	{#if canTake}
+		<div class="take">
+			{#if half >= match.extras.min_deposit && half < cofre}
+				<button class="btn ghost" disabled={busy} onclick={() => take(half)}>Resgatar metade<small>{money(half)}</small></button>
+			{/if}
+			<button class="btn ghost" disabled={busy} onclick={() => take()}>Resgatar tudo<small>{money(cofre)}</small></button>
+		</div>
+	{:else if canBreak}
+		<button class="btn danger" disabled={busy} onclick={() => take()}>
+			Abrir para pagar a dívida<small>recebe {money(cofre - fee)} · multa {money(fee)}</small>
+		</button>
+	{/if}
+
+	{#if canSave && cash < match.extras.min_deposit}
+		<p class="note">Sem dinheiro para guardar: o mínimo é {money(match.extras.min_deposit)}.</p>
+	{:else if canSave}
 		<div class="save" in:fly={{ y: 8, duration: ms(200) }}>
 			<div class="row-between">
 				<span class="k">Guardar agora</span>
@@ -118,18 +146,21 @@
 				bind:value={amount}
 				aria-label="Quanto guardar"
 			/>
-			<p class="proj">Quando liberar, o cofrinho terá <b>{money(after)}</b>. Até lá, ele fica travado.</p>
-			<button class="btn pink" disabled={busy || cash < match.extras.min_deposit} onclick={save}>Guardar {money(amount)}</button>
+			<p class="proj">Quando liberar, o cofrinho terá <b>{money(after)}</b>.</p>
+			{#if cofre > 0}
+				<p class="warn">Guardar trava de novo tudo: os {money(cofre)} que já estão aí também ficam presos por {turns} vezes.</p>
+			{/if}
+			{#if cash - amount < LOW}
+				<p class="warn">Vai sobrar só {money(cash - amount)} na mão. Um aluguel pode te deixar devendo.</p>
+			{/if}
+			<button class="btn pink" disabled={busy || cooling} onclick={save}>Guardar {money(amount)}</button>
 		</div>
-	{:else if myTurn}
+	{:else if myTurn && !canBreak}
 		<p class="note">Depósitos só antes de jogar os dados.</p>
-	{:else}
+	{:else if !myTurn}
 		<p class="note">O cofrinho se mexe só na sua vez.</p>
 	{/if}
 
-	{#if cofre > 0 && lock === 0}
-		<button class="btn ghost" disabled={busy || !canTake} onclick={take}>Resgatar {money(cofre)}</button>
-	{/if}
 	<p class="fine">Como uma caixinha de banco: rende sem fazer nada, mas o risco é ficar sem dinheiro na mão quando cair num aluguel caro.</p>
 </Sheet>
 
@@ -294,6 +325,29 @@
 		border: 1px solid #4a5a54;
 		background: transparent;
 		color: #f4efe6;
+	}
+	.btn.danger {
+		border: 1px solid #ff8a7a;
+		background: #3a1616;
+		color: #ffd9d2;
+	}
+	.btn small {
+		display: block;
+		font-size: 12px;
+		font-weight: 700;
+		opacity: 0.8;
+	}
+	.take {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+		gap: 8px;
+	}
+	.warn {
+		margin: 0;
+		font-size: 13px;
+		line-height: 1.35;
+		color: #ffcf8a;
 	}
 	.note {
 		margin: 0;

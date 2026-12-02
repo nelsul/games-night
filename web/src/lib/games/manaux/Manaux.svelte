@@ -378,7 +378,9 @@
 			case 'deposit':
 				return `${p} guardou ${money(e.amount ?? 0)} no cofrinho.`;
 			case 'withdraw':
-				return `${p} resgatou ${money(e.amount ?? 0)} do cofrinho.`;
+				return e.stake
+					? `${p} abriu o cofrinho antes da hora para pagar uma dívida: recebeu ${money(e.amount ?? 0)} e pagou ${money(e.stake)} de multa.`
+					: `${p} resgatou ${money(e.amount ?? 0)} do cofrinho.`;
 			case 'cofre_yield':
 				return e.player === me ? `Seu cofrinho rendeu ${money(e.amount ?? 0)}.` : `O cofrinho de ${first(e.player)} rendeu ${money(e.amount ?? 0)}.`;
 			case 'over':
@@ -427,6 +429,8 @@
 	const listSpaces = (spaces: number[]) => spaces.map(spaceName).join(', ');
 	const tradeSummary = (give: number[], giveMoney: number) =>
 		[listSpaces(give), giveMoney ? money(giveMoney) : ''].filter(Boolean).join(' + ') || 'nada';
+	// My latest Tigrinho bet, for the tiger's face on the button.
+	const lastBet = $derived(match.events.findLast((e) => e.type === 'tigrinho' && e.player === me));
 	const roundPct = $derived(Math.round(((match.round - 1) / match.max_rounds) * 100));
 </script>
 
@@ -640,14 +644,17 @@
 					</div>
 					{#if (mine?.cofre ?? 0) > 0}
 						{#if mine?.cofre_lock}
-							<p class="hint">Seu cofrinho ({money(mine?.cofre ?? 0)}) está travado por mais {mine?.cofre_lock} {mine?.cofre_lock === 1 ? 'vez' : 'vezes'}.</p>
+							{@const fee = Math.floor(((mine?.cofre ?? 0) * match.extras.cofre_fee) / 100)}
+							<button class="btn pinkb block" disabled={busy} onclick={() => send({ type: 'withdraw' })}>
+								Abrir o cofrinho travado: +{money((mine?.cofre ?? 0) - fee)} (multa de {money(fee)})
+							</button>
 						{:else}
 							<button class="btn pinkb block" disabled={busy} onclick={() => send({ type: 'withdraw' })}>Resgatar o cofrinho: {money(mine?.cofre ?? 0)}</button>
 						{/if}
 					{/if}
 					<div class="row">
 						<button class="btn gold" disabled={busy || (mine?.cash ?? 0) < match.debt.amount} onclick={() => send({ type: 'pay' })}>Pagar</button>
-						<button class="btn ghost" onclick={() => openPanel('wallet')}><GIcon name="wallet" size={16} />Vender ou hipotecar</button>
+						<button class="btn ghost" onclick={() => openPanel('wallet')}><GIcon name="wallet" size={16} />Levantar dinheiro</button>
 					</div>
 					{#if confirmBankrupt}
 						<div class="row">
@@ -828,15 +835,23 @@
 
 {#snippet extras()}
 	<div class="extras">
-		<button class="xbtn tiger" disabled={!!mine?.bet} onclick={() => openPanel('tigrinho')}>
+		<button class="xbtn tiger" disabled={!!mine?.bet || (mine?.cash ?? 0) < match.extras.min_bet} onclick={() => openPanel('tigrinho')}>
 			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-			<span class="xart">{@html tiger(mine?.bet ? 'sad' : 'idle')}</span>
-			<span class="xt"><b>Tigrinho</b><small>{mine?.bet ? 'Já jogou nesta vez' : 'Aposte nos dados'}</small></span>
+			<span class="xart">{@html tiger(mine?.bet ? ((lastBet?.amount ?? 0) > 0 ? 'happy' : 'sad') : 'idle')}</span>
+			<span class="xt"
+				><b>Tigrinho</b><small
+					>{mine?.bet ? 'Já apostou nesta vez' : (mine?.cash ?? 0) < match.extras.min_bet ? `Mínimo ${money(match.extras.min_bet)}` : 'Aposte nos dados'}</small
+				></span
+			>
 		</button>
 		<button class="xbtn pig" onclick={() => openPanel('cofre')}>
 			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 			<span class="xart">{@html piggy}</span>
-			<span class="xt"><b>Cofrinho</b><small>{(mine?.cofre ?? 0) > 0 ? money(mine?.cofre ?? 0) : `Rende ${match.extras.cofre_rate}% por vez`}</small></span>
+			<span class="xt"
+				><b>Cofrinho</b><small
+					>{#if (mine?.cofre ?? 0) > 0}<Money value={mine?.cofre ?? 0} float />{mine?.cofre_lock ? ' · travado' : ' · livre'}{:else}Rende {match.extras.cofre_rate}% por vez{/if}</small
+				></span
+			>
 		</button>
 	</div>
 {/snippet}
@@ -1531,13 +1546,7 @@
 		color: #d8d0bf;
 		text-align: center;
 	}
-	.hint {
-		margin: 0;
-		font-size: 12px;
-		color: #b7c2bb;
-		text-align: center;
-	}
-		.status.ok {
+	.status.ok {
 		color: #6ee39a;
 	}
 	.status.wait {

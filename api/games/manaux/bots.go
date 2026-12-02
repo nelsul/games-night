@@ -89,7 +89,8 @@ func BotAction(s *State, bot string, rng *rand.Rand) *Action {
 		if me.Cash >= s.Debt.Amount {
 			return &Action{Type: "pay"}
 		}
-		if me.Cofre > 0 && me.CofreLock == 0 {
+		// The cofrinho first, even locked: its 10% fee costs less than selling buildings.
+		if me.Cofre > 0 {
 			return &Action{Type: "withdraw"}
 		}
 		v := ViewFor(s, bot)

@@ -125,7 +125,7 @@ export interface MatchView {
 	cards: Card[];
 	characters: string[];
 	boat_rent: number[];
-	extras: { min_bet: number; min_deposit: number; cofre_rate: number; cofre_lock: number };
+	extras: { min_bet: number; min_deposit: number; cofre_rate: number; cofre_lock: number; cofre_fee: number };
 }
 
 export interface Options {

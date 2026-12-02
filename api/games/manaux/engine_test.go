@@ -652,21 +652,40 @@ func TestCofrinhoGrowsAndLocksForTwoTurns(t *testing.T) {
 	mustFail(t, s, "p1", Action{Type: "deposit", Amount: 10 * K}) // not their turn
 }
 
-func TestLockedCofrinhoCantPayDebtButGoesToTheCreditor(t *testing.T) {
-	s := started(t, 3)
-	s.Owner[39], s.Level[39] = "p1", 4
-	s.Players[1].Cash = 3000 * K
-	must(t, s, "p0", Action{Type: "deposit", Amount: 1400 * K})
-	landOn(s, 39)
-	if s.Phase != PhaseDebt {
-		t.Fatalf("phase %s", s.Phase)
+func TestLockedCofrinhoOpensForADebtWithAFee(t *testing.T) {
+	setup := func() *State {
+		s := started(t, 3)
+		s.Owner[39], s.Level[39] = "p1", 2
+		s.Players[1].Cash = 3000 * K
+		must(t, s, "p0", Action{Type: "deposit", Amount: 1400 * K})
+		landOn(s, 39)
+		if s.Phase != PhaseDebt {
+			t.Fatalf("phase %s", s.Phase)
+		}
+		return s
 	}
-	mustFail(t, s, "p0", Action{Type: "withdraw"})
+
+	// Opening it early: the bank keeps 10%, the rest pays the rent.
+	s := setup()
+	p := &s.Players[0]
+	must(t, s, "p0", Action{Type: "withdraw"})
+	if p.Cofre != 0 || p.Cash != 100*K+1260*K {
+		t.Fatalf("early withdraw: cofre %d cash %d", p.Cofre, p.Cash)
+	}
+	must(t, s, "p0", Action{Type: "pay"})
+
+	// Going bankrupt instead: the creditor gets the cash and the whole cofrinho.
+	s = setup()
 	before := s.Players[1].Cash
 	must(t, s, "p0", Action{Type: "bankrupt"})
 	if got := s.Players[1].Cash - before; got != 1500*K {
 		t.Fatalf("creditor got %d, want the cash and the cofrinho", got)
 	}
+
+	// Outside a debt a locked cofrinho stays shut.
+	s = started(t, 2)
+	must(t, s, "p0", Action{Type: "deposit", Amount: 100 * K})
+	mustFail(t, s, "p0", Action{Type: "withdraw"})
 }
 
 // The web keeps a copy of the static rules (board, cards...) instead of getting them

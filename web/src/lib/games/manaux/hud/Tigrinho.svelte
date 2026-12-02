@@ -1,3 +1,8 @@
+<script lang="ts" module>
+	// The last stake, so the next bet starts from it.
+	let lastStake = 50_000;
+</script>
+
 <script lang="ts">
 	// The Tigrinho: before rolling, bet some money on three dice. The reels spin while
 	// the server rolls, stop one by one on the real result, and the tiger cub reacts:
@@ -30,7 +35,8 @@
 	const min = $derived(match.extras.min_bet);
 	const chips = $derived([10_000, 50_000, 100_000, 250_000, 500_000].filter((v) => v <= cash));
 
-	let stake = $state(50_000);
+	let stake = $state(lastStake);
+	const step10 = (d: number) => (stake = Math.min(Math.max(min, Math.floor(cash / 10_000) * 10_000), Math.max(min, stake + d)));
 	$effect(() => {
 		if (stake > cash) stake = Math.max(min, Math.floor(cash / 10_000) * 10_000);
 	});
@@ -51,6 +57,7 @@
 
 	async function spin() {
 		if (step === 'spin' || busy) return;
+		lastStake = stake;
 		step = 'spin';
 		result = null;
 		stopped = [false, false, false];
@@ -162,17 +169,21 @@
 
 	{#if step === 'result'}
 		<p class="note" in:fly={{ y: 8, duration: ms(220) }}>
-			{(result?.amount ?? 0) > 0 ? 'O prêmio saiu do banco direto para a sua carteira.' : 'A aposta ficou com o banco.'} Só uma aposta por vez. Agora jogue os dados.
+			{(result?.amount ?? 0) > 0 ? 'O prêmio saiu do banco direto para a sua carteira.' : 'A aposta ficou com o banco.'} Agora jogue os dados; na sua próxima vez, dá para apostar de novo.
 		</p>
 		<button class="btn gold" onclick={onclose}>Voltar ao jogo</button>
 	{:else if !myTurn && step !== 'spin'}
 		<p class="note">O Tigrinho é só na sua vez, antes de jogar os dados.</p>
 	{:else if mine?.bet && step !== 'spin'}
-		<p class="note">Você já jogou no Tigrinho nesta vez.</p>
+		<p class="note">Você já apostou nesta vez. Na sua próxima vez, dá para apostar de novo.</p>
 	{:else}
 		<div class="stake">
 			<span class="k">Sua aposta</span>
-			{#key stake}<b in:scale={{ start: 1.3, duration: ms(200), easing: backOut }}>{money(stake)}</b>{/key}
+			<span class="stepper">
+				<button type="button" aria-label="Menos R$ 10 mil" disabled={spinning || stake <= min} onclick={() => step10(-10_000)}>−</button>
+				{#key stake}<b in:scale={{ start: 1.3, duration: ms(200), easing: backOut }}>{money(stake)}</b>{/key}
+				<button type="button" aria-label="Mais R$ 10 mil" disabled={spinning || stake + 10_000 > cash} onclick={() => step10(10_000)}>+</button>
+			</span>
 		</div>
 		<div class="chips" role="radiogroup" aria-label="Valor da aposta">
 			{#each chips as v (v)}
@@ -204,7 +215,7 @@
 			</div>
 		{/each}
 	</div>
-	<p class="fine">Os dados do Tigrinho não andam com o seu peão. Quando ganha, a aposta volta junto com o prêmio; quando perde, ela fica com o banco. A casa sempre ganha no fim: em média, cada aposta perde uns 10%.</p>
+	<p class="fine">Os dados do Tigrinho não andam com o seu peão. Quando ganha, a aposta volta junto com o prêmio; quando perde, ela fica com o banco. A chance de ganhar alguma coisa é de 44%, e a casa sempre ganha no fim: em média, cada aposta perde uns 10%.</p>
 </Sheet>
 
 <style>
@@ -351,8 +362,29 @@
 	}
 	.stake {
 		display: flex;
-		align-items: baseline;
+		align-items: center;
 		justify-content: space-between;
+		gap: 8px;
+	}
+	.stepper {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.stepper button {
+		width: 44px;
+		height: 44px;
+		border-radius: 12px;
+		border: 1px solid #4a3a22;
+		background: #1f1710;
+		color: #ffd08a;
+		font: inherit;
+		font-size: 22px;
+		font-weight: 800;
+		line-height: 1;
+	}
+	.stepper button:disabled {
+		opacity: 0.4;
 	}
 	.k {
 		font-size: 12px;
