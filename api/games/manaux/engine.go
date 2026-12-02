@@ -92,6 +92,9 @@ type Trade struct {
 	GiveSpaces []int  `json:"give_spaces"`
 	GetMoney   int    `json:"get_money"`
 	GetSpaces  []int  `json:"get_spaces"`
+	// Round is when it was proposed: a bot takes back an offer nobody answered for a
+	// whole round.
+	Round int `json:"round,omitempty"`
 }
 
 // Embargo: nobody pays rent on Group until By's next turn starts.
@@ -142,13 +145,16 @@ type State struct {
 	RiverFlip  bool                `json:"river_flip"`
 	// Inflation is the price index in percent (100 at the start; 0 in matches saved
 	// before it existed, read as 100). See Infl and inflate.
-	Inflation int       `json:"inflation,omitempty"`
-	Embargo   *Embargo  `json:"embargo,omitempty"`
-	Discount  bool      `json:"discount"`
-	Winner    string    `json:"winner,omitempty"`
-	Events    []Event   `json:"events"`
-	Seq       int       `json:"seq"`
-	Started   time.Time `json:"started"`
+	Inflation int `json:"inflation,omitempty"`
+	// Asked is when (the round) each offer was last made, by who to whom for which
+	// space (askKey), so a bot doesn't make the same offer again right away.
+	Asked    map[string]int `json:"asked,omitempty"`
+	Embargo  *Embargo       `json:"embargo,omitempty"`
+	Discount bool           `json:"discount"`
+	Winner   string         `json:"winner,omitempty"`
+	Events   []Event        `json:"events"`
+	Seq      int            `json:"seq"`
+	Started  time.Time      `json:"started"`
 }
 
 // Action is what a player sends.
@@ -1160,7 +1166,7 @@ func Apply(s *State, id string, a Action, rng *rand.Rand) error {
 		if s.Trade != nil {
 			return ruleErr("Já tem uma proposta de troca em andamento.")
 		}
-		t := &Trade{From: id, To: a.To, GiveMoney: a.GiveMoney, GiveSpaces: slices.Clone(a.GiveSpaces), GetMoney: a.GetMoney, GetSpaces: slices.Clone(a.GetSpaces)}
+		t := &Trade{From: id, To: a.To, GiveMoney: a.GiveMoney, GiveSpaces: slices.Clone(a.GiveSpaces), GetMoney: a.GetMoney, GetSpaces: slices.Clone(a.GetSpaces), Round: s.Round}
 		if t.GiveSpaces == nil {
 			t.GiveSpaces = []int{}
 		}
@@ -1171,6 +1177,12 @@ func Apply(s *State, id string, a Action, rng *rand.Rand) error {
 			return err
 		}
 		s.Trade = t
+		if len(t.GetSpaces) > 0 {
+			if s.Asked == nil {
+				s.Asked = map[string]int{}
+			}
+			s.Asked[askKey(id, a.To, t.GetSpaces[0])] = s.Round
+		}
 		s.log(Event{Type: "offer", Player: id, To: a.To, Space: -1})
 		return nil
 	case "accept", "reject", "cancel":
