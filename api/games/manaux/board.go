@@ -157,11 +157,11 @@ type Card struct {
 
 var Cards = []Card{
 	{"atraso", DeckPorto, "A balsa atrasou", "Volte 3 casas.", false},
-	{"carona", DeckPorto, "Carona de lancha", "Avance até o Encontro das Águas e receba o dinheiro da largada.", false},
-	{"onibus", DeckPorto, "Pegou o ônibus errado", "Vá direto para a Djalma Batista, sem passar pela largada.", false},
+	{"carona", DeckPorto, "Carona de lancha", "Avance até o Encontro das Águas e receba o dinheiro da volta.", false},
+	{"onibus", DeckPorto, "Pegou o ônibus errado", "Vá direto para a Djalma Batista, sem passar pelo Encontro das Águas.", false},
 	{"parintins", DeckPorto, "Festival de Parintins", "Passagem e abadá: pague R$ 100 mil para o Fundo do Igarapé.", false},
-	{"show", DeckPorto, "Show na Ponta Negra", "Avance até a Ponta Negra. Se passar pela largada, receba.", false},
-	{"aeroporto", DeckPorto, "Voo marcado", "Avance até o Aeroporto. Se passar pela largada, receba.", false},
+	{"show", DeckPorto, "Show na Ponta Negra", "Avance até a Ponta Negra. Se passar pelo Encontro das Águas, receba o dinheiro da volta.", false},
+	{"aeroporto", DeckPorto, "Voo marcado", "Avance até o Aeroporto. Se passar pelo Encontro das Águas, receba o dinheiro da volta.", false},
 	{"chuva", DeckPorto, "Chuva das três da tarde", "O rio vira agora: se estava na cheia, entra na vazante, e vice-versa.", false},
 	{"reforma", DeckPorto, "Reforma da rua", "Pague R$ 30 mil por nível de construção em todos os seus bairros (um prédio são 4 níveis).", false},
 	{"catraia", DeckPorto, "Catraia expressa", "Guarde. No começo da sua vez, em vez de jogar os dados, vá até o próximo transporte.", true},

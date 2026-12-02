@@ -2,7 +2,7 @@
 // the "Regras" sheet during a match. Every number here matches api/games/manaux.
 
 export const synopsis =
-	'Compre Manaus bairro a bairro. Cada pessoa escolhe um bicho ou personagem da região e dá voltas num tabuleiro de 40 casas, comprando bairros, barcos e institutos de tecnologia, construindo puxadinhos até prédios e cobrando aluguel de quem passa. O rio muda o jogo a cada três rodadas, e quem fica para trás tem como dar a volta por cima: ganha mais na largada, escolhe entre duas cartas, paga metade do aluguel ao primeiro colocado e guarda cartas para usar na hora certa. Ganha quem tiver o maior patrimônio no fim das rodadas.';
+	'Compre Manaus bairro a bairro. Cada pessoa escolhe um bicho ou personagem da região e dá voltas num tabuleiro de 40 casas, comprando bairros, barcos e institutos de tecnologia, construindo puxadinhos até prédios e cobrando aluguel de quem passa. O rio muda o jogo a cada três rodadas, e quem fica para trás tem como dar a volta por cima: ganha mais ao passar pelo Encontro das Águas, escolhe entre duas cartas, paga metade do aluguel ao primeiro colocado e guarda cartas para usar na hora certa. Ganha quem tiver o maior patrimônio no fim das rodadas.';
 
 export interface RuleSection {
 	title: string;
@@ -13,7 +13,7 @@ export const rules: RuleSection[] = [
 	{
 		title: 'Começo',
 		items: [
-			'De 2 a 6 pessoas. O host escolhe a duração: 12, 20 ou 30 rodadas. Numa rodada, cada pessoa joga uma vez.',
+			'De 2 a 6 pessoas. Quem criou a sala escolhe a duração: 12, 20 ou 30 rodadas. Numa rodada, cada pessoa joga uma vez.',
 			'Cada pessoa escolhe um personagem (não pode repetir) e começa com R$ 1,5 milhão no Encontro das Águas. Quem abre as rodadas é sorteado.'
 		]
 	},
@@ -22,21 +22,21 @@ export const rules: RuleSection[] = [
 		items: [
 			'Jogue os dois dados e ande o total. Tirou dois números iguais (dupla)? Depois de resolver a casa, jogue de novo. Na terceira dupla seguida você vai direto para a Djalma Batista.',
 			'Passou pelo Encontro das Águas (ou parou nele)? Receba R$ 200 mil, ou R$ 300 mil se você estiver na metade de baixo do ranking.',
-			'Antes de jogar os dados e depois de andar, você pode construir, vender construções, hipotecar, tirar da hipoteca, propor trocas e usar cartas guardadas. Quando terminar, toque em Encerrar a vez.'
+			'Antes de jogar os dados e depois de andar, você pode construir, vender construções, hipotecar, tirar da hipoteca, propor trocas e usar cartas guardadas. Quando terminar, toque em Encerrar a vez. Decidindo se compra um espaço, dá para vender, hipotecar ou abrir o cofrinho para juntar o dinheiro.'
 		]
 	},
 	{
 		title: 'Antes de jogar os dados: Tigrinho e Cofrinho',
 		items: [
-			'Tigrinho: uma vez por vez, antes de jogar os dados, aposte de R$ 10 mil até todo o seu dinheiro e jogue três dados (eles não andam com o peão). Três 6: você ganha 10 vezes a aposta; três iguais: ganha 5 vezes; dois iguais: ganha 70% da aposta (e a aposta volta junto); tudo diferente: perde a aposta para o banco. A casa sempre ganha no fim: em média, cada aposta perde uns 10%.',
-			'Cofrinho CDB: antes de jogar os dados, guarde a partir de R$ 10 mil. O cofrinho rende 3% no começo de cada vez sua, mas todo depósito trava o cofrinho inteiro: ele só libera no começo da sua segunda vez depois do depósito. Liberado, dá para resgatar tudo ou metade na sua vez (antes ou depois dos dados, ou para pagar uma dívida). Travado, ele só abre para pagar uma dívida, e o banco fica com 10% como multa. O cofrinho conta no patrimônio e, numa falência, vai para quem você devia.'
+			'Tigrinho: uma vez por vez, antes de jogar os dados, aposte de R$ 10 mil até 10% do seu patrimônio e jogue três dados (eles não andam com o peão). Sempre que ganha, a aposta volta junto: três 6 dão +10 vezes a aposta, três iguais +5 vezes, dois iguais +70%. Tudo diferente: perde a aposta para o banco. A chance de ganhar alguma coisa é de 44%, mas a casa sempre ganha no fim: em média, cada aposta perde uns 10%.',
+			'Cofrinho CDB: antes de jogar os dados, guarde a partir de R$ 10 mil. O cofrinho rende 2% no começo de cada vez sua, mas todo depósito trava o cofrinho inteiro (até o que já estava lá) por 2 vezes suas: ele libera no começo da sua segunda vez depois do depósito. Liberado, dá para resgatar tudo ou metade na sua vez (antes ou depois dos dados, ou para pagar uma dívida). Travado, ele só abre para pagar uma dívida, e o banco fica com 10% como multa. O cofrinho conta no patrimônio e, numa falência, vai para quem você devia.'
 		]
 	},
 	{
 		title: 'Bairros, barcos e institutos',
 		items: [
 			'Caiu num espaço sem dono? Compre pelo preço ou mande para leilão. No leilão todo mundo pode dar lance (o mínimo é R$ 10 mil e cada lance sobe pelo menos R$ 10 mil); quem sai do leilão não volta. Ganha o último lance. Quem está ganhando não pode gastar o dinheiro do lance numa troca. Se ninguém der lance, o espaço continua do banco.',
-			'Caiu num espaço de outra pessoa? Pague o aluguel mostrado na casa. Espaço hipotecado não cobra aluguel.',
+			'Caiu num espaço de outra pessoa? Pague o aluguel mostrado na casa. Espaço hipotecado não cobra aluguel. Aluguel social: o último colocado paga só metade ao primeiro, e o histórico avisa.',
 			'Os 22 bairros estão em 8 grupos de cores, do mais barato (Leste) ao mais caro (Luxo). Com todos os bairros de um grupo, o aluguel do terreno dobra e você pode construir.',
 			'Barcos (Balsa, Recreio, Catraia) e o Aeroporto custam R$ 200 mil. O aluguel é R$ 25 mil, 50 mil, 100 mil ou 200 mil conforme você tenha 1, 2, 3 ou 4 transportes.',
 			'Institutos de tecnologia (Instituto Sídio e Instituto Eldourado) custam R$ 150 mil. O aluguel é R$ 4 mil por ponto dos dados, ou R$ 10 mil por ponto se você tiver os dois. Lei de Informática: sempre que alguém tira uma carta do Edital de P&D, o dono de cada instituto que não está hipotecado recebe R$ 50 mil.'
@@ -64,7 +64,7 @@ export const rules: RuleSection[] = [
 			'IPTU: pague 10% de tudo o que você tem (dinheiro, cofrinho, espaços e construções), no mínimo R$ 10 mil. Quem tem mais paga mais.',
 			'Banho no Igarapé: todo imposto, multa e carta que manda pagar vai para o Fundo do Igarapé. Quem para aqui leva o fundo inteiro.',
 			'Zona Franca: até o fim da sua vez, construir custa metade. Se você ainda não tem nenhum grupo completo, recebe também R$ 100 mil de incentivo.',
-			'Pegou o ônibus errado: vá direto para a Djalma Batista, sem passar pela largada.',
+			'Pegou o ônibus errado: vá direto para a Djalma Batista, sem passar pelo Encontro das Águas.',
 			'Djalma Batista: quem só passa por ela não sofre nada. Quem está preso pode pagar R$ 50 mil antes de jogar, usar o Habeas corpus, ou tentar tirar uma dupla (até 3 vezes; na terceira falha paga R$ 50 mil e anda). Preso também recebe aluguel.'
 		]
 	},
@@ -72,7 +72,7 @@ export const rules: RuleSection[] = [
 		title: 'Cartas',
 		items: [
 			'Há três montes: Notícia do Porto (acontecimentos que mexem com você e com o rio), Conversa de Feira (dinheiro do dia a dia) e Edital de P&D (dinheiro de tecnologia). O que cada carta faz está na aba Cartas.',
-			'Cartas marcadas “guarde” vão para a sua mão: Catraia expressa, Embargo da prefeitura, Habeas corpus e Promoção da Zona Franca. Use quando quiser, na sua vez.',
+			'Cartas marcadas “guarde” vão para a sua mão: Catraia expressa, Embargo da prefeitura, Habeas corpus e Promoção da Zona Franca. Use quando quiser, na sua vez. Só um Embargo vale por vez.',
 			'Quando uma carta manda outras pessoas te pagarem, quem não tiver o valor paga o que tiver.'
 		]
 	},
@@ -90,7 +90,7 @@ export const rules: RuleSection[] = [
 	{
 		title: 'Dívida, trocas e fim',
 		items: [
-			'Se você deve mais do que tem, a partida espera: venda construções, hipoteque (recebe metade do preço; para tirar da hipoteca paga metade mais 10%) ou negocie, e então pague. Devendo, você só negocia para levantar dinheiro: não dá dinheiro e recebe pelo menos metade do preço de cada espaço que entrega. Se não der, declare falência: suas construções voltam ao banco pela metade e tudo o que sobra vai para quem você devia (ou para o fundo). Você sai da partida e fica assistindo.',
+			'Se você deve mais do que tem, a partida espera: resgate o cofrinho, venda construções, hipoteque (recebe metade do preço; para tirar da hipoteca paga metade mais 10%) ou negocie, e então pague. Devendo, você só negocia para levantar dinheiro: não dá dinheiro, recebe algum dinheiro e pelo menos metade do preço de cada espaço não hipotecado que entrega. Só quando nada disso cobre a dívida, declare falência: suas construções voltam ao banco pela metade e tudo o que sobra vai para quem você devia (ou para o fundo). Você sai da partida e fica assistindo.',
 			'Trocas: qualquer pessoa pode propor a qualquer momento uma troca de espaços e dinheiro com outra. Só uma proposta por vez na mesa; espaços de um grupo com construções não podem ser trocados.',
 			'A partida acaba no fim da última rodada (ou quando só sobra uma pessoa). Ganha quem tiver o maior patrimônio; no empate, quem tiver mais dinheiro.'
 		]

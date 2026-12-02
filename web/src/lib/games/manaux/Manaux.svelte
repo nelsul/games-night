@@ -798,7 +798,7 @@
 				<span class="more" aria-hidden="true">›</span>
 			</button>
 			{#if mine.behind && !mine.out}
-				<p class="perk"><GIcon name="up" size={16} /><span>Você está na metade de baixo do ranking: recebe R$ 300 mil na largada e escolhe entre duas cartas{match.last === me ? ', e paga metade do aluguel ao primeiro colocado' : ''}.</span></p>
+				<p class="perk"><GIcon name="up" size={16} /><span>Você está na metade de baixo do ranking: recebe R$ 300 mil ao passar pelo Encontro das Águas e escolhe entre duas cartas{match.last === me ? ', e paga metade do aluguel ao primeiro colocado' : ''}.</span></p>
 			{/if}
 			{#if match.discount && myTurn}<p class="perk hot">Construção pela metade até o fim desta vez.</p>{/if}
 		{/if}
@@ -959,7 +959,7 @@
 					<small>
 						{p.out ? 'Faliu' : `${medal(p.rank)} lugar`}{people[p.id]?.is_bot ? ' · bot' : people[p.id]?.online ? ' · online' : ' · offline'}{p.in_jail ? ' · preso na Djalma' : ''}
 					</small>
-					{#if p.behind && !p.out}<small class="up"><GIcon name="up" size={12} />recebe as ajudas de quem está atrás</small>{/if}
+					{#if p.behind && !p.out}<small class="up"><GIcon name="up" size={12} />recebe ajuda por estar atrás</small>{/if}
 				</span>
 			</div>
 			<div class="stats">

@@ -6,9 +6,10 @@ import "math/rand/v2"
 //
 //   - Tigrinho: bet some money on three dice (they don't move anyone). Three alike pay
 //     5 times the bet (three 6s pay 10 times), two alike pay 70% of it, all different
-//     lose it to the bank. Once per turn. Like the real thing, the house wins in the
+//     lose it to the bank. Once per turn, at most 10% of what you have: betting it all
+//     at the end of a match was a winning strategy. Like the real thing, the house wins in the
 //     long run: on average a bet loses about 10%.
-//   - Cofrinho CDB: put money away. It grows 3% at the start of each of your turns, but
+//   - Cofrinho CDB: put money away. It grows 2% at the start of each of your turns, but
 //     every deposit locks the whole cofrinho: it opens at the start of your second turn
 //     after the deposit. While it is locked it only opens to pay a debt, and then the bank
 //     keeps 10% of it as a fee.
@@ -16,7 +17,7 @@ import "math/rand/v2"
 const (
 	MinBet         = 10 * K
 	MinDeposit     = 10 * K
-	CofreRate      = 3 // percent, at the start of each of the owner's turns
+	CofreRate      = 2  // percent, at the start of each of the owner's turns
 	CofreLockTurns = 2  // own turns a deposit locks the cofrinho for
 	CofreEarlyFee  = 10 // percent the bank keeps when a locked cofrinho is opened to pay a debt
 )
@@ -69,12 +70,21 @@ func (s *State) bet(me *Player, amount int, rng *rand.Rand) error {
 	if amount > me.Cash {
 		return ruleErr("Você não tem esse dinheiro.")
 	}
+	if mx := s.MaxBet(me); amount > mx {
+		return ruleErr("A aposta máxima agora é " + Reais(mx) + ": 10% do seu patrimônio.")
+	}
 	d := [3]int{rng.IntN(6) + 1, rng.IntN(6) + 1, rng.IntN(6) + 1}
 	net, kind := TigrinhoPayout(d, amount)
 	me.Bet = true
 	me.Cash += net // a lost bet goes to the bank: the house wins
 	s.log(Event{Type: "tigrinho", Player: me.ID, Dice: d[:], Amount: net, Stake: amount, Text: kind, Space: me.At})
 	return nil
+}
+
+// MaxBet is the biggest bet p may make: 10% of their worth (in steps of R$ 10 mil), and
+// never less than the minimum bet.
+func (s *State) MaxBet(p *Player) int {
+	return max(MinBet, s.Worth(p.ID)/10/(10*K)*(10*K))
 }
 
 func (s *State) deposit(me *Player, amount int) error {
@@ -96,8 +106,8 @@ func (s *State) deposit(me *Player, amount int) error {
 
 // withdraw takes amount out of the cofrinho (everything when amount is 0).
 func (s *State) withdraw(me *Player, amount int) error {
-	if s.Phase != PhaseRoll && s.Phase != PhaseDone && s.Phase != PhaseDebt {
-		return ruleErr("Resgate o cofrinho na sua vez.")
+	if s.Phase != PhaseRoll && s.Phase != PhaseDone && s.Phase != PhaseDebt && s.Phase != PhaseBuy {
+		return ruleErr("O cofrinho abre na sua vez, fora de leilões e da escolha de cartas.")
 	}
 	if me.Cofre == 0 {
 		return ruleErr("O cofrinho está vazio.")

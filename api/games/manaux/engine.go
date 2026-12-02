@@ -295,6 +295,30 @@ func (s *State) addInvested(i, v int) {
 	s.Invested[i] += v
 }
 
+// Raisable is the most money p could have right now to pay a debt: cash, the cofrinho
+// (less the fee when it is locked), every construction sold and every space mortgaged.
+func (s *State) Raisable(p *Player) int {
+	total := p.Cash + p.Cofre
+	if p.CofreLock > 0 {
+		total -= EarlyFee(p.Cofre)
+	}
+	for i := range Board {
+		if s.Owner[i] != p.ID {
+			continue
+		}
+		inv := s.invested(i)
+		for l := s.Level[i]; l > 0; l-- {
+			part := inv / l
+			total += part / 2
+			inv -= part
+		}
+		if !s.Mortgaged[i] {
+			total += Board[i].Price / 2
+		}
+	}
+	return total
+}
+
 // SellRefund is what selling one construction on space i gives back: half of what it cost.
 func (s *State) SellRefund(i int) int {
 	if s.Level[i] == 0 {
@@ -325,7 +349,7 @@ func (s *State) Rank(id string) int {
 }
 
 // Behind reports whether a player is in the bottom half of the ranking: at least half
-// of the other players (rounded up) are strictly richer. With 2 or 3 players that is
+// of all players (rounded up) are strictly richer. With 2 or 3 players that is
 // only the last one, with 4 or 5 the last two, with 6 the last three. Ties don't count,
 // so nobody is behind at the start.
 func (s *State) Behind(id string) bool {
@@ -478,10 +502,24 @@ func (s *State) Rent(i int, payer string, dice int) int {
 		}
 		r = dice * mult * K
 	}
-	if payer != "" && owner != "" && payer == s.last() && owner == s.leader() {
+	if s.social(payer, owner) {
 		r /= 2
 	}
 	return r
+}
+
+// social reports whether payer pays half rent to owner: the last player pays the
+// leader only half (the "aluguel social").
+func (s *State) social(payer, owner string) bool {
+	return payer != "" && owner != "" && payer == s.last() && owner == s.leader()
+}
+
+// rentReason names a rent in the log, saying when it was halved.
+func (s *State) rentReason(what, payer, owner string) string {
+	if s.social(payer, owner) {
+		return what + " (aluguel social: metade)"
+	}
+	return what
 }
 
 // ---------- money ----------
@@ -677,7 +715,7 @@ func (s *State) land(dice int) {
 			return
 		}
 		if owner != p.ID {
-			if r := s.Rent(i, p.ID, dice); r > 0 && !s.charge(r, owner, "Aluguel", "") {
+			if r := s.Rent(i, p.ID, dice); r > 0 && !s.charge(r, owner, s.rentReason("Aluguel", p.ID, owner), "") {
 				return
 			}
 		}
@@ -867,7 +905,11 @@ func (s *State) cardEffect(id string, dice int) {
 			s.Pending = target
 			s.Phase = PhaseBuy
 		case owner != p.ID && !s.Mortgaged[target]:
-			if s.charge(10*dice*K, owner, "Visita técnica", "") {
+			amount := 10 * dice * K
+			if s.social(p.ID, owner) {
+				amount /= 2
+			}
+			if s.charge(amount, owner, s.rentReason("Visita técnica", p.ID, owner), "") {
 				s.afterLanding()
 			}
 		default:
@@ -988,26 +1030,28 @@ func (s *State) checkTrade(t *Trade) error {
 			gives, gets, pays = t.GetSpaces, t.GiveMoney, t.GetMoney
 		}
 		if debtor == t.From || debtor == t.To {
+			// Half the price of each space, or nothing for a mortgaged one (it is worth
+			// that little to whoever takes it), but always some money.
 			least := 0
 			for _, i := range gives {
-				if i >= 0 && i < len(Board) {
+				if i >= 0 && i < len(Board) && !s.Mortgaged[i] {
 					least += Board[i].Price / 2
 				}
 			}
-			if pays > 0 || gets < least {
-				return ruleErr("Quem está devendo só negocia para levantar dinheiro: não dá dinheiro e recebe pelo menos " + Reais(least) + ".")
+			if pays > 0 || gets < least || (len(gives) > 0 && gets == 0) {
+				return ruleErr("Quem está devendo só negocia para levantar dinheiro: não dá dinheiro e recebe pelo menos " + Reais(max(least, K)) + ".")
 			}
 		}
 	}
 	seen := map[int]bool{}
-	check := func(spaces []int, owner string) error {
+	check := func(spaces []int, owner, whose string) error {
 		for _, i := range spaces {
 			if i < 0 || i >= len(Board) || seen[i] {
 				return ruleErr("Espaço inválido na proposta.")
 			}
 			seen[i] = true
 			if s.Owner[i] != owner {
-				return ruleErr(Board[i].Name + " não é de quem está oferecendo.")
+				return ruleErr(Board[i].Name + " não é " + whose + ".")
 			}
 			if Board[i].Kind == KindProp && s.groupBuilt(Board[i].Group) {
 				return ruleErr("Venda as construções do grupo de " + Board[i].Name + " antes de negociar.")
@@ -1015,10 +1059,10 @@ func (s *State) checkTrade(t *Trade) error {
 		}
 		return nil
 	}
-	if err := check(t.GiveSpaces, t.From); err != nil {
+	if err := check(t.GiveSpaces, t.From, "de quem está propondo"); err != nil {
 		return err
 	}
-	return check(t.GetSpaces, t.To)
+	return check(t.GetSpaces, t.To, "de quem recebe a proposta")
 }
 
 func (s *State) doTrade(t *Trade) {
@@ -1251,7 +1295,7 @@ func Apply(s *State, id string, a Action, rng *rand.Rand) error {
 		}
 		d := s.Debt
 		if me.Cash < d.Amount {
-			return ruleErr("Ainda falta dinheiro: venda construções, hipoteque ou negocie.")
+			return ruleErr("Ainda falta dinheiro: resgate o cofrinho, venda construções, hipoteque ou negocie.")
 		}
 		s.Debt = nil
 		s.transfer(me, d.To, d.Amount, d.Reason)
@@ -1265,12 +1309,18 @@ func Apply(s *State, id string, a Action, rng *rand.Rand) error {
 		if s.Phase != PhaseDebt || s.Debt == nil {
 			return ruleErr("Você só pode falir quando não consegue pagar uma dívida.")
 		}
+		if s.Raisable(me) >= s.Debt.Amount {
+			return ruleErr("Ainda dá para pagar: resgate o cofrinho, venda construções ou hipoteque.")
+		}
 		to := s.Debt.To
 		s.Debt = nil
 		s.bankrupt(me, to)
 		s.nextTurn()
 		return nil
 	case "end":
+		if s.Phase == PhaseDebt {
+			return ruleErr("Pague a dívida antes de encerrar a vez.")
+		}
 		if s.Phase != PhaseDone {
 			return ruleErr("Você ainda não terminou a jogada.")
 		}
@@ -1326,8 +1376,8 @@ func (s *State) manage(me *Player, a Action) error {
 			return ruleErr("Construa ou tire da hipoteca no começo ou no fim da sua vez.")
 		}
 	default:
-		if s.Phase != PhaseRoll && s.Phase != PhaseDone && s.Phase != PhaseDebt {
-			return ruleErr("Agora não dá.")
+		if s.Phase != PhaseRoll && s.Phase != PhaseDone && s.Phase != PhaseDebt && s.Phase != PhaseBuy {
+			return ruleErr("Venda e hipoteque na sua vez, fora de leilões e da escolha de cartas.")
 		}
 	}
 	switch a.Type {
@@ -1446,6 +1496,9 @@ func (s *State) play(me *Player, a Action) error {
 	case "embargo":
 		if s.Phase != PhaseRoll && s.Phase != PhaseDone {
 			return ruleErr("Use o embargo na sua vez.")
+		}
+		if s.Embargo != nil {
+			return ruleErr("Já tem um embargo valendo: espere ele acabar.")
 		}
 		if a.Group < 0 || a.Group >= len(Groups) {
 			return ruleErr("Escolha um grupo de bairros.")

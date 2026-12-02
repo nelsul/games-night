@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -632,30 +633,30 @@ func TestCofrinhoGrowsAndLocksForTwoTurns(t *testing.T) {
 			must(t, s, s.Players[s.Turn].ID, Action{Type: "end"})
 		}
 	}
-	next() // p0's next turn: +3%, one turn of lock left
-	if p.Cofre != 412*K || p.CofreLock != 1 {
+	next() // p0's next turn: +2%, one turn of lock left
+	if p.Cofre != 408*K || p.CofreLock != 1 {
 		t.Fatalf("after one turn: cofre %d lock %d", p.Cofre, p.CofreLock)
 	}
 	mustFail(t, s, "p0", Action{Type: "withdraw"})
 	next()
-	if p.Cofre != 424360 || p.CofreLock != 0 {
+	if p.Cofre != 416160 || p.CofreLock != 0 {
 		t.Fatalf("after two turns: cofre %d lock %d", p.Cofre, p.CofreLock)
 	}
-	must(t, s, "p0", Action{Type: "withdraw", Amount: 24360})
-	if p.Cofre != 400*K || p.Cash != StartCash-400*K+24360 {
+	must(t, s, "p0", Action{Type: "withdraw", Amount: 16160})
+	if p.Cofre != 400*K || p.Cash != StartCash-400*K+16160 {
 		t.Fatalf("partial withdraw: cofre %d cash %d", p.Cofre, p.Cash)
 	}
 	must(t, s, "p0", Action{Type: "withdraw"})
-	if p.Cofre != 0 || p.Cash != StartCash+24360 {
+	if p.Cofre != 0 || p.Cash != StartCash+16160 {
 		t.Fatalf("withdraw all: cofre %d cash %d", p.Cofre, p.Cash)
 	}
 	mustFail(t, s, "p1", Action{Type: "deposit", Amount: 10 * K}) // not their turn
 }
 
 func TestLockedCofrinhoOpensForADebtWithAFee(t *testing.T) {
-	setup := func() *State {
+	setup := func(level int) *State {
 		s := started(t, 3)
-		s.Owner[39], s.Level[39] = "p1", 2
+		s.Owner[39], s.Level[39] = "p1", level
 		s.Players[1].Cash = 3000 * K
 		must(t, s, "p0", Action{Type: "deposit", Amount: 1400 * K})
 		landOn(s, 39)
@@ -666,7 +667,8 @@ func TestLockedCofrinhoOpensForADebtWithAFee(t *testing.T) {
 	}
 
 	// Opening it early: the bank keeps 10%, the rest pays the rent.
-	s := setup()
+	s := setup(2)
+	mustFail(t, s, "p0", Action{Type: "bankrupt"}) // the cofrinho can still pay
 	p := &s.Players[0]
 	must(t, s, "p0", Action{Type: "withdraw"})
 	if p.Cofre != 0 || p.Cash != 100*K+1260*K {
@@ -674,8 +676,8 @@ func TestLockedCofrinhoOpensForADebtWithAFee(t *testing.T) {
 	}
 	must(t, s, "p0", Action{Type: "pay"})
 
-	// Going bankrupt instead: the creditor gets the cash and the whole cofrinho.
-	s = setup()
+	// Owing more than everything: the creditor gets the cash and the whole cofrinho.
+	s = setup(4)
 	before := s.Players[1].Cash
 	must(t, s, "p0", Action{Type: "bankrupt"})
 	if got := s.Players[1].Cash - before; got != 1500*K {
@@ -806,4 +808,64 @@ func TestOldMatchWithoutInvested(t *testing.T) {
 		t.Fatalf("worth %d, want %d", got, want)
 	}
 	ViewFor(s, "p0")
+}
+
+func TestTigrinhoBetIsAtMostATenthOfWorth(t *testing.T) {
+	s := started(t, 2)
+	mx := s.MaxBet(&s.Players[0])
+	if mx != StartCash/10/(10*K)*(10*K) {
+		t.Fatalf("max bet %d", mx)
+	}
+	mustFail(t, s, "p0", Action{Type: "bet", Amount: mx + 10*K})
+	must(t, s, "p0", Action{Type: "bet", Amount: mx})
+	if v := ViewFor(s, "p0"); v.Mine.MaxBet == 0 {
+		t.Fatal("the view must tell the max bet")
+	}
+}
+
+func TestOneEmbargoAtATime(t *testing.T) {
+	s := started(t, 3)
+	s.Owner[1], s.Owner[6] = "p1", "p2"
+	s.Players[0].Hand = []string{"embargo", "embargo"}
+	must(t, s, "p0", Action{Type: "play", Card: "embargo", Group: Board[1].Group})
+	mustFail(t, s, "p0", Action{Type: "play", Card: "embargo", Group: Board[6].Group})
+}
+
+func TestNoBankruptcyWhileTheDebtCanBePaid(t *testing.T) {
+	s := started(t, 2)
+	s.Owner[39], s.Level[39] = "p1", 4
+	s.Owner[37] = "p0" // worth half its price mortgaged
+	s.Players[0].Cash = 0
+	landOn(s, 39)
+	if s.Phase != PhaseDebt {
+		t.Fatalf("phase %s", s.Phase)
+	}
+	if got, want := s.Raisable(&s.Players[0]), Board[37].Price/2; got != want {
+		t.Fatalf("raisable %d, want %d", got, want)
+	}
+	mustFail(t, s, "p0", Action{Type: "end"})
+	must(t, s, "p0", Action{Type: "bankrupt"}) // half of Ponta Negra can't pay R$ 2 mi
+}
+
+func TestSocialRentIsNamedInTheLog(t *testing.T) {
+	s := started(t, 3)
+	s.Owner[39] = "p1"
+	s.Players[1].Cash += 500 * K // leader
+	s.Players[0].Cash -= 300 * K // last
+	s.Players[2].Cash += 0
+	landOn(s, 39)
+	e := s.Events[len(s.Events)-1]
+	if e.Type != "pay" || !strings.Contains(e.Text, "aluguel social") || e.Amount != s.Rent(39, "", 0)/2 {
+		t.Fatalf("last event %+v", e)
+	}
+}
+
+func TestRaiseMoneyWhileDecidingToBuy(t *testing.T) {
+	s := started(t, 2)
+	s.Owner[3] = "p0"
+	landOn(s, 1)
+	if s.Phase != PhaseBuy {
+		t.Fatalf("phase %s", s.Phase)
+	}
+	must(t, s, "p0", Action{Type: "mortgage", Space: 3})
 }

@@ -31,6 +31,8 @@ type Mine struct {
 	Sell       []int `json:"sell"`
 	Mortgage   []int `json:"mortgage"`
 	Unmortgage []int `json:"unmortgage"`
+	MaxBet     int   `json:"max_bet"`  // the biggest Tigrinho bet now
+	Raisable   int   `json:"raisable"` // the most money they could raise for a debt
 }
 
 type View struct {
@@ -147,10 +149,14 @@ func ViewFor(s *State, me string) View {
 		v.Rent = append(v.Rent, r)
 		v.Refund = append(v.Refund, s.SellRefund(i))
 	}
+	if p := s.player(me); p != nil && !p.Out {
+		v.Mine.MaxBet = s.MaxBet(p)
+		v.Mine.Raisable = s.Raisable(p)
+	}
 	// What the viewer may do with their spaces right now.
 	if p := s.player(me); p != nil && !p.Out && s.Players[s.Turn].ID == me {
 		canBuild := s.Phase == PhaseRoll || s.Phase == PhaseDone
-		canRaise := canBuild || s.Phase == PhaseDebt
+		canRaise := canBuild || s.Phase == PhaseDebt || s.Phase == PhaseBuy
 		for i, sp := range Board {
 			if s.Owner[i] != me {
 				continue

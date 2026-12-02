@@ -28,15 +28,15 @@ Every amount is in real reais (the board is written in thousands, `K`, in `api/g
 2. Passing (or landing on) the start pays R$ 200 mil, or R$ 300 mil to someone in the bottom half of the ranking.
 3. The space:
    - unowned: buy at its price, or send it to auction;
-   - someone else's: pay the rent (mortgaged spaces charge nothing);
+   - someone else's: pay the rent (mortgaged spaces charge nothing; the last player pays the leader half, the "aluguel social", and the log says so);
    - a card space: draw a card (see below);
    - the others as described above.
-4. Then build, sell constructions, mortgage, pay a mortgage back, trade and play kept cards, and end the turn.
+4. Then build, sell constructions, mortgage, pay a mortgage back, trade and play kept cards, and end the turn. While deciding whether to buy a space you may also sell, mortgage or open the cofrinho to raise the money.
 
 **Before rolling: Tigrinho and Cofrinho CDB** (`api/games/manaux/extras.go`)
 
-- **Tigrinho:** once per turn, bet from R$ 10 mil up to all your cash on three dice that don't move your pawn. Three 6s pay 10× the bet, three alike 5×, two alike +70%, all different lose the bet to the bank (not the pot, so the house really wins). Like the real thing, the house wins in the long run: a bet loses about 10% on average.
-- **Cofrinho CDB:** deposit from R$ 10 mil before rolling. It grows 3% at the start of each of your turns (5% made a saver who never buys anything win about two thirds of 3–4 player matches), but every deposit locks the whole cofrinho until the start of your second turn after it, Unlocked, withdraw all or part of it on your turn (before or after rolling, or to pay a debt). Locked, it only opens to pay a debt, and the bank keeps 10% as a fee (bots open it before selling buildings). It counts in your worth and goes to your creditor if you go bankrupt.
+- **Tigrinho:** once per turn, bet from R$ 10 mil up to 10% of your worth (in steps of R$ 10 mil) on three dice that don't move your pawn. Whenever you win the bet comes back too: three 6s pay +10× the bet, three alike +5×, two alike +70%; all different lose the bet to the bank (not the pot, so the house really wins). A bet wins something 44% of the time and loses about 10% on average. Without the cap, betting all your cash in the last rounds while behind won 46% of 3-player matches (a bot wins 33%); with it, about 40%: a comeback gamble, not a sure strategy.
+- **Cofrinho CDB:** deposit from R$ 10 mil before rolling. It grows 2% at the start of each of your turns (a saver who never buys anything won about two thirds of 3–4 player matches at 5% and 42% at 3%, against 33% for a bot; at 2% about 22%). Every deposit locks the whole cofrinho, money already inside included, until the start of your second turn after it. Unlocked, withdraw all or part of it on your turn (before or after rolling, or to pay a debt). Locked, it only opens to pay a debt, and the bank keeps 10% as a fee (bots open it before selling buildings). It counts in your worth and goes to your creditor if you go bankrupt.
 
 **Auctions:** everyone bids (minimum R$ 10 mil, each bid at least R$ 10 mil more); a pass is final. The last bidder standing pays and takes the space; with no bid it stays with the bank. Whoever is winning can't trade away the money of the bid, and a bid sent against an outdated high bid is refused.
 
@@ -61,11 +61,11 @@ Rounds 1–3 are cheia, 4–6 vazante, and so on. The "Chuva das três da tarde"
 
 **Lei de Informática:** every time someone draws an Edital de P&D card, the owner of each (unmortgaged) institute gets R$ 50 mil.
 
-**Kept cards** go to the hand and are played on your turn: Catraia expressa (instead of rolling, go to the next transport), Embargo da prefeitura (pick a group where someone else owns a space: no rent there until your next turn), Habeas corpus (out of jail for free), Promoção da Zona Franca (build at half price until the end of the turn).
+**Kept cards** go to the hand and are played on your turn: Catraia expressa (instead of rolling, go to the next transport), Embargo da prefeitura (pick a group where someone else owns a space: no rent there until your next turn; only one embargo at a time), Habeas corpus (out of jail for free), Promoção da Zona Franca (build at half price until the end of the turn).
 
 ## Coming back
 
-The ranking is by worth: cash + spaces at price (half if mortgaged) + constructions at cost. The **bottom half** is whoever has at least half the other players (rounded up) strictly richer: only the last with 2 or 3 players, the last two with 4 or 5, the last three with 6. Ties don't count, so nobody is behind at the start.
+The ranking is by worth: cash + spaces at price (half if mortgaged) + constructions at cost. The **bottom half** is whoever has at least half of all players (rounded up) strictly richer: only the last with 2 or 3 players, the last two with 4 or 5, the last three with 6. Ties don't count, so nobody is behind at the start.
 
 - R$ 300 mil instead of R$ 200 mil at the start.
 - On a card space, see two cards and keep one (the other goes to the bottom).
@@ -76,10 +76,10 @@ The ranking is by worth: cash + spaces at price (half if mortgaged) + constructi
 
 ## Debt, bankruptcy and the end
 
-- Owing more than you have stops the match on you: sell, mortgage or trade, then pay. While in debt you only trade to raise money: no money out, and at least half the price for each space you hand over. Or declare bankruptcy (an embargo you played ends with you): constructions go back at half price, and everything left goes to whoever you owed (or to the pot). You are out and watch.
+- Owing more than you have stops the match on you: open the cofrinho, sell, mortgage or trade, then pay. While in debt you only trade to raise money: no money out, some money in, and at least half the price for each unmortgaged space you hand over. Only when all of that can't cover the debt you declare bankruptcy (an embargo you played ends with you): constructions go back at half price, and everything left goes to whoever you owed (or to the pot). You are out and watch.
 - One trade offer at a time on the table, from anyone to anyone, at any moment of the match.
 - The match ends after the last round, or when one player is left. The highest worth wins; ties go to more cash.
 
 ## Bots
 
-Bots keep a cash cushion, buy what they can afford, build on full groups, bid up to the price, pay their way out of jail when they can, use kept cards (the embargo against the leader), and only accept trades clearly good for them.
+Bots keep a cash cushion, buy what they can afford, build on full groups, bid once, to 80–100% of the price, pay their way out of jail when they can, use kept cards (the embargo against the leader), and only accept trades clearly good for them.

@@ -28,7 +28,7 @@
 		start: 'Quem passa ou para aqui recebe R$ 200 mil (R$ 300 mil se estiver na metade de baixo do ranking).',
 		jail: 'Só de passagem, nada acontece. Preso: pague R$ 50 mil, use o Habeas corpus ou tente uma dupla (até 3 vezes).',
 		pot: 'Leve todo o Fundo do Igarapé: impostos, multas e cartas que mandam pagar.',
-		gojail: 'Vá direto para a Djalma Batista, sem passar pela largada.',
+		gojail: 'Vá direto para a Djalma Batista, sem passar pelo Encontro das Águas.',
 		zf: 'Até o fim da sua vez, construir custa metade. Sem nenhum grupo completo, receba R$ 100 mil de incentivo.',
 		tax: 'Pague 10% de tudo o que você tem: dinheiro, espaços e construções.',
 		card: 'Tire uma carta. Quem está na metade de baixo do ranking vê duas e escolhe uma.'

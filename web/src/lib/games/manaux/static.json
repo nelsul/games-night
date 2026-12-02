@@ -458,13 +458,13 @@
 			"id": "carona",
 			"deck": "porto",
 			"title": "Carona de lancha",
-			"text": "Avance até o Encontro das Águas e receba o dinheiro da largada."
+			"text": "Avance até o Encontro das Águas e receba o dinheiro da volta."
 		},
 		{
 			"id": "onibus",
 			"deck": "porto",
 			"title": "Pegou o ônibus errado",
-			"text": "Vá direto para a Djalma Batista, sem passar pela largada."
+			"text": "Vá direto para a Djalma Batista, sem passar pelo Encontro das Águas."
 		},
 		{
 			"id": "parintins",
@@ -476,13 +476,13 @@
 			"id": "show",
 			"deck": "porto",
 			"title": "Show na Ponta Negra",
-			"text": "Avance até a Ponta Negra. Se passar pela largada, receba."
+			"text": "Avance até a Ponta Negra. Se passar pelo Encontro das Águas, receba o dinheiro da volta."
 		},
 		{
 			"id": "aeroporto",
 			"deck": "porto",
 			"title": "Voo marcado",
-			"text": "Avance até o Aeroporto. Se passar pela largada, receba."
+			"text": "Avance até o Aeroporto. Se passar pelo Encontro das Águas, receba o dinheiro da volta."
 		},
 		{
 			"id": "chuva",
@@ -657,7 +657,7 @@
 	"extras": {
 		"min_bet": 10000,
 		"min_deposit": 10000,
-		"cofre_rate": 3,
+		"cofre_rate": 2,
 		"cofre_lock": 2,
 		"cofre_fee": 10
 	}
