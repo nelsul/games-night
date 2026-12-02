@@ -30,7 +30,7 @@ var RoundChoices = []int{12, 20, 30}
 const (
 	PhasePick    = "pick"    // everyone picks a character
 	PhaseRoll    = "roll"    // the current player rolls (or pays the fine, or plays a card)
-	PhaseBuy     = "buy"     // the current player buys the space they landed on, or sends it to auction
+	PhaseBuy     = "buy"     // the current player buys the space they landed on, sends it to auction or leaves it
 	PhaseAuction = "auction" // everyone bids on the space
 	PhaseCard    = "card"    // the current player picks one of two cards (bottom half of the ranking)
 	PhaseDebt    = "debt"    // the current player owes more than they have
@@ -1283,6 +1283,14 @@ func Apply(s *State, id string, a Action, rng *rand.Rand) error {
 		me.Cash -= Board[i].Price
 		s.Owner[i] = id
 		s.log(Event{Type: "buy", Player: id, Space: i, Amount: Board[i].Price})
+		s.afterLanding()
+		return nil
+	case "skip":
+		// Neither buy nor auction: the space stays with the bank for whoever lands next.
+		if s.Phase != PhaseBuy {
+			return ruleErr("Não há nada para deixar de comprar agora.")
+		}
+		s.log(Event{Type: "skip", Player: id, Space: s.Pending})
 		s.afterLanding()
 		return nil
 	case "decline":

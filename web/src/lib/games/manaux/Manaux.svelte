@@ -477,7 +477,7 @@
 	const riverText = (cheia: boolean) =>
 		cheia ? 'Beira-rio cobra metade do aluguel; barcos cobram o dobro.' : 'A praia apareceu: beira-rio cobra o dobro; barcos cobram metade.';
 
-	const SPOKEN = ['turn', 'roll', 'start', 'buy', 'won', 'unsold', 'pay', 'debt', 'gain', 'card', 'jail', 'free', 'pot', 'trade', 'offer', 'reject', 'bankrupt', 'over', 'river', 'tigrinho', 'cofre_yield', 'lei', 'zf'];
+	const SPOKEN = ['turn', 'roll', 'start', 'buy', 'won', 'unsold', 'skip', 'pay', 'debt', 'gain', 'card', 'jail', 'free', 'pot', 'trade', 'offer', 'reject', 'bankrupt', 'over', 'river', 'tigrinho', 'cofre_yield', 'lei', 'zf'];
 	function react(e: GameEvent) {
 		if (SPOKEN.includes(e.type) && (e.type !== 'offer' || e.to === me)) say(story(e));
 		switch (e.type) {
@@ -589,6 +589,8 @@
 				return `${p} arrematou ${sp} por ${money(e.amount ?? 0)}.`;
 			case 'unsold':
 				return `Ninguém quis ${sp}.`;
+			case 'skip':
+				return `${p} deixou ${sp} com o banco.`;
 			case 'pay':
 				if (!e.to) return `${p} pagou ${money(e.amount ?? 0)} para o Fundo do Igarapé (${e.text}).`;
 				if (e.to === 'bank') return `${p} pagou ${money(e.amount ?? 0)} ao banco (${e.text}).`;
@@ -680,7 +682,7 @@
 		const from = match.events.findLastIndex((e) => e.type === 'turn');
 		const news = match.events
 			.slice(from + 1)
-			.filter((e) => e.seq <= shownSeq && ['pay', 'gain', 'card', 'pot', 'zf', 'lei', 'jail', 'buy', 'won', 'unsold', 'start'].includes(e.type));
+			.filter((e) => e.seq <= shownSeq && ['pay', 'gain', 'card', 'pot', 'zf', 'lei', 'jail', 'buy', 'won', 'unsold', 'skip', 'start'].includes(e.type));
 		return news.at(-1) ?? null;
 	});
 
@@ -941,6 +943,7 @@
 						</button>
 						<button class="btn ghost" disabled={busy} onclick={() => send({ type: 'decline' })}><GIcon name="hammer" size={16} />Leiloar</button>
 					</div>
+					<button class="link" disabled={busy} onclick={() => send({ type: 'skip' })}>Não comprar: deixar com o banco</button>
 				{:else if myTurn && match.phase === 'card' && match.choice}
 					<p class="status">Você está atrás no ranking: <b>escolha uma das duas</b>.</p>
 					<div class="choices">

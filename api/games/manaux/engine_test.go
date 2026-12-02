@@ -147,6 +147,23 @@ func TestBuyOrAuction(t *testing.T) {
 	}
 }
 
+// Landing on a space for sale, the player may also just leave it: no purchase, no
+// auction, and the next one to land there gets the same choice.
+func TestLeaveTheSpaceWithTheBank(t *testing.T) {
+	s := started(t, 3)
+	landOn(s, 1)
+	mustFail(t, s, "p1", Action{Type: "skip"})
+	must(t, s, "p0", Action{Type: "skip"})
+	if s.Owner[1] != "" || s.Auction != nil || s.Phase != PhaseDone || s.Players[0].Cash != StartCash {
+		t.Fatalf("owner %q auction %v phase %s cash %d", s.Owner[1], s.Auction, s.Phase, s.Players[0].Cash)
+	}
+	if last := s.Events[len(s.Events)-1]; last.Type != "skip" || last.Space != 1 || last.Player != "p0" {
+		t.Fatalf("last event %+v", last)
+	}
+	mustFail(t, s, "p0", Action{Type: "skip"}) // nothing pending any more
+	mustFail(t, s, "p0", Action{Type: "buy"})
+}
+
 func TestAuctionNobodyWants(t *testing.T) {
 	s := started(t, 2)
 	landOn(s, 39)

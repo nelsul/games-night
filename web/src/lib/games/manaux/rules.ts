@@ -35,7 +35,7 @@ export const rules: RuleSection[] = [
 	{
 		title: 'Bairros, barcos e institutos',
 		items: [
-			'Caiu num espaço sem dono? Compre pelo preço ou mande para leilão. No leilão todo mundo pode dar lance (o mínimo é R$ 10 mil e cada lance sobe pelo menos R$ 10 mil); quem sai do leilão não volta. Ganha o último lance. Quem está ganhando não pode gastar o dinheiro do lance numa troca. Se ninguém der lance, o espaço continua do banco.',
+			'Caiu num espaço sem dono? Compre pelo preço, mande para leilão ou deixe com o banco (aí ninguém compra agora, e quem cair ali depois tem a mesma escolha). No leilão todo mundo pode dar lance (o mínimo é R$ 10 mil e cada lance sobe pelo menos R$ 10 mil); quem sai do leilão não volta. Ganha o último lance. Quem está ganhando não pode gastar o dinheiro do lance numa troca. Se ninguém der lance, o espaço continua do banco.',
 			'Caiu num espaço de outra pessoa? Pague o aluguel mostrado na casa. Espaço hipotecado não cobra aluguel. Aluguel social: o último colocado paga só metade ao primeiro, e o histórico avisa.',
 			'Os 22 bairros estão em 8 grupos de cores, do mais barato (Leste) ao mais caro (Luxo). Com todos os bairros de um grupo, o aluguel do terreno dobra e você pode construir.',
 			'Barcos (Balsa, Recreio, Catraia) e o Aeroporto custam R$ 200 mil. O aluguel é R$ 25 mil, 50 mil, 100 mil ou 200 mil conforme você tenha 1, 2, 3 ou 4 transportes.',
