@@ -2,7 +2,7 @@
 	// A Banco Manaux match. The 3D board fills the middle; everything you read or tap to
 	// play (money, cards, deeds, trades, auctions, rules) lives in panels around it.
 	// Everything shown comes from the server's view; this file never decides a rule.
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { fade, fly, scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
 	import { feel, haptic, ms, reducedMotion, saveFeel, sound } from '$lib/feel.svelte';
@@ -28,7 +28,7 @@
 	import { rules } from './rules';
 	import STATIC from './static.json';
 	import { pipBg } from './dice';
-	import { STEP, decks, money, perPoint, seatColors, unmortgageCost, type Card, type GameEvent, type MatchView, type PlayerView } from './types';
+	import { PACE, decks, money, perPoint, seatColors, unmortgageCost, type Card, type GameEvent, type MatchView, type PlayerView } from './types';
 
 	let {
 		room,
@@ -102,14 +102,20 @@
 			busy = false;
 		}
 	}
-	let confirmStop = $state(false);
+	// The host can end the match at any time: finish it now (whoever is worth the most
+	// wins, as when the rounds run out) or cancel it (back to the room, no winner).
+	let confirmEnd = $state<'' | 'finish' | 'cancel'>('');
 	async function stop() {
-		confirmStop = false;
+		confirmEnd = '';
 		try {
 			onroom(await api.post<Room>(`/rooms/${room.code}/stop`));
 		} catch (err) {
 			error = err instanceof ApiError ? err.message : 'Algo deu errado.';
 		}
+	}
+	async function finish() {
+		confirmEnd = '';
+		if (await send({ type: 'finish' })) close();
 	}
 	function toggleSound() {
 		feel.sound = !feel.sound;
@@ -118,7 +124,7 @@
 	}
 
 	// ---- panels ----
-	type Panel = 'wallet' | 'cards' | 'rules' | 'trade' | 'player' | 'space' | 'tigrinho' | 'cofre' | 'history' | null;
+	type Panel = 'wallet' | 'cards' | 'rules' | 'trade' | 'player' | 'space' | 'tigrinho' | 'cofre' | 'history' | 'menu' | null;
 	let panel = $state<Panel>(null);
 	let selected = $state(-1);
 	let who = $state('');
@@ -279,36 +285,148 @@
 			spoken = [];
 		}, 80);
 	}
-	// While a pawn walks, the news of where it lands waits until it gets there.
-	let holding = $state(0); // seq of the move being walked, 0 when none
-	let walker = $state(''); // who walks it
-	let holdTimer: ReturnType<typeof setTimeout> | undefined;
+	// ---- the news, one thing at a time ----
+	// New events play in order: the dice tumble and rest so everyone reads them, then the
+	// pawn walks space by space, and a card is read before anything moves again. The
+	// news of each thing (ticker, history, the dock) waits until it shows. More than a
+	// roll behind (a phone that slept), the older moves jump so the screen catches up.
+	// The bots wait for this too (api/games/manaux/pace.go).
+	let at = $state<Record<string, number>>({}); // where pawns stand on screen, while news plays
+	let dice = $state({ seq: 0, values: [0, 0], player: '' }); // the dice on the table
+	let rollFx = $state<{ seq: number; dice: number[] } | null>(null); // the dice over the board
+	let walker = $state(''); // whose dice or walk is showing
+	let walking = $state(false); // false while the dice show, true while the pawn walks
+	let shownSeq = $state(Infinity); // the newest event shown, while newer ones wait
 	let lastSeq = -1;
-	$effect(() => {
-		const events = match.events;
-		const newest = events.length ? events[events.length - 1].seq : 0;
-		if (lastSeq < 0) {
-			lastSeq = newest;
-			return;
-		}
-		if (holding) return;
-		for (const e of events) {
-			if (e.seq <= lastSeq) continue;
-			react(e);
-			lastSeq = e.seq;
-			const steps = e.amount ?? 0;
-			if (e.type === 'move' && steps > 0 && steps <= 12 && !reducedMotion && e.seq < newest) {
-				holding = e.seq;
-				walker = e.player ?? '';
-				holdTimer = setTimeout(() => (holding = 0), steps * STEP + 120);
-				return;
+	let newsPlaying = false;
+	let alive = true;
+	$effect(() => () => {
+		alive = false;
+	});
+	const nextNews = () => match.events.find((e) => e.seq > lastSeq);
+	const wait = (n: number) => new Promise<void>((done) => (document.hidden || !alive ? done() : setTimeout(done, n)));
+	// What is on screen full screen (a card...) is read before anything moves.
+	async function readFirst() {
+		for (let t = 0; announcer.current && alive && !document.hidden && t < 8000; t += 100) await wait(100);
+	}
+	const spotOf = (id: string) => at[id] ?? match.players.find((p) => p.id === id)?.at ?? 0;
+	function look(id: string, space: number, zoom?: number) {
+		if (follow && id) board?.focus(space, zoom);
+	}
+	// Until it plays, new news stays off screen: pawns about to move stay where they were
+	// (the view already has them where they end up), the ticker shows what was shown, and
+	// the dock says who is about to roll instead of what the view says comes after.
+	function holdNews() {
+		const n = match.board.length;
+		if (shownSeq === Infinity) shownSeq = lastSeq;
+		for (const e of match.events) {
+			if (e.seq <= lastSeq || !e.player) continue;
+			if (!walker && (e.type === 'roll' || e.type === 'move')) {
+				walker = e.player;
+				walking = e.type === 'move';
+			}
+			if (e.player in at) continue;
+			if (e.type === 'move') at[e.player] = (((e.space - (e.amount ?? 0)) % n) + n) % n;
+			else if (e.type === 'jail') {
+				const before = match.events.findLast((x) => x.seq < e.seq && x.player === e.player && x.type === 'move');
+				if (before) at[e.player] = before.space;
 			}
 		}
+	}
+	// The money on the chips and in the Igarapé changes when the news that moved it shows
+	// (not while the dice still tumble toward the tax).
+	let money0 = $state<{ cash: Record<string, number>; pot: number }>({ cash: {}, pot: 0 });
+	const keepMoney = () => (money0 = { cash: Object.fromEntries(match.players.map((p) => [p.id, p.cash])), pot: match.pot });
+	const cashOf = (p: PlayerView) => (shownSeq === Infinity ? p.cash : (money0.cash[p.id] ?? p.cash));
+	const potShown = $derived(shownSeq === Infinity ? match.pot : money0.pot);
+	// Before the screen updates, so nothing shows ahead of its time even for a frame.
+	$effect.pre(() => {
+		const events = match.events;
+		untrack(() => {
+			if (lastSeq < 0) {
+				lastSeq = events.at(-1)?.seq ?? 0;
+				const roll = events.findLast((e) => e.type === 'roll');
+				dice = { seq: roll?.seq ?? 0, values: match.dice, player: roll?.player ?? '' };
+			}
+			if (!nextNews()) {
+				if (!newsPlaying) keepMoney();
+				return;
+			}
+			holdNews();
+			if (!newsPlaying) playNews();
+		});
 	});
-	$effect(() => () => clearTimeout(holdTimer));
-	const shownSeq = $derived(holding || Infinity);
-	let rollFx = $state<{ seq: number; dice: number[] } | null>(null);
-	let rollTimer: ReturnType<typeof setTimeout> | undefined;
+	async function playNews() {
+		newsPlaying = true;
+		try {
+			for (let e = nextNews(); e && alive; e = nextNews()) {
+				const seq = e.seq;
+				const late = document.hidden || match.events.some((x) => x.seq > seq && x.type === 'roll');
+				shownSeq = seq;
+				lastSeq = seq;
+				await show(e, late);
+				if (nextNews()?.type !== 'move') walker = '';
+			}
+		} finally {
+			newsPlaying = false;
+			walker = '';
+			rollFx = null;
+			shownSeq = Infinity;
+			at = {};
+		}
+	}
+	async function show(e: GameEvent, late: boolean) {
+		const id = e.player ?? '';
+		switch (e.type) {
+			case 'roll':
+				if (!late) await readFirst();
+				react(e);
+				dice = { seq: e.seq, values: e.dice ?? [], player: id };
+				if (late) return;
+				walker = id;
+				walking = false;
+				look(id, spotOf(id));
+				// The dice tumble over the board, wherever the camera is, and rest a moment.
+				rollFx = { seq: e.seq, dice: e.dice ?? [] };
+				await wait(PACE.roll);
+				rollFx = null;
+				return;
+			case 'move': {
+				const steps = e.amount ?? 0;
+				const n = match.board.length;
+				if (!late) await readFirst();
+				react(e);
+				if (late || reducedMotion || steps === 0 || Math.abs(steps) > PACE.walk) {
+					at[id] = e.space;
+					look(id, e.space);
+					if (!late) await wait(PACE.land);
+					return;
+				}
+				walker = id;
+				walking = true;
+				const from = (((e.space - steps) % n) + n) % n;
+				for (let k = 1; k <= Math.abs(steps) && alive; k++) {
+					const space = (from + Math.sign(steps) * k + n) % n;
+					at[id] = space;
+					look(id, space);
+					await wait(PACE.step);
+				}
+				await wait(PACE.land);
+				return;
+			}
+			case 'jail':
+				react(e);
+				at[id] = e.space;
+				if (!late) look(id, e.space);
+				return;
+			case 'turn':
+				react(e);
+				if (!late) look(id, spotOf(id), 0.9);
+				return;
+			default:
+				react(e);
+		}
+	}
 
 	const riverText = (cheia: boolean) =>
 		cheia ? 'Beira-rio cobra metade do aluguel; barcos cobram o dobro.' : 'A praia apareceu: beira-rio cobra o dobro; barcos cobram metade.';
@@ -325,10 +443,6 @@
 				break;
 			case 'roll':
 				sound('tap');
-				// The dice tumble over the board, wherever the camera is.
-				clearTimeout(rollTimer);
-				rollFx = { seq: e.seq, dice: e.dice ?? [] };
-				rollTimer = setTimeout(() => (rollFx = null), ms(1500) || 1200);
 				break;
 			case 'buy':
 			case 'won':
@@ -395,7 +509,13 @@
 				break;
 			case 'over':
 				sound(e.player === me ? 'win' : 'lose');
-				announcer.push({ kicker: 'Fim da partida', title: `${Name(e.player)} venceu!`, text: `Patrimônio de ${money(e.amount ?? 0)}.`, tone: '#f2c230', faces: e.player ? [e.player] : [] });
+				announcer.push({
+					kicker: e.text === 'host' ? 'O host terminou a partida' : 'Fim da partida',
+					title: `${Name(e.player)} venceu!`,
+					text: `Patrimônio de ${money(e.amount ?? 0)}.`,
+					tone: '#f2c230',
+					faces: e.player ? [e.player] : []
+				});
 				break;
 		}
 	}
@@ -477,7 +597,7 @@
 			case 'cofre_yield':
 				return e.player === me ? `Seu cofrinho rendeu ${money(e.amount ?? 0)}.` : `O cofrinho de ${first(e.player)} rendeu ${money(e.amount ?? 0)}.`;
 			case 'over':
-				return `${p} venceu a partida.`;
+				return e.text === 'host' ? `O host terminou a partida: ${first(e.player)} venceu.` : `${p} venceu a partida.`;
 		}
 		return '';
 	}
@@ -519,8 +639,7 @@
 
 	// ---- the dock ----
 	const pendingSpace = $derived(match.pending >= 0 ? match.board[match.pending] : null);
-	const lastRoll = $derived(match.events.findLast((e) => e.type === 'roll'));
-	const dockKey = $derived(`${match.phase}:${match.turn}:${myTurn}:${!!holding}`);
+	const dockKey = $derived(`${match.phase}:${match.turn}:${myTurn}:${!!walker}`);
 	// After the dock changes (an action went through), the keyboard focus goes to its
 	// first button instead of falling back to the top of the page.
 	let dockEl = $state<HTMLElement>();
@@ -568,6 +687,9 @@
 			<button class="pill" onclick={onchat} aria-label={unread ? `Chat, ${unread} novas` : 'Chat'}>
 				<Icon name="chat" size={18} />{#if unread}<span class="badge" aria-hidden="true">{unread}</span>{/if}
 			</button>
+			<button class="pill" onclick={() => openPanel('menu')} aria-label={isHost ? 'Menu da partida: regras, histórico e encerrar' : 'Menu da partida: regras e histórico'}>
+				<GIcon name="menu" size={20} />
+			</button>
 		</span>
 	</header>
 
@@ -581,7 +703,7 @@
 				style="--c:{colors[p.id]}"
 				onclick={() => openPlayer(p.id)}
 				data-player={p.id}
-				aria-label="{Name(p.id)}: {money(p.cash)}, em {spaceName(p.at)}{people[p.id]?.online ? ', online' : ''}"
+				aria-label="{Name(p.id)}: {money(cashOf(p))}, em {spaceName(spotOf(p.id))}{people[p.id]?.online ? ', online' : ''}"
 				in:fly={{ y: -10, delay: ms(k * 60), duration: ms(260) }}
 			>
 				<span class="ph">
@@ -600,7 +722,7 @@
 						{p.id === me ? 'Você' : first(p.id)}
 						{#if !p.out && p.rank === 1 && match.leader === p.id}<span class="crown"><GIcon name="crown" size={12} /></span>{/if}
 					</span>
-					<b>{#if p.out}Faliu{:else}<Money value={p.cash} short />{/if}</b>
+					<b>{#if p.out}Faliu{:else}<Money value={cashOf(p)} short />{/if}</b>
 				</span>
 				{#if p.behind && !p.out}<span class="help" title="Na metade de baixo do ranking: recebe ajudas"><GIcon name="up" size={11} /></span>{/if}
 			</button>
@@ -608,7 +730,7 @@
 	</div>
 
 	<div class="arena">
-		<Board bind:this={board} {match} {people} {colors} {selected} {follow} onselect={openSpace} />
+		<Board bind:this={board} {match} {people} {colors} {selected} {at} {dice} onselect={openSpace} />
 
 		<!-- status of the match and the latest news, over the board -->
 		<div class="hud-top">
@@ -617,11 +739,16 @@
 				<span><span class="lbl">Rodada</span> <b>{match.round}</b>/{match.max_rounds}</span>
 				<i class="bar-fill" style="width:{roundPct}%"></i>
 			</span>
-			<button class="sp river" class:low={!match.cheia} onclick={() => openPanel('rules')}>
-				<GIcon name="wave" size={14} />{match.cheia ? 'Cheia' : 'Vazante'} · vira em {match.river_in}
+			<button
+				class="sp river"
+				class:low={!match.cheia}
+				onclick={() => openPanel('rules')}
+				aria-label="Rio na {match.cheia ? 'cheia' : 'vazante'}, vira em {match.river_in} {match.river_in === 1 ? 'rodada' : 'rodadas'}. Ver as regras"
+			>
+				<GIcon name="wave" size={14} />{match.cheia ? 'Cheia' : 'Vazante'}<span class="lbl"> · vira em {match.river_in}</span>
 			</button>
-			<button class="sp pot" onclick={() => openPanel('rules')} aria-label="Fundo do Igarapé: {money(match.pot)}. Ver as regras"
-				><GIcon name="coin" size={14} /><span class="lbl">Igarapé</span> <span class="cut"><Money value={match.pot} short /></span></button
+			<button class="sp pot" onclick={() => openPanel('rules')} aria-label="Fundo do Igarapé: {money(potShown)}. Ver as regras"
+				><GIcon name="coin" size={14} /><span class="lbl">Igarapé</span> <span class="cut"><Money value={potShown} short /></span></button
 			>
 			{#if match.discount}<span class="sp hot" in:scale={{ duration: ms(240), easing: backOut }}><span class="cut">Construção −50%</span></span>{/if}
 			{#if match.embargo}<span class="sp emb" in:scale={{ duration: ms(240), easing: backOut }}><span class="cut">Embargo: {match.groups[match.embargo.group].name}</span></span>{/if}
@@ -637,8 +764,12 @@
 		</div>
 		{#if rollFx}
 			{#key rollFx.seq}
+				{@const [a, b] = rollFx.dice}
 				<div class="rollfx" aria-hidden="true" out:fade={{ duration: ms(250) }}>
-					{#each rollFx.dice as v, k (k)}<span class="d2" style="background-image:{pipBg(v)};--k:{k}"></span>{/each}
+					<span class="pair">
+						{#each rollFx.dice as v, k (k)}<span class="d2" style="background-image:{pipBg(v)};--k:{k}"></span>{/each}
+					</span>
+					<b class="sum" class:double={a === b}>{a + b}{#if a === b}<small>dupla!</small>{/if}</b>
 				</div>
 			{/key}
 		{/if}
@@ -687,10 +818,10 @@
 					{#if people[current.id]}<Avatar user={people[current.id]} size={20} radius={10} />{/if}Vez de {first(current.id)}
 				</span>
 			{/if}
-			{#if lastRoll && lastRoll.player === match.turn}
-				{#key lastRoll.seq}
-					<span class="dice" in:scale={{ start: 0.4, duration: ms(320), easing: backOut }} aria-label="Últimos dados: {match.dice[0]} e {match.dice[1]}">
-						<i>{match.dice[0]}</i><i>{match.dice[1]}</i>
+			{#if dice.seq && dice.player === match.turn}
+				{#key dice.seq}
+					<span class="dice" in:scale={{ start: 0.4, duration: ms(320), easing: backOut }} aria-label="Últimos dados: {dice.values[0]} e {dice.values[1]}">
+						<i>{dice.values[0]}</i><i>{dice.values[1]}</i>
 					</span>
 				{/key}
 			{/if}
@@ -698,10 +829,10 @@
 
 		{#key dockKey}
 			<div class="dock-body" in:fly={{ y: 18, duration: ms(260) }}>
-				{#if holding && walker}
+				{#if walker}
 					<p class="status wait">
 						<b>{walker === me ? 'Você' : first(walker)}</b>
-						está andando<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
+						{walking ? 'está andando' : 'jogou os dados'}<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
 					</p>
 				{:else if match.phase === 'over'}
 					<p class="status">Veja o ranking final abaixo.</p>
@@ -894,6 +1025,17 @@
 				</span>
 			{/each}
 		</div>
+		{#if isHost}
+			{#if confirmEnd === 'cancel'}
+				<p class="ask">Cancelar a partida? Todo mundo volta para a sala.</p>
+				<div class="row">
+					<button class="btn ghost" use:focusOnMount onclick={() => (confirmEnd = '')}>Voltar</button>
+					<button class="btn danger" onclick={stop}>Cancelar para todos</button>
+				</div>
+			{:else}
+				<button class="link" onclick={() => (confirmEnd = 'cancel')}>Cancelar a partida</button>
+			{/if}
+		{/if}
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 	</section>
 {/if}
@@ -902,7 +1044,7 @@
 {#if match.phase === 'over'}
 	{@const final = [...match.players].sort((a, b) => (a.out ? 1 : 0) - (b.out ? 1 : 0) || b.worth - a.worth)}
 	<section class="over" in:fly={{ y: 40, duration: ms(420), easing: backOut }}>
-		<span class="kicker">Fim da partida</span>
+		<span class="kicker">{match.events.findLast((e) => e.type === 'over')?.text === 'host' ? 'O host terminou a partida' : 'Fim da partida'}</span>
 		<h1>{Name(match.winner)} venceu!</h1>
 		<ol class="rank">
 			{#each final as p, k (p.id)}
@@ -1091,17 +1233,46 @@
 				</ul>
 			</details>
 		{/each}
+	</Sheet>
+{/if}
+
+{#if panel === 'menu'}
+	<Sheet title="Partida" icon="menu" onclose={close}>
+		<nav class="menu" aria-label="Partida">
+			<button onclick={() => openPanel('rules')}><GIcon name="book" size={20} /><span>Como jogar<small>Regras, o rio e o Fundo do Igarapé</small></span></button>
+			<button onclick={() => openPanel('history')}><GIcon name="clock" size={20} /><span>Histórico<small>Tudo o que aconteceu, vez por vez</small></span></button>
+		</nav>
 		{#if isHost && match.phase !== 'over'}
-			{#if confirmStop}
-				<div class="row">
-					<button class="btn ghost" onclick={() => (confirmStop = false)}>Voltar</button>
-					<button class="btn danger" onclick={stop}>Encerrar para todos</button>
-				</div>
-			{:else}
-				<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
-			{/if}
+			{@const top = ranking[0]}
+			<section class="host-end" aria-labelledby="end-title">
+				<h3 id="end-title">Encerrar a partida <small>Só o host vê isto</small></h3>
+				{#if confirmEnd === 'finish' && top}
+					<p class="ask" role="alert">
+						Terminar agora? <b>{Name(top.id)}</b> vence com {money(top.worth)} de patrimônio, e todo mundo vê o ranking final.
+					</p>
+					<div class="row">
+						<button class="btn ghost" use:focusOnMount onclick={() => (confirmEnd = '')}>Voltar</button>
+						<button class="btn gold" disabled={busy} onclick={finish}><GIcon name="flag" size={18} />Terminar</button>
+					</div>
+				{:else if confirmEnd === 'cancel'}
+					<p class="ask" role="alert">Cancelar a partida? Todo mundo volta para a sala, sem vencedor.</p>
+					<div class="row">
+						<button class="btn ghost" use:focusOnMount onclick={() => (confirmEnd = '')}>Voltar</button>
+						<button class="btn danger" onclick={stop}>Cancelar para todos</button>
+					</div>
+				{:else}
+					<button class="end" onclick={() => (confirmEnd = 'finish')}>
+						<GIcon name="flag" size={20} /><span>Terminar agora<small>Vence quem tem mais patrimônio{top ? ` (neste momento, ${Name(top.id)})` : ''}</small></span>
+					</button>
+					<button class="end bad" onclick={() => (confirmEnd = 'cancel')}>
+						<GIcon name="stop" size={20} /><span>Cancelar a partida<small>Volta para a sala, sem vencedor</small></span>
+					</button>
+				{/if}
+				{#if error}<p class="error" role="alert">{error}</p>{/if}
+			</section>
+		{:else if match.phase !== 'over'}
+			<p class="muted small">Quer parar? Só o host pode encerrar a partida e liberar a sala.</p>
 		{/if}
-		<button class="btn ghost block" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
 	</Sheet>
 {/if}
 
@@ -1752,6 +1923,71 @@
 		font-size: 13px;
 		min-height: 40px;
 	}
+	/* The match menu: big rows, the host's way out set apart below. */
+	.menu {
+		display: grid;
+		gap: 8px;
+	}
+	.menu button,
+	.host-end .end {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		width: 100%;
+		min-height: 56px;
+		padding: 8px 14px;
+		border-radius: 14px;
+		border: 1px solid var(--line);
+		background: #16211d;
+		color: inherit;
+		font: inherit;
+		font-size: 15px;
+		font-weight: 700;
+		text-align: left;
+	}
+	.menu button span,
+	.host-end .end span {
+		display: grid;
+		gap: 2px;
+	}
+	.menu small,
+	.host-end .end small {
+		font-size: 12.5px;
+		font-weight: 500;
+		color: var(--muted);
+	}
+	.host-end {
+		display: grid;
+		gap: 8px;
+		margin-top: 18px;
+		padding-top: 14px;
+		border-top: 1px solid var(--line);
+	}
+	.host-end h3 {
+		margin: 0 0 2px;
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 8px;
+		font-size: 15px;
+	}
+	.host-end h3 small {
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--muted);
+	}
+	.host-end .end :global(svg) {
+		color: #f2c230;
+	}
+	.host-end .end.bad :global(svg) {
+		color: #ff7a6b;
+	}
+	.ask {
+		margin: 0;
+		font-size: 14.5px;
+		line-height: 1.4;
+		color: #e6e0d4;
+	}
 	.status {
 		margin: 0;
 		font-size: 14px;
@@ -2023,8 +2259,51 @@
 		top: 46%;
 		translate: -50% -50%;
 		display: flex;
-		gap: 14px;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
 		pointer-events: none;
+	}
+	.rollfx .pair {
+		display: flex;
+		gap: 14px;
+	}
+	/* The total, once the dice stop, so nobody has to add them up. */
+	.sum {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
+		min-width: 64px;
+		justify-content: center;
+		padding: 4px 16px;
+		border-radius: 999px;
+		background: rgba(10, 16, 14, 0.82);
+		box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+		color: #fbf7ee;
+		font-size: 28px;
+		font-weight: 800;
+		line-height: 1.1;
+		font-variant-numeric: tabular-nums;
+		animation: sum-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.4) 0.78s both;
+	}
+	.sum.double {
+		color: #f2c230;
+	}
+	.sum small {
+		font-size: 15px;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+	}
+	@keyframes sum-in {
+		from {
+			transform: scale(0.4);
+			opacity: 0;
+		}
+		to {
+			transform: none;
+			opacity: 1;
+		}
 	}
 	.d2 {
 		--pip: 5px;
@@ -2049,7 +2328,8 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.d2 {
+		.d2,
+		.sum {
 			animation: none;
 		}
 	}
@@ -2964,7 +3244,8 @@
 	}
 	/* A narrow board (small phones, phones lying down): shorter pills. */
 	@container (max-width: 420px) {
-		.sp.pot .lbl {
+		.sp.pot .lbl,
+		.sp.river .lbl {
 			display: none;
 		}
 	}

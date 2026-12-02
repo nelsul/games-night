@@ -92,7 +92,8 @@ export const rules: RuleSection[] = [
 		items: [
 			'Se você deve mais do que tem, a partida espera: resgate o cofrinho, venda construções, hipoteque (recebe metade do preço; para tirar da hipoteca paga metade mais 10%) ou negocie, e então pague. Devendo, você só negocia para levantar dinheiro: não dá dinheiro, recebe algum dinheiro e pelo menos metade do preço de cada espaço não hipotecado que entrega. Só quando nada disso cobre a dívida, declare falência: suas construções voltam ao banco pela metade e tudo o que sobra vai para quem você devia (ou para o fundo). Você sai da partida e fica assistindo.',
 			'Trocas: qualquer pessoa pode propor a qualquer momento uma troca de espaços e dinheiro com outra. Só uma proposta por vez na mesa; espaços de um grupo com construções não podem ser trocados.',
-			'A partida acaba no fim da última rodada (ou quando só sobra uma pessoa). Ganha quem tiver o maior patrimônio; no empate, quem tiver mais dinheiro.'
+			'A partida acaba no fim da última rodada (ou quando só sobra uma pessoa). Ganha quem tiver o maior patrimônio; no empate, quem tiver mais dinheiro.',
+			'O host pode terminar a partida a qualquer momento, no menu da partida: ganha quem tiver o maior patrimônio naquela hora. Também dá para cancelar a partida e voltar para a sala sem vencedor.'
 		]
 	}
 ];

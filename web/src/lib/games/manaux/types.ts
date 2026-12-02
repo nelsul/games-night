@@ -1,5 +1,6 @@
 // What the server sends for a Banco Manaux match (api/games/manaux/view.go). The board,
 // groups and cards come in the view too, so this screen never repeats a rule.
+import STATIC from './static.json';
 
 export interface Space {
 	name: string;
@@ -128,7 +129,25 @@ export interface MatchView {
 	characters: string[];
 	boat_rent: number[];
 	extras: { min_bet: number; min_deposit: number; cofre_rate: number; cofre_lock: number; cofre_fee: number };
+	pace: Pace;
 }
+
+/** How long the screens take to show a move, in ms (api/games/manaux/pace.go). The page
+ * plays the news with these numbers, and the bots wait for them. */
+export interface Pace {
+	/** The dice tumble and rest, so everyone reads them before the pawn walks. */
+	roll: number;
+	/** A pawn's hop from one space to the next. */
+	step: number;
+	/** The longest move walked space by space; longer ones jump. */
+	walk: number;
+	/** After the last hop, before the news of the landing. */
+	land: number;
+	/** A card, the river turning, a trade or a bankruptcy, shown full screen. */
+	announce: number;
+}
+
+export const PACE: Pace = STATIC.pace;
 
 export interface Options {
 	rounds: number;
@@ -145,10 +164,6 @@ export const decks: Record<string, { name: string; color: string; icon: string }
 	edital: { name: 'Edital de P&D', color: '#39d0b8', icon: 'lab' }
 };
 
-/** Reais the way people say them: R$ 60 mil, R$ 1,5 mi (amounts are real reais). */
-/** How long a pawn takes per space when it walks (ms). */
-export const STEP = 330;
-
 /** Money in few characters, for tight spots: no decimals below a million. */
 export const moneyShort = (n: number) => {
 	const a = Math.abs(n);
@@ -156,6 +171,7 @@ export const moneyShort = (n: number) => {
 	return money(n);
 };
 
+/** Reais the way people say them: R$ 60 mil, R$ 1,5 mi (amounts are real reais). */
 export const money = (n: number) => {
 	const a = Math.abs(n);
 	let s: string;

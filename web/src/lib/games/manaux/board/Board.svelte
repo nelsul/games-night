@@ -1,14 +1,15 @@
 <script lang="ts">
 	// The 3D board, in plain CSS 3D (works in Safari and Chrome on phones). One finger
-	// pans, two fingers zoom and turn; a tap on a space selects it. Pawns walk space by
-	// space and the camera follows them. Everything shown comes from the match view.
-	import { onMount, untrack } from 'svelte';
+	// pans, two fingers zoom and turn; a tap on a space selects it. The page decides where
+	// the pawns stand and which dice show (it plays the news one thing at a time: the dice,
+	// then the walk); everything else comes from the match view.
+	import { onMount } from 'svelte';
 	import type { RoomPlayer } from '$lib/api';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { ART } from '../art/art';
 	import { charSvg } from '../art/chars';
 	import { pipBg } from '../dice';
-	import { STEP, decks, money, type MatchView } from '../types';
+	import { decks, money, type MatchView } from '../types';
 	import Box from './Box.svelte';
 	import Building from './Building.svelte';
 	import Landmarks from './Landmarks.svelte';
@@ -19,14 +20,18 @@
 		people,
 		colors,
 		selected = -1,
-		follow = true,
+		at = {},
+		dice,
 		onselect
 	}: {
 		match: MatchView;
 		people: Record<string, RoomPlayer>;
 		colors: Record<string, string>;
 		selected?: number;
-		follow?: boolean;
+		/** Where each pawn stands on screen (the match's place when missing). */
+		at?: Record<string, number>;
+		/** The dice on the table; they tumble when seq changes. */
+		dice: { seq: number; values: number[] };
 		onselect?: (i: number) => void;
 	} = $props();
 
@@ -190,62 +195,11 @@
 		};
 	});
 
-	// ---------- pawns walk space by space ----------
-	let shown = $state<Record<string, number>>({});
-	let hopping = $state<Record<string, number>>({});
-	// Where each pawn was last told to be (not reactive: the walk itself must not restart it).
-	const known: Record<string, number> = {};
-	const timers: Record<string, ReturnType<typeof setTimeout>[]> = {};
-	$effect(() => {
-		for (const p of match.players) {
-			const from = known[p.id];
-			known[p.id] = p.at;
-			if (from === undefined) {
-				shown[p.id] = p.at;
-				continue;
-			}
-			if (from === p.at) continue;
-			const steps = (p.at - from + 40) % 40;
-			(timers[p.id] ?? []).forEach(clearTimeout);
-			timers[p.id] = [];
-			if (steps > 0 && steps <= 12 && !reduced) walk(p.id, from, steps);
-			else {
-				shown[p.id] = p.at;
-				if (untrack(() => follow)) focus(p.at);
-			}
-		}
-	});
-	// One step every STEP ms (the page holds the news of the landing for as long).
-	function walk(id: string, from: number, steps: number) {
-		for (let k = 1; k <= steps; k++) {
-			timers[id].push(
-				setTimeout(() => {
-					const at = (from + k) % 40;
-					shown[id] = at;
-					hopping[id] = (hopping[id] ?? 0) + 1;
-					if (follow && id === match.turn) focus(at);
-				}, (k - 1) * STEP)
-			);
-		}
-	}
-	onMount(() => () => Object.values(timers).forEach((t) => t.forEach(clearTimeout)));
-
-	// A new turn: look at whoever plays now.
-	let lastTurn = '';
-	$effect(() => {
-		const id = match.turn;
-		if (match.phase === 'pick' || id === lastTurn) return;
-		const first = lastTurn === '';
-		lastTurn = id;
-		const p = match.players.find((x) => x.id === id);
-		if (p && !first && untrack(() => follow)) focus(p.at, 0.9);
-	});
-
 	// An SVG string as an image source (painted once, no DOM per shape).
 	const svgUrl = (svg: string) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
 	const SKY = svgUrl(ART.skyline);
 
-	// A small jump each time the pawn moves one space, without rebuilding it.
+	// A small jump each time the pawn moves a space, without rebuilding it.
 	function hop(node: HTMLElement, n: number) {
 		let last = n;
 		return {
@@ -271,7 +225,6 @@
 	};
 
 	// ---------- dice tumble on every roll ----------
-	const lastRoll = $derived(match.events.findLast((e) => e.type === 'roll'));
 	// The same dice tumble again on every roll, without being rebuilt.
 	function tumble(node: HTMLElement, n: number) {
 		return {
@@ -290,13 +243,6 @@
 			}
 		};
 	}
-	let rolling = $state(0);
-	let lastRollSeq = -1;
-	$effect(() => {
-		const seq = lastRoll?.seq ?? 0;
-		if (lastRollSeq >= 0 && seq !== lastRollSeq) untrack(() => rolling++);
-		lastRollSeq = seq;
-	});
 
 	// ---------- looks ----------
 	const ownerColor = (i: number) => (match.owner[i] ? colors[match.owner[i]] : '');
@@ -399,8 +345,8 @@
 							{/snippet}
 						</Box>
 					{/each}
-					{#each match.dice as v, k (k)}
-						<div class="die" use:tumble={rolling} style="left:{80 + k * 56}px;top:{470 + k * 10}px">
+					{#each dice.values as v, k (k)}
+						<div class="die" use:tumble={dice.seq} style="left:{80 + k * 56}px;top:{470 + k * 10}px">
 							{#each [0, 1, 2, 3] as f (f)}
 								<div class="face f{f}" style="background-image:{pipBg(((v + f) % 6) + 1)}"></div>
 							{/each}
@@ -455,11 +401,12 @@
 				<div class="pawns" style="--rot:{cam.rot}deg;--tilt:{cam.tilt}deg">
 					{#each match.players as p, k (p.id)}
 						{#if !p.out}
-							{@const [px, py] = pawnSpot(shown[p.id] ?? p.at, k)}
+							{@const spot = at[p.id] ?? p.at}
+							{@const [px, py] = pawnSpot(spot, k)}
 							<i class="base" class:now={match.turn === p.id} style="transform:translate3d({px - 20}px,{py - 20}px,0.5px);border-color:{colors[p.id]}"></i>
 							<div class="pawn" style="transform:translate3d({px - 24}px,{py - 82}px,2px)">
 								<div class="stand">
-									<div class="fig" use:hop={hopping[p.id] ?? 0}>
+									<div class="fig" use:hop={spot}>
 										<span class="face-photo" style="--c:{colors[p.id]}">
 											{#if people[p.id]}<Avatar user={people[p.id]} size={24} radius={12} online={people[p.id].is_bot ? undefined : people[p.id].online} />{/if}
 										</span>

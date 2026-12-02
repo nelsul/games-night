@@ -660,5 +660,12 @@
 		"cofre_rate": 2,
 		"cofre_lock": 2,
 		"cofre_fee": 10
+	},
+	"pace": {
+		"roll": 1300,
+		"step": 330,
+		"walk": 12,
+		"land": 450,
+		"announce": 4500
 	}
 }

@@ -72,9 +72,10 @@ type View struct {
 }
 
 // Static is the part of the rules that never changes during a match: the board, groups,
-// levels, cards, characters and the extras' numbers. It isn't sent with every view; the
-// web keeps a copy in web/src/lib/games/manaux/static.json, which TestWebStaticCopy keeps
-// in sync (run it with UPDATE=1 to rewrite the copy).
+// levels, cards, characters, the extras' numbers and the pace of the animations. It
+// isn't sent with every view; the web keeps a copy in
+// web/src/lib/games/manaux/static.json, which TestWebStaticCopy keeps in sync (run it
+// with UPDATE=1 to rewrite the copy).
 type Static struct {
 	Board      []Space  `json:"board"`
 	Groups     []Group  `json:"groups"`
@@ -83,12 +84,14 @@ type Static struct {
 	Characters []string `json:"characters"`
 	BoatRent   []int    `json:"boat_rent"`
 	Extras     Extras   `json:"extras"`
+	Pace       Pace     `json:"pace"`
 }
 
 func StaticData() Static {
 	return Static{
 		Board: Board, Groups: Groups, Levels: Levels, Cards: Cards, Characters: Characters, BoatRent: BoatRent,
 		Extras: Extras{MinBet: MinBet, MinDeposit: MinDeposit, CofreRate: CofreRate, CofreLock: CofreLockTurns, CofreFee: CofreEarlyFee},
+		Pace:   Pacing,
 	}
 }
 

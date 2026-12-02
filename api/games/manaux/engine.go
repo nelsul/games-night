@@ -640,6 +640,19 @@ func riverName(cheia bool) string {
 	return "vazante"
 }
 
+// Finish ends the match now, the host's call: whoever is worth the most wins, as when
+// the rounds run out.
+func Finish(s *State) error {
+	switch s.Phase {
+	case PhaseOver:
+		return ruleErr("A partida já acabou.")
+	case PhasePick:
+		return ruleErr("Ninguém jogou ainda: para parar agora, cancele a partida.")
+	}
+	s.finish("host")
+	return nil
+}
+
 func (s *State) finish(reason string) {
 	s.Phase = PhaseOver
 	s.Auction = nil

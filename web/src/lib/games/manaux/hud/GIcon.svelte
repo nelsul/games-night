@@ -21,7 +21,10 @@
 		| 'eye'
 		| 'expand'
 		| 'rotate'
-		| 'tilt';
+		| 'tilt'
+		| 'menu'
+		| 'clock'
+		| 'stop';
 </script>
 
 <script lang="ts">
@@ -71,5 +74,11 @@
 		<path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v5h-5" />
 	{:else if name === 'tilt'}
 		<path d="M3 17 9 7h12l-6 10z" />
+	{:else if name === 'menu'}
+		<path d="M4 7h16M4 12h16M4 17h16" />
+	{:else if name === 'clock'}
+		<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+	{:else if name === 'stop'}
+		<circle cx="12" cy="12" r="9" /><rect x="9" y="9" width="6" height="6" rx="1" />
 	{/if}
 </svg>

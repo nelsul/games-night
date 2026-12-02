@@ -96,19 +96,34 @@ func (*Game) Act(ctx context.Context, tx pgx.Tx, roomID, userID string, raw json
 	if err != nil {
 		return err
 	}
-	if err := Apply(&m.state, userID, a, newRng()); err != nil {
+	if a.Type == "finish" {
+		if !games.IsHost(ctx, userID) {
+			return ruleErr("Só o host pode terminar a partida.")
+		}
+		err = Finish(&m.state)
+	} else {
+		err = Apply(&m.state, userID, a, newRng())
+	}
+	if err != nil {
 		return err
 	}
 	return m.save(ctx, tx, userID, a)
 }
 
 // BotStep lets one bot that has something to do act. Bots are tried in random order.
-func (*Game) BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (bool, error) {
+func (g *Game) BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (bool, error) {
+	acted, _, err := g.BotStepPaced(ctx, tx, roomID, bots, now)
+	return acted, err
+}
+
+// BotStepPaced is BotStep that also says how long the screens take to show the move
+// (dice, the pawn walking, a card), so the next bot waits for it.
+func (*Game) BotStepPaced(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (bool, time.Duration, error) {
 	m, err := load(ctx, tx, roomID)
 	if errors.Is(err, errNoMatch) {
-		return false, nil
+		return false, 0, nil
 	} else if err != nil {
-		return false, err
+		return false, 0, err
 	}
 	rng := newRng()
 	order := slices.Clone(bots)
@@ -118,12 +133,13 @@ func (*Game) BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []strin
 		if a == nil {
 			continue
 		}
+		before := m.state.Seq
 		if err := Apply(&m.state, bot, *a, rng); err != nil {
-			return false, fmt.Errorf("bot %s %s: %w", bot, a.Type, err)
+			return false, 0, fmt.Errorf("bot %s %s: %w", bot, a.Type, err)
 		}
-		return true, m.save(ctx, tx, bot, *a)
+		return true, showTime(m.state.since(before)), m.save(ctx, tx, bot, *a)
 	}
-	return false, nil
+	return false, 0, nil
 }
 
 var errNoMatch = ruleErr("Não há partida nessa sala.")
