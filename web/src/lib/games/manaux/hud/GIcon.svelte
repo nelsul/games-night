@@ -24,7 +24,8 @@
 		| 'tilt'
 		| 'menu'
 		| 'clock'
-		| 'stop';
+		| 'stop'
+		| 'music';
 </script>
 
 <script lang="ts">
@@ -80,5 +81,7 @@
 		<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
 	{:else if name === 'stop'}
 		<circle cx="12" cy="12" r="9" /><rect x="9" y="9" width="6" height="6" rx="1" />
+	{:else if name === 'music'}
+		<path d="M9 18V5l11-2v13" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" />
 	{/if}
 </svg>

@@ -28,6 +28,8 @@
 	import { rules } from './rules';
 	import STATIC from './static.json';
 	import { pipBg } from './dice';
+	import { Music, type Piece } from './music/engine';
+	import { BOSSA, COFRINHO, IGARAPE, TIGRINHO, TOADA } from './music/pieces';
 	import { PACE, decks, money, perPoint, seatColors, unmortgageCost, type Card, type GameEvent, type MatchView, type PlayerView } from './types';
 
 	let {
@@ -123,9 +125,51 @@
 		if (feel.sound) sound('select');
 	}
 
+	// ---- music ----
+	// The character pick gets the toada; the match follows the river (Igarapé in the
+	// cheia, Beira-Rio in the vazante); the Tigrinho and the Cofrinho have their own.
+	// Each phone plays its own, under the sounds; the menu turns it off or down, and the
+	// speaker button above silences everything.
+	const music = new Music();
+	const MUSIC_KEY = 'manaux:music';
+	const NAMES: Record<string, string> = { toada: 'Toada do Encontro', igarape: 'Igarapé', bossa: 'Beira-Rio', tigrinho: 'Tecnobrega do Tigrinho', cofrinho: 'Valsa do CDB' };
+	function loadMusic() {
+		try {
+			const v = JSON.parse(localStorage.getItem(MUSIC_KEY) ?? '{}');
+			return { on: v.on !== false, volume: typeof v.volume === 'number' ? v.volume : 0.4 };
+		} catch {
+			return { on: true, volume: 0.4 };
+		}
+	}
+	let tunes = $state(loadMusic());
+	function saveMusic() {
+		try {
+			localStorage.setItem(MUSIC_KEY, JSON.stringify(tunes));
+		} catch {
+			// private mode: the choice lasts until the page closes
+		}
+	}
+	let cheiaShown = $state(true); // the river as the news has shown it
+
 	// ---- panels ----
 	type Panel = 'wallet' | 'cards' | 'rules' | 'trade' | 'player' | 'space' | 'tigrinho' | 'cofre' | 'history' | 'menu' | null;
 	let panel = $state<Panel>(null);
+	const tune = $derived.by((): Piece | null => {
+		if (match.phase === 'pick') return TOADA;
+		if (panel === 'tigrinho') return TIGRINHO;
+		if (panel === 'cofre') return COFRINHO;
+		return cheiaShown ? IGARAPE : BOSSA;
+	});
+	let lastTune: Piece | null = null;
+	$effect(() => {
+		const next = feel.sound && tunes.on ? tune : null;
+		// Into and out of a sheet's own music quickly; the river turns slowly.
+		const quick = [TIGRINHO, COFRINHO].some((t) => t === next || t === lastTune);
+		music.play(next, quick ? 0.5 : 2);
+		lastTune = next;
+	});
+	$effect(() => music.setVolume(tunes.volume * 0.6));
+	$effect(() => () => music.destroy());
 	let selected = $state(-1);
 	let who = $state('');
 	let tradeWith = $state('');
@@ -347,6 +391,7 @@
 				lastSeq = events.at(-1)?.seq ?? 0;
 				const roll = events.findLast((e) => e.type === 'roll');
 				dice = { seq: roll?.seq ?? 0, values: match.dice, player: roll?.player ?? '' };
+				cheiaShown = match.cheia;
 			}
 			if (!nextNews()) {
 				if (!newsPlaying) keepMoney();
@@ -373,6 +418,7 @@
 			rollFx = null;
 			shownSeq = Infinity;
 			at = {};
+			cheiaShown = match.cheia;
 		}
 	}
 	async function show(e: GameEvent, late: boolean) {
@@ -491,6 +537,7 @@
 				}
 				break;
 			case 'river':
+				cheiaShown = e.text === 'cheia';
 				announcer.push({ kicker: 'O rio virou', title: e.text === 'cheia' ? 'Cheia' : 'Vazante', text: riverText(e.text === 'cheia'), tone: '#8fd3e8' });
 				break;
 			case 'trade':
@@ -687,7 +734,7 @@
 			<button class="pill" onclick={onchat} aria-label={unread ? `Chat, ${unread} novas` : 'Chat'}>
 				<Icon name="chat" size={18} />{#if unread}<span class="badge" aria-hidden="true">{unread}</span>{/if}
 			</button>
-			<button class="pill" onclick={() => openPanel('menu')} aria-label={isHost ? 'Menu da partida: regras, histórico e encerrar' : 'Menu da partida: regras e histórico'}>
+			<button class="pill" onclick={() => openPanel('menu')} aria-label={isHost ? 'Menu da partida: regras, histórico, música e encerrar' : 'Menu da partida: regras, histórico e música'}>
 				<GIcon name="menu" size={20} />
 			</button>
 		</span>
@@ -1242,6 +1289,31 @@
 			<button onclick={() => openPanel('rules')}><GIcon name="book" size={20} /><span>Como jogar<small>Regras, o rio e o Fundo do Igarapé</small></span></button>
 			<button onclick={() => openPanel('history')}><GIcon name="clock" size={20} /><span>Histórico<small>Tudo o que aconteceu, vez por vez</small></span></button>
 		</nav>
+		<div class="tunes">
+			<button
+				class="tunes-on"
+				role="switch"
+				aria-checked={tunes.on}
+				onclick={() => {
+					tunes.on = !tunes.on;
+					saveMusic();
+				}}
+			>
+				<GIcon name="music" size={20} />
+				<span
+					>Música<small
+						>{#if !feel.sound}Os sons estão desligados no alto-falante, lá em cima{:else if tunes.on}Tocando {NAMES[tune?.id ?? '']}{match.phase === 'pick' ? '' : panel === 'menu' ? (cheiaShown ? ', da cheia' : ', da vazante') : ''}{:else}Desligada neste celular{/if}</small
+					></span
+				>
+				<i class="knob" aria-hidden="true"></i>
+			</button>
+			{#if tunes.on}
+				<label class="vol" for="music-vol">
+					Volume
+					<input id="music-vol" type="range" min="0" max="1" step="0.05" bind:value={tunes.volume} onchange={saveMusic} />
+				</label>
+			{/if}
+		</div>
 		{#if isHost && match.phase !== 'over'}
 			{@const top = ranking[0]}
 			<section class="host-end" aria-labelledby="end-title">
@@ -1955,6 +2027,82 @@
 		font-size: 12.5px;
 		font-weight: 500;
 		color: var(--muted);
+	}
+	/* Music: an on/off switch and its volume. */
+	.tunes {
+		display: grid;
+		gap: 4px;
+		margin-top: 8px;
+	}
+	.tunes-on {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		width: 100%;
+		min-height: 56px;
+		padding: 8px 14px;
+		border-radius: 14px;
+		border: 1px solid var(--line);
+		background: #16211d;
+		color: inherit;
+		font: inherit;
+		font-size: 15px;
+		font-weight: 700;
+		text-align: left;
+	}
+	.tunes-on span {
+		display: grid;
+		gap: 2px;
+		flex: 1;
+		min-width: 0;
+	}
+	.tunes-on small {
+		font-size: 12.5px;
+		font-weight: 500;
+		color: var(--muted);
+	}
+	.tunes-on :global(svg) {
+		color: #8fd3e8;
+	}
+	.knob {
+		flex: none;
+		position: relative;
+		width: 44px;
+		height: 26px;
+		border-radius: 999px;
+		background: #33423c;
+		transition: background 0.2s;
+	}
+	.knob::after {
+		content: '';
+		position: absolute;
+		top: 3px;
+		left: 3px;
+		width: 20px;
+		height: 20px;
+		border-radius: 50%;
+		background: #fbf7ee;
+		transition: transform 0.2s;
+	}
+	.tunes-on[aria-checked='true'] .knob {
+		background: #3fbf6f;
+	}
+	.tunes-on[aria-checked='true'] .knob::after {
+		transform: translateX(18px);
+	}
+	.vol {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 6px 14px;
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--muted);
+	}
+	.vol input {
+		flex: 1;
+		min-width: 0;
+		accent-color: #3fbf6f;
 	}
 	.host-end {
 		display: grid;
