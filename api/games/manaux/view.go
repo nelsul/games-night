@@ -18,6 +18,11 @@ type PlayerView struct {
 	Rank      int      `json:"rank"`
 	// Behind: in the bottom half of the ranking (gets the comeback help).
 	Behind bool `json:"behind"`
+	// The Cofrinho CDB (public, like money on the table) and whether they already
+	// played the Tigrinho this turn.
+	Cofre     int  `json:"cofre"`
+	CofreLock int  `json:"cofre_lock"`
+	Bet       bool `json:"bet"`
 }
 
 // Mine is what the viewer can do with their own spaces right now.
@@ -67,6 +72,15 @@ type View struct {
 	Cards      []Card   `json:"cards"`
 	Characters []string `json:"characters"`
 	BoatRent   []int    `json:"boat_rent"`
+	Extras     Extras   `json:"extras"`
+}
+
+// Extras are the numbers of the Tigrinho and the Cofrinho CDB.
+type Extras struct {
+	MinBet     int `json:"min_bet"`
+	MinDeposit int `json:"min_deposit"`
+	CofreRate  int `json:"cofre_rate"`
+	CofreLock  int `json:"cofre_lock"`
 }
 
 func ViewFor(s *State, me string) View {
@@ -78,7 +92,8 @@ func ViewFor(s *State, me string) View {
 		Winner: s.Winner, Events: append([]Event{}, s.Events...), DeckSizes: map[string]int{},
 		Leader: s.leader(), Last: s.last(),
 		Board: Board, Groups: Groups, Levels: Levels, Cards: Cards, Characters: Characters, BoatRent: BoatRent,
-		Mine: Mine{Build: []int{}, Sell: []int{}, Mortgage: []int{}, Unmortgage: []int{}},
+		Extras: Extras{MinBet: MinBet, MinDeposit: MinDeposit, CofreRate: CofreRate, CofreLock: CofreLockTurns},
+		Mine:   Mine{Build: []int{}, Sell: []int{}, Mortgage: []int{}, Unmortgage: []int{}},
 	}
 	if s.Players[s.Turn].ID == me && len(s.Choice) == 2 {
 		v.Choice = slices.Clone(s.Choice)
@@ -87,7 +102,7 @@ func ViewFor(s *State, me string) View {
 		v.DeckSizes[d] = len(cards)
 	}
 	for _, p := range s.Players {
-		pv := PlayerView{ID: p.ID, Char: p.Char, Cash: p.Cash, At: p.At, InJail: p.InJail, JailTries: p.JailTries, HandCount: len(p.Hand), Out: p.Out}
+		pv := PlayerView{ID: p.ID, Char: p.Char, Cash: p.Cash, At: p.At, InJail: p.InJail, JailTries: p.JailTries, HandCount: len(p.Hand), Out: p.Out, Cofre: p.Cofre, CofreLock: p.CofreLock, Bet: p.Bet}
 		if !p.Out {
 			pv.Worth, pv.Rank, pv.Behind = s.Worth(p.ID), s.Rank(p.ID), s.Behind(p.ID)
 		}

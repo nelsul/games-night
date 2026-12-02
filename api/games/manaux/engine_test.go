@@ -556,3 +556,113 @@ func TestReaisReadLikePeopleSayThem(t *testing.T) {
 		}
 	}
 }
+
+func TestTigrinhoPayouts(t *testing.T) {
+	for _, c := range []struct {
+		d    [3]int
+		net  int
+		kind string
+	}{
+		{[3]int{6, 6, 6}, 1000 * K, BetJackpot},
+		{[3]int{2, 2, 2}, 500 * K, BetTriple},
+		{[3]int{3, 5, 3}, 70 * K, BetPair},
+		{[3]int{1, 4, 6}, -100 * K, BetLose},
+	} {
+		net, kind := TigrinhoPayout(c.d, 100*K)
+		if net != c.net || kind != c.kind {
+			t.Errorf("%v: %d %s, want %d %s", c.d, net, kind, c.net, c.kind)
+		}
+	}
+	// On average the house wins (about 10% of every bet).
+	total := 0
+	for a := 1; a <= 6; a++ {
+		for b := 1; b <= 6; b++ {
+			for c := 1; c <= 6; c++ {
+				n, _ := TigrinhoPayout([3]int{a, b, c}, 1000*K)
+				total += n
+			}
+		}
+	}
+	if avg := total / 216; avg >= 0 || avg < -150*K {
+		t.Fatalf("average result of a R$ 1 mi bet: %d", avg)
+	}
+}
+
+func TestTigrinhoOncePerTurnBeforeRolling(t *testing.T) {
+	s := started(t, 2)
+	mustFail(t, s, "p1", Action{Type: "bet", Amount: 50 * K})
+	mustFail(t, s, "p0", Action{Type: "bet", Amount: 5 * K})
+	mustFail(t, s, "p0", Action{Type: "bet", Amount: StartCash + K})
+	must(t, s, "p0", Action{Type: "bet", Amount: 50 * K})
+	e := s.Events[len(s.Events)-1]
+	if e.Type != "tigrinho" || len(e.Dice) != 3 || e.Stake != 50*K {
+		t.Fatalf("event %+v", e)
+	}
+	if s.Players[0].Cash != StartCash+e.Amount {
+		t.Fatalf("cash %d after %+v", s.Players[0].Cash, e)
+	}
+	if e.Amount < 0 && s.Pot != -e.Amount {
+		t.Fatalf("a lost bet goes to the pot: %d", s.Pot)
+	}
+	mustFail(t, s, "p0", Action{Type: "bet", Amount: 10 * K})
+	must(t, s, "p0", Action{Type: "roll"})
+	s.Phase, s.Auction, s.Choice, s.Debt = PhaseDone, nil, nil, nil // whatever the roll did, end the turn
+	mustFail(t, s, "p0", Action{Type: "bet", Amount: 10 * K})       // after rolling
+	must(t, s, "p0", Action{Type: "end"})
+	s.Phase = PhaseDone
+	must(t, s, "p1", Action{Type: "end"})
+	must(t, s, "p0", Action{Type: "bet", Amount: 10 * K}) // a new turn, a new bet
+}
+
+func TestCofrinhoGrowsAndLocksForTwoTurns(t *testing.T) {
+	s := started(t, 2)
+	mustFail(t, s, "p0", Action{Type: "deposit", Amount: 5 * K})
+	mustFail(t, s, "p0", Action{Type: "withdraw"})
+	must(t, s, "p0", Action{Type: "deposit", Amount: 400 * K})
+	p := &s.Players[0]
+	if p.Cash != StartCash-400*K || p.Cofre != 400*K || p.CofreLock != 2 || s.Worth("p0") != StartCash {
+		t.Fatalf("cash %d cofre %d lock %d", p.Cash, p.Cofre, p.CofreLock)
+	}
+	mustFail(t, s, "p0", Action{Type: "withdraw"})
+	next := func() {
+		for k := 0; k < 2; k++ {
+			s.Phase = PhaseDone
+			must(t, s, s.Players[s.Turn].ID, Action{Type: "end"})
+		}
+	}
+	next() // p0's next turn: +5%, one turn of lock left
+	if p.Cofre != 420*K || p.CofreLock != 1 {
+		t.Fatalf("after one turn: cofre %d lock %d", p.Cofre, p.CofreLock)
+	}
+	mustFail(t, s, "p0", Action{Type: "withdraw"})
+	next()
+	if p.Cofre != 441*K || p.CofreLock != 0 {
+		t.Fatalf("after two turns: cofre %d lock %d", p.Cofre, p.CofreLock)
+	}
+	must(t, s, "p0", Action{Type: "withdraw", Amount: 41 * K})
+	if p.Cofre != 400*K || p.Cash != StartCash-400*K+41*K {
+		t.Fatalf("partial withdraw: cofre %d cash %d", p.Cofre, p.Cash)
+	}
+	must(t, s, "p0", Action{Type: "withdraw"})
+	if p.Cofre != 0 || p.Cash != StartCash+41*K {
+		t.Fatalf("withdraw all: cofre %d cash %d", p.Cofre, p.Cash)
+	}
+	mustFail(t, s, "p1", Action{Type: "deposit", Amount: 10 * K}) // not their turn
+}
+
+func TestLockedCofrinhoCantPayDebtButGoesToTheCreditor(t *testing.T) {
+	s := started(t, 3)
+	s.Owner[39], s.Level[39] = "p1", 4
+	s.Players[1].Cash = 3000 * K
+	must(t, s, "p0", Action{Type: "deposit", Amount: 1400 * K})
+	landOn(s, 39)
+	if s.Phase != PhaseDebt {
+		t.Fatalf("phase %s", s.Phase)
+	}
+	mustFail(t, s, "p0", Action{Type: "withdraw"})
+	before := s.Players[1].Cash
+	must(t, s, "p0", Action{Type: "bankrupt"})
+	if got := s.Players[1].Cash - before; got != 1500*K {
+		t.Fatalf("creditor got %d, want the cash and the cofrinho", got)
+	}
+}

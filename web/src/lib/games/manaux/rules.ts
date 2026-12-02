@@ -26,6 +26,13 @@ export const rules: RuleSection[] = [
 		]
 	},
 	{
+		title: 'Antes de jogar os dados: Tigrinho e Cofrinho',
+		items: [
+			'Tigrinho: uma vez por vez, antes de jogar os dados, aposte de R$ 10 mil até todo o seu dinheiro e jogue três dados (eles não andam com o peão). Três 6 pagam 10 vezes a aposta; três iguais, 5 vezes; dois iguais, mais 70% da aposta; tudo diferente perde a aposta, que vai para o Fundo do Igarapé. A casa sempre ganha no fim: em média, cada aposta perde uns 10%.',
+			'Cofrinho CDB: antes de jogar os dados, guarde a partir de R$ 10 mil. O cofrinho rende 5% no começo de cada vez sua, mas todo depósito trava o cofrinho inteiro por 2 vezes suas. Travado, ele não paga aluguel nem dívida; liberado, dá para resgatar na sua vez (antes ou depois dos dados, ou para pagar uma dívida). O cofrinho conta no patrimônio e, numa falência, vai para quem você devia.'
+		]
+	},
+	{
 		title: 'Bairros, barcos e institutos',
 		items: [
 			'Caiu num espaço sem dono? Compre pelo preço ou mande para leilão. No leilão todo mundo pode dar lance (o mínimo é R$ 10 mil e cada lance sobe pelo menos R$ 10 mil); quem sai do leilão não volta. Ganha o último lance. Se ninguém der lance, o espaço continua do banco.',

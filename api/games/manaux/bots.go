@@ -67,6 +67,9 @@ func BotAction(s *State, bot string, rng *rand.Rand) *Action {
 		if a := botManage(s, me); a != nil {
 			return a
 		}
+		if a := botMoney(s, me, rng); a != nil {
+			return a
+		}
 		return &Action{Type: "roll"}
 	case PhaseBuy:
 		if me.Cash-Board[s.Pending].Price >= 100*K {
@@ -84,6 +87,9 @@ func BotAction(s *State, bot string, rng *rand.Rand) *Action {
 	case PhaseDebt:
 		if me.Cash >= s.Debt.Amount {
 			return &Action{Type: "pay"}
+		}
+		if me.Cofre > 0 && me.CofreLock == 0 {
+			return &Action{Type: "withdraw"}
 		}
 		v := ViewFor(s, bot)
 		if len(v.Mine.Sell) > 0 {
@@ -181,4 +187,20 @@ func botLikes(s *State, t *Trade) bool {
 		}
 	}
 	return get >= need
+}
+
+// botMoney uses the cofrinho and, now and then, the Tigrinho before rolling: it takes
+// the cofrinho out when it's free and cash runs low, saves some when it's rich, and
+// bets a little when it's behind.
+func botMoney(s *State, me *Player, rng *rand.Rand) *Action {
+	if me.Cofre > 0 && me.CofreLock == 0 && (me.Cash < 300*K || rng.IntN(3) == 0) {
+		return &Action{Type: "withdraw"}
+	}
+	if me.Cofre == 0 && me.Cash > 900*K && rng.IntN(4) == 0 {
+		return &Action{Type: "deposit", Amount: 200 * K}
+	}
+	if !me.Bet && s.Behind(me.ID) && me.Cash > 200*K && rng.IntN(7) == 0 {
+		return &Action{Type: "bet", Amount: 20 * K}
+	}
+	return nil
 }

@@ -60,6 +60,11 @@ type Player struct {
 	JailTries int      `json:"jail_tries"`
 	Hand      []string `json:"hand"`
 	Out       bool     `json:"out"`
+	// Cofre is the money in the player's Cofrinho CDB; CofreLock is how many of their
+	// turns it stays locked. Bet: they already played the Tigrinho this turn.
+	Cofre     int  `json:"cofre"`
+	CofreLock int  `json:"cofre_lock"`
+	Bet       bool `json:"bet"`
 }
 
 // Auction sells a space nobody bought. Everyone bids; a pass is final.
@@ -106,6 +111,7 @@ type Event struct {
 	Card   string `json:"card,omitempty"`
 	Dice   []int  `json:"dice,omitempty"`
 	Text   string `json:"text,omitempty"`
+	Stake  int    `json:"stake,omitempty"` // Tigrinho: the bet
 }
 
 type State struct {
@@ -235,14 +241,14 @@ func (s *State) Cheia() bool {
 	return ((s.Round-1)/3)%2 == 0 != s.RiverFlip
 }
 
-// Worth is everything a player has: cash, spaces at their price (half when mortgaged)
-// and constructions at what they cost.
+// Worth is everything a player has: cash, the cofrinho, spaces at their price (half
+// when mortgaged) and constructions at what they cost.
 func (s *State) Worth(id string) int {
 	p := s.player(id)
 	if p == nil {
 		return 0
 	}
-	w := p.Cash
+	w := p.Cash + p.Cofre
 	for i, sp := range Board {
 		if s.Owner[i] != id {
 			continue
@@ -510,7 +516,9 @@ func (s *State) beginTurn() {
 		s.Embargo = nil
 	}
 	s.Phase = PhaseRoll
+	s.cur().Bet = false
 	s.log(Event{Type: "turn", Player: s.cur().ID, Space: s.cur().At})
+	s.growCofre(s.cur())
 }
 
 // nextTurn passes to the next active player; going past the player who opens the
@@ -860,6 +868,8 @@ func (s *State) dropFromHand(p *Player, id string) bool {
 // bankrupt takes a player out: constructions go back to the bank at half price, then
 // all their money and spaces go to whoever they owed (or back to the bank).
 func (s *State) bankrupt(p *Player, to string) {
+	p.Cash += p.Cofre
+	p.Cofre, p.CofreLock = 0, 0
 	for i, sp := range Board {
 		if s.Owner[i] == p.ID && sp.Kind == KindProp && s.Level[i] > 0 {
 			p.Cash += s.Level[i] * Groups[sp.Group].Build / 2
@@ -1113,6 +1123,12 @@ func Apply(s *State, id string, a Action, rng *rand.Rand) error {
 		}
 		s.move(sum, sum)
 		return nil
+	case "bet":
+		return s.bet(me, a.Amount, rng)
+	case "deposit":
+		return s.deposit(me, a.Amount)
+	case "withdraw":
+		return s.withdraw(me, a.Amount)
 	case "pay_jail":
 		if s.Phase != PhaseRoll || !me.InJail {
 			return ruleErr("Você não está na Djalma Batista.")

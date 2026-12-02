@@ -17,6 +17,9 @@
 	import MiniDeed from './hud/MiniDeed.svelte';
 	import CardFace from './hud/CardFace.svelte';
 	import TradeSheet from './hud/TradeSheet.svelte';
+	import Tigrinho from './hud/Tigrinho.svelte';
+	import Cofrinho from './hud/Cofrinho.svelte';
+	import { piggy, tiger } from './art/extras';
 	import Money from './hud/Money.svelte';
 	import GIcon from './hud/GIcon.svelte';
 	import { CHARS, charById, charSvg } from './art/chars';
@@ -100,7 +103,7 @@
 	}
 
 	// ---- panels ----
-	type Panel = 'wallet' | 'cards' | 'rules' | 'trade' | 'player' | 'space' | null;
+	type Panel = 'wallet' | 'cards' | 'rules' | 'trade' | 'player' | 'space' | 'tigrinho' | 'cofre' | null;
 	let panel = $state<Panel>(null);
 	let selected = $state(-1);
 	let who = $state('');
@@ -227,6 +230,19 @@
 				});
 				break;
 			}
+			case 'tigrinho':
+				if (e.player !== me) {
+					const won = (e.amount ?? 0) > 0;
+					sound(won ? 'reveal' : 'rollback');
+					announcer.push({
+						kicker: `Tigrinho · ${e.dice?.join(' ')}`,
+						title: `${Name(e.player)} ${won ? 'ganhou' : 'perdeu'} ${money(Math.abs(e.amount ?? 0))}`,
+						text: `Apostou ${money(e.stake ?? 0)}.${won ? '' : ' Foi para o Fundo do Igarapé.'}`,
+						tone: '#ff8a1f',
+						faces: e.player ? [e.player] : []
+					});
+				}
+				break;
 			case 'river':
 				announcer.push({ kicker: 'O rio virou', title: e.text === 'cheia' ? 'Cheia' : 'Vazante', text: riverText(e.text === 'cheia'), tone: '#8fd3e8' });
 				break;
@@ -315,6 +331,14 @@
 				return `${p} faliu.`;
 			case 'river':
 				return `O rio virou: ${e.text}.`;
+			case 'tigrinho':
+				return `${p} jogou ${money(e.stake ?? 0)} no Tigrinho (${e.dice?.join(' ')}) e ${(e.amount ?? 0) > 0 ? `ganhou ${money(e.amount ?? 0)}` : `perdeu ${money(-(e.amount ?? 0))}`}.`;
+			case 'deposit':
+				return `${p} guardou ${money(e.amount ?? 0)} no cofrinho.`;
+			case 'withdraw':
+				return `${p} resgatou ${money(e.amount ?? 0)} do cofrinho.`;
+			case 'cofre_yield':
+				return `O cofrinho de ${first(e.player)} rendeu ${money(e.amount ?? 0)}.`;
 			case 'over':
 				return `${p} venceu a partida.`;
 		}
@@ -526,6 +550,7 @@
 						</button>
 						{#if hand.includes('catraia')}<button class="btn ghost block" disabled={busy} onclick={() => play('catraia')}>Usar a catraia expressa no lugar dos dados</button>{/if}
 					{/if}
+					{@render extras()}
 				{:else if myTurn && match.phase === 'buy' && pendingSpace}
 					<MiniDeed {match} space={match.pending} label="Você caiu em · sem dono" onopen={() => openSpace(match.pending)} />
 					<div class="row">
@@ -551,6 +576,13 @@
 							<b>{money(Math.max(0, match.debt.amount - (mine?.cash ?? 0)))}</b>.
 						</span>
 					</div>
+					{#if (mine?.cofre ?? 0) > 0}
+						{#if mine?.cofre_lock}
+							<p class="hint">Seu cofrinho ({money(mine?.cofre ?? 0)}) está travado por mais {mine?.cofre_lock} {mine?.cofre_lock === 1 ? 'vez' : 'vezes'}.</p>
+						{:else}
+							<button class="btn pinkb block" disabled={busy} onclick={() => send({ type: 'withdraw' })}>Resgatar o cofrinho: {money(mine?.cofre ?? 0)}</button>
+						{/if}
+					{/if}
 					<div class="row">
 						<button class="btn gold" disabled={busy || (mine?.cash ?? 0) < match.debt.amount} onclick={() => send({ type: 'pay' })}>Pagar</button>
 						<button class="btn ghost" onclick={() => openPanel('wallet')}><GIcon name="wallet" size={16} />Vender ou hipotecar</button>
@@ -686,6 +718,15 @@
 				<div><span>Patrimônio</span><b><Money value={mine.worth} /></b></div>
 				<div><span>Posição</span><b>{mine.out ? 'Faliu' : `${medal(mine.rank)} de ${ranking.length}`}</b></div>
 			</div>
+			<button class="cofre-row" onclick={() => openPanel('cofre')}>
+				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+				<span class="xart">{@html piggy}</span>
+				<span class="xt">
+					<b>Cofrinho CDB: {money(mine.cofre)}</b>
+					<small>{mine.cofre === 0 ? `Rende ${match.extras.cofre_rate}% a cada vez sua` : mine.cofre_lock ? `Travado por mais ${mine.cofre_lock} ${mine.cofre_lock === 1 ? 'vez' : 'vezes'}` : 'Liberado para resgate'}</small>
+				</span>
+				<span class="more" aria-hidden="true">›</span>
+			</button>
 			{#if mine.behind && !mine.out}
 				<p class="perk"><GIcon name="up" size={16} /><span>Você está na metade de baixo do ranking: recebe R$ 300 mil na largada e escolhe entre duas cartas{match.last === me ? ', e paga metade do aluguel ao primeiro colocado' : ''}.</span></p>
 			{/if}
@@ -722,6 +763,21 @@
 		{#if !myTurn}<p class="muted small">Construir, vender e hipotecar só na sua vez.</p>{/if}
 	</Sheet>
 {/if}
+
+{#snippet extras()}
+	<div class="extras">
+		<button class="xbtn tiger" disabled={!!mine?.bet} onclick={() => openPanel('tigrinho')}>
+			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+			<span class="xart">{@html tiger(mine?.bet ? 'sad' : 'idle')}</span>
+			<span class="xt"><b>Tigrinho</b><small>{mine?.bet ? 'Já jogou nesta vez' : 'Aposte nos dados'}</small></span>
+		</button>
+		<button class="xbtn pig" onclick={() => openPanel('cofre')}>
+			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+			<span class="xart">{@html piggy}</span>
+			<span class="xt"><b>Cofrinho</b><small>{(mine?.cofre ?? 0) > 0 ? money(mine?.cofre ?? 0) : `Rende ${match.extras.cofre_rate}% por vez`}</small></span>
+		</button>
+	</div>
+{/snippet}
 
 {#snippet manage(i: number)}
 	{#if can.build.has(i) || can.sell.has(i) || can.mortgage.has(i) || can.unmortgage.has(i)}
@@ -832,6 +888,9 @@
 				<div><span>Patrimônio</span><b>{money(p.worth)}</b></div>
 				<div><span>Cartas</span><b>{p.hand_count}</b></div>
 			</div>
+			{#if p.cofre > 0}
+				<p class="perk pinkp">Cofrinho: <b>{money(p.cofre)}</b>{p.cofre_lock ? `, travado por mais ${p.cofre_lock} ${p.cofre_lock === 1 ? 'vez' : 'vezes'}` : ', liberado'}.</p>
+			{/if}
 			<ul class="props">
 				{#each match.board.map((sp, i) => ({ sp, i })).filter(({ i }) => match.owner[i] === p.id) as { sp, i } (i)}
 					<li style="--c:{spaceColor(i)}">
@@ -852,6 +911,14 @@
 			</div>
 		</Sheet>
 	{/if}
+{/if}
+
+{#if panel === 'tigrinho'}
+	<Tigrinho {match} {me} {busy} {send} onclose={close} />
+{/if}
+
+{#if panel === 'cofre'}
+	<Cofrinho {match} {me} {busy} {send} onclose={close} />
 {/if}
 
 {#if panel === 'trade'}
@@ -1333,7 +1400,13 @@
 		color: #d8d0bf;
 		text-align: center;
 	}
-	.status.ok {
+	.hint {
+		margin: 0;
+		font-size: 12px;
+		color: #b7c2bb;
+		text-align: center;
+	}
+		.status.ok {
 		color: #6ee39a;
 	}
 	.status.wait {
@@ -1533,6 +1606,95 @@
 	}
 	.t-sides b {
 		font-size: 13px;
+	}
+
+	/* Tigrinho and Cofrinho, before rolling */
+	.extras {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+	}
+	.xbtn {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 54px;
+		padding: 6px 10px 6px 6px;
+		border-radius: 14px;
+		font: inherit;
+		color: #f4efe6;
+		text-align: left;
+		transition: transform 0.12s;
+	}
+	.xbtn:active:not(:disabled) {
+		transform: scale(0.97);
+	}
+	.xbtn:disabled {
+		opacity: 0.5;
+	}
+	.xbtn.tiger {
+		border: 1px solid #a3561a;
+		background: linear-gradient(180deg, #3a1f0c, #24140a);
+	}
+	.xbtn.pig {
+		border: 1px solid #8a4a64;
+		background: linear-gradient(180deg, #3a1a28, #24121a);
+	}
+	.xart {
+		width: 40px;
+		flex: none;
+		line-height: 0;
+	}
+	.xart :global(svg) {
+		width: 100%;
+		height: auto;
+	}
+	.xt {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		line-height: 1.2;
+	}
+	.xt b {
+		font-size: 14px;
+	}
+	.xt small {
+		font-size: 11.5px;
+		color: #d8cfc4;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.btn.pinkb {
+		border-color: #ff8fb3;
+		background: linear-gradient(180deg, #ffb3cc, #ff7aa6);
+		color: #2a0a16;
+	}
+	.cofre-row {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		width: 100%;
+		padding: 8px 10px;
+		border-radius: 14px;
+		border: 1px solid #5a3346;
+		background: linear-gradient(180deg, #2a1820, #1c1216);
+		color: inherit;
+		font: inherit;
+		text-align: left;
+	}
+	.cofre-row .xart {
+		width: 46px;
+	}
+	.cofre-row .more {
+		margin-left: auto;
+		font-size: 24px;
+		color: #9a8a92;
+	}
+	.perk.pinkp {
+		background: #2a1820;
+		border-color: #5a3346;
+		color: #ffd2e0;
 	}
 
 	/* tabs */

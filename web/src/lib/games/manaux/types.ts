@@ -38,6 +38,11 @@ export interface PlayerView {
 	worth: number;
 	rank: number;
 	behind: boolean;
+	/** Money in the Cofrinho CDB, and how many of their turns it stays locked. */
+	cofre: number;
+	cofre_lock: number;
+	/** Already played the Tigrinho this turn. */
+	bet: boolean;
 }
 
 export interface Auction {
@@ -72,6 +77,8 @@ export interface GameEvent {
 	card?: string;
 	dice?: number[];
 	text?: string;
+	/** Tigrinho: the bet (amount is the net result). */
+	stake?: number;
 }
 
 export interface MatchView {
@@ -114,6 +121,7 @@ export interface MatchView {
 	cards: Card[];
 	characters: string[];
 	boat_rent: number[];
+	extras: { min_bet: number; min_deposit: number; cofre_rate: number; cofre_lock: number };
 }
 
 export interface Options {

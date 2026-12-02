@@ -33,6 +33,11 @@ Every amount is in real reais (the board is written in thousands, `K`, in `api/g
    - the others as described above.
 4. Then build, sell constructions, mortgage, pay a mortgage back, trade and play kept cards, and end the turn.
 
+**Before rolling: Tigrinho and Cofrinho CDB** (`api/games/manaux/extras.go`)
+
+- **Tigrinho:** once per turn, bet from R$ 10 mil up to all your cash on three dice that don't move your pawn. Three 6s pay 10× the bet, three alike 5×, two alike +70%, all different lose the bet to the Fundo do Igarapé. Like the real thing, the house wins in the long run: a bet loses about 10% on average.
+- **Cofrinho CDB:** deposit from R$ 10 mil before rolling. It grows 5% at the start of each of your turns, but every deposit locks the whole cofrinho for your next 2 turns, so it can't pay a rent or a debt meanwhile. Unlocked, withdraw it on your turn (before or after rolling, or to pay a debt). It counts in your worth and goes to your creditor if you go bankrupt.
+
 **Auctions:** everyone bids (minimum R$ 10 mil, each bid at least R$ 10 mil more); a pass is final. The last bidder standing pays and takes the space; with no bid it stays with the bank.
 
 **Rent of a neighborhood:** the deed has a rent per level (terreno, puxadinho, casa, sobrado, prédio). With the whole group and no construction, the terreno rent doubles.

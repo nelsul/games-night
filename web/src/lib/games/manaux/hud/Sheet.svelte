@@ -62,18 +62,20 @@
 		max-height: calc(100dvh - 40px - var(--safe-top));
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		background:
-			radial-gradient(140% 60% at 50% 0%, color-mix(in srgb, var(--tone) 12%, transparent), transparent 60%),
-			#101a17;
+		background: #101a17;
 		color: #f4efe6;
 		border-radius: 22px 22px 0 0;
-		border-top: 1px solid color-mix(in srgb, var(--tone) 40%, #2a3833);
+		border-top: 2px solid color-mix(in srgb, var(--tone) 70%, #2a3833);
 		box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5);
 		padding: 8px 16px calc(18px + var(--safe-bottom));
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
 		box-sizing: border-box;
+	}
+	/* The card scrolls; its pieces keep their size instead of squeezing to fit. */
+	.card > :global(*) {
+		flex-shrink: 0;
 	}
 	header {
 		display: flex;
