@@ -54,6 +54,9 @@ export interface Piece {
 	score(w: Writer, bar: number, loop: number): void;
 }
 
+/** The longest a note sounds past its length (a pad's release, a kalimba ringing out). */
+const TAIL = 4;
+
 interface Pending {
 	t: number;
 	inst: InstName;
@@ -65,8 +68,12 @@ interface Pending {
 
 class Session {
 	out: GainNode;
+	wet: GainNode;
 	ch: Record<string, AudioNode> = {};
 	queue: Pending[] = [];
+	// Notes still connected, and when to let go of them: a note's nodes stay in the audio
+	// graph (and cost time on every block) until they are disconnected, even long silent.
+	live: { out: GainNode; until: number }[] = [];
 	bar = 0;
 	next: number;
 	s16: number;
@@ -83,9 +90,13 @@ class Session {
 		this.out.gain.setValueAtTime(0, ac.currentTime);
 		this.out.gain.linearRampToValueAtTime(level, ac.currentTime + Math.max(0.01, fadeIn));
 		this.out.connect(m.bus!);
-		const rev = ac.createConvolver();
-		rev.buffer = piece.room === 'small' ? m.room! : m.hall!;
-		rev.connect(this.out);
+		// The reverb is shared by every piece (one convolver costs as much as the rest of
+		// the music); this piece's sends go through wet, which fades with it.
+		this.wet = ac.createGain();
+		this.wet.gain.setValueAtTime(0, ac.currentTime);
+		this.wet.gain.linearRampToValueAtTime(level, ac.currentTime + Math.max(0.01, fadeIn));
+		this.wet.connect(m.reverb(piece.room ?? 'hall'));
+		const rev = this.wet;
 		const dly = ac.createDelay(2);
 		dly.delayTime.value = (60 / piece.bpm) * (piece.echo ?? 0.75);
 		const fb = ac.createGain();
@@ -144,17 +155,38 @@ class Session {
 		}
 		while (this.queue.length && this.queue[0].t < now + 0.25) {
 			const p = this.queue.shift()!;
-			if (p.t >= now - 0.02) INST[p.inst](this.m, p.t, p.midi, p.dur, p.vel, p.ch);
+			if (p.t < now - 0.02) continue;
+			const out = this.m.gain(1);
+			out.connect(p.ch);
+			INST[p.inst](this.m, p.t, p.midi, p.dur, p.vel, out);
+			this.live.push({ out, until: p.t + p.dur + TAIL });
 		}
+		this.release(now);
+	}
+
+	// Disconnects the notes that are over (all of them when it is the end).
+	release(now = Infinity) {
+		if (!this.live.some((n) => n.until < now)) return;
+		this.live = this.live.filter((n) => {
+			if (n.until >= now) return true;
+			n.out.disconnect();
+			return false;
+		});
 	}
 
 	fadeOut(seconds: number) {
 		const ac = this.m.ac!;
 		this.queue = [];
-		this.out.gain.cancelScheduledValues(ac.currentTime);
-		this.out.gain.setValueAtTime(this.out.gain.value, ac.currentTime);
-		this.out.gain.linearRampToValueAtTime(0, ac.currentTime + Math.max(0.02, seconds));
-		setTimeout(() => this.out.disconnect(), (seconds + 3) * 1000);
+		for (const g of [this.out, this.wet]) {
+			g.gain.cancelScheduledValues(ac.currentTime);
+			g.gain.setValueAtTime(g.gain.value, ac.currentTime);
+			g.gain.linearRampToValueAtTime(0, ac.currentTime + Math.max(0.02, seconds));
+		}
+		setTimeout(() => {
+			this.release();
+			this.out.disconnect();
+			this.wet.disconnect();
+		}, (seconds + 3) * 1000);
 	}
 }
 
@@ -163,8 +195,7 @@ export class Music {
 	bus: AudioNode | null = null;
 	master: GainNode | null = null;
 	noise: AudioBuffer | null = null;
-	hall: AudioBuffer | null = null;
-	room: AudioBuffer | null = null;
+	private reverbs: Partial<Record<'hall' | 'small', ConvolverNode>> = {};
 	pulse25: PeriodicWave | null = null;
 	pulse12: PeriodicWave | null = null;
 	private session: Session | null = null;
@@ -173,7 +204,8 @@ export class Music {
 	private wanted: Piece | null = null;
 	private keepAwake: HTMLAudioElement | null = null;
 	private unlock = () => {
-		if (this.wanted) this.loud(true);
+		if (!this.wanted) return;
+		this.loud(true);
 		if (this.ac?.state === 'suspended' && !document.hidden) this.ac.resume().catch(() => {});
 	};
 	// iPhones mute web sound with the silent switch unless the page says it plays media.
@@ -220,8 +252,6 @@ export class Music {
 		this.bus = comp;
 		comp.connect(this.master).connect(ac.destination);
 		this.noise = noiseBuffer(ac, 2);
-		this.hall = impulse(ac, 2.8, 2.4);
-		this.room = impulse(ac, 1.2, 3);
 		this.pulse25 = pulseWave(ac, 0.25);
 		this.pulse12 = pulseWave(ac, 0.125);
 		// Phones only let sound start from a tap: the first one anywhere starts it.
@@ -229,6 +259,22 @@ export class Music {
 		document.addEventListener('keydown', this.unlock, true);
 		document.addEventListener('visibilitychange', this.visibility);
 		return true;
+	}
+
+	/** The shared reverb of a room, made on first use. Mono: a phone speaker can't tell,
+	 * and it costs half of a stereo one. */
+	reverb(room: 'hall' | 'small') {
+		let r = this.reverbs[room];
+		if (!r) {
+			const ac = this.ac!;
+			r = ac.createConvolver();
+			r.channelCount = 1;
+			r.channelCountMode = 'explicit';
+			r.buffer = room === 'small' ? impulse(ac, 1, 3) : impulse(ac, 1.6, 2.4);
+			r.connect(this.bus!);
+			this.reverbs[room] = r;
+		}
+		return r;
 	}
 
 	/** Volume from 0 to 1. */
@@ -247,6 +293,11 @@ export class Music {
 			this.session = null;
 			clearInterval(this.timer);
 			this.timer = undefined;
+			// Once it has faded, stop the audio altogether: a running context keeps the
+			// phone's audio hardware awake even when it plays only silence.
+			setTimeout(() => {
+				if (!this.wanted) this.ac?.suspend().catch(() => {});
+			}, (fade + 0.5) * 1000);
 			return;
 		}
 		if (!this.init()) return;
@@ -270,6 +321,7 @@ export class Music {
 		this.keepAwake = null;
 		this.ac?.close().catch(() => {});
 		this.ac = null;
+		this.reverbs = {};
 		this.session = null;
 		this.wanted = null;
 	}
@@ -280,7 +332,9 @@ export class Music {
 		if (type === 'p25') o.setPeriodicWave(this.pulse25!);
 		else if (type === 'p12') o.setPeriodicWave(this.pulse12!);
 		else o.type = type;
-		o.frequency.setValueAtTime(f, t);
+		// A plain value, not an automation event: an oscillator whose frequency has events
+		// is computed sample by sample (instruments that sweep add their own events).
+		o.frequency.value = f;
 		o.start(t);
 		o.stop(end);
 		return o;
@@ -333,11 +387,9 @@ function silentLoop() {
 
 function impulse(ac: AudioContext, seconds: number, decay: number) {
 	const len = Math.floor(ac.sampleRate * seconds);
-	const buf = ac.createBuffer(2, len, ac.sampleRate);
-	for (let c = 0; c < 2; c++) {
-		const d = buf.getChannelData(c);
-		for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
-	}
+	const buf = ac.createBuffer(1, len, ac.sampleRate);
+	const d = buf.getChannelData(0);
+	for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
 	return buf;
 }
 function noiseBuffer(ac: AudioContext, seconds: number) {
@@ -365,30 +417,35 @@ function env(g: GainNode, t: number, d: number, peak: number, a = 0.005, tau = 0
 	g.gain.linearRampToValueAtTime(peak, t + a);
 	g.gain.setTargetAtTime(peak * sus, t + a, tau);
 	g.gain.setTargetAtTime(0, Math.max(t + a, t + d), rel);
-	return t + Math.max(a, d) + rel * 7;
+	// A last fixed value: a target curve never ends, and the browser would keep computing it.
+	const end = t + Math.max(a, d) + rel * 7;
+	g.gain.setValueAtTime(0, end);
+	return end;
 }
 
 type Inst = (m: Music, t: number, midi: number, d: number, v: number, ch: AudioNode) => void;
 
 // ---------- the instruments ----------
 const INST = {
-	// Electric piano: an FM bell on the attack that mellows into a round tone.
+	// Electric piano: a round tone with a bell-like attack, from a few partials (FM would
+	// cost a sample-by-sample oscillator).
 	epiano(m, t, midi, d, v, ch) {
 		const f = mtof(midi);
 		const a = m.gain();
-		const end = env(a, t, d, 0.22 * v, 0.004, 0.9, 0.35, 0.25);
-		const car = m.osc('sine', f, t, end);
-		const mod = m.osc('sine', f, t, end);
-		const mi = m.gain();
-		mi.gain.setValueAtTime(f * 1.6 * v, t);
-		mi.gain.setTargetAtTime(f * 0.12, t, 0.35);
-		mod.connect(mi).connect(car.frequency);
-		const tine = m.osc('sine', f * 14, t, t + 0.3);
-		const ti = m.gain();
-		ti.gain.setValueAtTime(f * 2.5 * v, t);
-		ti.gain.setTargetAtTime(0, t, 0.03);
-		tine.connect(ti).connect(car.frequency);
-		car.connect(a).connect(ch);
+		const end = env(a, t, d, 0.2 * v, 0.004, 0.9, 0.35, 0.25);
+		m.osc('sine', f, t, end).connect(a);
+		for (const [mul, level, tau] of [
+			[2, 0.5, 0.25],
+			[3, 0.18, 0.12],
+			[14, 0.12, 0.02]
+		]) {
+			const g = m.gain();
+			g.gain.setValueAtTime(level * v, t);
+			g.gain.setTargetAtTime(0, t, tau);
+			g.gain.setValueAtTime(0, t + tau * 8);
+			m.osc('sine', f * mul, t, t + tau * 8).connect(g).connect(a);
+		}
+		a.connect(ch);
 	},
 	// Nylon string.
 	pluck(m, t, midi, d, v, ch) {
@@ -431,11 +488,12 @@ const INST = {
 		const f = mtof(midi);
 		const a = m.gain();
 		a.gain.setValueAtTime(0, t);
-		a.gain.linearRampToValueAtTime(0.055 * v, t + Math.min(0.7, d * 0.4));
+		a.gain.linearRampToValueAtTime(0.068 * v, t + Math.min(0.7, d * 0.4));
 		a.gain.setTargetAtTime(0, t + d, 0.45);
 		const end = t + d + 3;
+		a.gain.setValueAtTime(0, end);
 		const lp = m.filter('lowpass', 900, 0.4);
-		for (const c of [-8, 0, 7]) m.osc('sawtooth', f * Math.pow(2, c / 1200), t, end).connect(lp);
+		for (const c of [-7, 7]) m.osc('sawtooth', f * Math.pow(2, c / 1200), t, end).connect(lp);
 		lp.connect(a).connect(ch);
 	},
 	// Kalimba: a bright tick and a pure, fading tone.
@@ -443,13 +501,13 @@ const INST = {
 		const f = mtof(midi);
 		const a = m.gain();
 		const end = env(a, t, 0.02, 0.24 * v, 0.002, 0.5, 0, 0.6);
-		const car = m.osc('sine', f, t, end);
-		const mod = m.osc('sine', f * 5.4, t, t + 0.2);
-		const mi = m.gain();
-		mi.gain.setValueAtTime(f * 1.2 * v, t);
-		mi.gain.setTargetAtTime(0, t, 0.012);
-		mod.connect(mi).connect(car.frequency);
-		car.connect(a).connect(ch);
+		m.osc('sine', f, t, end).connect(a);
+		const tick = m.gain();
+		tick.gain.setValueAtTime(0.5 * v, t);
+		tick.gain.setTargetAtTime(0, t, 0.012);
+		tick.gain.setValueAtTime(0, t + 0.1);
+		m.osc('sine', f * 5.4, t, t + 0.1).connect(tick).connect(a);
+		a.connect(ch);
 	},
 	// Music box: a thin metal comb, bright and short.
 	musicbox(m, t, midi, _d, v, ch) {
@@ -570,6 +628,7 @@ const INST = {
 		const a = m.gain();
 		const end = env(a, t, 0.01, 0.8 * v, 0.002, 0.12, 0, 0.05);
 		const o = m.osc('sine', 120, t, end);
+		o.frequency.setValueAtTime(120, t);
 		o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
 		o.connect(a).connect(ch);
 	},
@@ -578,6 +637,7 @@ const INST = {
 		const a = m.gain();
 		const end = env(a, t, 0.01, 0.95 * v, 0.003, 0.26, 0, 0.1);
 		const o = m.osc('sine', 92, t, end);
+		o.frequency.setValueAtTime(92, t);
 		o.frequency.exponentialRampToValueAtTime(50, t + 0.28);
 		o.connect(a).connect(ch);
 		const lp = m.filter('lowpass', 320, 0.6);
@@ -656,6 +716,7 @@ const INST = {
 		const a = m.gain();
 		const end = env(a, t, 0.01, 0.2 * v, 0.002, 0.07, 0, 0.04);
 		const o = m.osc('sine', f, t, end);
+		o.frequency.setValueAtTime(f, t);
 		o.frequency.exponentialRampToValueAtTime(f * 2.3, t + 0.07);
 		o.connect(a).connect(ch);
 	},
@@ -668,6 +729,7 @@ const INST = {
 			const a = m.gain();
 			const end = env(a, s, 0.04, 0.035 * v, 0.004, 0.02, 0, 0.01);
 			const o = m.osc('sine', base, s, end);
+			o.frequency.setValueAtTime(base, s);
 			o.frequency.linearRampToValueAtTime(base * rand(1.25, 1.5), s + 0.045);
 			o.connect(a).connect(ch);
 		}

@@ -155,7 +155,7 @@
 			: ''}
 	</p>
 	<div class="machine" class:win={step === 'result' && (result?.amount ?? 0) > 0} class:lose={step === 'result' && (result?.amount ?? 0) < 0}>
-		<div class="bulbs" aria-hidden="true">
+		<div class="bulbs" class:spin={spinning} aria-hidden="true">
 			{#each Array(14) as _, k (k)}<i style="--k:{k}"></i>{/each}
 		</div>
 		<div class="mascot" class:bounce={step !== 'result'} class:sad={mood === 'sad'}>
@@ -277,8 +277,13 @@
 		border-radius: 50%;
 		background: #ffd36b;
 		box-shadow: 0 0 8px #ffb02e;
-		animation: bulb 1s ease-in-out infinite;
+		/* A few blinks when the sheet opens and nonstop only while the reels spin: lights
+		   that never rest keep the phone redrawing the board behind the sheet. */
+		animation: bulb 1s ease-in-out 4;
 		animation-delay: calc(var(--k) * 70ms);
+	}
+	.bulbs.spin i {
+		animation-iteration-count: infinite;
 	}
 	@media (max-height: 520px) {
 		.mascot {
@@ -291,7 +296,7 @@
 		filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5));
 	}
 	.mascot.bounce {
-		animation: bounce 1.4s ease-in-out infinite;
+		animation: bounce 1.4s ease-in-out 3;
 	}
 	.mascot.sad {
 		filter: grayscale(0.3) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5));

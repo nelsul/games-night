@@ -1337,7 +1337,7 @@
 					</div>
 				{:else}
 					<button class="end" onclick={() => (confirmEnd = 'finish')}>
-						<GIcon name="flag" size={20} /><span>Terminar agora<small>Vence quem tem mais patrimônio{top ? ` (neste momento, ${Name(top.id)})` : ''}</small></span>
+						<GIcon name="flag" size={20} /><span>Terminar agora<small>Vence quem tem mais patrimônio{top ? ` (neste momento, ${first(top.id)})` : ''}</small></span>
 					</button>
 					<button class="end bad" onclick={() => (confirmEnd = 'cancel')}>
 						<GIcon name="stop" size={20} /><span>Cancelar a partida<small>Volta para a sala, sem vencedor</small></span>
@@ -1595,6 +1595,9 @@
 		background: linear-gradient(180deg, #2e3a22, #1a2420);
 	}
 	/* The glow is a ring whose opacity changes: no repaint of the chip every frame. */
+	/* Attention animations run a few times and rest on a still frame that says the same
+	   (the ring stays lit, the dot stays on). One that never stops makes the phone redraw
+	   the 3D board 60 times a second while nothing happens, and that heats it up. */
 	.pl.turn::after {
 		content: '';
 		position: absolute;
@@ -1602,7 +1605,7 @@
 		border-radius: inherit;
 		box-shadow: 0 0 0 4px rgba(242, 194, 48, 0.3);
 		pointer-events: none;
-		animation: glow 1.8s ease-in-out infinite;
+		animation: glow 1.8s ease-in-out 3;
 	}
 	.pl.out {
 		opacity: 0.45;
@@ -1664,7 +1667,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		animation: bob 1.6s ease-in-out infinite;
+		animation: bob 1.6s ease-in-out 3;
 	}
 
 	/* arena */
@@ -1877,7 +1880,7 @@
 		height: 9px;
 		border-radius: 50%;
 		background: var(--gold);
-		animation: pulse 1.2s ease-in-out infinite;
+		animation: pulse 1.2s ease-in-out 3;
 	}
 	.dice {
 		display: flex;
@@ -1966,7 +1969,7 @@
 		width: 40%;
 		left: -60%;
 		background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-		animation: shine 2.6s ease-in-out infinite;
+		animation: shine 2.6s ease-in-out 2;
 		pointer-events: none;
 	}
 	.btn.danger {
@@ -2153,7 +2156,7 @@
 	}
 	.dots i {
 		font-style: normal;
-		animation: blink 1.2s infinite;
+		animation: blink 1.2s 5;
 	}
 	.dots i:nth-child(2) {
 		animation-delay: 0.2s;
@@ -2757,7 +2760,7 @@
 		height: 9px;
 		border-radius: 50%;
 		background: var(--gold);
-		animation: pulse 1.2s ease-in-out infinite;
+		animation: pulse 1.2s ease-in-out 3;
 	}
 
 	/* picking characters */
@@ -2820,7 +2823,7 @@
 		background: linear-gradient(180deg, #2e3a22, #1a2420);
 	}
 	.ch.mine .art {
-		animation: hopc 1.2s ease-in-out infinite;
+		animation: hopc 1.2s ease-in-out 3;
 	}
 	.ch:disabled:not(.mine) {
 		opacity: 0.4;
@@ -3264,7 +3267,7 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.pl.turn,
+		.pl.turn::after,
 		.dot,
 		.help,
 		.btn.shine::after,

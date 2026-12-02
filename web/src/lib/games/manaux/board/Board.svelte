@@ -862,7 +862,7 @@
 		inset: -10px;
 		border-radius: 50%;
 		border: 3px solid rgba(242, 194, 48, 0.7);
-		animation: pulse 1.4s ease-in-out infinite;
+		animation: pulse 1.4s ease-in-out 3; /* a few times, then a still ring (see Manaux.svelte) */
 	}
 	@keyframes pulse {
 		0% {
