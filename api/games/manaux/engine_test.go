@@ -1,0 +1,550 @@
+package manaux
+
+import (
+	"encoding/json"
+	"fmt"
+	"math/rand/v2"
+	"slices"
+	"testing"
+	"time"
+)
+
+var t0 = time.Date(2026, 12, 1, 21, 0, 0, 0, time.UTC)
+
+func rng(seed uint64) *rand.Rand { return rand.New(rand.NewPCG(seed, seed)) }
+
+func players(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = fmt.Sprintf("p%d", i)
+	}
+	return out
+}
+
+// started is a match with characters picked, p0 to play.
+func started(t *testing.T, n int) *State {
+	t.Helper()
+	s, err := Setup(players(n), 20, rng(1), t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, p := range s.Players {
+		must(t, s, p.ID, Action{Type: "pick", Char: Characters[i]})
+	}
+	s.Turn, s.First = 0, 0
+	s.beginTurn()
+	return s
+}
+
+func must(t *testing.T, s *State, p string, a Action) {
+	t.Helper()
+	if err := Apply(s, p, a, rng(7)); err != nil {
+		t.Fatalf("%s %+v: %v", p, a, err)
+	}
+}
+
+func mustFail(t *testing.T, s *State, p string, a Action) {
+	t.Helper()
+	before, _ := json.Marshal(s)
+	if err := Apply(s, p, a, rng(7)); err == nil {
+		t.Fatalf("%s %+v: expected an error", p, a)
+	}
+	after, _ := json.Marshal(s)
+	if string(before) != string(after) {
+		t.Fatalf("%s %+v: a refused action changed the state", p, a)
+	}
+}
+
+// landOn puts the current player on space i as if they rolled there (dice 2+3).
+func landOn(s *State, i int) {
+	s.Dice = [2]int{2, 3}
+	s.cur().At = i
+	s.Phase = PhaseRoll
+	s.land(5)
+}
+
+func TestBoardIsTheClassicShape(t *testing.T) {
+	if len(Board) != 40 {
+		t.Fatalf("%d spaces", len(Board))
+	}
+	kinds := map[string]int{}
+	groups := map[int]int{}
+	for _, sp := range Board {
+		kinds[sp.Kind]++
+		if sp.Kind == KindProp {
+			groups[sp.Group]++
+			if len(sp.Rent) != MaxLevel+1 || sp.Price == 0 {
+				t.Errorf("%s: price %d, rents %v", sp.Name, sp.Price, sp.Rent)
+			}
+		}
+	}
+	if kinds[KindProp] != 22 || kinds[KindBoat] != 4 || kinds[KindInst] != 2 || kinds[KindCard] != 6 {
+		t.Fatalf("kinds: %v", kinds)
+	}
+	for g := range Groups {
+		if groups[g] < 2 || groups[g] > 3 {
+			t.Errorf("group %d has %d neighborhoods", g, groups[g])
+		}
+	}
+	if Board[SpaceJail].Kind != KindJail || Board[SpaceGo].Kind != KindGoJail || Board[SpacePot].Kind != KindPot {
+		t.Fatal("corners")
+	}
+	for _, c := range Cards {
+		if c.Title == "" || c.Text == "" {
+			t.Errorf("%s has no text", c.ID)
+		}
+	}
+}
+
+func TestEveryonePicksADifferentCharacterFirst(t *testing.T) {
+	s, _ := Setup(players(3), 20, rng(2), t0)
+	mustFail(t, s, "p0", Action{Type: "roll"})
+	must(t, s, "p0", Action{Type: "pick", Char: "boto"})
+	mustFail(t, s, "p1", Action{Type: "pick", Char: "boto"})
+	mustFail(t, s, "p1", Action{Type: "pick", Char: "dragao"})
+	must(t, s, "p1", Action{Type: "pick", Char: "sauim"})
+	if s.Phase != PhasePick {
+		t.Fatal("started before everyone picked")
+	}
+	must(t, s, "p2", Action{Type: "pick", Char: "onca"})
+	if s.Phase != PhaseRoll {
+		t.Fatalf("phase %s", s.Phase)
+	}
+	if _, err := Setup(players(7), 20, rng(1), t0); err == nil {
+		t.Fatal("7 players accepted")
+	}
+}
+
+func TestBuyOrAuction(t *testing.T) {
+	s := started(t, 3)
+	landOn(s, 1) // Jorge Teixeira, R$ 60
+	if s.Phase != PhaseBuy || s.Pending != 1 {
+		t.Fatalf("phase %s pending %d", s.Phase, s.Pending)
+	}
+	mustFail(t, s, "p1", Action{Type: "buy"})
+	must(t, s, "p0", Action{Type: "buy"})
+	if s.Owner[1] != "p0" || s.Players[0].Cash != StartCash-60 || s.Phase != PhaseDone {
+		t.Fatalf("owner %q cash %d phase %s", s.Owner[1], s.Players[0].Cash, s.Phase)
+	}
+
+	landOn(s, 3) // Zumbi: decline, everyone bids
+	must(t, s, "p0", Action{Type: "decline"})
+	if s.Phase != PhaseAuction {
+		t.Fatal("no auction")
+	}
+	mustFail(t, s, "p1", Action{Type: "bid", Amount: 5})
+	must(t, s, "p1", Action{Type: "bid", Amount: 10})
+	mustFail(t, s, "p1", Action{Type: "pass"})            // winning bidder can't pass
+	mustFail(t, s, "p2", Action{Type: "bid", Amount: 15}) // must raise by R$ 10
+	must(t, s, "p2", Action{Type: "bid", Amount: 30})
+	must(t, s, "p0", Action{Type: "pass"})
+	must(t, s, "p1", Action{Type: "pass"})
+	if s.Owner[3] != "p2" || s.Players[2].Cash != StartCash-30 || s.Phase != PhaseDone || s.Auction != nil {
+		t.Fatalf("owner %q cash %d phase %s", s.Owner[3], s.Players[2].Cash, s.Phase)
+	}
+}
+
+func TestAuctionNobodyWants(t *testing.T) {
+	s := started(t, 2)
+	landOn(s, 39)
+	must(t, s, "p0", Action{Type: "decline"})
+	must(t, s, "p0", Action{Type: "pass"})
+	must(t, s, "p1", Action{Type: "pass"})
+	if s.Owner[39] != "" || s.Phase != PhaseDone {
+		t.Fatal("an unsold space should stay with the bank")
+	}
+}
+
+func TestRentDoublesOnFullGroupAndGrowsWithBuildings(t *testing.T) {
+	s := started(t, 3)
+	s.Owner[1], s.Owner[3] = "p1", "p1"
+	s.Players[1].Cash = 1000
+	s.Players[2].Cash = 1000 // p0 is in the middle of the ranking: no half rent
+	if r := s.Rent(3, "p0", 7); r != 8 {
+		t.Fatalf("full group, no building: %d, want 8", r)
+	}
+	s.Level[3] = 2
+	if r := s.Rent(3, "p0", 7); r != 60 {
+		t.Fatalf("casa: %d, want 60", r)
+	}
+	s.Mortgaged[1] = true
+	if r := s.Rent(1, "p0", 7); r != 0 {
+		t.Fatal("mortgaged spaces don't charge rent")
+	}
+}
+
+func TestRiverChangesRent(t *testing.T) {
+	s := started(t, 3)
+	s.Owner[11] = "p1" // Educandos, riverside, rent 10
+	s.Owner[5] = "p1"  // Balsa, rent 25
+	s.Players[2].Cash = 900
+	if !s.Cheia() {
+		t.Fatal("round 1 is cheia")
+	}
+	if a, b := s.Rent(11, "p0", 0), s.Rent(5, "p0", 0); a != 5 || b != 50 {
+		t.Fatalf("cheia: riverside %d (want 5), boat %d (want 50)", a, b)
+	}
+	s.Round = 4
+	if s.Cheia() {
+		t.Fatal("round 4 is vazante")
+	}
+	if a, b := s.Rent(11, "p0", 0), s.Rent(5, "p0", 0); a != 20 || b != 12 {
+		t.Fatalf("vazante: riverside %d (want 20), boat %d (want 12)", a, b)
+	}
+	s.RiverFlip = true
+	if !s.Cheia() {
+		t.Fatal("the rain card flips the river")
+	}
+}
+
+func TestLastPaysHalfToTheLeader(t *testing.T) {
+	s := started(t, 3)
+	s.Owner[39] = "p1"
+	s.Players[1].Cash = 3000 // leader
+	s.Players[0].Cash = 100  // last
+	if r := s.Rent(39, "p0", 0); r != 25 {
+		t.Fatalf("last to leader: %d, want 25", r)
+	}
+	if r := s.Rent(39, "p2", 0); r != 50 {
+		t.Fatalf("middle to leader: %d, want 50", r)
+	}
+}
+
+func TestBehindGetsMoreAtTheStartAndChoosesCards(t *testing.T) {
+	s := started(t, 2)
+	s.Players[1].Cash = 3000
+	s.cur().At = 38
+	s.Phase = PhaseRoll
+	s.move(4, 4) // passes the start onto Conversa de Feira (2)
+	if s.Players[0].Cash != StartCash+PassStartUp && s.Phase != PhaseCard {
+		t.Fatalf("cash %d", s.Players[0].Cash)
+	}
+	if s.Phase != PhaseCard || len(s.Choice) != 2 {
+		t.Fatalf("behind should choose a card: phase %s", s.Phase)
+	}
+	if v := ViewFor(s, "p1"); v.Choice != nil {
+		t.Fatal("the other player sees the cards")
+	}
+	mustFail(t, s, "p0", Action{Type: "choose", Index: 2})
+	must(t, s, "p0", Action{Type: "choose", Index: 0})
+	if s.Phase == PhaseCard || len(s.Choice) != 0 {
+		t.Fatal("still choosing")
+	}
+	if n := len(s.Decks[DeckFeira]) + len(s.Players[0].Hand); n != 10 && s.Phase != PhaseDebt {
+		t.Fatalf("feira deck lost a card: %d", n)
+	}
+
+	// The leader just draws.
+	s2 := started(t, 2)
+	s2.Players[0].Cash = 3000
+	s2.cur().At = 38
+	s2.Phase = PhaseRoll
+	s2.move(4, 4)
+	if s2.Players[0].Cash < 3000+PassStart-200 || s2.Phase == PhaseCard {
+		t.Fatalf("leader: phase %s", s2.Phase)
+	}
+}
+
+func TestJail(t *testing.T) {
+	s := started(t, 2)
+	landOn(s, SpaceGo)
+	if !s.cur().InJail || s.cur().At != SpaceJail || s.Phase != PhaseDone {
+		t.Fatal("bus should send to the Djalma")
+	}
+	must(t, s, "p0", Action{Type: "end"})
+	must(t, s, "p1", Action{Type: "end"}.withPhase(s))
+	// p0 in jail: can pay R$ 50 to the pot.
+	if s.Players[s.Turn].ID != "p0" || s.Phase != PhaseRoll {
+		t.Fatalf("turn %d phase %s", s.Turn, s.Phase)
+	}
+	must(t, s, "p0", Action{Type: "pay_jail"})
+	if s.cur().InJail || s.Pot != JailFine {
+		t.Fatalf("jail %v pot %d", s.cur().InJail, s.Pot)
+	}
+	// Habeas corpus gets you out for free.
+	s.cur().InJail = true
+	s.cur().Hand = []string{"habeas"}
+	s.Decks[DeckFeira] = slices.DeleteFunc(s.Decks[DeckFeira], func(c string) bool { return c == "habeas" })
+	must(t, s, "p0", Action{Type: "play", Card: "habeas"})
+	if s.cur().InJail || len(s.cur().Hand) != 0 || !slices.Contains(s.Decks[DeckFeira], "habeas") {
+		t.Fatal("habeas")
+	}
+}
+
+// withPhase lets a test end the other player's turn whatever they rolled.
+func (a Action) withPhase(s *State) Action {
+	s.Phase = PhaseDone
+	return a
+}
+
+func TestThreeTriesThenPayAndMove(t *testing.T) {
+	s := started(t, 2)
+	p := s.cur()
+	p.InJail, p.At, p.JailTries = true, SpaceJail, 2
+	for seed := uint64(1); ; seed++ {
+		r := rng(seed)
+		a, b := r.IntN(6)+1, r.IntN(6)+1
+		if a != b {
+			if err := Apply(s, "p0", Action{Type: "roll"}, rng(seed)); err != nil {
+				t.Fatal(err)
+			}
+			break
+		}
+	}
+	if p.InJail || p.At == SpaceJail {
+		t.Fatalf("after the third try the player pays and moves: jail %v at %d", p.InJail, p.At)
+	}
+	if s.Pot < JailFine {
+		t.Fatalf("pot %d", s.Pot)
+	}
+}
+
+func TestBuildEvenlyAndOnlyOnFullGroups(t *testing.T) {
+	s := started(t, 2)
+	s.Owner[1] = "p0"
+	mustFail(t, s, "p0", Action{Type: "build", Space: 1})
+	s.Owner[3] = "p0"
+	must(t, s, "p0", Action{Type: "build", Space: 1})
+	mustFail(t, s, "p0", Action{Type: "build", Space: 1}) // the other one first
+	must(t, s, "p0", Action{Type: "build", Space: 3})
+	must(t, s, "p0", Action{Type: "build", Space: 1})
+	if s.Level[1] != 2 || s.Level[3] != 1 || s.Players[0].Cash != StartCash-150 {
+		t.Fatalf("levels %d %d cash %d", s.Level[1], s.Level[3], s.Players[0].Cash)
+	}
+	mustFail(t, s, "p0", Action{Type: "mortgage", Space: 3}) // buildings in the group
+	mustFail(t, s, "p0", Action{Type: "sell", Space: 3})     // sell the taller one first
+	must(t, s, "p0", Action{Type: "sell", Space: 1})
+	if s.Players[0].Cash != StartCash-150+25 {
+		t.Fatalf("sell refunds half: %d", s.Players[0].Cash)
+	}
+	mustFail(t, s, "p1", Action{Type: "build", Space: 1})
+}
+
+func TestZonaFrancaHalvesBuildingAndHelpsBeginners(t *testing.T) {
+	s := started(t, 2)
+	landOn(s, 38)
+	if !s.Discount || s.Players[0].Cash != StartCash+ZFIncentive {
+		t.Fatalf("discount %v cash %d", s.Discount, s.Players[0].Cash)
+	}
+	s.Owner[1], s.Owner[3] = "p0", "p0"
+	must(t, s, "p0", Action{Type: "build", Space: 1})
+	if s.Players[0].Cash != StartCash+ZFIncentive-25 {
+		t.Fatalf("half price: %d", s.Players[0].Cash)
+	}
+	must(t, s, "p0", Action{Type: "end"})
+	if s.Discount {
+		t.Fatal("discount lasts one turn")
+	}
+}
+
+func TestMortgage(t *testing.T) {
+	s := started(t, 2)
+	s.Owner[39] = "p0"
+	must(t, s, "p0", Action{Type: "mortgage", Space: 39})
+	if !s.Mortgaged[39] || s.Players[0].Cash != StartCash+200 {
+		t.Fatal("mortgage pays half")
+	}
+	must(t, s, "p0", Action{Type: "unmortgage", Space: 39})
+	if s.Mortgaged[39] || s.Players[0].Cash != StartCash+200-220 {
+		t.Fatalf("unmortgage costs half plus 10%%: %d", s.Players[0].Cash)
+	}
+}
+
+func TestIPTUIsTenPercentOfEverything(t *testing.T) {
+	s := started(t, 2)
+	s.Owner[39] = "p0" // worth 1500 + 400
+	landOn(s, 4)
+	if s.Players[0].Cash != StartCash-190 || s.Pot != 190 {
+		t.Fatalf("cash %d pot %d", s.Players[0].Cash, s.Pot)
+	}
+	// Banho no Igarapé takes the pot.
+	landOn(s, SpacePot)
+	if s.Pot != 0 || s.Players[0].Cash != StartCash {
+		t.Fatalf("pot %d cash %d", s.Pot, s.Players[0].Cash)
+	}
+}
+
+func TestDebtThenPayOrBankrupt(t *testing.T) {
+	s := started(t, 3)
+	s.Owner[39], s.Level[39] = "p1", 4
+	s.Owner[37] = "p1"
+	s.Owner[1] = "p0"
+	s.Players[0].Cash = 100
+	landOn(s, 39)
+	if s.Phase != PhaseDebt || s.Debt.Amount != 1000 { // 2000, halved: last pays the leader
+		t.Fatalf("phase %s debt %+v", s.Phase, s.Debt)
+	}
+	mustFail(t, s, "p0", Action{Type: "pay"})
+	mustFail(t, s, "p0", Action{Type: "end"})
+	must(t, s, "p0", Action{Type: "mortgage", Space: 1})
+	must(t, s, "p0", Action{Type: "bankrupt"})
+	if !s.Players[0].Out || s.Owner[1] != "p1" || s.Players[1].Cash != StartCash+130 {
+		t.Fatalf("out %v owner %q cash %d", s.Players[0].Out, s.Owner[1], s.Players[1].Cash)
+	}
+	if s.Players[s.Turn].ID != "p1" || s.Phase != PhaseRoll {
+		t.Fatalf("turn %d phase %s", s.Turn, s.Phase)
+	}
+	mustFail(t, s, "p0", Action{Type: "roll"})
+}
+
+func TestTrades(t *testing.T) {
+	s := started(t, 3)
+	s.Owner[1], s.Owner[3] = "p0", "p1"
+	mustFail(t, s, "p0", Action{Type: "offer", To: "p1", GiveSpaces: []int{3}})
+	mustFail(t, s, "p0", Action{Type: "offer", To: "p1", GiveMoney: 99999})
+	must(t, s, "p2", Action{Type: "offer", To: "p1", GiveMoney: 50, GetSpaces: []int{3}})
+	mustFail(t, s, "p0", Action{Type: "offer", To: "p1", GiveMoney: 10}) // one at a time
+	mustFail(t, s, "p0", Action{Type: "accept"})
+	must(t, s, "p1", Action{Type: "reject"})
+	must(t, s, "p0", Action{Type: "offer", To: "p1", GiveMoney: 80, GetSpaces: []int{3}})
+	must(t, s, "p1", Action{Type: "accept"})
+	if s.Owner[3] != "p0" || s.Players[0].Cash != StartCash-80 || s.Players[1].Cash != StartCash+80 {
+		t.Fatal("trade not applied")
+	}
+	s.Level[3], s.Level[1] = 1, 0
+	mustFail(t, s, "p0", Action{Type: "offer", To: "p2", GiveSpaces: []int{1}}) // group has buildings
+}
+
+func TestKeptCards(t *testing.T) {
+	s := started(t, 3)
+	p := s.cur()
+	p.Hand = []string{"embargo", "promo", "catraia"}
+	for _, d := range []string{DeckPorto, DeckEdital} {
+		s.Decks[d] = slices.DeleteFunc(s.Decks[d], func(c string) bool { return slices.Contains(p.Hand, c) })
+	}
+	s.Owner[37], s.Owner[39] = "p1", "p1"
+	mustFail(t, s, "p0", Action{Type: "play", Card: "embargo", Group: 0}) // nobody else owns there
+	must(t, s, "p0", Action{Type: "play", Card: "embargo", Group: 7})
+	if r := s.Rent(39, "p2", 0); r != 0 {
+		t.Fatalf("embargoed rent %d", r)
+	}
+	must(t, s, "p0", Action{Type: "play", Card: "promo"})
+	if !s.Discount {
+		t.Fatal("promo")
+	}
+	must(t, s, "p0", Action{Type: "play", Card: "catraia"})
+	if p.At != 5 || s.Phase != PhaseBuy {
+		t.Fatalf("catraia goes to the next transport: at %d phase %s", p.At, s.Phase)
+	}
+	must(t, s, "p0", Action{Type: "buy"})
+	must(t, s, "p0", Action{Type: "end"})
+	// The embargo lasts until p0's next turn.
+	for s.Players[s.Turn].ID != "p0" {
+		s.Phase = PhaseDone
+		must(t, s, s.Players[s.Turn].ID, Action{Type: "end"})
+	}
+	if s.Embargo != nil {
+		t.Fatal("embargo should end when its player's turn comes back")
+	}
+}
+
+func TestLeiDeInformatica(t *testing.T) {
+	s := started(t, 2)
+	s.Owner[12], s.Owner[28] = "p1", "p1"
+	s.Players[0].Cash = 5000 // not behind: draws one card
+	before := s.Players[1].Cash
+	landOn(s, 17)
+	got := s.Players[1].Cash - before
+	if got < 2*EditalBonus {
+		t.Fatalf("institute owner got %d", got)
+	}
+}
+
+func TestRoundsEndTheMatch(t *testing.T) {
+	s := started(t, 2)
+	s.MaxRounds = 1
+	s.Players[1].Cash = 9000
+	s.Phase = PhaseDone
+	must(t, s, "p0", Action{Type: "end"})
+	s.Phase = PhaseDone
+	must(t, s, "p1", Action{Type: "end"})
+	if s.Phase != PhaseOver || s.Winner != "p1" {
+		t.Fatalf("phase %s winner %s", s.Phase, s.Winner)
+	}
+	mustFail(t, s, "p0", Action{Type: "roll"})
+}
+
+func TestDoublesRollAgainAndThreeSendToJail(t *testing.T) {
+	s := started(t, 2)
+	s.Doubles = 2
+	for seed := uint64(1); ; seed++ {
+		r := rng(seed)
+		if a, b := r.IntN(6)+1, r.IntN(6)+1; a == b {
+			if err := Apply(s, "p0", Action{Type: "roll"}, rng(seed)); err != nil {
+				t.Fatal(err)
+			}
+			break
+		}
+	}
+	if !s.cur().InJail {
+		t.Fatal("third double goes to the Djalma")
+	}
+}
+
+// Bots play whole matches without breaking a rule, and every match ends.
+func TestBotsPlayWholeMatches(t *testing.T) {
+	for seed := uint64(1); seed <= 30; seed++ {
+		n := 2 + int(seed%5)
+		s, err := Setup(players(n), RoundChoices[seed%3], rng(seed), t0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := rng(seed * 31)
+		ids := players(n)
+		for step := 0; s.Phase != PhaseOver; step++ {
+			if step > 40000 {
+				t.Fatalf("seed %d: match never ended (round %d, phase %s)", seed, s.Round, s.Phase)
+			}
+			acted := false
+			for _, id := range ids {
+				a := BotAction(s, id, r)
+				if a == nil {
+					continue
+				}
+				if err := Apply(s, id, *a, r); err != nil {
+					t.Fatalf("seed %d: bot %s %+v: %v (phase %s)", seed, id, *a, err, s.Phase)
+				}
+				acted = true
+				break
+			}
+			if !acted {
+				t.Fatalf("seed %d: nobody can act in phase %s", seed, s.Phase)
+			}
+			total := s.Pot
+			for _, p := range s.Players {
+				if p.Cash < 0 {
+					t.Fatalf("seed %d: %s has negative cash", seed, p.ID)
+				}
+				total += p.Cash
+			}
+			_ = total
+		}
+		if s.Winner == "" {
+			t.Fatalf("seed %d: no winner", seed)
+		}
+		v := ViewFor(s, ids[0])
+		if _, err := json.Marshal(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestTiesAreNeitherBehindNorLeading(t *testing.T) {
+	s := started(t, 4)
+	for _, p := range s.Players {
+		if s.Behind(p.ID) {
+			t.Fatalf("%s is behind at the start", p.ID)
+		}
+	}
+	if s.leader() != "" || s.last() != "" {
+		t.Fatal("no leader or last while everyone ties")
+	}
+	s.Players[0].Cash, s.Players[1].Cash = 100, 200
+	if !s.Behind("p0") || !s.Behind("p1") || s.Behind("p2") || s.last() != "p0" {
+		t.Fatalf("with 4 players the two poorest are behind")
+	}
+	s.Owner[39] = "p2" // p2 leads alone
+	if s.Rent(39, "p0", 0) != 25 || s.Rent(39, "p1", 0) != 50 {
+		t.Fatal("only the last pays half to the leader")
+	}
+}

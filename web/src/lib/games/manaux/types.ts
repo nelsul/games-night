@@ -1,0 +1,140 @@
+// What the server sends for a Banco Manaux match (api/games/manaux/view.go). The board,
+// groups and cards come in the view too, so this screen never repeats a rule.
+
+export interface Space {
+	name: string;
+	kind: 'start' | 'prop' | 'boat' | 'inst' | 'card' | 'tax' | 'jail' | 'pot' | 'gojail' | 'zf';
+	group: number;
+	price?: number;
+	rent?: number[];
+	river?: boolean;
+	deck?: string;
+}
+
+export interface Group {
+	name: string;
+	color: string;
+	build: number;
+}
+
+export interface Card {
+	id: string;
+	deck: 'porto' | 'feira' | 'edital';
+	title: string;
+	text: string;
+	keep?: boolean;
+}
+
+export interface PlayerView {
+	id: string;
+	char: string;
+	cash: number;
+	at: number;
+	in_jail: boolean;
+	jail_tries: number;
+	hand?: string[];
+	hand_count: number;
+	out: boolean;
+	worth: number;
+	rank: number;
+	behind: boolean;
+}
+
+export interface Auction {
+	space: number;
+	high: number;
+	bidder?: string;
+	out: string[];
+}
+
+export interface Debt {
+	to: string;
+	amount: number;
+	reason: string;
+}
+
+export interface Trade {
+	from: string;
+	to: string;
+	give_money: number;
+	give_spaces: number[];
+	get_money: number;
+	get_spaces: number[];
+}
+
+export interface GameEvent {
+	seq: number;
+	type: string;
+	player?: string;
+	space: number;
+	amount?: number;
+	to?: string;
+	card?: string;
+	dice?: number[];
+	text?: string;
+}
+
+export interface MatchView {
+	phase: 'pick' | 'roll' | 'buy' | 'auction' | 'card' | 'debt' | 'done' | 'over';
+	round: number;
+	max_rounds: number;
+	turn: string;
+	players: PlayerView[];
+	owner: string[];
+	level: number[];
+	mortgaged: boolean[];
+	rent: number[];
+	dice: [number, number];
+	again: boolean;
+	pending: number;
+	auction?: Auction;
+	choice?: string[];
+	debt?: Debt;
+	trade?: Trade;
+	pot: number;
+	cheia: boolean;
+	river_in: number;
+	embargo?: { group: number; by: string };
+	discount: boolean;
+	tax: number;
+	winner?: string;
+	events: GameEvent[];
+	deck_sizes: Record<string, number>;
+	mine: {
+		build: number[];
+		sell: number[];
+		mortgage: number[];
+		unmortgage: number[];
+	};
+	leader: string;
+	last: string;
+	board: Space[];
+	groups: Group[];
+	levels: string[];
+	cards: Card[];
+	characters: string[];
+	boat_rent: number[];
+}
+
+export interface Options {
+	rounds: number;
+}
+
+export const roundChoices = [12, 20, 30];
+
+/** Each seat's color: the ring under the pawn, the owner stripe on spaces, chips. */
+export const seatColors = ['#ff8a5c', '#7aa7ff', '#3fbf6f', '#c79bff', '#f2c230', '#ff5fa2'];
+
+export const decks: Record<string, { name: string; color: string; icon: string }> = {
+	porto: { name: 'Notícia do Porto', color: '#7aa7ff', icon: 'news' },
+	feira: { name: 'Conversa de Feira', color: '#ff8a5c', icon: 'feira' },
+	edital: { name: 'Edital de P&D', color: '#39d0b8', icon: 'lab' }
+};
+
+export const money = (n: number) => 'R$ ' + n.toLocaleString('pt-BR');
+
+/** Half the price plus 10%, as in the engine. */
+export const unmortgageCost = (price: number) => {
+	const m = Math.floor(price / 2);
+	return m + Math.ceil(Math.floor(m / 10) / 10) * 10;
+};

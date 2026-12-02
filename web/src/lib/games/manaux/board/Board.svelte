@@ -1,0 +1,947 @@
+<script lang="ts">
+	// The 3D board, in plain CSS 3D (works in Safari and Chrome on phones). One finger
+	// pans, two fingers zoom and turn; a tap on a space selects it. Pawns walk space by
+	// space and the camera follows them. Everything shown comes from the match view.
+	import { onMount, untrack } from 'svelte';
+	import type { RoomPlayer } from '$lib/api';
+	import Avatar from '$lib/components/Avatar.svelte';
+	import { ART } from '../art/art';
+	import { charSvg } from '../art/chars';
+	import { decks, money, type MatchView } from '../types';
+	import Box from './Box.svelte';
+	import Building from './Building.svelte';
+	import Landmarks from './Landmarks.svelte';
+	import { CENTER_AT, FRAME, MAP_SCALE, RING, SIZE, buildingAt, center, rect } from './geometry';
+
+	let {
+		match,
+		people,
+		colors,
+		selected = -1,
+		follow = true,
+		onselect
+	}: {
+		match: MatchView;
+		people: Record<string, RoomPlayer>;
+		colors: Record<string, string>;
+		selected?: number;
+		follow?: boolean;
+		onselect?: (i: number) => void;
+	} = $props();
+
+	const board = $derived(match.board);
+	const groups = $derived(match.groups);
+	const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	// ---------- camera ----------
+	const PERSP = 1700;
+	let stage: HTMLDivElement;
+	let cam = $state({ cx: SIZE / 2, cy: SIZE / 2, z: 0.3, tilt: 48, rot: 0 });
+	const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+	function fitZoom(tilt = cam.tilt) {
+		if (!stage) return 0.3;
+		const w = stage.clientWidth;
+		const h = stage.clientHeight;
+		const t = (tilt * Math.PI) / 180;
+		// The near edge comes closer to the eye, so perspective makes it wider than the board.
+		const m = PERSP / (PERSP - (SIZE / 2) * Math.sin(t));
+		return Math.min(w / ((SIZE + 30) * m), (h - 20) / (SIZE * Math.cos(t) * m + 120));
+	}
+
+	let anim = 0;
+	function animateTo(target: Partial<typeof cam>, duration = 450) {
+		const from = { ...cam };
+		const t0 = performance.now();
+		const ms = reduced ? 1 : duration;
+		cancelAnimationFrame(anim);
+		const step = (t: number) => {
+			const k = Math.min(1, (t - t0) / ms);
+			const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+			const next = { ...cam };
+			for (const key of Object.keys(target) as (keyof typeof cam)[]) next[key] = from[key] + (target[key]! - from[key]) * e;
+			cam = next;
+			if (k < 1) anim = requestAnimationFrame(step);
+		};
+		anim = requestAnimationFrame(step);
+	}
+
+	export function overview() {
+		animateTo({ cx: SIZE / 2, cy: SIZE / 2, z: fitZoom() });
+	}
+	export function turn() {
+		animateTo({ rot: Math.round(cam.rot / 90) * 90 - 90 });
+	}
+	export function tilt() {
+		const tilts = [0, 32, 48];
+		const k = tilts.findIndex((t) => Math.abs(t - cam.tilt) < 1);
+		const next = tilts[(k + 1) % tilts.length];
+		animateTo({ tilt: next, z: Math.min(cam.z, fitZoom(next) * 2.5) });
+	}
+	export function focus(i: number, zoom = 1.15) {
+		const [x, y] = center(i);
+		animateTo({ cx: x, cy: y, z: Math.max(zoom, cam.z), tilt: Math.max(cam.tilt, 32) }, 380);
+	}
+
+	onMount(() => {
+		cam = { ...cam, z: fitZoom() };
+		const ro = new ResizeObserver(() => {
+			if (cam.z < fitZoom() * 1.05) cam = { ...cam, z: fitZoom() };
+		});
+		ro.observe(stage);
+		return () => {
+			ro.disconnect();
+			cancelAnimationFrame(anim);
+		};
+	});
+
+	// ---------- gestures ----------
+	const pts = new Map<number, { x: number; y: number }>();
+	let last: { d: number; a: number } | null = null;
+	let downAt: { x: number; y: number; t: number } | null = null;
+	const pair = () => {
+		const [a, b] = [...pts.values()];
+		return { d: Math.hypot(b.x - a.x, b.y - a.y), a: Math.atan2(b.y - a.y, b.x - a.x) };
+	};
+	function pan(dx: number, dy: number) {
+		const r = (cam.rot * Math.PI) / 180;
+		const t = Math.cos((cam.tilt * Math.PI) / 180);
+		const vx = dx / cam.z;
+		const vy = dy / cam.z / Math.max(t, 0.35);
+		cam = {
+			...cam,
+			cx: clamp(cam.cx - (vx * Math.cos(r) + vy * Math.sin(r)), 0, SIZE),
+			cy: clamp(cam.cy - (-vx * Math.sin(r) + vy * Math.cos(r)), 0, SIZE)
+		};
+	}
+	function down(e: PointerEvent) {
+		stage.setPointerCapture(e.pointerId);
+		cancelAnimationFrame(anim);
+		pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+		last = pts.size === 2 ? pair() : null;
+		downAt = pts.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+	}
+	function move(e: PointerEvent) {
+		const p = pts.get(e.pointerId);
+		if (!p) return;
+		const dx = e.clientX - p.x;
+		const dy = e.clientY - p.y;
+		p.x = e.clientX;
+		p.y = e.clientY;
+		if (pts.size === 1) pan(dx, dy);
+		else if (pts.size === 2) {
+			const now = pair();
+			if (last) cam = { ...cam, z: clamp((cam.z * now.d) / last.d, fitZoom() * 0.8, 3), rot: cam.rot + ((now.a - last.a) * 180) / Math.PI };
+			last = now;
+		}
+	}
+	function up(e: PointerEvent) {
+		if (!pts.has(e.pointerId)) return;
+		pts.delete(e.pointerId);
+		if (downAt && pts.size === 0 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 8 && performance.now() - downAt.t < 350) {
+			const hit = document
+				.elementsFromPoint(e.clientX, e.clientY)
+				.map((n) => (n as HTMLElement).closest?.('[data-space]') as HTMLElement | null)
+				.find(Boolean);
+			// After this tap's click is over, or the sheet it opens would catch that click and close.
+			if (hit) setTimeout(() => onselect?.(Number(hit.dataset.space)), 50);
+		}
+		downAt = null;
+		last = pts.size === 2 ? pair() : null;
+	}
+	function wheel(e: WheelEvent) {
+		e.preventDefault();
+		cam = { ...cam, z: clamp(cam.z * Math.exp(-e.deltaY * 0.0015), fitZoom() * 0.8, 3) };
+	}
+	onMount(() => {
+		// iOS Safari: keep the page itself from zooming while pinching the board.
+		const stop = (e: Event) => e.preventDefault();
+		const touch = (e: TouchEvent) => {
+			if (e.touches.length > 1) e.preventDefault();
+		};
+		document.addEventListener('gesturestart', stop);
+		document.addEventListener('gesturechange', stop);
+		stage.addEventListener('touchmove', touch, { passive: false });
+		stage.addEventListener('wheel', wheel, { passive: false });
+		return () => {
+			document.removeEventListener('gesturestart', stop);
+			document.removeEventListener('gesturechange', stop);
+			stage.removeEventListener('touchmove', touch);
+			stage.removeEventListener('wheel', wheel);
+		};
+	});
+
+	// ---------- pawns walk space by space ----------
+	let shown = $state<Record<string, number>>({});
+	let hopping = $state<Record<string, number>>({});
+	// Where each pawn was last told to be (not reactive: the walk itself must not restart it).
+	const known: Record<string, number> = {};
+	const timers: Record<string, ReturnType<typeof setTimeout>[]> = {};
+	$effect(() => {
+		for (const p of match.players) {
+			const from = known[p.id];
+			known[p.id] = p.at;
+			if (from === undefined) {
+				shown[p.id] = p.at;
+				continue;
+			}
+			if (from === p.at) continue;
+			const steps = (p.at - from + 40) % 40;
+			(timers[p.id] ?? []).forEach(clearTimeout);
+			timers[p.id] = [];
+			if (steps > 0 && steps <= 12 && !reduced) walk(p.id, from, steps);
+			else {
+				shown[p.id] = p.at;
+				if (untrack(() => follow)) focus(p.at);
+			}
+		}
+	});
+	function walk(id: string, from: number, steps: number) {
+		for (let k = 1; k <= steps; k++) {
+			timers[id].push(
+				setTimeout(() => {
+					const at = (from + k) % 40;
+					shown[id] = at;
+					hopping[id] = (hopping[id] ?? 0) + 1;
+					if (follow) focus(at);
+				}, (k - 1) * 330)
+			);
+		}
+	}
+	onMount(() => () => Object.values(timers).forEach((t) => t.forEach(clearTimeout)));
+
+	// A new turn: look at whoever plays now.
+	let lastTurn = '';
+	$effect(() => {
+		const id = match.turn;
+		if (match.phase === 'pick' || id === lastTurn) return;
+		const first = lastTurn === '';
+		lastTurn = id;
+		const p = match.players.find((x) => x.id === id);
+		if (p && !first && untrack(() => follow)) focus(p.at, 0.9);
+	});
+
+	const pawnSpot = (i: number, k: number): [number, number] => {
+		const [x, y] = center(i);
+		return [x + ((k % 3) - 1) * 30, y + Math.floor(k / 3) * 34 - 4];
+	};
+
+	// ---------- dice tumble on every roll ----------
+	const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+	const lastRoll = $derived([...match.events].reverse().find((e) => e.type === 'roll'));
+	let rolling = $state(0);
+	let lastRollSeq = -1;
+	$effect(() => {
+		const seq = lastRoll?.seq ?? 0;
+		if (lastRollSeq >= 0 && seq !== lastRollSeq) untrack(() => rolling++);
+		lastRollSeq = seq;
+	});
+
+	// ---------- looks ----------
+	const ownerColor = (i: number) => (match.owner[i] ? colors[match.owner[i]] : '');
+	const iconFor = (i: number) => {
+		const sp = board[i];
+		if (sp.kind === 'boat') return board[i].name === 'Aeroporto' ? 'plane' : 'boat';
+		if (sp.kind === 'inst') return 'chip';
+		if (sp.kind === 'card') return decks[sp.deck!].icon;
+		if (sp.kind === 'tax') return 'tax';
+		return 'tag';
+	};
+	const iconColor = (i: number) => {
+		const sp = board[i];
+		if (sp.kind === 'card') return decks[sp.deck!].color;
+		if (sp.kind === 'boat') return '#8fd3e8';
+		if (sp.kind === 'inst') return '#39d0b8';
+		if (sp.kind === 'tax') return '#e8c9b8';
+		return '#f2c230';
+	};
+	const subFor = (i: number) => {
+		const sp = board[i];
+		if (sp.kind === 'card') return 'Tire uma carta';
+		if (sp.kind === 'tax') return '10% de tudo';
+		if (sp.kind === 'zf') return 'Construa pela metade';
+		if (match.owner[i]) return match.mortgaged[i] ? 'Hipotecado' : sp.kind === 'inst' ? `${match.rent[i]}× dados` : money(match.rent[i]);
+		return money(sp.price ?? 0);
+	};
+	const cornerArt: Record<string, string> = { start: 'start', jail: 'jam', pot: 'igarape', gojail: 'bus' };
+	const cornerSub = (i: number) => {
+		const subs: Record<string, string> = {
+			start: 'Passou? Receba R$ 200',
+			jail: 'Ou só de passagem',
+			pot: `Fundo: ${money(match.pot)}`,
+			gojail: 'Vá para a Djalma'
+		};
+		return subs[board[i].kind] ?? '';
+	};
+	const extraIcons: Record<string, string> = {
+		plane: `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 16l20-6-2-2-8 2-5-6H5l3 7-4 1-2-2H1l1 4z"/><path d="M3 21h18"/></svg>`,
+		tax: `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6"/><path d="M5 10v9h14v-9"/><path d="M9 19v-5h6v5"/><path d="M15 7h2"/></svg>`
+	};
+	const icon = (name: string) => (extraIcons[name] ?? ART.icon[name] ?? '').replace('width="34" height="34"', 'width="30" height="30"');
+
+	const CARD_EDGES = 'repeating-linear-gradient(90deg,#f4efe6 0 2px,#cfc6b3 2px 3px)';
+	const riverBars = $derived([0, 1, 2].map((k) => k < match.river_in));
+	const order = ['porto', 'feira', 'edital'];
+</script>
+
+<svelte:head>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&display=swap" />
+</svelte:head>
+
+<div
+	class="stage"
+	bind:this={stage}
+	onpointerdown={down}
+	onpointermove={move}
+	onpointerup={up}
+	onpointercancel={up}
+	role="application"
+	aria-label="Tabuleiro: arraste para mover, pinça para zoom, toque numa casa para ver"
+>
+	<div class="zoomer" style="transform:scale({cam.z})">
+		<div class="persp" style="perspective:{PERSP}px">
+			<div
+				class="board"
+				style="--rot:{cam.rot}deg;--tilt:{cam.tilt}deg;transform:rotateX({cam.tilt}deg) rotateZ({cam.rot}deg) translate({-cam.cx}px,{-cam.cy}px)"
+			>
+				<!-- the wooden slab's edges -->
+				<i class="slab" style="left:0;top:0;width:{SIZE}px;transform:rotateX(-90deg);filter:brightness(0.7)"></i>
+				<i class="slab" style="left:0;top:{SIZE}px;width:{SIZE}px;transform:rotateX(-90deg)"></i>
+				<i class="slab v" style="left:0;top:0;height:{SIZE}px;transform:rotateY(90deg);filter:brightness(0.85)"></i>
+				<i class="slab v" style="left:{SIZE}px;top:0;height:{SIZE}px;transform:rotateY(90deg);filter:brightness(0.6)"></i>
+				<i class="inner" style="left:{FRAME - 2}px;top:{FRAME - 2}px;width:{RING + 4}px;height:{RING + 4}px"></i>
+
+				<!-- the map, its plaques and 3D landmarks -->
+				<div class="center" style="left:{CENTER_AT}px;top:{CENTER_AT}px;transform:scale3d({MAP_SCALE},{MAP_SCALE},{MAP_SCALE})">
+					<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+					<div class="map">{@html ART.map}</div>
+					<div class="plaque title">
+						<div class="b2"><small>BANCO</small>MANAU<span>X</span></div>
+						<div class="b3">Rodada {match.round} de {match.max_rounds}</div>
+					</div>
+					<div class="plaque gauge">
+						<div class="hd">Rio <b>{match.cheia ? 'Cheia' : 'Vazante'}</b></div>
+						<div class="bars">
+							{#each riverBars as on, k (k)}<i class:on class:low={!match.cheia}></i>{/each}
+						</div>
+						<div class="sm">Vira em {match.river_in} {match.river_in === 1 ? 'rodada' : 'rodadas'}</div>
+					</div>
+					<Landmarks />
+					{#each order as d, k (d)}
+						{@const n = match.deck_sizes[d] ?? 0}
+						<Box x={30 + k * 86} y={332} w={78} d={104} h={Math.max(3, n * 1.6)} wall="#f4efe6" roof={decks[d].color} pattern={CARD_EDGES}>
+							{#snippet top()}
+								<div class="deck-top">
+									<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+									{@html icon(decks[d].icon)}
+									<span>{decks[d].name}</span>
+								</div>
+							{/snippet}
+						</Box>
+					{/each}
+					{#each match.dice as v, k (k)}
+						{#key `${rolling}-${k}`}
+							<div class="die" class:roll={rolling > 0} style="left:{80 + k * 56}px;top:{470 + k * 10}px">
+								{#each [0, 1, 2, 3] as f (f)}
+									<div class="face f{f}"><div class="pips">{#each Array(9) as _, n (n)}<i class:on={PIPS[((v + f) % 6) + 1]?.includes(n)}></i>{/each}</div></div>
+								{/each}
+								<div class="face top"><div class="pips">{#each Array(9) as _, n (n)}<i class:on={PIPS[v || 1]?.includes(n)}></i>{/each}</div></div>
+							</div>
+						{/key}
+					{/each}
+				</div>
+
+				<!-- the 40 spaces -->
+				{#each board as sp, i (i)}
+					{@const r = rect(i)}
+					<div
+						class="cell {r.side} {sp.kind}"
+						class:sel={selected === i}
+						class:mort={match.mortgaged[i]}
+						data-space={i}
+						style="left:{r.x + 1}px;top:{r.y + 1}px;width:{r.w - 2}px;height:{r.h - 2}px"
+					>
+						{#if sp.kind === 'prop'}
+							<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+							<div class="sky">{@html ART.skyline}</div>
+							<div class="band" style="background:{groups[sp.group].color}">{groups[sp.group].name}</div>
+							<div class="txt">
+								<b class="nm">{sp.name}</b>
+								{#if sp.river}<span class="rv">≈ beira-rio</span>{/if}
+								<span class="pr">{subFor(i)}</span>
+							</div>
+						{:else if r.side === 'corner'}
+							<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+							<div class="art">{@html ART.corner[cornerArt[sp.kind]]}</div>
+							<div class="plate"><b>{sp.name}</b><span>{cornerSub(i)}</span></div>
+						{:else}
+							<div class="txt special">
+								<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+								<span class="ico" style="background:{iconColor(i)}">{@html icon(iconFor(i))}</span>
+								<b class="nm">{sp.name}</b>
+								<span class="pr">{subFor(i)}</span>
+							</div>
+						{/if}
+						{#if ownerColor(i)}<i class="own" style="background:{ownerColor(i)}"></i>{/if}
+						{#if match.embargo && sp.kind === 'prop' && sp.group === match.embargo.group}<i class="emb">Embargo</i>{/if}
+					</div>
+				{/each}
+
+				<!-- constructions -->
+				{#each board as sp, i (i)}
+					{#if sp.kind === 'prop' && match.level[i] > 0}
+						{@const [bx, by] = buildingAt(i, match.level[i])}
+						<Building x={bx} y={by} level={match.level[i]} color={ownerColor(i)} river={sp.river} />
+					{/if}
+				{/each}
+
+				<!-- pawns: the character with the player's photo above -->
+				{#each match.players as p, k (p.id)}
+					{#if !p.out}
+						{@const [px, py] = pawnSpot(shown[p.id] ?? p.at, k)}
+						<i class="base" class:now={match.turn === p.id} style="left:{px - 20}px;top:{py - 20}px;border-color:{colors[p.id]}"></i>
+						<div class="pawn" style="left:{px - 26}px;top:{py - 96}px">
+							{#key hopping[p.id]}
+								<div class="fig" class:hop={(hopping[p.id] ?? 0) > 0}>
+									<span class="face-photo" style="--c:{colors[p.id]}">
+										{#if people[p.id]}<Avatar user={people[p.id]} size={30} radius={15} />{/if}
+									</span>
+									<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+									<span class="char">{@html charSvg(p.char, 46)}</span>
+								</div>
+							{/key}
+						</div>
+					{/if}
+				{/each}
+			</div>
+		</div>
+	</div>
+</div>
+
+<style>
+	.stage {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+		touch-action: none;
+		cursor: grab;
+		user-select: none;
+		-webkit-user-select: none;
+		background: radial-gradient(120% 80% at 50% 45%, #13211d 0%, #0b1311 70%);
+	}
+	.zoomer {
+		position: absolute;
+		left: 50%;
+		top: 48%;
+		width: 0;
+		height: 0;
+		transform-origin: 0 0;
+	}
+	.persp {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 0;
+		height: 0;
+		perspective-origin: 0 0;
+		transform-style: preserve-3d;
+	}
+	.board {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 1200px;
+		height: 1200px;
+		transform-origin: 0 0;
+		transform-style: preserve-3d;
+		border-radius: 14px;
+		background: #4a3424;
+		background-image:
+			repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0 2px, transparent 2px 23px),
+			repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 9px);
+		font-family: var(--sans);
+	}
+	.slab {
+		position: absolute;
+		height: 26px;
+		transform-origin: 0 0;
+		background: #2e2016;
+		background-image: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12) 0 2px, transparent 2px 9px);
+	}
+	.slab.v {
+		width: 26px;
+	}
+	.inner {
+		position: absolute;
+		background: #1b2723;
+		border-radius: 4px;
+		box-shadow: 0 0 0 2px #6b4c33;
+	}
+	.center {
+		position: absolute;
+		width: 744px;
+		height: 744px;
+		transform-origin: 0 0;
+		transform-style: preserve-3d;
+	}
+	.map {
+		position: absolute;
+		inset: 0;
+		line-height: 0;
+		overflow: hidden;
+	}
+	.map :global(svg) {
+		display: block;
+	}
+	.plaque {
+		position: absolute;
+		background: rgba(11, 19, 17, 0.9);
+		border: 2px solid #6b4c33;
+		border-radius: 12px;
+		color: #f4efe6;
+		box-sizing: border-box;
+	}
+	.title {
+		left: 60px;
+		top: 604px;
+		width: 624px;
+		height: 116px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+	}
+	.title .b2 {
+		font-family: 'Bricolage Grotesque', var(--display);
+		font-weight: 800;
+		font-size: 72px;
+		line-height: 0.9;
+	}
+	.title .b2 small {
+		font-size: 28px;
+		letter-spacing: 0.3em;
+		color: #f2c230;
+		vertical-align: middle;
+		margin-right: 12px;
+	}
+	.title .b2 span {
+		color: #f2c230;
+	}
+	.title .b3 {
+		font-size: 16px;
+		color: #b7c2bb;
+		font-weight: 600;
+	}
+	.gauge {
+		left: 12px;
+		top: 8px;
+		width: 230px;
+		height: 74px;
+		padding: 8px 12px;
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+	}
+	.gauge .hd {
+		display: flex;
+		justify-content: space-between;
+		font-size: 12px;
+		font-weight: 800;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: #8fd3e8;
+		line-height: 1;
+	}
+	.gauge .hd b {
+		color: #f4efe6;
+		letter-spacing: 0;
+		font-size: 15px;
+	}
+	.gauge .bars {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 4px;
+	}
+	.gauge .bars i {
+		height: 10px;
+		border-radius: 3px;
+		background: #26342f;
+	}
+	.gauge .bars i.on {
+		background: #3a9fc4;
+	}
+	.gauge .bars i.on.low {
+		background: #c9a26b;
+	}
+	.gauge .sm {
+		font-size: 11px;
+		color: #b7c2bb;
+		line-height: 1;
+	}
+	.deck-top {
+		position: absolute;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		text-align: center;
+		color: #0b1311;
+		font-family: 'Bricolage Grotesque', var(--display);
+		font-weight: 800;
+		font-size: 13px;
+		line-height: 1.05;
+		padding: 6px;
+		box-sizing: border-box;
+		border-radius: 4px;
+		box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.45);
+	}
+	.deck-top :global(svg) {
+		width: 26px;
+		height: 26px;
+	}
+	.die {
+		position: absolute;
+		width: 40px;
+		height: 40px;
+		transform-style: preserve-3d;
+	}
+	.die.roll {
+		animation: tumble 0.7s ease-out;
+	}
+	@keyframes tumble {
+		0% {
+			transform: none;
+		}
+		35% {
+			transform: translateZ(90px) rotateZ(160deg) rotateX(140deg);
+		}
+		70% {
+			transform: translateZ(30px) rotateZ(300deg) rotateY(240deg);
+		}
+		100% {
+			transform: rotateZ(360deg);
+		}
+	}
+	.face {
+		position: absolute;
+		width: 40px;
+		height: 40px;
+		background: #fbf7ee;
+		border-radius: 6px;
+		box-shadow: inset 0 0 0 1px #cfc6b3;
+		transform-origin: 0 0;
+	}
+	.f0 {
+		left: 0;
+		top: 0;
+		transform: rotateX(90deg);
+		filter: brightness(0.8);
+	}
+	.f1 {
+		left: 0;
+		top: 40px;
+		transform: rotateX(90deg);
+	}
+	.f2 {
+		left: 0;
+		top: 0;
+		transform: rotateY(-90deg);
+		filter: brightness(0.9);
+	}
+	.f3 {
+		left: 40px;
+		top: 0;
+		transform: rotateY(-90deg);
+		filter: brightness(0.7);
+	}
+	.face.top {
+		transform: translateZ(40px);
+		filter: brightness(1.04);
+	}
+	.pips {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		grid-template-rows: repeat(3, 1fr);
+		padding: 6px;
+		box-sizing: border-box;
+		width: 100%;
+		height: 100%;
+	}
+	.pips i {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		place-self: center;
+	}
+	.pips i.on {
+		background: #1d1d1d;
+	}
+
+	/* spaces */
+	.cell {
+		position: absolute;
+		box-sizing: border-box;
+		background: #f1ead9;
+		color: #1b2420;
+		display: flex;
+		overflow: hidden;
+		border-radius: 2px;
+	}
+	.cell.bottom,
+	.cell.top {
+		flex-direction: column;
+	}
+	.cell.top .band,
+	.cell.left .band {
+		order: 9;
+	}
+	.cell.left,
+	.cell.right {
+		flex-direction: row;
+	}
+	.band {
+		flex: none;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 10px;
+		font-weight: 800;
+		letter-spacing: 0.12em;
+		color: rgba(11, 19, 17, 0.72);
+		text-transform: uppercase;
+	}
+	.bottom .band,
+	.top .band {
+		height: 26px;
+	}
+	.left .band,
+	.right .band {
+		width: 24px;
+		writing-mode: vertical-rl;
+		font-size: 9px;
+	}
+	.txt {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: space-between;
+		text-align: center;
+		padding: 8px 5px 12px;
+		position: relative;
+	}
+	.left .txt,
+	.right .txt {
+		padding: 6px 8px 10px;
+	}
+	.txt.special {
+		justify-content: center;
+		gap: 5px;
+		background: #e7dfcc;
+	}
+	.nm {
+		font-weight: 800;
+		font-size: 14px;
+		line-height: 1.08;
+	}
+	.pr {
+		font-size: 13px;
+		font-weight: 700;
+		color: #4a5650;
+		font-variant-numeric: tabular-nums;
+	}
+	.rv {
+		font-size: 10px;
+		font-weight: 800;
+		color: #1f6f8b;
+	}
+	.ico {
+		width: 42px;
+		height: 42px;
+		border-radius: 50%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: #0b1311;
+		flex: none;
+	}
+	.sky {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		color: #1b2420;
+		opacity: 0.07;
+		line-height: 0;
+	}
+	.own {
+		position: absolute;
+		box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.2);
+	}
+	.bottom .own {
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 8px;
+	}
+	.top .own {
+		left: 0;
+		right: 0;
+		top: 0;
+		height: 8px;
+	}
+	.left .own {
+		top: 0;
+		bottom: 0;
+		left: 0;
+		width: 8px;
+	}
+	.right .own {
+		top: 0;
+		bottom: 0;
+		right: 0;
+		width: 8px;
+	}
+	.cell.mort .txt {
+		background: repeating-linear-gradient(135deg, #e3dccb 0 8px, #d6cfbd 8px 16px);
+	}
+	.emb {
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		transform: translate(-50%, -50%) rotate(-18deg);
+		background: #e23d3d;
+		color: #fff;
+		font-size: 10px;
+		font-weight: 800;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		padding: 2px 6px;
+		border-radius: 3px;
+		font-style: normal;
+	}
+	.cell.corner {
+		flex-direction: column;
+		justify-content: flex-end;
+	}
+	.art {
+		position: absolute;
+		inset: 0;
+		line-height: 0;
+	}
+	.art :global(svg) {
+		width: 100%;
+		height: 100%;
+	}
+	.plate {
+		position: relative;
+		margin: 0 8px 8px;
+		background: #0b1311;
+		color: #f4efe6;
+		border-radius: 6px;
+		padding: 6px 8px;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		text-align: center;
+	}
+	.plate b {
+		font-family: 'Bricolage Grotesque', var(--display);
+		font-weight: 800;
+		font-size: 15px;
+		text-transform: uppercase;
+		line-height: 1.02;
+	}
+	.plate span {
+		font-size: 11px;
+		color: #d8d0bf;
+	}
+	.cell.sel {
+		box-shadow: inset 0 0 0 4px #f2c230;
+	}
+
+	/* pawns */
+	.base {
+		position: absolute;
+		width: 40px;
+		height: 40px;
+		border-radius: 50%;
+		border: 4px solid;
+		box-sizing: border-box;
+		background: rgba(0, 0, 0, 0.4);
+		transition:
+			left 0.3s ease-in-out,
+			top 0.3s ease-in-out;
+		pointer-events: none;
+	}
+	.base.now {
+		animation: pulse 1.4s ease-in-out infinite;
+	}
+	@keyframes pulse {
+		50% {
+			box-shadow: 0 0 0 8px rgba(242, 194, 48, 0.35);
+		}
+	}
+	.pawn {
+		position: absolute;
+		width: 52px;
+		height: 96px;
+		transform-origin: 50% 100%;
+		transform: translateZ(2px) rotateZ(calc(-1 * var(--rot))) rotateX(calc(-1 * var(--tilt)));
+		transition:
+			left 0.3s ease-in-out,
+			top 0.3s ease-in-out;
+		pointer-events: none;
+	}
+	.fig {
+		position: absolute;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: flex-end;
+	}
+	.fig.hop {
+		animation: hop 0.32s ease-in-out;
+	}
+	@keyframes hop {
+		0%,
+		100% {
+			transform: translateY(0);
+		}
+		45% {
+			transform: translateY(-30px) rotate(-6deg);
+		}
+		70% {
+			transform: translateY(-12px) rotate(3deg);
+		}
+	}
+	.char {
+		line-height: 0;
+		filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.5));
+	}
+	.face-photo {
+		display: block;
+		padding: 2px;
+		border-radius: 50%;
+		background: var(--c);
+		margin-bottom: 2px;
+		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+		line-height: 0;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.base,
+		.pawn {
+			transition: none;
+		}
+		.fig.hop,
+		.die.roll,
+		.base.now {
+			animation: none;
+		}
+	}
+</style>

@@ -1,0 +1,91 @@
+// The rules of Banco Manaux as people read them: on the game page (index.ts) and in
+// the "Regras" sheet during a match. Every number here matches api/games/manaux.
+
+export const synopsis =
+	'Compre Manaus bairro a bairro. Cada pessoa escolhe um bicho ou personagem da região e dá voltas num tabuleiro de 40 casas, comprando bairros, barcos e institutos de tecnologia, construindo puxadinhos até prédios e cobrando aluguel de quem passa. O rio muda o jogo a cada três rodadas, e quem fica para trás tem como dar a volta por cima: ganha mais na largada, escolhe entre duas cartas, paga metade do aluguel ao primeiro colocado e guarda cartas para usar na hora certa. Ganha quem tiver o maior patrimônio no fim das rodadas.';
+
+export interface RuleSection {
+	title: string;
+	items: string[];
+}
+
+export const rules: RuleSection[] = [
+	{
+		title: 'Começo',
+		items: [
+			'De 2 a 6 pessoas. O host escolhe a duração: 12, 20 ou 30 rodadas. Numa rodada, cada pessoa joga uma vez.',
+			'Cada pessoa escolhe um personagem (não pode repetir) e começa com R$ 1.500 no Encontro das Águas. Quem abre as rodadas é sorteado.'
+		]
+	},
+	{
+		title: 'Sua vez',
+		items: [
+			'Jogue os dois dados e ande o total. Tirou dois números iguais (dupla)? Depois de resolver a casa, jogue de novo. Na terceira dupla seguida você vai direto para a Djalma Batista.',
+			'Passou pelo Encontro das Águas (ou parou nele)? Receba R$ 200, ou R$ 300 se você estiver na metade de baixo do ranking.',
+			'Depois de andar, você pode construir, vender construções, hipotecar, tirar da hipoteca, propor trocas e usar cartas guardadas. Quando terminar, toque em Encerrar a vez.'
+		]
+	},
+	{
+		title: 'Bairros, barcos e institutos',
+		items: [
+			'Caiu num espaço sem dono? Compre pelo preço ou mande para leilão. No leilão todo mundo pode dar lance (o mínimo é R$ 10 e cada lance sobe pelo menos R$ 10); quem sai do leilão não volta. Ganha o último lance. Se ninguém der lance, o espaço continua do banco.',
+			'Caiu num espaço de outra pessoa? Pague o aluguel mostrado na casa. Espaço hipotecado não cobra aluguel.',
+			'Os 22 bairros estão em 8 grupos de cores, do mais barato (Leste) ao mais caro (Luxo). Com todos os bairros de um grupo, o aluguel do terreno dobra e você pode construir.',
+			'Barcos (Balsa, Recreio, Catraia) e o Aeroporto custam R$ 200. O aluguel é R$ 25, 50, 100 ou 200 conforme você tenha 1, 2, 3 ou 4 transportes.',
+			'Institutos de tecnologia (Instituto Sídio e Instituto Eldourado) custam R$ 150. O aluguel é 4 vezes o valor dos dados, ou 10 vezes se você tiver os dois. Lei de Informática: sempre que alguém tira uma carta do Edital de P&D, o dono de cada instituto recebe R$ 50.'
+		]
+	},
+	{
+		title: 'Construções',
+		items: [
+			'Em cada bairro de um grupo completo dá para construir 4 níveis: puxadinho, casa, sobrado e prédio. Cada nível custa o valor de construção do grupo (de R$ 50 no Leste a R$ 200 no Luxo) e o aluguel sobe bastante.',
+			'Construa por igual: um bairro só ganha mais um nível quando os outros do grupo estão no mesmo nível. Nenhum bairro do grupo pode estar hipotecado.',
+			'Vender uma construção devolve metade do que ela custou; venda sempre onde tem mais. Construa no começo ou no fim da sua vez.'
+		]
+	},
+	{
+		title: 'O rio',
+		items: [
+			'As rodadas 1 a 3 são de cheia, 4 a 6 de vazante, e assim por diante. A carta “Chuva das três da tarde” vira o rio na hora.',
+			'Na cheia, os bairros da beira-rio (Educandos, Centro, Compensa, São Raimundo, Tarumã e Ponta Negra) cobram metade do aluguel, e os barcos cobram o dobro.',
+			'Na vazante, a praia aparece: a beira-rio cobra o dobro e os barcos cobram metade. O Aeroporto não muda.'
+		]
+	},
+	{
+		title: 'Casas especiais',
+		items: [
+			'IPTU: pague 10% de tudo o que você tem (dinheiro, espaços e construções). Quem tem mais paga mais.',
+			'Banho no Igarapé: todo imposto, multa e carta que manda pagar vai para o Fundo do Igarapé. Quem para aqui leva o fundo inteiro.',
+			'Zona Franca: até o fim da sua vez, construir custa metade. Se você ainda não tem nenhum grupo completo, recebe também R$ 100 de incentivo.',
+			'Pegou o ônibus errado: vá direto para a Djalma Batista, sem passar pela largada.',
+			'Djalma Batista: quem só passa por ela não acontece nada. Quem está preso pode pagar R$ 50 antes de jogar, usar o Habeas corpus, ou tentar tirar uma dupla (até 3 vezes; na terceira falha paga R$ 50 e anda). Preso também recebe aluguel.'
+		]
+	},
+	{
+		title: 'Cartas',
+		items: [
+			'Há três montes: Notícia do Porto (acontecimentos que mexem com você e com o rio), Conversa de Feira (dinheiro do dia a dia) e Edital de P&D (dinheiro de tecnologia). O que cada carta faz está na aba Cartas.',
+			'Cartas marcadas “guarde” vão para a sua mão: Catraia expressa, Embargo da prefeitura, Habeas corpus e Promoção da Zona Franca. Use quando quiser, na sua vez.',
+			'Quando uma carta manda outras pessoas te pagarem, quem não tiver o valor paga o que tiver.'
+		]
+	},
+	{
+		title: 'Dar a volta por cima',
+		items: [
+			'O ranking é pelo patrimônio (dinheiro + espaços pelo preço, metade se hipotecado + construções). A metade de baixo do ranking (o último com 2 ou 3 pessoas, os dois últimos com 4 ou 5, os três últimos com 6) tem ajudas. Empate não conta: no começo, com todo mundo igual, ninguém está atrás.',
+			'Recebe R$ 300 em vez de R$ 200 ao passar pelo Encontro das Águas.',
+			'Ao cair numa casa de carta, vê duas cartas e escolhe uma (a outra volta para o fim do monte).',
+			'Hackathon e Incubadora pagam mais para quem está atrás, e o Mutirão junta dinheiro para quem tem menos.',
+			'Aluguel social: o último colocado paga só metade do aluguel quando cai num espaço do primeiro colocado (se houver empate no primeiro ou no último lugar, não vale).',
+			'Estratégia: o leilão começa em R$ 10, então dá para pegar espaços baratos que os outros recusam; o Embargo trava o grupo mais caro do líder por uma rodada; e uma boa troca pode fechar um grupo que muda a partida.'
+		]
+	},
+	{
+		title: 'Dívida, trocas e fim',
+		items: [
+			'Se você deve mais do que tem, a partida espera: venda construções, hipoteque (recebe metade do preço; para tirar da hipoteca paga metade mais 10%) ou negocie, e então pague. Se não der, declare falência: suas construções voltam ao banco pela metade e tudo o que sobra vai para quem você devia (ou para o fundo). Você sai da partida e fica assistindo.',
+			'Trocas: qualquer pessoa pode propor a qualquer momento uma troca de espaços e dinheiro com outra. Só uma proposta por vez na mesa; espaços de um grupo com construções não podem ser trocados.',
+			'A partida acaba no fim da última rodada (ou quando só sobra uma pessoa). Ganha quem tiver o maior patrimônio; no empate, quem tiver mais dinheiro.'
+		]
+	}
+];
