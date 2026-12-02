@@ -118,7 +118,7 @@ func TestEveryonePicksADifferentCharacterFirst(t *testing.T) {
 	}
 }
 
-func TestBuyOrAuction(t *testing.T) {
+func TestBuyOrLeave(t *testing.T) {
 	s := started(t, 3)
 	landOn(s, 1) // Jorge Teixeira, R$ 60
 	if s.Phase != PhaseBuy || s.Pending != 1 {
@@ -130,49 +130,41 @@ func TestBuyOrAuction(t *testing.T) {
 		t.Fatalf("owner %q cash %d phase %s", s.Owner[1], s.Players[0].Cash, s.Phase)
 	}
 
-	landOn(s, 3) // Zumbi: decline, everyone bids
-	must(t, s, "p0", Action{Type: "decline"})
-	if s.Phase != PhaseAuction {
-		t.Fatal("no auction")
-	}
-	mustFail(t, s, "p1", Action{Type: "bid", Amount: 5 * K})
-	must(t, s, "p1", Action{Type: "bid", Amount: 10 * K})
-	mustFail(t, s, "p1", Action{Type: "pass"})                // winning bidder can't pass
-	mustFail(t, s, "p2", Action{Type: "bid", Amount: 15 * K}) // must raise by R$ 10
-	must(t, s, "p2", Action{Type: "bid", Amount: 30 * K})
-	must(t, s, "p0", Action{Type: "pass"})
-	must(t, s, "p1", Action{Type: "pass"})
-	if s.Owner[3] != "p2" || s.Players[2].Cash != StartCash-30*K || s.Phase != PhaseDone || s.Auction != nil {
-		t.Fatalf("owner %q cash %d phase %s", s.Owner[3], s.Players[2].Cash, s.Phase)
-	}
+	// There are no auctions: a space nobody buys is not anyone's to sell.
+	landOn(s, 3)
+	mustFail(t, s, "p0", Action{Type: "decline"})
+	mustFail(t, s, "p1", Action{Type: "bid", Amount: 10 * K})
+	mustFail(t, s, "p1", Action{Type: "pass"})
 }
 
-// Landing on a space for sale, the player may also just leave it: no purchase, no
-// auction, and the next one to land there gets the same choice.
+// A match saved while an auction was open (before auctions were removed) goes on: the
+// space stays with the bank and the player who landed carries on with the turn.
+func TestOpenAuctionsFromOldMatchesEnd(t *testing.T) {
+	s := started(t, 3)
+	landOn(s, 3)
+	s.Phase = "auction"
+	s.upgrade()
+	if s.Phase != PhaseDone || s.Owner[3] != "" || s.Pending != -1 {
+		t.Fatalf("phase %s owner %q pending %d", s.Phase, s.Owner[3], s.Pending)
+	}
+	must(t, s, "p0", Action{Type: "end"})
+}
+
+// Landing on a space for sale, the player may also just leave it: no purchase, and
+// the next one to land there gets the same choice.
 func TestLeaveTheSpaceWithTheBank(t *testing.T) {
 	s := started(t, 3)
 	landOn(s, 1)
 	mustFail(t, s, "p1", Action{Type: "skip"})
 	must(t, s, "p0", Action{Type: "skip"})
-	if s.Owner[1] != "" || s.Auction != nil || s.Phase != PhaseDone || s.Players[0].Cash != StartCash {
-		t.Fatalf("owner %q auction %v phase %s cash %d", s.Owner[1], s.Auction, s.Phase, s.Players[0].Cash)
+	if s.Owner[1] != "" || s.Phase != PhaseDone || s.Players[0].Cash != StartCash {
+		t.Fatalf("owner %q phase %s cash %d", s.Owner[1], s.Phase, s.Players[0].Cash)
 	}
 	if last := s.Events[len(s.Events)-1]; last.Type != "skip" || last.Space != 1 || last.Player != "p0" {
 		t.Fatalf("last event %+v", last)
 	}
 	mustFail(t, s, "p0", Action{Type: "skip"}) // nothing pending any more
 	mustFail(t, s, "p0", Action{Type: "buy"})
-}
-
-func TestAuctionNobodyWants(t *testing.T) {
-	s := started(t, 2)
-	landOn(s, 39)
-	must(t, s, "p0", Action{Type: "decline"})
-	must(t, s, "p0", Action{Type: "pass"})
-	must(t, s, "p1", Action{Type: "pass"})
-	if s.Owner[39] != "" || s.Phase != PhaseDone {
-		t.Fatal("an unsold space should stay with the bank")
-	}
 }
 
 func TestRentDoublesOnFullGroupAndGrowsWithBuildings(t *testing.T) {
@@ -626,8 +618,8 @@ func TestTigrinhoOncePerTurnBeforeRolling(t *testing.T) {
 	}
 	mustFail(t, s, "p0", Action{Type: "bet", Amount: 10 * K})
 	must(t, s, "p0", Action{Type: "roll"})
-	s.Phase, s.Auction, s.Choice, s.Debt = PhaseDone, nil, nil, nil // whatever the roll did, end the turn
-	mustFail(t, s, "p0", Action{Type: "bet", Amount: 10 * K})       // after rolling
+	s.Phase, s.Choice, s.Debt = PhaseDone, nil, nil           // whatever the roll did, end the turn
+	mustFail(t, s, "p0", Action{Type: "bet", Amount: 10 * K}) // after rolling
 	must(t, s, "p0", Action{Type: "end"})
 	s.Phase = PhaseDone
 	must(t, s, "p1", Action{Type: "end"})
@@ -731,21 +723,6 @@ func TestWebStaticCopy(t *testing.T) {
 	if string(got) != string(want) {
 		t.Fatalf("%s is out of date: run UPDATE=1 go test ./games/manaux -run TestWebStaticCopy", path)
 	}
-}
-
-func TestAuctionBidderKeepsTheBidsMoney(t *testing.T) {
-	s := started(t, 3)
-	landOn(s, 39)
-	must(t, s, "p0", Action{Type: "decline"})
-	must(t, s, "p1", Action{Type: "bid", Amount: 400 * K})
-	// p1 can't give away the money of the bid while winning.
-	mustFail(t, s, "p1", Action{Type: "offer", To: "p2", GiveMoney: 1200 * K})
-	must(t, s, "p1", Action{Type: "offer", To: "p2", GiveMoney: 1100 * K})
-	// A bid made against an old high bid is refused.
-	old := 0
-	mustFail(t, s, "p2", Action{Type: "bid", Amount: 410 * K, Over: &old})
-	seen := 400 * K
-	must(t, s, "p2", Action{Type: "bid", Amount: 410 * K, Over: &seen})
 }
 
 func TestDebtorOnlyTradesToRaiseMoney(t *testing.T) {

@@ -8,7 +8,6 @@
 		| 'book'
 		| 'wave'
 		| 'coin'
-		| 'hammer'
 		| 'home'
 		| 'flag'
 		| 'lock'
@@ -47,8 +46,6 @@
 		<path d="M2 9c2.5-2 4.5-2 7 0s4.5 2 7 0 4.5-2 6 0" /><path d="M2 15c2.5-2 4.5-2 7 0s4.5 2 7 0 4.5-2 6 0" />
 	{:else if name === 'coin'}
 		<circle cx="12" cy="12" r="9" /><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5" />
-	{:else if name === 'hammer'}
-		<path d="m14 13-8.5 8.5a2.1 2.1 0 0 1-3-3L11 10" /><path d="m16 16 6-6" /><path d="m8 8 6-6" /><path d="m9 7 8 8" />
 	{:else if name === 'home'}
 		<path d="M3 11 12 4l9 7" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" />
 	{:else if name === 'flag'}

@@ -87,18 +87,20 @@ func TestBotsTakeBackUnansweredOffers(t *testing.T) {
 	}
 }
 
-// In an auction, a space that completes the bot's group is worth more than its price.
-func TestBotsBidMoreForTheirGroup(t *testing.T) {
+// A bot stretches its cash for the space that completes its group, and otherwise leaves
+// what it can't comfortably pay for with the bank.
+func TestBotsStretchForTheirGroup(t *testing.T) {
 	s := started(t, 3)
-	owns(s, "p1", 6, 8)
-	s.Auction = &Auction{Space: 9, Out: []string{}}
-	s.Phase = PhaseAuction
-	a := BotAction(s, "p1", rng(1))
-	if a == nil || a.Type != "bid" || a.Amount <= Board[9].Price {
-		t.Fatalf("bid %+v for a space worth %d", a, Board[9].Price)
+	owns(s, "p0", 6, 8)
+	s.Players[0].Cash = Board[9].Price + 20*K
+	landOn(s, 9)
+	if a := BotAction(s, "p0", rng(1)); a == nil || a.Type != "buy" {
+		t.Fatalf("for its group: %+v", a)
 	}
-	other := BotAction(s, "p2", rng(1))
-	if other == nil || (other.Type == "bid" && other.Amount >= a.Amount) {
-		t.Fatalf("p2 %+v outbids the group owner %+v", other, a)
+	s = started(t, 3)
+	s.Players[0].Cash = Board[39].Price + 20*K
+	landOn(s, 39)
+	if a := BotAction(s, "p0", rng(1)); a == nil || a.Type != "skip" {
+		t.Fatalf("too dear: %+v", a)
 	}
 }

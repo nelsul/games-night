@@ -149,7 +149,6 @@ const (
 	// stay, so rents weigh more and more as the players get richer.
 	InflationEvery = 4
 	InflationStep  = 25
-	MinBid         = 10 * K
 )
 
 // Card is one card of a deck. Keep cards go to your hand and are played when you choose.
