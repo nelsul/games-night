@@ -170,7 +170,10 @@
 		panel = null;
 		setTimeout(() => {
 			const at = document.activeElement;
-			if ((!at || at === document.body || !at.isConnected) && opener?.isConnected) opener.focus({ preventScroll: true });
+			if (at && at !== document.body && at.isConnected) return;
+			// The opener, unless it is gone or now disabled (the Tigrinho after a bet): then the dock.
+			if (opener?.isConnected && !(opener as HTMLButtonElement).disabled) opener.focus({ preventScroll: true });
+			else dockEl?.querySelector<HTMLElement>('.dock-body button:not(:disabled)')?.focus({ preventScroll: true });
 		}, 60);
 	}
 
@@ -278,6 +281,7 @@
 	}
 	// While a pawn walks, the news of where it lands waits until it gets there.
 	let holding = $state(0); // seq of the move being walked, 0 when none
+	let walker = $state(''); // who walks it
 	let holdTimer: ReturnType<typeof setTimeout> | undefined;
 	let lastSeq = -1;
 	$effect(() => {
@@ -295,6 +299,7 @@
 			const steps = e.amount ?? 0;
 			if (e.type === 'move' && steps > 0 && steps <= 12 && !reducedMotion && e.seq < newest) {
 				holding = e.seq;
+				walker = e.player ?? '';
 				holdTimer = setTimeout(() => (holding = 0), steps * STEP + 120);
 				return;
 			}
@@ -567,7 +572,7 @@
 	</header>
 
 	<!-- Everyone at the table: photo (with the online dot), character, money -->
-	<div class="players" role="group" aria-label="Jogadores" bind:this={strip}>
+	<div class="players" class:fit={match.players.length <= 3} style="--n:{match.players.length}" role="group" aria-label="Jogadores" bind:this={strip}>
 		{#each match.players as p, k (p.id)}
 			<button
 				class="pl"
@@ -580,7 +585,12 @@
 				in:fly={{ y: -10, delay: ms(k * 60), duration: ms(260) }}
 			>
 				<span class="ph">
-					{#if people[p.id]}<Avatar user={people[p.id]} size={34} radius={17} online={people[p.id].is_bot ? undefined : people[p.id].online} />{/if}
+					{#if people[p.id]}<Avatar
+							user={people[p.id]}
+							size={match.players.length <= 3 ? 28 : 34}
+							radius={match.players.length <= 3 ? 14 : 17}
+							online={people[p.id].is_bot ? undefined : people[p.id].online}
+						/>{/if}
 					<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 					{#if p.char}<span class="mini">{@html charSvg(p.char, 18)}</span>{/if}
 					{#if p.in_jail}<span class="jail-badge" title="Na Djalma Batista"><GIcon name="lock" size={11} /></span>{/if}
@@ -688,9 +698,9 @@
 
 		{#key dockKey}
 			<div class="dock-body" in:fly={{ y: 18, duration: ms(260) }}>
-				{#if holding && current}
+				{#if holding && walker}
 					<p class="status wait">
-						<b>{current.id === me ? 'Você' : first(current.id)}</b>
+						<b>{walker === me ? 'Você' : first(walker)}</b>
 						está andando<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
 					</p>
 				{:else if match.phase === 'over'}
@@ -1277,6 +1287,34 @@
 		scrollbar-width: none;
 		mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
 		-webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+	}
+	/* Up to three players: all chips on screen, side by side (a chip cut at the edge
+	   could make "R$ 730 mil" read as "R$ 730"). */
+	@media (min-width: 361px) {
+		.players.fit {
+			display: grid;
+			grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+			gap: 6px;
+			padding: 6px 8px 10px;
+			mask-image: none;
+			-webkit-mask-image: none;
+		}
+		.players.fit .pl {
+			min-width: 0;
+			gap: 5px;
+			padding: 5px 6px 5px 5px;
+		}
+		.players.fit .tx {
+			min-width: 0;
+		}
+		.players.fit .tx b {
+			font-size: 13px;
+			letter-spacing: -0.01em;
+			max-width: 100%;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
 	}
 	.pl {
 		position: relative;
