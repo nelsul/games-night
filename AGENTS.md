@@ -4,7 +4,9 @@ Guide for AI coding agents working in this repo. Humans: start with [README.md](
 
 ## The project
 
-Games Night is a hub of party games played with friends, each person on their own phone. A host creates a room, others join with a 4-letter code, and the game runs live. The first game is **Backdoor**, a social deduction game themed on a software company (the made-up Cudia, building an app for the made-up client Samgung). Live at https://gamesnight.nelsul.com. The owner is Nelson.
+Games Night is a hub of party games played with friends, each person on their own phone. A host creates a room, others join with a 4-letter code, and the game runs live. Live at https://gamesnight.nelsul.com. The owner is Nelson.
+
+Seven games so far, each with its own id: `backdoor` (Backdoor), `manaux` (Banco Manaux), `capybaras` (Crazy Capybaras), `escala` (Escala), `fofoca` (Fofoca), `linguapresa` (Língua Presa) and `multiverso` (Multiverso Clash). README.md has a line on each. Some are made by other people: check a game's `info.creators` before changing it.
 
 | Folder | What | Stack |
 |---|---|---|
@@ -17,10 +19,12 @@ Key ideas:
 - **The hub doesn't know game rules, or even game names.** Games are plugins in their own folders (`api/games/<id>/`, `api/games/all/<id>.go`, `web/src/lib/games/<id>/`, `web/static/games/<id>/`, `docs/games/<id>/`), found automatically. Each game has **its own Postgres schema and role** (`game_<id>`): its migrations and queries run as that role, which can't touch the hub or other games. See CONTRIBUTING.md → Adding a game.
 - **The server is authoritative.** Phones send actions; the server validates them and decides outcomes.
 - **Hidden information never leaves the server.** Each player only receives their own view of the game state. Never send another player's secret role "to hide it in the UI".
-- **Every live message is a full snapshot**, so reconnecting (Safari drops sockets when the screen locks) needs no replay.
+- **Every live message is a full snapshot**, so reconnecting (Safari drops sockets when the screen locks) needs no replay. Data that never changes in a match (a board, a deck) can ship with the web code instead.
+- **Bots:** a game that implements `games.BotPlayer` lets the host fill seats with bots; the hub runs them.
+- **Creators:** each game's `info.creators` (in `web/src/lib/games/<id>/index.ts`) lists the GitHub usernames of who made it. CI fails if it's missing or names an account that doesn't exist.
 - **People come from the account service** ([nelsul/accounts](https://github.com/nelsul/accounts), accounts.nelsul.com), shared by every nelsul.com app: login, name, @, photo and friends live there. The site calls it from the browser (`accounts` in `web/src/lib/api.ts`); the API asks it who a session belongs to (`api/accounts.go`) and keeps a local `users` row per account (`account_id`, a copy of name, @ and photo) for its own tables. Games Night sends no email.
 
-Use the terms in [GLOSSARY.md](GLOSSARY.md) (room, host, lobby, match, squad, sprint…) in code, issues and PRs.
+Use the terms in [GLOSSARY.md](GLOSSARY.md) (room, host, lobby, match, squad, sprint…) in code, issues and PRs. Game rules live in each game's code and, for some games, in `docs/games/<id>/`.
 
 ## Rules
 
@@ -33,7 +37,7 @@ Use the terms in [GLOSSARY.md](GLOSSARY.md) (room, host, lobby, match, squad, sp
 ### Workflow
 
 - `main` is protected: work on a branch and open a PR. Never push to `main`. Nelson reviews and merges every PR; never enable auto-merge.
-- **Every PR is either a hub change (title `hub: …`) or a change to exactly one game (title `<id>: …`).** The required `scope` check enforces it, plus append-only migrations, game SQL limited to its own schema, and no imports between games. Don't mix kinds; split the work into separate PRs.
+- **Every PR is either a hub change (title `hub: …`) or a change to exactly one game (title `<id>: …`).** The required `scope` check enforces it, plus append-only migrations, game SQL limited to its own schema, and no imports between games. Don't mix kinds; split the work into separate PRs. Only Nelson can allow an exception, with the `hub+games` label; never add it yourself.
 - **Merging a PR that touches `api/`, `web/`, `Dockerfile`, `docker-compose.yml` or the workflows deploys to production.** Treat a merge as a deploy.
 - CI's `check` job must pass: `gofmt`, `go vet`, `go test` (with the Postgres isolation tests), `npm run check`, `npm run build`. And `scope` (see above).
 - PRs merge by **rebase** (the only option; `main` keeps a linear history), so every commit in a PR lands on `main` as is: keep commits small and meaningful, each one building and passing tests, with a clear message. Commit messages, PR descriptions and issues are in English.
@@ -49,9 +53,9 @@ Use the terms in [GLOSSARY.md](GLOSSARY.md) (room, host, lobby, match, squad, sp
 ### Language and look
 
 - Everything people see is in **Portuguese (pt-BR)**, API error messages included. Code, comments, commits and docs are in English.
-- The hub's look: tokens in `web/src/app.css`, icons in `web/src/lib/components/Icon.svelte`, character art in `web/src/lib/art/`. No emoji in the UI.
+- The hub's look: tokens in `web/src/app.css`, icons in `web/src/lib/components/Icon.svelte`. Each game's art lives in its own folder (for example `web/src/lib/games/backdoor/art/`). No emoji in the UI.
 - Games are original: no real companies' names, logos or exact brand colors, and no copied names, characters or text from existing games.
-- Mobile first: check at ~390 px; nothing should scroll sideways. Buttons at least 44 px.
+- Mobile first: check at ~390 px, and on a short phone too (an iPhone SE in Safari leaves 375×547 for the page); nothing should scroll sideways, and a screen's main button should be reachable without scrolling. Buttons at least 44 px.
 
 ## Agent skills
 

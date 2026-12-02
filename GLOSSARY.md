@@ -9,16 +9,22 @@ Terms used in code, issues and PRs. The site shows the Portuguese word in parent
 - **Invite** (*convite*): a friend asking you to join their room. Joining the room accepts it; it disappears once the match starts.
 - **Inbox**: your pending friend requests and invites. The site keeps it fresh over your own WebSocket (`/api/me/ws`), which only says "refetch".
 - **Hub**: the part of Games Night shared by every game: sign-in, profiles, rooms, the lobby and live updates.
-- **Game**: one entry in the catalog (`api/games.go`), like Backdoor. Has a name and a minimum and maximum number of players.
+- **Game** (*jogo*): one entry in the catalog, like Backdoor. Has an **id** (its folders, its Postgres schema and the prefix of its PR titles), a name and a minimum and maximum number of players. Each game registers itself (`api/games/all/<id>.go`); the hub never names one.
+- **Game page** (*página do jogo*): `/jogos/<id>`, with the synopsis, the **characters** (*personagens*, the game's roles or pieces), the rules (*como jogar*), the **screenshots** (*imagens*) and the **creators** (*criadores*), the GitHub accounts in the game's `info.creators`.
+- **Contributors**: everyone who has committed to the repository, from GitHub, shown on the home page.
 - **Room** (*sala*): where a group meets to play one game. Identified by its **code**.
 - **Code** (*código*): 4 characters from an alphabet without look-alikes (no 0/O, 1/I/L). Unique only among open rooms.
 - **Host** (*host*): the person who controls the room (starts the match). The first to join after the host leaves becomes host.
 - **Player**: a person in a room. Shown as **online** while they have the room open on some device.
+- **Bot** (*bot*): a house player the host adds in the lobby (Ada, Alan, …) to fill seats. The game decides its moves (`games.BotPlayer`) and the hub plays them with a short pause. Not every game has bots.
 - **Lobby**: a room's state before a match starts (*quem está na sala?*).
+- **Lobby options**: the host's settings for the game, shown in the lobby and kept as JSON on the room; the game validates them.
 - **Room status**: `lobby` → `playing` → `finished`; `closed` when everyone left.
 - **Match** (*partida*): one play-through of a game inside a room.
 - **Room chat** (*chat da sala*): messages everyone in the room sees, in the lobby and during matches (`room_messages`).
 - **Snapshot**: the full state sent over the WebSocket. Clients never merge diffs.
+- **View**: the part of a match one player may see, built by the game for each player (`View`). Hidden information never leaves the server.
+- **Announcement**: a full-screen moment during a match (*Vez de Ana*, *A onça pegou Bruno!*), shared by every game. It stays on screen at least 5 seconds; a double tap skips it.
 - **Feedback** (*feedback*): a message someone sends from the site, of one of three kinds: **feedback**, **bug** or **game idea** (*ideia de jogo*). Sent with the person's name or **anonymously** (*anônimo*); anonymous feedback stores no user at all. Only admins read it.
 - **Admin**: a person with `users.is_admin`. For now admins can only see feedback, mark it **done** (*concluído*) or delete it. The first admin is @nelsul (migration `007_feedback.sql`).
 
@@ -40,3 +46,70 @@ Terms used in code, issues and PRs. The site shows the Portuguese word in parent
 - **Reveal** (*conferir os commits*): after the pushes, the Scrum Master opens the sprint's commits one at a time, shuffled, so the table sees each clean push or backdoor but never who made it. The sprint is recorded when the Scrum Master closes it.
 - **Match** data lives in the game's own Postgres schema (`backdoor.matches`, `backdoor.actions`), never in the hub's tables.
 - **Post-mortem**: the end screen that reveals every badge.
+
+## Banco Manaux
+
+- **Board** (*tabuleiro*): 40 **spaces** (*casas*) around Manaus, shown in 3D. Data that never changes (board, cards, numbers) ships with the web code (`static.json`), kept in sync by a test.
+- **Character** (*personagem*): the pawn each player picks at the start, one of 12 animals and folklore figures of the region (phase `pick`).
+- **Neighborhood** (*bairro*, `prop`): a space to buy and build on. 22 in 8 **groups** (*grupos*, Leste to Luxo). Owning a whole group doubles its rent and allows building.
+- **Riverside** (*beira-rio*): a neighborhood by the river, whose rent follows the river.
+- **Levels** (*níveis*): what is built on a neighborhood: terreno, **puxadinho**, **casa**, **sobrado** and **prédio**. Built evenly across the group.
+- **Boats** (*barcos*, `boat`): Balsa, Recreio, Catraia and Aeroporto. Rent grows with how many one person owns.
+- **Institutes** (*institutos*, `inst`): Instituto Sídio and Instituto Eldourado. Rent is the dice times 4 or 10, and they pay out when someone draws an Edital de P&D.
+- **River** (*rio*): turns every three rounds between **cheia** (high: riverside rents halve, boats double) and **vazante** (low: the other way round).
+- **Corners**: **Encontro das Águas** (start, paid when you pass), **Djalma Batista** (jail, stuck in traffic), **Banho no Igarapé** (takes the pot) and **Pegou o ônibus errado** (go to the Djalma Batista).
+- **Pot** (*Fundo do Igarapé*): taxes and fines collect here for whoever lands on the Banho no Igarapé.
+- **IPTU**: pay 10% of everything you own. **Zona Franca**: build at half price this turn.
+- **Decks** (*cartas*): **Notícia do Porto**, **Conversa de Feira** and **Edital de P&D**. **Kept cards** (*cartas guardadas*: Catraia, Embargo, Habeas corpus, Promoção) stay in hand until played.
+- **Worth** (*patrimônio*): cash, cofrinho, spaces and buildings. The highest worth after the last round wins.
+- **Behind** (*atrás no ranking*): in the bottom half of the ranking (ties don't count). Gets more at the Encontro das Águas and picks one of two cards (phase `card`).
+- **Social rent** (*aluguel social*): the last player pays half rent to the leader.
+- **Auction** (*leilão*): a space nobody buys goes to bids from everyone (phase `auction`).
+- **Mortgage** (*hipoteca*), **trade** (*troca*), **debt** (*dívida*, phase `debt`) and **bankruptcy** (*falência*): raising money, swapping spaces and money, owing more than you have, and leaving the match when you can't pay. Bankruptcy is refused while the debt can still be paid.
+- **Embargo** (*Embargo da prefeitura*): a kept card that picks another player's group: nobody pays rent there until the card's owner plays again. One at a time.
+- **Tigrinho**: before rolling, a bet of up to 10% of your worth on three dice that don't move the pawn. Once per turn.
+- **Cofrinho** (*Cofrinho CDB*): savings that grow 2% at the start of each of your turns. Every deposit locks it for two of your turns; locked, it only opens to pay a debt, with a 10% fee.
+
+## Crazy Capybaras
+
+- **Deck** (*monte*): where everyone draws at the end of their turn. **Hand** (*mão*): your cards.
+- **Jaguar** (*Onça*, `jaguar`): draw it without a Dive and you're out. The deck has one fewer than the players.
+- **Dive** (*Mergulho*, `dive`): saves you from a Jaguar; you then hide it back in the deck wherever you like (phase `defuse`).
+- **Nope** (*Nem Vem*, `nope`): cancels the card just played, even off your turn, within the **reaction window** (3 seconds, renewed by each Nem Vem). Nem Vem cancels Nem Vem.
+- **Action cards**: **Current** (*Correnteza*, end without drawing, the next player takes two turns), **Nap** (*Soneca*, end one turn without drawing), **Peek** (*Binóculo*, see the top 3), **Swirl** (*Redemoinho*, shuffle the deck) and **Cuddle** (*Cafuné*, someone gives you a card of their choice, phase `favor`).
+- **Capybaras** (*capivaras*: orange, shades, dj, spa, surf): do nothing alone. A **pair** steals a random card; a **trio** asks for any card.
+- **Out** (*virou janta*): caught by a jaguar. Keeps watching with every hand open. The last capybara standing wins.
+
+## Escala
+
+- **Theme** (*tema*): the round's scale, like "tamanho de animais", from 1 (the smallest end) to 100. The table can vote to **swap** it (*trocar o tema*) a few times a round.
+- **Number** (*número*): each person's secret number from 1 to 100 for the round.
+- **Clue** (*dica*): a few words that place your number on the theme, without saying it (phase `clues`).
+- **Line** (*fila*): the table orders the cards from lowest to highest (phase `order`), then they turn over (phase `reveal`).
+- **Score** (*pontos do time*): rounds the table sorted right. Cooperative: nobody loses.
+
+## Fofoca
+
+- **Groups** (*turmas*): the **Turma do 301** and the **Turma do 302**, drawn at random.
+- **Fonte**: one per group. Sees who lives behind every window and gives the **gossip** (*fofoca*): one word and a number (phase `clue`).
+- **Neighbors** (*vizinhos*): the rest of the group, who open windows (phase `guess`), up to the number plus one.
+- **Windows** (*janelas*): the 25 words on the building's front. Behind each one lives a neighbor of one group, **nobody** (*ninguém em casa*, ends the turn) or the **síndico** (the group that opens it loses on the spot).
+- The group that finds all its neighbors first wins. No bots: giving clues needs people.
+
+## Língua Presa
+
+- **Teams** (*times*): two teams, pairs or trios, the host's choice, drawn when the match starts.
+- **Narrator** (*narrador*): the person giving clues out loud this turn. Rotates inside the team, 1 or 2 laps.
+- **Card** (*carta*): a word and its five **forbidden words** (*proibidas*). Only the narrator and the other teams see it.
+- **Hit** (*acertou*, +1), **skip** (*pular*, up to 3 per turn) and **buzz** (*Proibida!*, the other teams' button when they hear a forbidden word: −1 and the card is dropped, then the buzzer rests 5 seconds).
+- **Turn** (*vez*): the narrator's clock (45, 60 or 90 seconds), then a **summary** of the cards played.
+
+## Multiverso Clash
+
+- **Collection** (*coleção*): a universe of cards, like **Gatos Espaciais** or **Cães do Velho Oeste**. Every collection plays by the same rules.
+- **Deck**: the cards a person plays with: ready-made, built card by card, or (quick game) a **draft**, taking one of three cards eight times.
+- **Creatures** (*criaturas*) have ATQ and PV and stay on the table; **actions** (*ações*) work at once; **reactions** (*reações*) are played face down and go off by themselves.
+- **Keywords**: **Escudo** (must be attacked first), **Rápido** (attacks the turn it comes in), **Sorteio** (rolls 1D6 for the effect), **Impacto** (extra damage goes through to the owner).
+- **Bet** (*aposta*): once per turn before an attack, roll 1D6 for +2 or −1 ATQ (full game).
+- **Quick game** (*Rápido*, the default) and **full game** (*Completo*, with energy, the bet and built decks). Modes by table size: **Duelo** (2), **Arena do Caos** (3–4, all against all, with a **crown** for whoever has the most PV) and **2 contra 2** (4, the host's choice).
+- **Playmat** (*Tapete*): the look of each person's side of the table.
