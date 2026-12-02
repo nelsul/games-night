@@ -7,8 +7,8 @@ import (
 )
 
 // BotAction is what a bot does next, or nil when it has nothing to do. Bots play for
-// groups: they buy and bid more for a space that completes one of theirs or blocks
-// someone else's, propose trades that complete their groups (paying, or completing the
+// groups: they stretch to buy a space that completes one of theirs or blocks someone
+// else's, propose trades that complete their groups (paying, or completing the
 // other side's too), build while keeping a cushion against the rents out there, and
 // accept a trade when it is worth more to them than it costs, counting the groups it
 // makes or hands over.
@@ -40,28 +40,6 @@ func BotAction(s *State, bot string, rng *rand.Rand) *Action {
 			return &Action{Type: "accept"}
 		}
 		return &Action{Type: "reject"}
-	}
-	if s.Phase == PhaseAuction && s.Auction != nil {
-		au := s.Auction
-		if slices.Contains(au.Out, bot) || au.Bidder == bot {
-			return nil
-		}
-		// A bot says its price at once (so the bids don't race people's taps): a little
-		// under the space's price, more for one that completes its group or blocks one.
-		next := max(MinBid, au.High+MinBid)
-		value := Board[au.Space].Price * (8 + rng.IntN(3)) / 10
-		cushion := 100 * K
-		switch {
-		case completesFor(s, bot, au.Space):
-			value, cushion = Board[au.Space].Price*16/10, 20*K
-		case blocksRival(s, bot, au.Space):
-			value, cushion = Board[au.Space].Price*12/10, 50*K
-		}
-		limit := min(value/MinBid*MinBid, me.Cash-cushion)
-		if next <= limit {
-			return &Action{Type: "bid", Amount: limit}
-		}
-		return &Action{Type: "pass"}
 	}
 	if s.Players[s.Turn].ID != bot {
 		return nil
@@ -104,7 +82,7 @@ func BotAction(s *State, bot string, rng *rand.Rand) *Action {
 		if me.Cash-Board[i].Price >= cushion {
 			return &Action{Type: "buy"}
 		}
-		return &Action{Type: "decline"}
+		return &Action{Type: "skip"}
 	case PhaseCard:
 		best, score := 0, -1000
 		for k, id := range s.Choice {

@@ -46,13 +46,6 @@ export interface PlayerView {
 	bet: boolean;
 }
 
-export interface Auction {
-	space: number;
-	high: number;
-	bidder?: string;
-	out: string[];
-}
-
 export interface Debt {
 	to: string;
 	amount: number;
@@ -85,7 +78,7 @@ export interface GameEvent {
 }
 
 export interface MatchView {
-	phase: 'pick' | 'roll' | 'buy' | 'auction' | 'card' | 'debt' | 'done' | 'over';
+	phase: 'pick' | 'roll' | 'buy' | 'card' | 'debt' | 'done' | 'over';
 	round: number;
 	max_rounds: number;
 	/** The IPCA index in percent (100 at the start): rents and the cards' money follow it. */
@@ -99,7 +92,6 @@ export interface MatchView {
 	dice: [number, number];
 	again: boolean;
 	pending: number;
-	auction?: Auction;
 	choice?: string[];
 	debt?: Debt;
 	trade?: Trade;

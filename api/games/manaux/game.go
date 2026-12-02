@@ -163,6 +163,7 @@ func load(ctx context.Context, tx pgx.Tx, roomID string) (*match, error) {
 	if err := json.Unmarshal(state, &m.state); err != nil {
 		return nil, fmt.Errorf("decode match %s: %w", m.id, err)
 	}
+	m.state.upgrade()
 	return &m, nil
 }
 
@@ -191,6 +192,7 @@ func (*Game) View(ctx context.Context, q games.Querier, roomID, userID string) (
 	if err := json.Unmarshal(state, &s); err != nil {
 		return nil, err
 	}
+	s.upgrade()
 	return ViewFor(&s, userID), nil
 }
 

@@ -66,7 +66,6 @@ const game: GameModule = {
 		{ src: '/games/manaux/screens/tabuleiro.jpg', caption: 'O tabuleiro 3D de Manaus, com o rio e o Teatro Amazonas' },
 		{ src: '/games/manaux/screens/tigrinho.jpg', caption: 'Antes dos dados, uma aposta no Tigrinho' },
 		{ src: '/games/manaux/screens/cofrinho.jpg', caption: 'O Cofrinho CDB rende 2% a cada vez sua' },
-		{ src: '/games/manaux/screens/leilao.jpg', caption: 'Ninguém comprou? Todo mundo dá lance no leilão' },
 		{ src: '/games/manaux/screens/escritura.jpg', caption: 'A escritura: o aluguel de cada nível e quem tem o resto do grupo' },
 		{ src: '/games/manaux/screens/fim.jpg', caption: 'No fim das rodadas, ganha o maior patrimônio' }
 	]

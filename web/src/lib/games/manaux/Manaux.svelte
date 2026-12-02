@@ -1,6 +1,6 @@
 <script lang="ts">
 	// A Banco Manaux match. The 3D board fills the middle; everything you read or tap to
-	// play (money, cards, deeds, trades, auctions, rules) lives in panels around it.
+	// play (money, cards, deeds, trades, rules) lives in panels around it.
 	// Everything shown comes from the server's view; this file never decides a rule.
 	import { tick, untrack } from 'svelte';
 	import { fade, fly, scale } from 'svelte/transition';
@@ -296,22 +296,6 @@
 		if (await send({ type: 'play', card: id })) close();
 	}
 
-	// ---- auction ----
-	const au = $derived(match.auction);
-	const auOut = $derived(!!au && au.out.includes(me));
-	const minBid = $derived(au ? Math.max(10_000, au.high + 10_000) : 10_000);
-	const bids = $derived([minBid, minBid + 40_000, minBid + 90_000].filter((v) => v <= (mine?.cash ?? 0)));
-	// When someone else bids, the buttons change value: ignore taps for a moment, so a tap
-	// meant for the old value doesn't bid the new one.
-	let cooling = $state(false);
-	let coolTimer: ReturnType<typeof setTimeout> | undefined;
-	$effect(() => {
-		void au?.high;
-		cooling = true;
-		clearTimeout(coolTimer);
-		coolTimer = setTimeout(() => (cooling = false), 600);
-	});
-
 	// ---- what happened: sounds, announcements, the ticker ----
 	const focusOnMount = (node: HTMLElement) => node.focus({ preventScroll: true });
 	const announcer = new Announcer(() => match.phase);
@@ -489,7 +473,7 @@
 	const riverText = (cheia: boolean) =>
 		cheia ? 'Beira-rio cobra metade do aluguel; barcos cobram o dobro.' : 'A praia apareceu: beira-rio cobra o dobro; barcos cobram metade.';
 
-	const SPOKEN = ['turn', 'roll', 'start', 'buy', 'won', 'unsold', 'skip', 'inflation', 'pay', 'debt', 'gain', 'card', 'jail', 'free', 'pot', 'trade', 'offer', 'reject', 'bankrupt', 'over', 'river', 'tigrinho', 'cofre_yield', 'lei', 'zf'];
+	const SPOKEN = ['turn', 'roll', 'start', 'buy', 'skip', 'inflation', 'pay', 'debt', 'gain', 'card', 'jail', 'free', 'pot', 'trade', 'offer', 'reject', 'bankrupt', 'over', 'river', 'tigrinho', 'cofre_yield', 'lei', 'zf'];
 	function react(e: GameEvent) {
 		if (SPOKEN.includes(e.type) && (e.type !== 'offer' || e.to === me)) say(story(e));
 		switch (e.type) {
@@ -503,7 +487,6 @@
 				sound('tap');
 				break;
 			case 'buy':
-			case 'won':
 				sound('reveal');
 				break;
 			case 'jail':
@@ -602,14 +585,6 @@
 				return `${p} passou pelo Encontro das Águas: +${money(e.amount ?? 0)}.`;
 			case 'buy':
 				return `${p} comprou ${sp} por ${money(e.amount ?? 0)}.`;
-			case 'auction':
-				return `${sp} foi a leilão.`;
-			case 'bid':
-				return `${p} deu um lance de ${money(e.amount ?? 0)} em ${sp}.`;
-			case 'won':
-				return `${p} arrematou ${sp} por ${money(e.amount ?? 0)}.`;
-			case 'unsold':
-				return `Ninguém quis ${sp}.`;
 			case 'skip':
 				return `${p} deixou ${sp} com o banco.`;
 			case 'pay':
@@ -684,7 +659,7 @@
 		match.events
 			.filter((e) => e.seq <= shownSeq)
 			.reverse()
-			.filter((e) => !['move', 'land', 'auction_pass', 'turn', 'bid', 'choice'].includes(e.type))
+			.filter((e) => !['move', 'land', 'turn', 'choice'].includes(e.type) && story(e))
 			.filter((e) => !(panel === 'tigrinho' && e.type === 'tigrinho' && e.player === me))
 			.slice(0, 2)
 	);
@@ -693,7 +668,7 @@
 	const history = $derived.by(() => {
 		const turns: GameEvent[][] = [[]];
 		for (const e of match.events) {
-			if (e.seq > shownSeq || ['move', 'land', 'auction_pass'].includes(e.type)) continue;
+			if (e.seq > shownSeq || ['move', 'land'].includes(e.type) || (e.type !== 'turn' && !story(e))) continue;
 			if (e.type === 'turn') turns.push([e]);
 			else turns[turns.length - 1].push(e);
 		}
@@ -705,7 +680,7 @@
 		const from = match.events.findLastIndex((e) => e.type === 'turn');
 		const news = match.events
 			.slice(from + 1)
-			.filter((e) => e.seq <= shownSeq && ['pay', 'gain', 'card', 'pot', 'zf', 'lei', 'jail', 'buy', 'won', 'unsold', 'skip', 'start'].includes(e.type));
+			.filter((e) => e.seq <= shownSeq && ['pay', 'gain', 'card', 'pot', 'zf', 'lei', 'jail', 'buy', 'skip', 'start'].includes(e.type));
 		return news.at(-1) ?? null;
 	});
 
@@ -855,7 +830,7 @@
 	</div>
 
 	<!-- The dock: what this person can do now -->
-	<section class="dock" class:mine={myTurn} class:auction={match.phase === 'auction'} bind:this={dockEl}>
+	<section class="dock" class:mine={myTurn} bind:this={dockEl}>
 		{#if tradeIn}
 			<div class="trade-in" in:fly={{ y: 16, duration: ms(260) }}>
 				<div class="t-hd">
@@ -882,8 +857,6 @@
 		<div class="dock-hd">
 			{#if match.phase === 'over'}
 				<span class="who"><GIcon name="flag" size={16} />Fim da partida</span>
-			{:else if match.phase === 'auction'}
-				<span class="who auc"><GIcon name="hammer" size={16} />Leilão · todos dão lance</span>
 			{:else if myTurn}
 				<span class="who you"><i class="dot"></i>Sua vez</span>
 			{:else if current && match.phase !== 'pick'}
@@ -909,41 +882,6 @@
 					</p>
 				{:else if match.phase === 'over'}
 					<p class="status">Veja o ranking final abaixo.</p>
-				{:else if match.phase === 'auction' && au}
-					<MiniDeed {match} space={au.space} label="Em leilão" onopen={() => openSpace(au.space)} />
-					<div class="high">
-						<span class="k">Maior lance</span>
-						{#key au.high}
-							<b in:scale={{ start: 1.5, duration: ms(300), easing: backOut }}>{au.bidder ? money(au.high) : '—'}</b>
-						{/key}
-						{#if au.bidder && people[au.bidder]}
-							<span class="by"><Avatar user={people[au.bidder]} size={22} radius={11} />{first(au.bidder)}</span>
-						{/if}
-					</div>
-					<div class="bidders">
-						{#each match.players.filter((p) => !p.out) as p (p.id)}
-							<span class="bidder" class:gone={au.out.includes(p.id)} class:top={au.bidder === p.id} style="--c:{colors[p.id]}">
-								{#if people[p.id]}<Avatar user={people[p.id]} size={26} radius={13} />{/if}
-								{#if au.out.includes(p.id)}<i class="x"><GIcon name="x" size={10} /></i>{/if}
-							</span>
-						{/each}
-					</div>
-					{#if !playing}
-						<p class="status">Você está assistindo.</p>
-					{:else if auOut}
-						<p class="status">Você saiu deste leilão. Esperando os outros…</p>
-					{:else if au.bidder === me}
-						<p class="status ok">Seu lance está ganhando! Esperando os outros…</p>
-					{:else}
-						<div class="bids">
-							{#each bids as v, k (k)}
-								<button class="btn gold bid" aria-label="Dar lance de {money(v)}" disabled={busy || cooling} onclick={() => send({ type: 'bid', amount: v, over: au.high })}
-									>{money(v)}</button
-								>
-							{/each}
-						</div>
-						<button class="btn ghost block" disabled={busy} onclick={() => send({ type: 'pass' })}>Sair do leilão</button>
-					{/if}
 				{:else if myTurn && match.phase === 'roll'}
 					{#if mine?.in_jail}
 						<div class="alert jail"><GIcon name="lock" size={18} /><span>Preso na Djalma Batista · tentativa {(mine?.jail_tries ?? 0) + 1} de 3</span></div>
@@ -965,9 +903,9 @@
 						<button class="btn gold shine" disabled={busy || (mine?.cash ?? 0) < (pendingSpace.price ?? 0)} onclick={() => send({ type: 'buy' })}>
 							<GIcon name="home" size={18} />Comprar {money(pendingSpace.price ?? 0)}
 						</button>
-						<button class="btn ghost" disabled={busy} onclick={() => send({ type: 'decline' })}><GIcon name="hammer" size={16} />Leiloar</button>
+						<button class="btn ghost" disabled={busy} onclick={() => send({ type: 'skip' })}>Não comprar</button>
 					</div>
-					<button class="link" disabled={busy} onclick={() => send({ type: 'skip' })}>Não comprar: deixar com o banco</button>
+					<p class="small muted center">Sem comprar, o terreno fica com o banco para quem cair aqui depois.</p>
 				{:else if myTurn && match.phase === 'card' && match.choice}
 					<p class="status">Você está atrás no ranking: <b>escolha uma das duas</b>.</p>
 					<div class="choices">
@@ -1175,7 +1113,7 @@
 		{#if myProps.length === 0}
 			<div class="empty">
 				<GIcon name="home" size={28} />
-				<p>Você ainda não tem bairros nem transportes. Caia num espaço sem dono para comprar, ou ganhe um leilão.</p>
+				<p>Você ainda não tem bairros nem transportes. Caia num espaço sem dono para comprar, ou proponha uma troca.</p>
 			</div>
 		{:else}
 			{#each groupBuilds as gb (gb.k)}
@@ -1897,9 +1835,6 @@
 	.who.you {
 		color: var(--gold);
 	}
-	.who.auc {
-		color: #ff8a5c;
-	}
 	.dot {
 		width: 9px;
 		height: 9px;
@@ -2173,9 +2108,6 @@
 		color: #d8d0bf;
 		text-align: center;
 	}
-	.status.ok {
-		color: #6ee39a;
-	}
 	.status.wait {
 		padding: 10px 0;
 	}
@@ -2215,76 +2147,6 @@
 		border: 1px solid #e23d3d;
 		color: #ffd2c7;
 		animation: shake 0.5s;
-	}
-	.high {
-		display: flex;
-		align-items: baseline;
-		gap: 10px;
-	}
-	.high .k {
-		font-size: 12px;
-		color: var(--muted);
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
-		font-weight: 800;
-	}
-	.high b {
-		white-space: nowrap;
-		display: inline-block;
-		font-family: 'Bricolage Grotesque', var(--display);
-		font-weight: 800;
-		font-size: 28px;
-		color: var(--gold);
-	}
-	.by {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		font-size: 14px;
-		align-self: center;
-	}
-	.bids {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 6px;
-	}
-	.btn.bid {
-		padding: 0 4px;
-		font-size: clamp(13px, 3.8vw, 15px);
-		white-space: nowrap;
-	}
-	.bidders {
-		display: flex;
-		gap: 8px;
-	}
-	.bidder {
-		position: relative;
-		border-radius: 50%;
-		box-shadow: 0 0 0 2px var(--c);
-		transition:
-			opacity 0.3s,
-			transform 0.3s;
-	}
-	.bidder.top {
-		transform: scale(1.15);
-		box-shadow: 0 0 0 3px var(--gold);
-	}
-	.bidder.gone {
-		opacity: 0.35;
-		filter: grayscale(1);
-	}
-	.bidder .x {
-		position: absolute;
-		right: -4px;
-		bottom: -4px;
-		width: 14px;
-		height: 14px;
-		border-radius: 50%;
-		background: #e23d3d;
-		color: #fff;
-		display: flex;
-		align-items: center;
-		justify-content: center;
 	}
 	.choices {
 		display: grid;
@@ -3310,9 +3172,6 @@
 	/* Phones lying down, short phones and a short or narrow board: last, so they win over
 	   the rules above (a media or container query adds nothing to a selector's weight). */
 	@media (orientation: landscape) and (max-height: 520px) {
-		.dock.auction :global(.mini) {
-			display: none;
-		}
 		/* The column is narrow: each chip puts the money under the photo and the name. */
 		.players.fit .pl {
 			display: grid;
@@ -3380,15 +3239,8 @@
 		.dock-body {
 			gap: 6px;
 		}
-		/* The auction fits without scrolling the dock: the header already says "Leilão". */
-		.dock.auction :global(.mini .label) {
-			display: none;
-		}
-		.dock.auction .btn.ghost.block {
-			min-height: 40px;
-		}
 	}
-	/* A short board (small phones, the auction): fewer things over it, and the camera
+	/* A short board (small phones): fewer things over it, and the camera
 	   looks a bit lower, so a pawn and the photo over it stay clear of the news. */
 	@container (max-height: 380px) {
 		.arena > :global(.stage) {
