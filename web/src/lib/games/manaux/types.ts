@@ -114,6 +114,8 @@ export interface MatchView {
 		sell: number[];
 		mortgage: number[];
 		unmortgage: number[];
+		max_bet: number;
+		raisable: number;
 	};
 	leader: string;
 	last: string;

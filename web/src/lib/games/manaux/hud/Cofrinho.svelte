@@ -9,6 +9,7 @@
 	import { money, type MatchView } from '../types';
 	import Money from './Money.svelte';
 	import Sheet from './Sheet.svelte';
+	import { radios } from './radios';
 
 	let {
 		match,
@@ -114,9 +115,9 @@
 	{#if canTake}
 		<div class="take">
 			{#if half >= match.extras.min_deposit && half < cofre}
-				<button class="btn ghost" disabled={busy} onclick={() => take(half)}>Resgatar metade<small>{money(half)}</small></button>
+				<button class="btn pink" disabled={busy} onclick={() => take(half)}>Resgatar metade<small>{money(half)}</small></button>
 			{/if}
-			<button class="btn ghost" disabled={busy} onclick={() => take()}>Resgatar tudo<small>{money(cofre)}</small></button>
+			<button class="btn pink" disabled={busy} onclick={() => take()}>Resgatar tudo<small>{money(cofre)}</small></button>
 		</div>
 	{:else if canBreak}
 		<button class="btn danger" disabled={busy} onclick={() => take()}>
@@ -132,7 +133,7 @@
 				<span class="k">Guardar agora</span>
 				{#key amount}<b class="amt" in:scale={{ start: 1.3, duration: ms(200), easing: backOut }}>{money(amount)}</b>{/key}
 			</div>
-			<div class="chips" role="radiogroup" aria-label="Quanto guardar">
+			<div class="chips" role="radiogroup" aria-label="Quanto guardar" use:radios>
 				{#each chips as v (v)}
 					<button type="button" role="radio" aria-checked={amount === v} class:on={amount === v} onclick={() => (amount = v)}>{money(v)}</button>
 				{/each}
@@ -153,7 +154,7 @@
 			{#if cash - amount < LOW}
 				<p class="warn">Vai sobrar só {money(cash - amount)} na mão. Um aluguel pode te deixar devendo.</p>
 			{/if}
-			<button class="btn pink" disabled={busy || cooling} onclick={save}>Guardar {money(amount)}</button>
+			<button class="btn" class:pink={!canTake} class:ghost={canTake} disabled={busy || cooling} onclick={save}>Guardar {money(amount)}</button>
 		</div>
 	{:else if myTurn && !canBreak}
 		<p class="note">Depósitos só antes de jogar os dados.</p>
@@ -201,6 +202,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
+		min-width: 0;
 	}
 	.k {
 		font-size: 12px;
@@ -212,7 +214,8 @@
 	.bal b {
 		font-family: 'Bricolage Grotesque', var(--display);
 		font-weight: 800;
-		font-size: 30px;
+		font-size: clamp(22px, 7.5vw, 30px);
+		white-space: nowrap;
 		color: #ffb3cc;
 	}
 	.rate {
@@ -294,6 +297,7 @@
 	}
 	.range {
 		width: 100%;
+		margin: 0;
 		accent-color: #ff8fb3;
 		min-height: 32px;
 	}

@@ -14,6 +14,7 @@
 	import { coin, tiger, type Mood } from '../art/extras';
 	import { money, type GameEvent, type MatchView } from '../types';
 	import Sheet from './Sheet.svelte';
+	import { radios } from './radios';
 
 	let {
 		match,
@@ -30,15 +31,21 @@
 	} = $props();
 
 	const mine = $derived(match.players.find((p) => p.id === me));
-	const cash = $derived(mine?.cash ?? 0);
+	// While the reels spin the money stays as it was, or the chips would tell the result.
+	let frozen = $state<number | null>(null);
+	const cash = $derived(frozen ?? mine?.cash ?? 0);
 	const myTurn = $derived(match.turn === me && match.phase === 'roll');
 	const min = $derived(match.extras.min_bet);
-	const chips = $derived([10_000, 50_000, 100_000, 250_000, 500_000].filter((v) => v <= cash));
+	// At most 10% of what you have, and never more than your cash.
+	let maxAtSpin = $state(0);
+	const maxBet = $derived(frozen === null ? match.mine.max_bet || cash : maxAtSpin);
+	const top = $derived(Math.max(min, Math.floor(Math.min(cash, maxBet) / 10_000) * 10_000));
+	const chips = $derived([10_000, 50_000, 100_000, 250_000, 500_000].filter((v) => v <= top));
 
 	let stake = $state(lastStake);
-	const step10 = (d: number) => (stake = Math.min(Math.max(min, Math.floor(cash / 10_000) * 10_000), Math.max(min, stake + d)));
+	const step10 = (d: number) => (stake = Math.min(top, Math.max(min, stake + d)));
 	$effect(() => {
-		if (stake > cash) stake = Math.max(min, Math.floor(cash / 10_000) * 10_000);
+		if (stake > top) stake = top;
 	});
 
 	// ---- the spin ----
@@ -58,6 +65,8 @@
 	async function spin() {
 		if (step === 'spin' || busy) return;
 		lastStake = stake;
+		maxAtSpin = maxBet;
+		frozen = mine?.cash ?? 0;
 		step = 'spin';
 		result = null;
 		stopped = [false, false, false];
@@ -69,6 +78,7 @@
 		}, 70);
 		if (!(await send({ type: 'bet', amount: stake }))) {
 			clearInterval(shuffle);
+			frozen = null;
 			step = 'pick';
 		}
 	}
@@ -94,6 +104,7 @@
 			setTimeout(
 				() => {
 					clearInterval(shuffle);
+					frozen = null;
 					step = 'result';
 					const won = (e.amount ?? 0) > 0;
 					sound(won ? 'win' : 'lose');
@@ -135,7 +146,13 @@
 	const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 </script>
 
-<Sheet title="Tigrinho" icon="dice" tone="#ff8a1f" {onclose}>
+<!-- Closing is held while the reels spin, so the result is never missed. -->
+<Sheet title="Tigrinho" icon="dice" tone="#ff8a1f" onclose={() => !spinning && onclose()}>
+	<p class="sr-only" aria-live="polite">
+		{step === 'result' && result
+			? `${headline}. Dados ${result.dice?.join(', ')}: ${(result.amount ?? 0) > 0 ? 'ganhou' : 'perdeu'} ${money(Math.abs(result.amount ?? 0))}.`
+			: ''}
+	</p>
 	<div class="machine" class:win={step === 'result' && (result?.amount ?? 0) > 0} class:lose={step === 'result' && (result?.amount ?? 0) < 0}>
 		<div class="bulbs" aria-hidden="true">
 			{#each Array(14) as _, k (k)}<i style="--k:{k}"></i>{/each}
@@ -182,10 +199,10 @@
 			<span class="stepper">
 				<button type="button" aria-label="Menos R$ 10 mil" disabled={spinning || stake <= min} onclick={() => step10(-10_000)}>−</button>
 				{#key stake}<b in:scale={{ start: 1.3, duration: ms(200), easing: backOut }}>{money(stake)}</b>{/key}
-				<button type="button" aria-label="Mais R$ 10 mil" disabled={spinning || stake + 10_000 > cash} onclick={() => step10(10_000)}>+</button>
+				<button type="button" aria-label="Mais R$ 10 mil" disabled={spinning || stake + 10_000 > top} onclick={() => step10(10_000)}>+</button>
 			</span>
 		</div>
-		<div class="chips" role="radiogroup" aria-label="Valor da aposta">
+		<div class="chips" role="radiogroup" aria-label="Valor da aposta" use:radios>
 			{#each chips as v (v)}
 				<button type="button" role="radio" aria-checked={stake === v} class:on={stake === v} disabled={spinning} onclick={() => (stake = v)}>{money(v)}</button>
 			{/each}
@@ -194,12 +211,13 @@
 			class="range"
 			type="range"
 			min={min}
-			max={Math.max(min, Math.floor(cash / 10_000) * 10_000)}
+			max={top}
 			step="10000"
 			bind:value={stake}
 			disabled={spinning || cash < min}
 			aria-label="Valor da aposta"
 		/>
+		<p class="cap">Aposta máxima agora: {money(top)} (10% do que você tem).</p>
 		<button class="btn gold big" disabled={busy || spinning || cash < min} onclick={spin}>
 			{spinning ? 'Girando…' : `Girar ${money(stake)}`}
 		</button>
@@ -258,6 +276,11 @@
 		box-shadow: 0 0 8px #ffb02e;
 		animation: bulb 1s ease-in-out infinite;
 		animation-delay: calc(var(--k) * 70ms);
+	}
+	@media (max-height: 520px) {
+		.mascot {
+			display: none;
+		}
 	}
 	.mascot {
 		width: 110px;
@@ -421,8 +444,15 @@
 		border-color: #ff8a1f;
 		color: #1c0d00;
 	}
+	.cap {
+		margin: 0;
+		font-size: 12px;
+		color: #b7c2bb;
+		text-align: center;
+	}
 	.range {
 		width: 100%;
+		margin: 0;
 		accent-color: #ff8a1f;
 		min-height: 32px;
 	}
@@ -443,7 +473,12 @@
 	.btn:disabled {
 		opacity: 0.45;
 	}
+	/* The main button stays in reach at the bottom of the sheet on short screens. */
 	.btn.big {
+		position: sticky;
+		bottom: 0;
+		z-index: 1;
+		box-shadow: 0 -10px 18px rgba(16, 12, 8, 0.85);
 		min-height: 56px;
 		font-size: 19px;
 		font-family: 'Bricolage Grotesque', var(--display);

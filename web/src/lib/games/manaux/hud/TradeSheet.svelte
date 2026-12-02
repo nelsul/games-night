@@ -6,6 +6,7 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { money, type MatchView } from '../types';
 	import Sheet from './Sheet.svelte';
+	import { radios } from './radios';
 
 	let {
 		match,
@@ -46,12 +47,25 @@
 	const ok = $derived(
 		!!to && (give.length + get.length > 0 || giveMoney > 0 || getMoney > 0) && giveMoney <= myCash && getMoney <= theirCash && giveMoney >= 0 && getMoney >= 0
 	);
+	const inDebt = $derived(match.phase === 'debt' && match.turn === me);
 	const toggle = (list: number[], i: number) => (list.includes(i) ? list.filter((x) => x !== i) : [...list, i]);
 	const dot = (i: number) => {
 		const sp = match.board[i];
 		return sp.kind === 'prop' ? match.groups[sp.group].color : sp.kind === 'inst' ? '#39d0b8' : '#8fd3e8';
 	};
 	const first = (id: string) => (people[id]?.name ?? 'Alguém').split(' ')[0];
+	// Why "Enviar" is off, said under it.
+	const why = $derived(
+		!to
+			? ''
+			: giveMoney > myCash
+				? `Você só tem ${money(myCash)}.`
+				: getMoney > theirCash
+					? `${first(to)} só tem ${money(theirCash)}.`
+					: give.length + get.length === 0 && giveMoney === 0 && getMoney === 0
+						? 'Escolha espaços ou dinheiro para a proposta.'
+						: ''
+	);
 
 	function send() {
 		onsend({ type: 'offer', to, give_money: giveMoney, give_spaces: give, get_money: getMoney, get_spaces: get });
@@ -59,7 +73,7 @@
 </script>
 
 <Sheet title="Propor troca" icon="swap" {onclose}>
-	<div class="who" role="radiogroup" aria-label="Com quem">
+	<div class="who" role="radiogroup" aria-label="Com quem" use:radios>
 		{#each others as p (p.id)}
 			<button type="button" role="radio" aria-checked={to === p.id} class:on={to === p.id} style="--c:{colors[p.id]}" onclick={() => ((to = p.id), (get = []), (getMil = 0))}>
 				{#if people[p.id]}<Avatar user={people[p.id]} size={28} radius={14} />{/if}
@@ -79,7 +93,17 @@
 					<p class="muted">Nenhum espaço seu pode ser trocado agora.</p>
 				{/each}
 			</div>
-			<label class="money">Dinheiro <input type="number" inputmode="numeric" min="0" max={myCash / 1000} step="10" bind:value={giveMil} /><span class="unit">mil</span></label>
+			<label class="money"
+				>Dinheiro <input
+					type="number"
+					inputmode="numeric"
+					min="0"
+					max={myCash / 1000}
+					step="10"
+					bind:value={giveMil}
+					aria-label="Dinheiro que você dá, em mil reais"
+				/><span class="unit">mil</span></label
+			>
 		</section>
 		<section>
 			<h3>Você recebe de {first(to)}</h3>
@@ -92,10 +116,24 @@
 					<p class="muted">{first(to)} não tem espaços que possam ser trocados.</p>
 				{/each}
 			</div>
-			<label class="money">Dinheiro <input type="number" inputmode="numeric" min="0" max={theirCash / 1000} step="10" bind:value={getMil} /><span class="unit">mil</span></label>
+			<label class="money"
+				>Dinheiro <input
+					type="number"
+					inputmode="numeric"
+					min="0"
+					max={theirCash / 1000}
+					step="10"
+					bind:value={getMil}
+					aria-label="Dinheiro que você recebe, em mil reais"
+				/><span class="unit">mil</span></label
+			>
 			<p class="muted small">{first(to)} tem {money(theirCash)}; você tem {money(myCash)}.</p>
 		</section>
+		{#if inDebt}
+			<p class="muted small">Devendo, você só negocia para levantar dinheiro: não dá dinheiro e recebe pelo menos metade do preço de cada espaço não hipotecado que entrega.</p>
+		{/if}
 		<button class="send" disabled={!ok || busy} onclick={send}>Enviar proposta</button>
+		{#if why}<p class="why" role="status">{why}</p>{/if}
 	{:else}
 		<p class="muted">Escolha com quem você quer negociar.</p>
 	{/if}
@@ -202,5 +240,11 @@
 	}
 	.send:disabled {
 		opacity: 0.5;
+	}
+	.why {
+		margin: 0;
+		text-align: center;
+		font-size: 13px;
+		color: #ffcf8a;
 	}
 </style>

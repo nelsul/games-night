@@ -2,6 +2,7 @@
 	// The host picks how long the match is; everyone else sees the choice.
 	import { api, ApiError, type Room } from '$lib/api';
 	import { roundChoices, type Options } from './types';
+	import { radios } from './hud/radios';
 
 	let { room, isHost, onchange }: { room: Room; isHost: boolean; onchange: (r: Room) => void } = $props();
 
@@ -26,7 +27,7 @@
 <section class="opts" aria-labelledby="opts-title">
 	<h2 id="opts-title">Duração da partida</h2>
 	<p class="desc">Numa rodada cada pessoa joga uma vez. No fim da última, ganha quem tiver o maior patrimônio.</p>
-	<div class="row" role="radiogroup" aria-label="Número de rodadas">
+	<div class="row" role="radiogroup" aria-label="Número de rodadas" use:radios>
 		{#each roundChoices as n (n)}
 			<button type="button" role="radio" aria-checked={rounds === n} class:on={rounds === n} disabled={!isHost || busy} onclick={() => save(n)}>
 				<b>{n} rodadas</b><span>{minutes[n]}</span>

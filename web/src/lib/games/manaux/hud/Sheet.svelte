@@ -16,23 +16,46 @@
 	}: { title: string; icon?: GIconName; tone?: string; onclose: () => void; children: Snippet } = $props();
 	const id = $props.id();
 	let closeBtn = $state<HTMLButtonElement>();
-	// Focus moves into the sheet when it opens and back to what opened it when it closes.
+	let card = $state<HTMLDivElement>();
+	// Focus moves into the sheet when it opens and back to what opened it when it closes
+	// (a frame later: the page behind is inert until the sheet is gone).
 	$effect(() => {
 		const opener = document.activeElement as HTMLElement | null;
 		closeBtn?.focus({ preventScroll: true });
-		return () => opener?.focus?.({ preventScroll: true });
+		return () => {
+			requestAnimationFrame(() => {
+				if (opener?.isConnected) opener.focus({ preventScroll: true });
+			});
+		};
 	});
 
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') onclose();
+		// Tab stays inside the sheet.
+		if (e.key === 'Tab' && card) {
+			const all = [...card.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
+				(el) => !(el as HTMLButtonElement).disabled && el.offsetParent !== null
+			);
+			if (!all.length) return;
+			const first = all[0];
+			const last = all[all.length - 1];
+			const at = document.activeElement;
+			if (e.shiftKey && (at === first || !card.contains(at))) {
+				e.preventDefault();
+				last.focus();
+			} else if (!e.shiftKey && (at === last || !card.contains(at))) {
+				e.preventDefault();
+				first.focus();
+			}
+		}
 	}
 </script>
 
 <svelte:window {onkeydown} />
 
 <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="t{id}" transition:fade={{ duration: ms(140) }}>
-	<button class="backdrop" onclick={onclose} aria-label="Fechar"></button>
-	<div class="card" style="--tone:{tone}" in:fly={{ y: 80, duration: ms(300), opacity: 1 }} out:fly={{ y: 80, duration: ms(180), opacity: 1 }}>
+	<button class="backdrop" onclick={onclose} tabindex="-1" aria-hidden="true"></button>
+	<div class="card" bind:this={card} style="--tone:{tone}" in:fly={{ y: 80, duration: ms(300), opacity: 1 }} out:fly={{ y: 80, duration: ms(180), opacity: 1 }}>
 		<span class="grip" aria-hidden="true"></span>
 		<header>
 			{#if icon}<span class="ico"><GIcon name={icon} size={18} /></span>{/if}
