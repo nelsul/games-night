@@ -23,7 +23,7 @@ const (
 	StartHand  = 5
 	EnergyCap  = 10
 	HandMax    = 10
-	TurnSecond = 35
+	TurnSecond = 40
 	// Impact on the duel: the points of life and the room on the table.
 	DuelHp       = 20
 	DuelSlots    = 4
@@ -42,7 +42,7 @@ const (
 	QuickSupport    = 1
 	QuickHand       = 4
 	QuickPlays      = 2
-	QuickTurnSecond = 25
+	QuickTurnSecond = 40
 	// The quick draft: this many times, a player picks one card of three; the rest of the
 	// 15-card deck is the base of the collection.
 	DraftPicks = 8
@@ -98,18 +98,20 @@ type Creature struct {
 	Card     string `json:"card"`
 	Atk      int    `json:"atk"`
 	Hp       int    `json:"hp"`
-	Bonus    int    `json:"bonus"`    // ATQ until the end of its owner's turn
-	Sick     bool   `json:"sick"`     // came in this turn and can not attack yet
-	Attacked bool   `json:"attacked"` // already attacked this turn
-	TempHp   int    `json:"temp_hp"`  // life that goes away at the end of its owner's turn
-	Used     bool   `json:"used"`     // its once-a-turn ability was used
-	Off      bool   `json:"off"`      // its owner turned its dice ability off
-	Lassoed  bool   `json:"lassoed"`  // can not attack in its owner's next turn
-	Hidden   bool   `json:"hidden"`   // plays dead: can not be attacked until its owner's next turn
-	Wanted   int    `json:"wanted"`   // somebody put a price on it: the player who did, plus one
-	Aura     int    `json:"aura"`     // ATQ from another creature on its side (the commander)
-	Loan     int    `json:"loan"`     // taken from another player until the end of the turn: who owns it, plus one
-	Soup     bool   `json:"soup"`     // ate the spicy beans: rolls at the end of the turn
+	Bonus    int    `json:"bonus"`              // ATQ until the end of its owner's turn
+	Sick     bool   `json:"sick"`               // came in this turn and can not attack yet
+	Attacked bool   `json:"attacked"`           // already attacked this turn
+	TempHp   int    `json:"temp_hp"`            // life that goes away at the end of its owner's turn
+	Used     bool   `json:"used"`               // its once-a-turn ability was used
+	Off      bool   `json:"off"`                // its owner turned its dice ability off
+	Lassoed  bool   `json:"lassoed"`            // can not attack in its owner's next turn
+	Hidden   bool   `json:"hidden"`             // plays dead: can not be attacked until its owner's next turn
+	Wanted   int    `json:"wanted"`             // somebody put a price on it: the player who did, plus one
+	Aura     int    `json:"aura"`               // ATQ from another creature on its side (the commander)
+	Loan     int    `json:"loan"`               // taken from another player until the end of the turn: who owns it, plus one
+	Soup     bool   `json:"soup"`               // ate the spicy beans: rolls at the end of the turn
+	Silenced bool   `json:"silenced,omitempty"` // lost its shield and every effect
+	Burn     int    `json:"burn,omitempty"`     // damage it takes at the end of its owner's turn (overheat)
 }
 
 // Trap is a face-down reaction.
@@ -137,6 +139,8 @@ type Player struct {
 	SixThisTurn bool `json:"six_this_turn"`
 	// Plays is how many cards can still be played this turn in the quick game.
 	Plays int `json:"plays"`
+	// Owed is how many extra cards the player draws at the start of their next turn.
+	Owed int `json:"owed,omitempty"`
 	// Drafting is true while the player is picking cards; Offer is what they can pick from
 	// right now and Picked what they have taken.
 	Drafting bool     `json:"drafting,omitempty"`
@@ -262,7 +266,7 @@ func (g *game) because() string {
 // Setup gets a new match ready: everybody still has to choose a deck.
 func Setup(players []string, o Options, _ time.Time) (*State, error) {
 	if len(players) < MinPlayers || len(players) > MaxPlayers {
-		return nil, ruleErr("Multiverso Clash é para 2 a 4 pessoas.")
+		return nil, ruleErr("CardVerse é para 2 a 4 pessoas.")
 	}
 	if o.Teams && len(players) != 4 {
 		return nil, ruleErr("Duplas precisam de exatamente 4 pessoas.")
@@ -552,8 +556,10 @@ func (g *game) beginTurn(p int, first bool) {
 		c.Hidden = false
 	}
 	for _, c := range slices.Clone(pl.Field) {
-		if def := Cards[c.Card]; def.OnTurnStart != nil {
+		if def := eff(c); def.OnTurnStart != nil {
+			restore := g.causedBy(def.Name)
 			def.OnTurnStart(g, p, c)
+			restore()
 		}
 	}
 	for _, other := range s.Players {
@@ -566,8 +572,9 @@ func (g *game) beginTurn(p int, first bool) {
 	g.log("text", p, 0, "Vez de "+g.name(p)+".")
 	// the very first player has no draw, to make up for having the first move
 	if !first {
-		g.draw(p, 1)
+		g.draw(p, 1+pl.Owed)
 	}
+	pl.Owed = 0
 }
 
 // updateCrown gives the crown, in an arena, to whoever has the most life (nobody on a tie).
@@ -604,7 +611,7 @@ func (g *game) endTurn() {
 		if !slices.Contains(pl.Field, c) {
 			continue
 		}
-		if def := Cards[c.Card]; def.OnEnd != nil {
+		if def := eff(c); def.OnEnd != nil {
 			restore := g.causedBy(def.Name)
 			def.OnEnd(g, p, c)
 			restore()
@@ -618,6 +625,16 @@ func (g *game) endTurn() {
 				g.log("text", p, 0, Cards[c.Card].Name+" passou mal com o feijão.")
 				g.returnToHand(p, c)
 			}
+			restore()
+		}
+	}
+	for _, c := range slices.Clone(pl.Field) {
+		if c.Burn > 0 {
+			n := c.Burn
+			c.Burn = 0
+			restore := g.causedBy("Sobrecarga de Neon")
+			g.log("text", p, 0, Cards[c.Card].Name+" superaqueceu.")
+			g.hit(p, c, n)
 			restore()
 		}
 	}
@@ -701,11 +718,27 @@ func (g *game) roll(p int) int {
 	} else {
 		v = g.env.Rng.IntN(6) + 1
 	}
+	// a clandestine server lets its owner roll a low die again, once a turn
+	if v <= 3 {
+		for _, c := range g.s.Players[p].Field {
+			if eff(c).Rerolls && !c.Used && !c.Off {
+				c.Used = true
+				old := v
+				if g.env.Die != nil {
+					v = g.env.Die()
+				} else {
+					v = g.env.Rng.IntN(6) + 1
+				}
+				g.log("text", p, 0, Cards[c.Card].Name+" rolou o dado de novo: "+itoa(old)+" virou "+itoa(v)+".")
+				break
+			}
+		}
+	}
 	// A cheat in the saloon turns a die into a 1 or a 6, whoever rolled it.
 swap:
 	for owner := range g.s.Players {
 		for _, c := range g.s.Players[owner].Field {
-			if !Cards[c.Card].SwapsRolls || c.Used || c.Off {
+			if !eff(c).SwapsRolls || c.Used || c.Off {
 				continue
 			}
 			switch {
@@ -723,9 +756,23 @@ swap:
 	}
 	// an engineer adds 1 to every die of its owner
 	for _, c := range g.s.Players[p].Field {
-		if Cards[c.Card].PlusOne && !c.Off && v < 6 {
+		if eff(c).PlusOne && !c.Off && v < 6 {
 			v++
 			g.log("text", p, 0, Cards[c.Card].Name+" somou +1 no dado.")
+		}
+	}
+	// a hacked die: a face-down reaction of an opponent turns the result into a 1
+	if v > 1 {
+		for _, e := range g.enemies(p) {
+			pl := &g.s.Players[e]
+			if i := slices.IndexFunc(pl.Support, func(t *Trap) bool { return Cards[t.Card].Trigger == "roll" }); i >= 0 {
+				t := pl.Support[i]
+				pl.Support = slices.Delete(pl.Support, i, i+1)
+				pl.Discard = append(pl.Discard, t.Card)
+				g.logc("trap", e, 0, Cards[t.Card].Name+" foi ativada: o dado de "+g.name(p)+" virou 1.", 0, 0, t.Card)
+				v = 1
+				break
+			}
 		}
 	}
 	g.log("roll", p, v, g.name(p)+" rolou "+string(rune('0'+v))+g.because()+".")
@@ -734,7 +781,7 @@ swap:
 	}
 	for owner := range g.s.Players {
 		for _, c := range slices.Clone(g.s.Players[owner].Field) {
-			if def := Cards[c.Card]; def.OnAnyRoll != nil && slices.Contains(g.s.Players[owner].Field, c) {
+			if def := eff(c); def.OnAnyRoll != nil && slices.Contains(g.s.Players[owner].Field, c) {
 				restore := g.causedBy(def.Name)
 				def.OnAnyRoll(g, owner, c, p, v)
 				restore()
@@ -840,7 +887,7 @@ func (g *game) find(uid int) (owner int, c *Creature) {
 	return -1, nil
 }
 
-func (c *Creature) has(kw string) bool { return slices.Contains(Cards[c.Card].Keywords, kw) }
+func (c *Creature) has(kw string) bool { return slices.Contains(eff(c).Keywords, kw) }
 
 func (c *Creature) power() int { return max(0, c.Atk+c.Bonus+c.Aura) }
 
@@ -932,7 +979,7 @@ func (g *game) destroy(owner int, c *Creature) {
 		}
 	}
 	pl.Discard = append(pl.Discard, c.Card)
-	if def := Cards[c.Card]; def.OnDeath != nil {
+	if def := eff(c); def.OnDeath != nil {
 		restore := g.causedBy(def.Name)
 		def.OnDeath(g, owner, c)
 		restore()
@@ -1126,7 +1173,7 @@ func (g *game) attack(me, from, target, creature int, bet bool) error {
 	if atk.Lassoed {
 		return ruleErr("Essa criatura está amarrada e não pode atacar neste turno.")
 	}
-	protected := !s.Quick && slices.ContainsFunc(foePl.Field, func(c *Creature) bool { return c.has(KwProtector) && !c.Hidden })
+	protected := slices.ContainsFunc(foePl.Field, func(c *Creature) bool { return c.has(KwProtector) && !c.Hidden }) && !eff(atk).IgnoresShield
 	if creature >= 0 {
 		if creature >= len(foePl.Field) {
 			return ruleErr("Essa criatura não existe.")
@@ -1188,33 +1235,48 @@ func (g *game) attack(me, from, target, creature int, bet bool) error {
 		}
 	}
 
-	power := max(0, atk.Atk+atk.Bonus+mod)
+	power := max(0, atk.Atk+atk.Bonus+atk.Aura+mod)
+	if eff(atk).AttackRoll {
+		restore := g.causedBy(Cards[atk.Card].Name)
+		if g.roll(me) == 6 {
+			power *= 2
+			g.log("text", me, 0, Cards[atk.Card].Name+" acertou em cheio: dano em dobro.")
+		}
+		restore()
+	}
 	if defender == nil {
 		defer g.causedBy(Cards[atk.Card].Name)()
 		g.hurt(target, power, me)
+		if eff(atk).DrawsOnFace {
+			g.draw(me, 1)
+		}
 		return nil
 	}
 	impact := atk.has(KwImpact) && !s.Quick
-	if Cards[defender.Card].Wary {
+	if eff(defender).Wary {
 		power = max(0, power-1)
 		g.log("text", target, 0, Cards[defender.Card].Name+" encarou o atacante: -1 de ataque.")
 	}
-	if Cards[atk.Card].Bounty && ((!s.Quick && s.Crown == target) || (s.Quick && defender.Hp <= 3)) {
+	if eff(atk).Bounty && ((!s.Quick && s.Crown == target) || (s.Quick && defender.Hp <= 3)) {
 		power += 2
 		impact = true
 		g.log("text", me, 0, Cards[atk.Card].Name+" achou o alvo: +2 ATQ.")
 	}
 	back := defender.power()
-	if def := Cards[atk.Card]; def.NoCounter || (def.OnAttack != nil && def.OnAttack(g, me, atk)) {
+	if def := eff(atk); def.NoCounter || (def.OnAttack != nil && def.OnAttack(g, me, atk)) {
 		back = 0
 	}
 	hp := defender.Hp
 	g.by = me + 1
 	restore := g.causedBy(Cards[atk.Card].Name)
 	g.hit(target, defender, power)
-	if defender.Hp > 0 && Cards[defender.Card].GrowsOnSurvive {
+	if defender.Hp > 0 && eff(defender).GrowsOnSurvive {
 		defender.Atk++
 		g.log("text", target, 0, Cards[defender.Card].Name+" sobreviveu e ganhou +1 ATQ.")
+	}
+	if defender.Hp > 0 && eff(defender).Thorns > 0 {
+		g.log("text", target, 0, Cards[defender.Card].Name+" deu um choque em quem o atacou.")
+		g.hit(me, atk, eff(defender).Thorns)
 	}
 	if defender.Hp <= 0 && impact {
 		if extra := power - hp; extra > 0 {

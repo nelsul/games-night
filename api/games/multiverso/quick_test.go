@@ -119,3 +119,24 @@ func TestTheFirstRoundIsRoundOneWhoeverOpens(t *testing.T) {
 		t.Fatal("the test never saw a match opened by somebody other than the first player")
 	}
 }
+
+func TestShieldsCountInTheQuickGame(t *testing.T) {
+	s := quickGame(t, 2)
+	for _, id := range ids(2) {
+		act(t, s, id, Action{Type: "deck", Collection: "gatos"}, env())
+	}
+	s.Turn = 0
+	s.Players[0].Plays = 2
+	g := &game{s: s, env: env()}
+	att := g.summon(0, "capitao", false)
+	att.Sick = false
+	g.summon(1, "miauldrin", false)
+	g.summon(1, "torre", false)
+	if err := Apply(s, "a", Action{Type: "attack", From: 0, Player: 1, Target: -1}, env()); err == nil {
+		t.Fatal("the player can not be hit while a shield is on the table")
+	}
+	if err := Apply(s, "a", Action{Type: "attack", From: 0, Player: 1, Target: 0}, env()); err == nil {
+		t.Fatal("a creature without a shield can not be hit first")
+	}
+	act(t, s, "a", Action{Type: "attack", From: 0, Player: 1, Target: 1}, env())
+}

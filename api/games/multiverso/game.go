@@ -23,13 +23,13 @@ func (e *RuleError) UserMessage() string { return e.Msg }
 
 func init() { games.Register(New()) }
 
-// Game plugs Multiverso Clash into the hub and keeps matches in the multiverso schema.
+// Game plugs CardVerse into the hub and keeps matches in the multiverso schema.
 type Game struct{}
 
 func New() *Game { return &Game{} }
 
 func (*Game) Info() games.Info {
-	return games.Info{ID: "multiverso", Name: "Multiverso Clash", MinPlayers: MinPlayers, MaxPlayers: MaxPlayers, Available: true}
+	return games.Info{ID: "multiverso", Name: "CardVerse", MinPlayers: MinPlayers, MaxPlayers: MaxPlayers, Available: true}
 }
 
 func (*Game) Migrations() fs.FS {
@@ -58,6 +58,7 @@ func (*Game) CheckOptions(raw json.RawMessage) (json.RawMessage, error) {
 	if err := o.CheckLobby(); err != nil {
 		return nil, err
 	}
+	o.Full = false // the quick game is the only one people can pick
 	return json.Marshal(o)
 }
 
