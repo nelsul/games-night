@@ -40,7 +40,14 @@ const game: GameModule = {
 	info,
 	Title,
 	KeyArt,
-	Match
+	Match,
+	screenshots: [
+		{ src: '/games/velaster/screens/criacao.jpg', caption: 'Cada pessoa cria seu personagem: casa, classe e retrato' },
+		{ src: '/games/velaster/screens/dialogo.jpg', caption: 'O mestre conta a história, com os rostos e as vozes do elenco' },
+		{ src: '/games/velaster/screens/acao.jpg', caption: 'A cada rodada, escreva o que você faz e escolha o atributo testado' },
+		{ src: '/games/velaster/screens/dados.jpg', caption: 'O servidor rola 2d6 + atributo' },
+		{ src: '/games/velaster/screens/diario.jpg', caption: 'O diário guarda a história da campanha' }
+	]
 };
 
 export default game;
