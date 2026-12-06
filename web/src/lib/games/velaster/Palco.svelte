@@ -1,0 +1,573 @@
+<script lang="ts">
+	// The stage: plays the story beat by beat like a handheld RPG's dialogue scenes. The
+	// picture (place or cutscene), who is on stage and their faces, the dialogue box with
+	// the text typing out, the dice, the effects, the mood's music and each character's
+	// voice. It remembers on this phone which beat was seen last, so a reconnect only plays
+	// what's new (and a long absence skips to the last few beats; the Diário has the rest).
+	import { onDestroy } from 'svelte';
+	import { fade, scale } from 'svelte/transition';
+	import { ms, reducedMotion } from '$lib/feel.svelte';
+	import { C, cenaSrc, cenarioSrc, resultadoNome, retratoSrc, type Batida, type Jogador, type Palco, type Presente } from './types';
+	import type { Sound } from './audio';
+
+	let {
+		batidas,
+		palco,
+		jogadores,
+		som,
+		chave,
+		onidle
+	}: {
+		batidas: Batida[];
+		palco: Palco;
+		jogadores: Jogador[];
+		som: Sound;
+		chave: string;
+		onidle?: (idle: boolean) => void;
+	} = $props();
+
+	type Stage = { cenario: string; cena: string; clima: string; presentes: Presente[] };
+	const MAX_PALCO = 3;
+
+	// The same rules as the server's State.add, so the stage can be rebuilt at any beat.
+	function aplicar(st: Stage, b: Batida): Stage {
+		const s: Stage = { ...st, presentes: st.presentes.map((p) => ({ ...p })) };
+		if (b.cenario) {
+			s.cenario = b.cenario;
+			s.cena = '';
+			if (!b.cena) s.presentes = [];
+		}
+		if (b.cena) s.cena = b.cena;
+		if (b.clima) s.clima = b.clima;
+		for (const q of b.sai ?? []) s.presentes = s.presentes.filter((p) => p.quem !== q);
+		for (const q of b.entra ?? []) if (!s.presentes.some((p) => p.quem === q)) s.presentes.push({ quem: q });
+		if (b.tipo === 'fala' && b.quem) {
+			let p = s.presentes.find((x) => x.quem === b.quem);
+			if (!p) s.presentes.push((p = { quem: b.quem }));
+			p.estado = b.estado;
+			s.cena = '';
+		}
+		if (s.presentes.length > MAX_PALCO) s.presentes = s.presentes.slice(-MAX_PALCO);
+		return s;
+	}
+	const inicio = (): Stage => ({ cenario: 'portao_academia', cena: '', clima: 'calma', presentes: [] });
+	function ate(seq: number): Stage {
+		let s = inicio();
+		for (const b of batidas) if ((b.seq ?? 0) <= seq) s = aplicar(s, b);
+		return s;
+	}
+
+	const lastSeq = $derived(batidas.length ? (batidas[batidas.length - 1].seq ?? 0) : 0);
+	function lerVisto(): number {
+		try {
+			const v = Number(localStorage.getItem(chave));
+			return Number.isFinite(v) ? v : 0;
+		} catch {
+			return 0;
+		}
+	}
+	function salvarVisto(seq: number) {
+		try {
+			localStorage.setItem(chave, String(seq));
+		} catch {
+			// private mode: replays from the start next time
+		}
+	}
+
+	let visto = $state(0);
+	let stage = $state<Stage>(inicio());
+	let atual = $state<Batida | null>(null);
+	let mostrados = $state(0); // characters typed so far
+	let pronto = $state(true); // the current beat finished typing
+	let tocando = $state(false);
+	let auto = $state(true);
+	let tremer = $state(false);
+	let flash = $state('');
+	let titulo = $state('');
+	let dado = $state<{ b: Batida; rolando: boolean } | null>(null);
+	let typing: ReturnType<typeof setInterval> | undefined;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+
+	// First load: where this phone stopped. A long gap skips ahead.
+	let iniciado = false;
+	$effect(() => {
+		if (iniciado || !batidas) return;
+		iniciado = true;
+		let v = lerVisto();
+		if (v > lastSeq) v = 0;
+		if (lastSeq - v > 40) v = Math.max(0, lastSeq - 6);
+		visto = v;
+		stage = ate(v);
+		const ultimo = batidas.findLast((b) => (b.seq ?? 0) <= v && (b.tipo === 'fala' || b.tipo === 'narracao'));
+		atual = ultimo ?? null;
+		mostrados = atual?.texto.length ?? 0;
+		som.play(stage.clima);
+	});
+
+	// New beats arrive: play them.
+	$effect(() => {
+		if (iniciado && !tocando && lastSeq > visto) proxima();
+		onidle?.(!tocando && lastSeq <= visto);
+	});
+
+	function quemNome(q?: string) {
+		if (!q) return '';
+		const j = jogadores.find((x) => x.alias === q);
+		if (j) return j.ficha?.nome ?? 'Jogador';
+		return C.npcs[q]?.nome ?? q;
+	}
+	function quemCasa(q?: string) {
+		const j = jogadores.find((x) => x.alias === q);
+		const casa = j ? j.ficha?.casa : q ? C.npcs[q]?.casa : '';
+		return casa ? C.casas[casa]?.cor : '';
+	}
+	function retrato(p: Presente) {
+		const j = jogadores.find((x) => x.alias === p.quem);
+		if (j) return j.ficha ? retratoSrc(j.ficha.retrato) : '';
+		return retratoSrc(p.quem, p.estado);
+	}
+	function voz(q?: string) {
+		if (!q) return undefined;
+		const j = jogadores.find((x) => x.alias === q);
+		if (j) {
+			const f = j.ficha?.retrato ?? '';
+			return { tom: 1 + ((q.charCodeAt(1) % 3) - 1) * 0.06, tipo: f.startsWith('aluna') ? 'f' : 'm' };
+		}
+		return C.npcs[q]?.voz;
+	}
+
+	function proxima() {
+		clearTimeout(timer);
+		clearInterval(typing);
+		const b = batidas.find((x) => (x.seq ?? 0) > visto);
+		if (!b) {
+			tocando = false;
+			return;
+		}
+		tocando = true;
+		visto = b.seq ?? visto + 1;
+		salvarVisto(visto);
+		stage = aplicar(stage, b);
+		if (b.clima || b.cenario || b.cena) som.play(stage.clima);
+		if (b.efeito) efeito(b.efeito);
+		if (b.tipo === 'capitulo') {
+			titulo = b.texto;
+			atual = null;
+			timer = setTimeout(() => {
+				titulo = '';
+				proxima();
+			}, ms(2600) || 900);
+			return;
+		}
+		if (b.tipo === 'rolagem') {
+			dado = { b, rolando: true };
+			som.dice(b.rolagem?.resultado ?? '');
+			atual = b;
+			mostrados = b.texto.length;
+			pronto = false;
+			timer = setTimeout(
+				() => {
+					if (dado) dado = { b, rolando: false };
+					pronto = true;
+					agendar(1700);
+				},
+				ms(900) || 50
+			);
+			return;
+		}
+		dado = null;
+		if (b.tipo === 'fala') som.grunt(voz(b.quem), b.estado ?? 'neutro');
+		if (b.tipo === 'mudanca' && /perde|cai/.test(b.texto)) {
+			som.ouch(voz(b.quem));
+			efeito('golpe');
+		}
+		atual = b;
+		mostrados = 0;
+		pronto = false;
+		if (reducedMotion) return terminar();
+		typing = setInterval(() => {
+			mostrados += 2;
+			if (mostrados >= b.texto.length) terminar();
+		}, 28);
+	}
+
+	function terminar() {
+		clearInterval(typing);
+		if (atual) mostrados = atual.texto.length;
+		pronto = true;
+		agendar(Math.max(1600, (atual?.texto.length ?? 40) * 38));
+	}
+
+	function agendar(t: number) {
+		clearTimeout(timer);
+		if (auto) timer = setTimeout(avancar, t);
+		else if (!batidas.some((x) => (x.seq ?? 0) > visto)) tocando = false;
+	}
+
+	/** A tap: finish typing, or go to the next beat. */
+	function avancar() {
+		if (titulo) return;
+		if (!pronto) return terminar();
+		dado = null;
+		if (batidas.some((x) => (x.seq ?? 0) > visto)) proxima();
+		else tocando = false;
+	}
+
+	/** Skip everything still to play. */
+	export function pular() {
+		clearTimeout(timer);
+		clearInterval(typing);
+		titulo = '';
+		dado = null;
+		visto = lastSeq;
+		salvarVisto(visto);
+		stage = ate(visto);
+		atual = batidas.findLast((b) => b.tipo === 'fala' || b.tipo === 'narracao') ?? null;
+		mostrados = atual?.texto.length ?? 0;
+		pronto = true;
+		tocando = false;
+		som.play(stage.clima);
+	}
+
+	function efeito(e: string) {
+		som.fx(e);
+		if (e === 'tremer' || e === 'golpe' || e === 'fogo') {
+			tremer = false;
+			requestAnimationFrame(() => (tremer = true));
+			setTimeout(() => (tremer = false), 520);
+		}
+		const cor: Record<string, string> = { flash: '#ffffff', fogo: '#ff8a3a', gelo: '#9ae8ff', cura: '#9affb0', runas: '#c88aff', escudo: '#8ab8ff', golpe: '#ffffff' };
+		if (cor[e]) {
+			flash = '';
+			requestAnimationFrame(() => (flash = cor[e]));
+			setTimeout(() => (flash = ''), 600);
+		}
+	}
+
+	onDestroy(() => {
+		clearTimeout(timer);
+		clearInterval(typing);
+	});
+
+	// Who stands where: the first on the left (facing right), the second on the right, a
+	// third in the middle.
+	const lados = ['esq', 'dir', 'meio'];
+	const presentes = $derived(stage.presentes.slice(0, 3));
+	const falando = $derived(atual?.tipo === 'fala' ? atual.quem : '');
+	const ladoDe = (q?: string) => {
+		const i = presentes.findIndex((p) => p.quem === q);
+		return i < 0 ? 'esq' : lados[i];
+	};
+	const fundo = $derived(stage.cena ? cenaSrc(stage.cena) : cenarioSrc(stage.cenario || palco.cenario));
+	const texto = $derived(atual ? atual.texto.slice(0, mostrados) : '');
+</script>
+
+<div class="palco-wrap">
+	<!-- svelte-ignore a11y_click_events_have_key_events -->
+	<div class="palco" class:tremer role="button" tabindex="0" aria-label="Avançar a história" onclick={avancar} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && avancar()}>
+		{#key fundo}
+			<img class="fundo" src={fundo} alt="" in:fade={{ duration: ms(450) }} />
+		{/key}
+		{#if !stage.cena}
+			{#each presentes as p, i (p.quem)}
+				{@const src = retrato(p)}
+				{#if src}
+					<img
+						class="retrato {lados[i]}"
+						class:apagado={falando && falando !== p.quem}
+						{src}
+						alt={quemNome(p.quem)}
+						in:fade={{ duration: ms(250) }}
+						out:fade={{ duration: ms(200) }}
+						onerror={(e) => ((e.currentTarget as HTMLImageElement).src = retratoSrc(p.quem))}
+					/>
+				{/if}
+			{/each}
+		{/if}
+		{#if flash}<div class="flash" style="--f:{flash}"></div>{/if}
+		{#if dado}
+			{@const r = dado.b.rolagem}
+			<div class="dados" transition:fade={{ duration: ms(150) }}>
+				<div class="par">
+					{#each [0, 1] as k (k)}
+						<span class="dado" class:rolando={dado.rolando}>{dado.rolando ? '?' : r?.dados[k]}</span>
+					{/each}
+				</div>
+				{#if !dado.rolando && r}
+					<p class="res {r.resultado}" in:scale={{ start: 0.7, duration: ms(220) }}>
+						{r.dados[0]} + {r.dados[1]} {r.bonus >= 0 ? '+' : '−'} {Math.abs(r.bonus)} = <b>{r.total}</b><br />{resultadoNome[r.resultado]}
+					</p>
+				{/if}
+			</div>
+		{/if}
+		{#if titulo}
+			<div class="titulo" transition:fade={{ duration: ms(400) }}><span>{titulo}</span></div>
+		{/if}
+		<span class="clima" aria-hidden="true">{stage.clima}</span>
+	</div>
+
+	<!-- svelte-ignore a11y_click_events_have_key_events -->
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div class="caixa" class:narracao={atual?.tipo !== 'fala'} onclick={avancar}>
+		{#if atual?.tipo === 'fala'}
+			<span class="placa {ladoDe(atual.quem)}" style="--casa:{quemCasa(atual.quem) || '#4a4560'}">{quemNome(atual.quem)}</span>
+		{/if}
+		<p class="texto" aria-live="polite">{texto}{#if !pronto}<span class="cursor">▍</span>{/if}</p>
+		{#if pronto && tocando}<span class="seta" aria-hidden="true">▼</span>{/if}
+		<div class="ctl">
+			<button
+				class="mini"
+				class:on={auto}
+				onclick={(e) => {
+					e.stopPropagation();
+					auto = !auto;
+					if (auto && pronto) agendar(800);
+				}}
+				aria-pressed={auto}>Auto</button
+			>
+			{#if tocando}<button class="mini" onclick={(e) => (e.stopPropagation(), pular())}>Pular</button>{/if}
+		</div>
+	</div>
+</div>
+
+<style>
+	.palco-wrap {
+		display: flex;
+		flex-direction: column;
+		gap: 0;
+	}
+	.palco {
+		position: relative;
+		width: 100%;
+		aspect-ratio: 3 / 2;
+		overflow: hidden;
+		border-radius: 6px 6px 0 0;
+		background: #0c0a14;
+		cursor: pointer;
+		image-rendering: pixelated;
+		outline: none;
+	}
+	.palco.tremer {
+		animation: tremer 0.5s;
+	}
+	.fundo {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		image-rendering: pixelated;
+	}
+	.retrato {
+		position: absolute;
+		bottom: 0;
+		width: 40%;
+		height: 50%;
+		image-rendering: pixelated;
+		transition: filter 0.25s;
+	}
+	.retrato.esq {
+		left: 0;
+		transform: scaleX(-1);
+	}
+	.retrato.dir {
+		right: 0;
+	}
+	.retrato.meio {
+		left: 30%;
+	}
+	.retrato.apagado {
+		filter: brightness(0.62) saturate(0.8);
+	}
+	.flash {
+		position: absolute;
+		inset: 0;
+		background: var(--f);
+		animation: flash 0.6s ease-out forwards;
+		pointer-events: none;
+	}
+	.dados {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-content: center;
+		justify-items: center;
+		gap: 8px;
+		background: rgba(8, 6, 16, 0.55);
+	}
+	.par {
+		display: flex;
+		gap: 12px;
+	}
+	.dado {
+		width: 46px;
+		height: 46px;
+		display: grid;
+		place-items: center;
+		background: #f6eedb;
+		color: #2a1a10;
+		border: 3px solid #2a1a10;
+		box-shadow: inset -3px -3px 0 #d8c8a0;
+		font: 26px 'Pixelify Sans', monospace;
+	}
+	.dado.rolando {
+		animation: rolar 0.25s linear infinite;
+	}
+	.res {
+		margin: 0;
+		text-align: center;
+		font: 15px/1.3 'Pixelify Sans', monospace;
+		color: #fff6d8;
+		text-shadow: 2px 2px 0 #000;
+	}
+	.res b {
+		font-size: 20px;
+	}
+	.res.sucesso {
+		color: #b8ff9a;
+	}
+	.res.parcial {
+		color: #ffe28a;
+	}
+	.res.falha {
+		color: #ff9a9a;
+	}
+	.titulo {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		background: rgba(6, 4, 12, 0.82);
+	}
+	.titulo span {
+		font: 22px 'Pixelify Sans', monospace;
+		color: #f4d78a;
+		text-align: center;
+		padding: 0 16px;
+		text-shadow: 2px 2px 0 #000;
+	}
+	.clima {
+		display: none;
+	}
+	.caixa {
+		position: relative;
+		margin-top: -4px;
+		min-height: 6.6em;
+		padding: 18px 14px 30px;
+		background: #f6eedb;
+		color: #2a1a10;
+		border: 3px solid #2a1a10;
+		box-shadow:
+			inset 0 0 0 2px #e2c36a,
+			inset 0 -5px 0 2px #e6d8b8;
+		border-radius: 0 0 6px 6px;
+		cursor: pointer;
+	}
+	.caixa.narracao .texto {
+		font-style: italic;
+		color: #4a3424;
+	}
+	.placa {
+		position: absolute;
+		top: -14px;
+		padding: 2px 12px 3px;
+		background: var(--casa);
+		color: #fff;
+		border: 2px solid #2a1a10;
+		font: 15px 'Pixelify Sans', monospace;
+		text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.45);
+	}
+	.placa.esq,
+	.placa.meio {
+		left: 12px;
+	}
+	.placa.dir {
+		right: 12px;
+	}
+	.texto {
+		margin: 0;
+		font: 17px/1.45 'Pixelify Sans', 'Inter', system-ui, sans-serif;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	.cursor {
+		opacity: 0.6;
+	}
+	.seta {
+		position: absolute;
+		right: 14px;
+		bottom: 8px;
+		font-size: 12px;
+		animation: bob 0.9s ease-in-out infinite;
+	}
+	.ctl {
+		position: absolute;
+		left: 10px;
+		bottom: 6px;
+		display: flex;
+		gap: 6px;
+	}
+	.mini {
+		font: 12px 'Pixelify Sans', monospace;
+		padding: 2px 8px;
+		min-height: 22px;
+		border: 2px solid #2a1a10;
+		background: #efe2c0;
+		color: #2a1a10;
+		border-radius: 0;
+		cursor: pointer;
+	}
+	.mini.on {
+		background: #2a1a10;
+		color: #f6eedb;
+	}
+	@keyframes tremer {
+		0%,
+		100% {
+			transform: none;
+		}
+		20% {
+			transform: translate(-6px, 3px);
+		}
+		40% {
+			transform: translate(5px, -4px);
+		}
+		60% {
+			transform: translate(-4px, 2px);
+		}
+		80% {
+			transform: translate(3px, -1px);
+		}
+	}
+	@keyframes flash {
+		from {
+			opacity: 0.85;
+		}
+		to {
+			opacity: 0;
+		}
+	}
+	@keyframes rolar {
+		0% {
+			transform: rotate(0) scale(1);
+		}
+		50% {
+			transform: rotate(180deg) scale(0.9);
+		}
+		100% {
+			transform: rotate(360deg) scale(1);
+		}
+	}
+	@keyframes bob {
+		50% {
+			transform: translateY(3px);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.palco.tremer,
+		.dado.rolando,
+		.seta {
+			animation: none;
+		}
+	}
+</style>
