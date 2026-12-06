@@ -1,0 +1,944 @@
+package velaster
+
+import (
+	"cmp"
+	"fmt"
+	"maps"
+	"math/rand/v2"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// How a match goes:
+//
+//	criacao → every player makes a character (with a drive and maybe someone they already
+//	          knew); then the first chapter's scripted opening plays
+//	cena    → each player writes what they do and picks the attribute it tests (or none)
+//	mestre  → once everyone has acted (or the host calls the round), the server rolls the
+//	          dice and the game master (a language model, through a background job) tells
+//	          what happens, moving threats, reputations and fates; then back to cena
+//	rumo    → a chapter ended where more than one road is open: the party votes
+//	fim     → the ending, put together from everything that happened (or the host ended it)
+//
+// Between chapters every character grows. A threat whose clock fills fires at once, and
+// may drag the story straight to a later chapter. The server is the referee: it rolls,
+// keeps the sheets and validates everything the game master asks for before it reaches
+// the screens.
+const (
+	FaseCriacao = "criacao"
+	FaseCena    = "cena"
+	FaseMestre  = "mestre"
+	FaseRumo    = "rumo"
+	FaseFim     = "fim"
+
+	MinPlayers = 1
+	MaxPlayers = 5
+
+	MaxBatidas = 400 // the story kept in the match (older beats drop off; summaries stay)
+	MaxResumos = 24
+	MaxItens   = 8
+	MaxPalco   = 3 // people on stage at once
+
+	MaxRodadasCapitulo = 12 // then the chapter ends the way the stand-in would pick
+	MaxRegistro        = 80
+	MaxAtributo        = 3
+	MaxVigor           = 16
+	MaxReputacao       = 3
+)
+
+type State struct {
+	Fase      string               `json:"fase"`
+	Seq       int                  `json:"seq"` // number of the last beat
+	Rodada    int                  `json:"rodada"`
+	Capitulo  int                  `json:"capitulo"` // index into C.Capitulos
+	Numero    int                  `json:"numero"`   // chapters started so far: the number shown
+	RodadasNo int                  `json:"rodadas_no_capitulo"`
+	Jogadores []string             `json:"jogadores"` // user ids in seat order; seat i is alias "j<i+1>"
+	Fichas    map[string]*Ficha    `json:"fichas"`
+	Intencoes map[string]*Intencao `json:"intencoes"`
+	Flags     []string             `json:"flags"`
+	// Afinidade is what each character of the cast thinks of each player (−5 … 5).
+	Afinidade map[string]map[string]int `json:"afinidade"`
+	// The world: threat clocks, the ones that already fired, what each faction thinks of
+	// the party, and what became of the cast.
+	Relogios   map[string]int    `json:"relogios"`
+	Disparados []string          `json:"disparados"`
+	Reputacao  map[string]int    `json:"reputacao"`
+	Destinos   map[string]string `json:"destinos"`
+	// Registro is this chapter's actions, for growing the characters and for the stand-in.
+	Registro     []Feito       `json:"registro"`
+	Encruzilhada *Encruzilhada `json:"encruzilhada,omitempty"`
+	Palco        Palco         `json:"palco"`
+	Batidas      []Batida      `json:"batidas"`
+	Resumos      []string      `json:"resumos"`
+	Gancho       string        `json:"gancho"`
+	Sugestoes    []string      `json:"sugestoes"`
+	Trabalho     *Trabalho     `json:"trabalho,omitempty"`
+	// Reserva says the last round was told by the scripted stand-in (no model, or it failed).
+	Reserva bool `json:"reserva"`
+	// Final is the title of the ending the campaign reached.
+	Final string `json:"final,omitempty"`
+}
+
+// Ficha is a player's character sheet.
+type Ficha struct {
+	Nome      string         `json:"nome"`
+	Casa      string         `json:"casa"`
+	Classe    string         `json:"classe"`
+	Retrato   string         `json:"retrato"`
+	Motivacao string         `json:"motivacao"`
+	Laco      string         `json:"laco,omitempty"` // a cast member this character already knew
+	Attrs     map[string]int `json:"attrs"`
+	Vigor     int            `json:"vigor"`
+	VigorMax  int            `json:"vigor_max"`
+	Itens     []string       `json:"itens"`
+}
+
+// Feito is one action of the chapter, as rolled.
+type Feito struct {
+	Alias     string `json:"alias"`
+	Texto     string `json:"texto"`
+	Atributo  string `json:"atributo,omitempty"`
+	Resultado string `json:"resultado,omitempty"`
+}
+
+// Encruzilhada is a vote on where the party goes next. Votos maps user id → chapter id.
+type Encruzilhada struct {
+	Pergunta string            `json:"pergunta"`
+	Opcoes   []Rumo            `json:"opcoes"`
+	Votos    map[string]string `json:"votos"`
+	Host     string            `json:"host,omitempty"` // the host's vote breaks ties
+}
+
+// Intencao is what a player does this round.
+type Intencao struct {
+	Texto    string   `json:"texto"`
+	Atributo string   `json:"atributo,omitempty"` // "" = no roll
+	Passou   bool     `json:"passou,omitempty"`   // sat the round out
+	Rolagem  *Rolagem `json:"rolagem,omitempty"`  // made when the round is called
+}
+
+// Rolagem is 2d6 plus the attribute: 10 or more is a success, 7 to 9 a success with a
+// cost, 6 or less a failure (and the story gets worse).
+type Rolagem struct {
+	Dados     [2]int `json:"dados"`
+	Bonus     int    `json:"bonus"`
+	Total     int    `json:"total"`
+	Resultado string `json:"resultado"` // sucesso, parcial, falha
+}
+
+// Batida is one beat of the story as the screens play it.
+type Batida struct {
+	Seq      int      `json:"seq,omitempty"`
+	Rodada   int      `json:"rodada,omitempty"`
+	Tipo     string   `json:"tipo"`           // narracao, fala, rolagem, mudanca, capitulo
+	Quem     string   `json:"quem,omitempty"` // a cast id, or a player's alias (j1…)
+	Texto    string   `json:"texto"`
+	Estado   string   `json:"estado,omitempty"`
+	Cenario  string   `json:"cenario,omitempty"`
+	Cena     string   `json:"cena,omitempty"` // a full-screen picture (scripted beats only)
+	Clima    string   `json:"clima,omitempty"`
+	Efeito   string   `json:"efeito,omitempty"`
+	Entra    []string `json:"entra,omitempty"`
+	Sai      []string `json:"sai,omitempty"`
+	Rolagem  *Rolagem `json:"rolagem,omitempty"`
+	Atributo string   `json:"atributo,omitempty"`
+}
+
+// Palco is what the stage shows after the last beat, so a phone that reconnects starts
+// from the right picture.
+type Palco struct {
+	Cenario   string     `json:"cenario"`
+	Cena      string     `json:"cena,omitempty"`
+	Clima     string     `json:"clima"`
+	Presentes []Presente `json:"presentes"`
+}
+
+type Presente struct {
+	Quem   string `json:"quem"`
+	Estado string `json:"estado,omitempty"`
+}
+
+// Trabalho is the game master's turn that the match waits on.
+type Trabalho struct {
+	Chave      string `json:"chave"`
+	Tentativas int    `json:"tentativas"`
+	Erro       string `json:"erro,omitempty"`
+}
+
+// Action is what a phone sends.
+type Action struct {
+	Type      string `json:"type"` // personagem, agir, passar, resolver, usar, votar, encerrar
+	Nome      string `json:"nome,omitempty"`
+	Casa      string `json:"casa,omitempty"`
+	Classe    string `json:"classe,omitempty"`
+	Retrato   string `json:"retrato,omitempty"`
+	Motivacao string `json:"motivacao,omitempty"`
+	Laco      string `json:"laco,omitempty"`
+	Rumo      string `json:"rumo,omitempty"`
+	Texto     string `json:"texto,omitempty"`
+	Atributo  string `json:"atributo,omitempty"`
+	Item      string `json:"item,omitempty"`
+}
+
+type RuleError struct{ Msg string }
+
+func (e *RuleError) Error() string       { return e.Msg }
+func (e *RuleError) UserMessage() string { return e.Msg }
+func ruleErr(format string, a ...any) error {
+	return &RuleError{fmt.Sprintf(format, a...)}
+}
+
+// Setup starts a match: everyone makes a character first.
+func Setup(players []string) (*State, error) {
+	if len(players) < MinPlayers || len(players) > MaxPlayers {
+		return nil, ruleErr("A campanha é para 1 a %d jogadores.", MaxPlayers)
+	}
+	return &State{
+		Fase:      FaseCriacao,
+		Jogadores: slices.Clone(players),
+		Fichas:    map[string]*Ficha{},
+		Intencoes: map[string]*Intencao{},
+		Afinidade: map[string]map[string]int{},
+		Relogios:  map[string]int{},
+		Reputacao: map[string]int{},
+		Destinos:  map[string]string{},
+		Palco:     Palco{Cenario: "portao_academia", Clima: "calma"},
+	}, nil
+}
+
+// alias is a player's name in the story the model reads: j1, j2… (never a user id).
+func (s *State) alias(userID string) string {
+	i := slices.Index(s.Jogadores, userID)
+	if i < 0 {
+		return ""
+	}
+	return fmt.Sprintf("j%d", i+1)
+}
+
+func (s *State) byAlias(a string) string {
+	var i int
+	if _, err := fmt.Sscanf(a, "j%d", &i); err != nil || i < 1 || i > len(s.Jogadores) || a != fmt.Sprintf("j%d", i) {
+		return ""
+	}
+	return s.Jogadores[i-1]
+}
+
+func cleanText(t string, max int) string {
+	t = strings.Join(strings.Fields(strings.ReplaceAll(t, "\u0000", "")), " ")
+	if utf8.RuneCountInString(t) > max {
+		r := []rune(t)
+		t = strings.TrimSpace(string(r[:max-1])) + "…"
+	}
+	return t
+}
+
+// Apply validates one player's action and changes the state. rng rolls the dice.
+func Apply(s *State, userID string, a Action, isHost bool, rng *rand.Rand) error {
+	if !slices.Contains(s.Jogadores, userID) {
+		return ruleErr("Você não está nessa campanha.")
+	}
+	if a.Type == "encerrar" {
+		if !isHost {
+			return ruleErr("Só o host pode encerrar a campanha.")
+		}
+		s.Fase = FaseFim
+		s.Trabalho = nil
+		s.Encruzilhada = nil
+		s.add(Batida{Tipo: "capitulo", Texto: "A campanha foi encerrada pelo host."})
+		return nil
+	}
+	switch s.Fase {
+	case FaseCriacao:
+		if a.Type != "personagem" {
+			return ruleErr("Primeiro, crie seu personagem.")
+		}
+		return s.criar(userID, a)
+	case FaseCena:
+		switch a.Type {
+		case "agir":
+			return s.agir(userID, a, isHost, rng)
+		case "passar":
+			s.Intencoes[userID] = &Intencao{Passou: true, Texto: "fica observando"}
+			s.talvezResolver(rng)
+			return nil
+		case "resolver":
+			if !isHost {
+				return ruleErr("Só o host pode chamar o mestre antes de todos agirem.")
+			}
+			if !slices.ContainsFunc(s.Jogadores, func(u string) bool { i := s.Intencoes[u]; return i != nil && !i.Passou }) {
+				return ruleErr("Ninguém agiu ainda nesta rodada.")
+			}
+			s.resolver(rng)
+			return nil
+		case "usar":
+			return s.usar(userID, a.Item)
+		}
+		return ruleErr("Ação inválida.")
+	case FaseMestre:
+		return ruleErr("Espere o mestre terminar de narrar.")
+	case FaseRumo:
+		switch a.Type {
+		case "votar":
+			return s.votar(userID, a.Rumo, isHost)
+		case "resolver":
+			if !isHost {
+				return ruleErr("Só o host pode decidir antes de todos votarem.")
+			}
+			if len(s.Encruzilhada.Votos) == 0 {
+				return ruleErr("Ninguém votou ainda.")
+			}
+			s.decidir()
+			return nil
+		}
+		return ruleErr("Escolham para onde o grupo vai.")
+	}
+	return ruleErr("A campanha terminou.")
+}
+
+func (s *State) criar(userID string, a Action) error {
+	nome := cleanText(a.Nome, 20)
+	if utf8.RuneCountInString(nome) < 2 {
+		return ruleErr("Dê um nome ao seu personagem.")
+	}
+	if _, ok := C.Casas[a.Casa]; !ok {
+		return ruleErr("Escolha uma casa.")
+	}
+	k, ok := C.classe(a.Classe)
+	if !ok {
+		return ruleErr("Escolha uma classe.")
+	}
+	if r, ok := C.retratoJogador(a.Retrato); !ok || r.Casa != a.Casa {
+		return ruleErr("Escolha um visual da sua casa.")
+	}
+	if _, ok := C.motivacao(a.Motivacao); !ok {
+		return ruleErr("Escolha o que move seu personagem.")
+	}
+	if a.Laco != "" && !slices.Contains(C.Lacos, a.Laco) {
+		return ruleErr("Escolha alguém da lista, ou ninguém.")
+	}
+	attrs := map[string]int{}
+	for id, v := range k.Attrs {
+		attrs[id] = v
+	}
+	s.Fichas[userID] = &Ficha{Nome: nome, Casa: a.Casa, Classe: k.ID, Retrato: a.Retrato, Motivacao: a.Motivacao, Laco: a.Laco,
+		Attrs: attrs, Vigor: k.Vigor, VigorMax: k.Vigor, Itens: slices.Clone(k.Itens)}
+	if a.Laco != "" { // an old friend starts on your side
+		if s.Afinidade[a.Laco] == nil {
+			s.Afinidade[a.Laco] = map[string]int{}
+		}
+		s.Afinidade[a.Laco][s.alias(userID)] = 2
+	}
+	for _, u := range s.Jogadores {
+		if s.Fichas[u] == nil {
+			return nil
+		}
+	}
+	s.comecarCapitulo(0)
+	return nil
+}
+
+func (s *State) agir(userID string, a Action, isHost bool, rng *rand.Rand) error {
+	texto := cleanText(a.Texto, 280)
+	if utf8.RuneCountInString(texto) < 3 {
+		return ruleErr("Escreva o que seu personagem faz.")
+	}
+	if a.Atributo != "" && !C.atributo(a.Atributo) {
+		return ruleErr("Atributo inválido.")
+	}
+	s.Intencoes[userID] = &Intencao{Texto: texto, Atributo: a.Atributo}
+	s.talvezResolver(rng)
+	return nil
+}
+
+// talvezResolver calls the round once every player has acted or sat out.
+func (s *State) talvezResolver(rng *rand.Rand) {
+	for _, u := range s.Jogadores {
+		if s.Intencoes[u] == nil {
+			return
+		}
+	}
+	// Even if everyone sat out, the game master moves the scene on.
+	s.resolver(rng)
+}
+
+// resolver rolls for every action and hands the round to the game master.
+func (s *State) resolver(rng *rand.Rand) {
+	for _, u := range s.Jogadores {
+		in := s.Intencoes[u]
+		if in == nil {
+			s.Intencoes[u] = &Intencao{Passou: true, Texto: "fica observando"}
+			continue
+		}
+		if in.Passou {
+			continue
+		}
+		if in.Atributo == "" {
+			s.registrar(Feito{Alias: s.alias(u), Texto: in.Texto})
+			continue
+		}
+		f := s.Fichas[u]
+		r := rolar(rng, f.Attrs[in.Atributo])
+		in.Rolagem = &r
+		s.registrar(Feito{Alias: s.alias(u), Texto: in.Texto, Atributo: in.Atributo, Resultado: r.Resultado})
+		s.add(Batida{Tipo: "rolagem", Quem: s.alias(u), Atributo: in.Atributo, Rolagem: &r,
+			Texto: fmt.Sprintf("%s testa %s: %d + %d %+d = %d, %s.", f.Nome, C.atributoNome(in.Atributo), r.Dados[0], r.Dados[1], r.Bonus, r.Total, resultadoNome(r.Resultado))})
+	}
+	s.Fase = FaseMestre
+	s.Trabalho = &Trabalho{Chave: fmt.Sprintf("rodada-%d", s.Rodada)}
+}
+
+func rolar(rng *rand.Rand, bonus int) Rolagem {
+	r := Rolagem{Dados: [2]int{1 + rng.IntN(6), 1 + rng.IntN(6)}, Bonus: bonus}
+	r.Total = r.Dados[0] + r.Dados[1] + bonus
+	switch {
+	case r.Total >= 10:
+		r.Resultado = "sucesso"
+	case r.Total >= 7:
+		r.Resultado = "parcial"
+	default:
+		r.Resultado = "falha"
+	}
+	return r
+}
+
+func resultadoNome(r string) string {
+	switch r {
+	case "sucesso":
+		return "sucesso"
+	case "parcial":
+		return "sucesso com custo"
+	}
+	return "falha"
+}
+
+func (s *State) usar(userID, item string) error {
+	f := s.Fichas[userID]
+	i := slices.Index(f.Itens, item)
+	if i < 0 {
+		return ruleErr("Você não tem esse item.")
+	}
+	it := C.Itens[item]
+	if it.Vigor <= 0 {
+		return ruleErr("Esse item não se usa assim; descreva na sua ação.")
+	}
+	if f.Vigor >= f.VigorMax {
+		return ruleErr("Seu vigor já está cheio.")
+	}
+	f.Itens = slices.Delete(f.Itens, i, i+1)
+	ganho := min(it.Vigor, f.VigorMax-f.Vigor)
+	f.Vigor += ganho
+	s.add(Batida{Tipo: "mudanca", Quem: s.alias(userID), Texto: fmt.Sprintf("%s usa %s e recupera %d de vigor.", f.Nome, strings.ToLower(it.Nome), ganho)})
+	return nil
+}
+
+// add appends a beat, numbers it and moves the stage along with it.
+func (s *State) add(b Batida) {
+	s.Seq++
+	b.Seq = s.Seq
+	b.Rodada = s.Rodada
+	if b.Cenario != "" {
+		s.Palco.Cenario = b.Cenario
+		s.Palco.Cena = ""
+		if b.Cena == "" {
+			s.Palco.Presentes = nil
+		}
+	}
+	if b.Cena != "" {
+		s.Palco.Cena = b.Cena
+	}
+	if b.Clima != "" {
+		s.Palco.Clima = b.Clima
+	}
+	for _, q := range b.Sai {
+		s.Palco.Presentes = slices.DeleteFunc(s.Palco.Presentes, func(p Presente) bool { return p.Quem == q })
+	}
+	for _, q := range b.Entra {
+		if !slices.ContainsFunc(s.Palco.Presentes, func(p Presente) bool { return p.Quem == q }) {
+			s.Palco.Presentes = append(s.Palco.Presentes, Presente{Quem: q})
+		}
+	}
+	if b.Tipo == "fala" && b.Quem != "" {
+		i := slices.IndexFunc(s.Palco.Presentes, func(p Presente) bool { return p.Quem == b.Quem })
+		if i < 0 {
+			s.Palco.Presentes = append(s.Palco.Presentes, Presente{Quem: b.Quem})
+			i = len(s.Palco.Presentes) - 1
+		}
+		s.Palco.Presentes[i].Estado = b.Estado
+		s.Palco.Cena = ""
+	}
+	if len(s.Palco.Presentes) > MaxPalco {
+		s.Palco.Presentes = s.Palco.Presentes[len(s.Palco.Presentes)-MaxPalco:]
+	}
+	s.Batidas = append(s.Batidas, b)
+	if len(s.Batidas) > MaxBatidas {
+		s.Batidas = slices.Clone(s.Batidas[len(s.Batidas)-MaxBatidas:])
+	}
+}
+
+func (s *State) registrar(f Feito) {
+	s.Registro = append(s.Registro, f)
+	if len(s.Registro) > MaxRegistro {
+		s.Registro = slices.Clone(s.Registro[len(s.Registro)-MaxRegistro:])
+	}
+}
+
+// comecarCapitulo plays a chapter's title and scripted opening, then opens the first round.
+func (s *State) comecarCapitulo(n int) {
+	s.Capitulo = n
+	s.Numero++
+	s.RodadasNo = 0
+	s.Registro = nil
+	s.Encruzilhada = nil
+	k := C.Capitulos[n]
+	s.add(Batida{Tipo: "capitulo", Texto: fmt.Sprintf("Capítulo %d: %s", s.Numero, k.Titulo)})
+	// What happened before shapes how the chapter opens.
+	for _, v := range k.Preludios {
+		if s.conds(v.Se) {
+			for _, b := range v.Batidas {
+				s.add(b)
+			}
+		}
+	}
+	abertura := k.Abertura
+	for _, v := range k.Aberturas {
+		if s.conds(v.Se) {
+			abertura = v.Batidas
+			break
+		}
+	}
+	for _, b := range abertura {
+		s.add(b)
+	}
+	s.Gancho = k.Objetivo
+	s.Sugestoes = nil
+	s.abrirRodada()
+}
+
+func (s *State) abrirRodada() {
+	s.Rodada++
+	s.Intencoes = map[string]*Intencao{}
+	s.Trabalho = nil
+	s.Fase = FaseCena
+}
+
+func (s *State) temFlag(f string) bool { return slices.Contains(s.Flags, f) }
+
+// conds says whether every condition holds. A condition is a flag ("selo_visto"), a missing
+// flag ("!selo_visto"), a clock ("relogio:guerra>=4"), a reputation ("reputacao:brasa>=1")
+// or a fate ("destino:lys=aliada"). Unknown forms are false.
+func (s *State) conds(cs []string) bool {
+	for _, c := range cs {
+		if !s.cond(c) {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *State) cond(c string) bool {
+	if rest, ok := strings.CutPrefix(c, "!"); ok {
+		return !s.cond(rest)
+	}
+	kind, expr, ok := strings.Cut(c, ":")
+	if !ok {
+		return s.temFlag(c)
+	}
+	switch kind {
+	case "destino":
+		npc, d, ok := strings.Cut(expr, "=")
+		return ok && s.Destinos[npc] == d
+	case "relogio", "reputacao":
+		id, op, n, ok := comparacao(expr)
+		if !ok {
+			return false
+		}
+		v := s.Relogios[id]
+		if kind == "reputacao" {
+			v = s.Reputacao[id]
+		}
+		switch op {
+		case ">=":
+			return v >= n
+		case "<=":
+			return v <= n
+		case ">":
+			return v > n
+		case "<":
+			return v < n
+		case "=":
+			return v == n
+		}
+	}
+	return false
+}
+
+// comparacao splits "guerra>=4" into its parts.
+func comparacao(expr string) (id, op string, n int, ok bool) {
+	for _, o := range []string{">=", "<=", "=", ">", "<"} {
+		if i := strings.Index(expr, o); i > 0 {
+			v, err := strconv.Atoi(expr[i+len(o):])
+			if err != nil {
+				return "", "", 0, false
+			}
+			return expr[:i], o, v, true
+		}
+	}
+	return "", "", 0, false
+}
+
+// marcar sets a flag of the current chapter and plays out its consequences.
+func (s *State) marcar(id string) {
+	if s.temFlag(id) {
+		return
+	}
+	s.Flags = append(s.Flags, id)
+	if f, ok := C.Capitulos[s.Capitulo].flag(id); ok {
+		for _, e := range f.Efeitos {
+			s.efeito(e)
+		}
+	}
+}
+
+// efeito applies "destino:npc=id", "relogio:id+n" or "reputacao:id-n".
+func (s *State) efeito(e string) {
+	kind, expr, _ := strings.Cut(e, ":")
+	switch kind {
+	case "destino":
+		if npc, d, ok := strings.Cut(expr, "="); ok {
+			s.mudarDestino(npc, d)
+		}
+	case "relogio", "reputacao":
+		i := strings.IndexAny(expr, "+-")
+		if i <= 0 {
+			return
+		}
+		n, err := strconv.Atoi(expr[i:])
+		if err != nil {
+			return
+		}
+		if kind == "relogio" {
+			s.mexerRelogio(expr[:i], n)
+		} else {
+			s.mexerReputacao(expr[:i], n)
+		}
+	}
+}
+
+// mexerRelogio moves a threat clock and tells the players (unless the threat is hidden).
+func (s *State) mexerRelogio(id string, n int) {
+	r, ok := C.relogio(id)
+	if !ok || n == 0 || slices.Contains(s.Disparados, id) {
+		return
+	}
+	v := max(0, min(r.Tamanho, s.Relogios[id]+n))
+	if v == s.Relogios[id] {
+		return
+	}
+	sobe := v > s.Relogios[id]
+	s.Relogios[id] = v
+	if r.Oculto {
+		return
+	}
+	verbo := "avança"
+	if !sobe {
+		verbo = "recua"
+	}
+	s.add(Batida{Tipo: "mudanca", Texto: fmt.Sprintf("%s %s: %d de %d.", r.Nome, verbo, v, r.Tamanho)})
+}
+
+func (s *State) mexerReputacao(id string, n int) {
+	f, ok := C.faccao(id)
+	if !ok || n == 0 {
+		return
+	}
+	v := max(-MaxReputacao, min(MaxReputacao, s.Reputacao[id]+n))
+	if v == s.Reputacao[id] {
+		return
+	}
+	txt := "%s passa a confiar mais em vocês."
+	if v < s.Reputacao[id] {
+		txt = "%s passa a desconfiar de vocês."
+	}
+	s.Reputacao[id] = v
+	s.add(Batida{Tipo: "mudanca", Texto: fmt.Sprintf(txt, f.Nome)})
+}
+
+// mudarDestino sets what became of a cast member, if that fate exists, its time has come
+// and they are not already dead.
+func (s *State) mudarDestino(npc, d string) bool {
+	n, ok := C.NPCs[npc]
+	if !ok {
+		return false
+	}
+	x, ok := n.destino(d)
+	if !ok || (x.Desde > 0 && s.Numero < x.Desde) || s.morto(npc) || s.Destinos[npc] == d {
+		return false
+	}
+	s.Destinos[npc] = d
+	return true
+}
+
+func (s *State) morto(npc string) bool {
+	if d, ok := C.NPCs[npc].destino(s.Destinos[npc]); ok {
+		return d.Morte
+	}
+	return false
+}
+
+// fim is the flag that closed the current chapter, or "".
+func (s *State) fim() string {
+	for _, f := range C.Capitulos[s.Capitulo].Flags {
+		if f.Fim && s.temFlag(f.ID) {
+			return f.ID
+		}
+	}
+	return ""
+}
+
+// todosCaidos says every character is out of vigor.
+func (s *State) todosCaidos() bool {
+	for _, u := range s.Jogadores {
+		if f := s.Fichas[u]; f != nil && f.Vigor > 0 {
+			return false
+		}
+	}
+	return len(s.Fichas) > 0
+}
+
+// fecharRodada runs after the game master's beats. If the whole party fell, they are
+// rescued (or, in the finale, it's a defeat). Threats whose clocks filled fire. The chapter
+// may end: the party grows, and the next chapter starts, a vote opens or the ending is
+// told; otherwise a new round opens.
+func (s *State) fecharRodada() {
+	s.RodadasNo++
+	k := C.Capitulos[s.Capitulo]
+	if s.todosCaidos() && s.fim() == "" {
+		if k.Final {
+			s.marcar("derrota")
+		} else {
+			s.add(Batida{Tipo: "narracao", Cenario: "enfermaria", Clima: "triste", Entra: []string{"celine"},
+				Texto: "Tudo escurece. Quando vocês acordam, estão na enfermaria, enfaixados e doloridos. Alguém os encontrou e trouxe de volta, mas o tempo perdido custou caro."})
+			s.add(Batida{Tipo: "fala", Quem: "celine", Estado: "neutro", Texto: "Heroísmo burro tem limite. Descansem. Lá fora, as coisas não esperaram por vocês."})
+			for _, u := range s.Jogadores {
+				if f := s.Fichas[u]; f != nil {
+					f.Vigor = (f.VigorMax + 1) / 2
+				}
+			}
+			s.mexerRelogio(cmp.Or(k.Relogio, "despertar"), 1)
+		}
+	}
+	salto := s.dispararRelogios()
+	if salto < 0 && s.fim() == "" && s.RodadasNo >= MaxRodadasCapitulo {
+		if f := s.escolherFim(); f != "" {
+			s.add(Batida{Tipo: "narracao", Texto: "O tempo não espera por ninguém. Os acontecimentos se precipitam."})
+			s.marcar(f)
+		}
+	}
+	switch {
+	case salto >= 0:
+		s.crescer()
+		s.comecarCapitulo(salto)
+	case s.fim() == "":
+		s.abrirRodada()
+	case k.Final:
+		s.Fase = FaseMestre
+		s.Trabalho = &Trabalho{Chave: ChaveEpilogo}
+		s.Intencoes = map[string]*Intencao{}
+	default:
+		s.crescer()
+		s.proximoCapitulo()
+	}
+}
+
+// dispararRelogios fires every full clock once: its flag, its beats. It returns the chapter
+// a fired threat drags the story to, or −1.
+func (s *State) dispararRelogios() int {
+	salto := -1
+	for _, r := range C.Relogios {
+		if s.Relogios[r.ID] < r.Tamanho || slices.Contains(s.Disparados, r.ID) {
+			continue
+		}
+		s.Disparados = append(s.Disparados, r.ID)
+		if !s.temFlag(r.AoEncher.Flag) {
+			s.Flags = append(s.Flags, r.AoEncher.Flag)
+		}
+		for _, b := range r.AoEncher.Batidas {
+			s.add(b)
+		}
+		if n := C.capitulo(r.AoEncher.Capitulo); n >= 0 && n != s.Capitulo && !C.Capitulos[s.Capitulo].Final && salto < 0 {
+			salto = n
+		}
+	}
+	return salto
+}
+
+// crescer is what a chapter teaches: more vigor, a point in the attribute each character
+// tested most, and some rest.
+func (s *State) crescer() {
+	for _, u := range s.Jogadores {
+		f := s.Fichas[u]
+		if f == nil {
+			continue
+		}
+		uso := map[string]int{}
+		for _, x := range s.Registro {
+			if x.Alias == s.alias(u) && x.Atributo != "" {
+				uso[x.Atributo]++
+			}
+		}
+		melhor := ""
+		for _, a := range C.Atributos {
+			if uso[a.ID] > uso[melhor] && f.Attrs[a.ID] < MaxAtributo {
+				melhor = a.ID
+			}
+		}
+		var ganhos []string
+		if melhor != "" {
+			f.Attrs[melhor]++
+			ganhos = append(ganhos, fmt.Sprintf("%s %+d", C.atributoNome(melhor), f.Attrs[melhor]))
+		}
+		if f.VigorMax < MaxVigor {
+			f.VigorMax++
+			ganhos = append(ganhos, fmt.Sprintf("vigor máximo %d", f.VigorMax))
+		}
+		f.Vigor = min(f.VigorMax, f.Vigor+(f.VigorMax+1)/2)
+		if len(ganhos) > 0 {
+			s.add(Batida{Tipo: "mudanca", Quem: s.alias(u), Texto: fmt.Sprintf("%s cresce com o que viveu: %s.", f.Nome, strings.Join(ganhos, ", "))})
+		}
+	}
+}
+
+// rumos are the roads open out of the chapter that just ended.
+func (s *State) rumos() []Rumo {
+	var out []Rumo
+	for _, r := range C.Capitulos[s.Capitulo].Rumos {
+		if s.conds(r.Se) && C.capitulo(r.Para) >= 0 && !slices.ContainsFunc(out, func(x Rumo) bool { return x.Para == r.Para }) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// proximoCapitulo follows the only open road, or asks the party to vote.
+func (s *State) proximoCapitulo() {
+	rs := s.rumos()
+	switch len(rs) {
+	case 0: // a gap in the map: straight to the finale
+		for i, k := range C.Capitulos {
+			if k.Final {
+				s.comecarCapitulo(i)
+				return
+			}
+		}
+	case 1:
+		s.comecarCapitulo(C.capitulo(rs[0].Para))
+	default:
+		k := C.Capitulos[s.Capitulo]
+		s.Encruzilhada = &Encruzilhada{Pergunta: cmp.Or(k.Pergunta, "Para onde vocês vão agora?"), Opcoes: rs, Votos: map[string]string{}}
+		s.Fase = FaseRumo
+		s.Intencoes = map[string]*Intencao{}
+		s.add(Batida{Tipo: "narracao", Clima: "misterio", Texto: s.Encruzilhada.Pergunta})
+	}
+}
+
+func (s *State) votar(userID, para string, isHost bool) error {
+	e := s.Encruzilhada
+	if !slices.ContainsFunc(e.Opcoes, func(r Rumo) bool { return r.Para == para }) {
+		return ruleErr("Escolha um dos caminhos.")
+	}
+	e.Votos[userID] = para
+	if isHost {
+		e.Host = para
+	}
+	for _, u := range s.Jogadores {
+		if e.Votos[u] == "" {
+			return nil
+		}
+	}
+	s.decidir()
+	return nil
+}
+
+// decidir goes where most voted; on a tie, where the host voted, else the first option.
+func (s *State) decidir() {
+	e := s.Encruzilhada
+	conta := map[string]int{}
+	for _, v := range e.Votos {
+		conta[v]++
+	}
+	topo := 0
+	for _, n := range conta {
+		topo = max(topo, n)
+	}
+	escolha := ""
+	if conta[e.Host] == topo {
+		escolha = e.Host
+	}
+	for _, r := range e.Opcoes {
+		if escolha == "" && conta[r.Para] == topo {
+			escolha = r.Para
+		}
+	}
+	i := slices.IndexFunc(e.Opcoes, func(r Rumo) bool { return r.Para == escolha })
+	r, n := utf8.DecodeRuneInString(e.Opcoes[i].Titulo)
+	s.add(Batida{Tipo: "narracao", Texto: fmt.Sprintf("O grupo decide: %c%s.", unicode.ToLower(r), e.Opcoes[i].Titulo[n:])})
+	s.comecarCapitulo(C.capitulo(escolha))
+}
+
+// desfecho is the ending the story earned: what became of the Crown, and of the kingdoms.
+func (s *State) desfecho() (Epilogo, Mundo) {
+	e := C.Epilogos[len(C.Epilogos)-1]
+	for _, x := range C.Epilogos {
+		if s.conds(x.Se) {
+			e = x
+			break
+		}
+	}
+	m := C.Mundos[len(C.Mundos)-1]
+	for _, x := range C.Mundos {
+		if s.conds(x.Se) {
+			m = x
+			break
+		}
+	}
+	return e, m
+}
+
+// epilogo tells the ending: the Crown, the kingdoms, the grace notes and the fates of the
+// cast, then each character's own last page (pessoais: from the game master, or the
+// stand-in), and ends the campaign.
+func (s *State) epilogo(pessoais []Batida) {
+	e, m := s.desfecho()
+	s.Final = e.Titulo
+	if m.Sub != "" && !e.SemExtras { // a dark ending has no kingdoms left to tell about
+		s.Final += " · " + m.Sub
+	}
+	s.add(Batida{Tipo: "capitulo", Texto: "Final: " + s.Final})
+	for _, b := range e.Batidas {
+		s.add(b)
+	}
+	if !e.SemExtras {
+		for _, b := range m.Batidas {
+			s.add(b)
+		}
+		for _, x := range C.Extras {
+			if s.conds(x.Se) {
+				s.add(x.Batida)
+			}
+		}
+		for _, id := range slices.Sorted(maps.Keys(s.Destinos)) {
+			if d, ok := C.NPCs[id].destino(s.Destinos[id]); ok && d.Epilogo != nil {
+				s.add(*d.Epilogo)
+			}
+		}
+	}
+	for _, b := range pessoais {
+		s.add(b)
+	}
+	s.Fase = FaseFim
+	s.Trabalho = nil
+}
