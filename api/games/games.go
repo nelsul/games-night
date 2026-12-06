@@ -83,6 +83,33 @@ type BotPacer interface {
 // MaxBotPause caps the pause a BotPacer may ask for, so one bad number can't freeze a room.
 const MaxBotPause = 15 * time.Second
 
+// Worker is implemented by games whose matches wait on slow work that must not hold the
+// database, like asking a language model what happens next. After every start, action
+// and reconnect, the hub asks the game for its next job (in a read-only transaction, as
+// the game), runs it with no transaction open, then hands the result back (in a new
+// transaction, as the game) and sends everyone the new view. It asks again until the game
+// has no job. A room runs one job at a time.
+type Worker interface {
+	// NextJob returns the work the room's match is waiting for, or nil when there is none.
+	NextJob(ctx context.Context, q Querier, roomID string) (*Job, error)
+	// FinishJob applies a job's result, or the error its Run returned. The match may have
+	// moved on while the job ran: the game checks the job's Key against what it still waits
+	// for and ignores a stale result. To stop the hub asking again for work that keeps
+	// failing, record the failure so the next NextJob returns nil.
+	FinishJob(ctx context.Context, tx pgx.Tx, roomID string, job *Job, result []byte, runErr error, now time.Time) error
+}
+
+// Job is one piece of slow work. Run gets no database access and is cancelled after
+// MaxJobTime.
+type Job struct {
+	// Key names the work, so FinishJob can tell whether the match still waits for it.
+	Key string
+	Run func(ctx context.Context) ([]byte, error)
+}
+
+// MaxJobTime caps a job's Run, so a hung call can't hold a room forever.
+const MaxJobTime = 2 * time.Minute
+
 // idRe is what a game id may look like; it is also its schema name.
 var idRe = regexp.MustCompile(`^[a-z][a-z0-9_]{1,30}$`)
 

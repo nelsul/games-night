@@ -28,7 +28,7 @@ func feedbackApp(t *testing.T) (*pgxpool.Pool, func(method, path, token, body st
 			t.Fatal(err)
 		}
 	}
-	a := &App{db: db, accounts: newFakeAccounts("ana", "chefe"), hub: NewHub(), bots: newBotRunner(), contributors: &contributorsCache{}, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	a := &App{db: db, accounts: newFakeAccounts("ana", "chefe"), hub: NewHub(), bots: newBotRunner(), work: newWorkRunner(), contributors: &contributorsCache{}, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	h := a.routes()
 	call := func(method, path, token, body string) (int, string) {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))

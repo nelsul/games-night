@@ -17,6 +17,7 @@ Terms used in code, issues and PRs. The site shows the Portuguese word in parent
 - **Host** (*host*): the person who controls the room (starts the match). The first to join after the host leaves becomes host.
 - **Player**: a person in a room. Shown as **online** while they have the room open on some device.
 - **Bot** (*bot*): a house player the host adds in the lobby (Ada, Alan, …) to fill seats. The game decides its moves (`games.BotPlayer`) and the hub plays them with a short pause, longer when the game says a move takes a while to show (`games.BotPacer`). Not every game has bots.
+- **Job** (*trabalho*): slow work a game hands the hub, like a call to a language model (`games.Worker`). The hub runs it outside any transaction, gives the result back to the game and updates the screens. One job at a time per room.
 - **Lobby**: a room's state before a match starts (*quem está na sala?*).
 - **Lobby options**: the host's settings for the game, shown in the lobby and kept as JSON on the room; the game validates them.
 - **Room status**: `lobby` → `playing` → `finished`; `closed` when everyone left.

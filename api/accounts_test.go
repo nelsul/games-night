@@ -64,7 +64,7 @@ func accountsApp(t *testing.T, f *fakeAccounts) (*App, func(method, path, token 
 	t.Helper()
 	db := testDB(t)
 	migrateAll(t, db)
-	a := &App{db: db, accounts: f, hub: NewHub(), bots: newBotRunner(), contributors: &contributorsCache{}, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	a := &App{db: db, accounts: f, hub: NewHub(), bots: newBotRunner(), work: newWorkRunner(), contributors: &contributorsCache{}, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	h := a.routes()
 	return a, func(method, path, token string) (int, string) {
 		req := httptest.NewRequest(method, path, nil)

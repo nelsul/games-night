@@ -4,6 +4,8 @@
 # login, profiles and friends. Login codes are printed in the account service's logs:
 #   docker compose -f accounts.dev.yml logs -f accounts
 cd "$(dirname "$0")/api"
+# Optional keys (a language model) from the repo's .env, which git ignores.
+[ -f ../.env ] && { set -a; . ../.env; set +a; }
 export DATABASE_URL=postgres://gamesnight:gamesnight@127.0.0.1:5435/gamesnight
 export ACCOUNTS_INTERNAL_URL=http://127.0.0.1:8093 ACCOUNTS_TOKEN=dev-internal-token
 export ADDR=127.0.0.1:8090 INTERNAL_ADDR=127.0.0.1:8091 PUBLIC_URL=http://localhost:5175

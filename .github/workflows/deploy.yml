@@ -40,6 +40,10 @@ jobs:
         env:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           ACCOUNTS_TOKEN: ${{ secrets.ACCOUNTS_TOKEN }}
+          # Optional: games that call a language model read these; empty turns that off.
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
         run: |
           umask 077
           for v in POSTGRES_PASSWORD ACCOUNTS_TOKEN; do
@@ -49,6 +53,9 @@ jobs:
             echo "PUBLIC_URL=https://gamesnight.nelsul.com"
             printf 'POSTGRES_PASSWORD=%s\n' "$POSTGRES_PASSWORD"
             printf 'ACCOUNTS_TOKEN=%s\n' "$ACCOUNTS_TOKEN"
+            printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY"
+            printf 'CLOUDFLARE_ACCOUNT_ID=%s\n' "$CLOUDFLARE_ACCOUNT_ID"
+            printf 'CLOUDFLARE_AI_TOKEN=%s\n' "$CLOUDFLARE_AI_TOKEN"
           } > .env
 
       - name: Set up SSH (pinned host key)

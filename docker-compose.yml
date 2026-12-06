@@ -15,6 +15,10 @@ services:
       # Login, profiles and friends: the account service, on the shared "nelsul" network.
       ACCOUNTS_INTERNAL_URL: http://accounts:8081
       ACCOUNTS_TOKEN: ${ACCOUNTS_TOKEN}
+      # Optional keys for games that call a language model in a background job (games.Worker).
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      CLOUDFLARE_AI_TOKEN: ${CLOUDFLARE_AI_TOKEN:-}
     networks:
       default:
       nelsul:

@@ -76,6 +76,7 @@ type App struct {
 	links         linked
 	hub           *Hub
 	bots          *botRunner
+	work          *workRunner
 	contributors  *contributorsCache
 	feedbackLimit feedbackLimiter
 	log           *slog.Logger
@@ -119,7 +120,7 @@ func run(log *slog.Logger) error {
 		}
 	}
 
-	app := &App{cfg: cfg, db: db, accounts: newAccountsClient(cfg.AccountsURL, cfg.AccountsToken), hub: NewHub(), bots: newBotRunner(), contributors: &contributorsCache{}, log: log}
+	app := &App{cfg: cfg, db: db, accounts: newAccountsClient(cfg.AccountsURL, cfg.AccountsToken), hub: NewHub(), bots: newBotRunner(), work: newWorkRunner(), contributors: &contributorsCache{}, log: log}
 	srv := &http.Server{Addr: cfg.Addr, Handler: app.routes(), ReadHeaderTimeout: 10 * time.Second}
 	internal := &http.Server{Addr: cfg.InternalAddr, Handler: app.internalRoutes(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
@@ -131,6 +132,7 @@ func run(log *slog.Logger) error {
 	}()
 	app.settleAllRooms(ctx)
 	app.wakeAllBots(ctx)
+	app.wakeAllWorkers(ctx)
 	go func() {
 		log.Info("internal API listening", "addr", cfg.InternalAddr)
 		if err := internal.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

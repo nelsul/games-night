@@ -58,7 +58,7 @@ The hub finds the game by itself (Go `init()` registration and Vite's `import.me
 
 **How a game's data stays isolated.** The hub creates a Postgres role `game_<id>` that owns schema `<id>` and nothing else, runs the game's migrations as that role, and switches to it around every call into the game. The role can only point foreign keys at `public.rooms(id)` and `public.users(id)`. It can't read the hub's tables (not even emails) or touch another game's schema: the database refuses, whatever the code does. `api/isolation_test.go` proves it in CI.
 
-**What a game gets from the hub:** the room and its players (with names, photos, online status and bots), the host, lobby options stored as JSON (validated by the game), live updates (every player gets their own view of the match from `View`), the room chat, and bots (implement `games.BotPlayer`, and `games.BotPacer` when a move takes a while to show).
+**What a game gets from the hub:** the room and its players (with names, photos, online status and bots), the host, lobby options stored as JSON (validated by the game), live updates (every player gets their own view of the match from `View`), the room chat, bots (implement `games.BotPlayer`, and `games.BotPacer` when a move takes a while to show), and background jobs for slow work that must not hold the database, like asking a language model what happens next (implement `games.Worker`; the keys a game needs come from the server's environment).
 
 **Rules for games:** the server decides everything and `View` only sends each player what they may see; original names, art and text (familiar mechanics are fine, copied names, characters or art aren't); Portuguese for everything people see; mobile first.
 
