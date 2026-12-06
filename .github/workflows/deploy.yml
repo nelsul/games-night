@@ -50,7 +50,7 @@ jobs:
           # Android signing certificates' SHA-256 fingerprints (a comma list), for app links.
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
-          # Optional: games that use a language model or make images read these; empty turns that off.
+          # Optional: games that call a language model read these; empty turns that off.
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
