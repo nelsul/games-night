@@ -204,22 +204,37 @@
     {
       "id": "aluno_brasa",
       "nome": "Aluno da Casa Brasa",
-      "papel": "genérico",
-      "estados": [],
+      "papel": "visual de jogador",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
       "desc": "a young male student with short black hair, a red and black academy coat with orange trim"
     },
     {
       "id": "aluna_mare",
       "nome": "Aluna da Casa Maré",
-      "papel": "genérico",
-      "estados": [],
+      "papel": "visual de jogador",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
       "desc": "a young female student with a blond ponytail, a navy academy coat with teal trim"
     },
     {
       "id": "aluno_espinho",
       "nome": "Aluno da Casa Espinho",
-      "papel": "genérico",
-      "estados": [],
+      "papel": "visual de jogador",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
       "desc": "a young male student with neat dark-blond hair, a plum academy coat with silver trim"
     },
     {
@@ -296,16 +311,110 @@
     {
       "id": "aluna_brasa",
       "nome": "Aluna da Casa Brasa",
-      "papel": "genérico",
-      "estados": [],
+      "papel": "visual de jogador",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
       "desc": "a young female student with short curly black hair and brown skin, a red and black academy coat with orange trim"
     },
     {
       "id": "aluna_espinho",
       "nome": "Aluna da Casa Espinho",
-      "papel": "genérico",
-      "estados": [],
+      "papel": "visual de jogador",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
       "desc": "a young female student with a long dark braid, a plum academy coat with silver trim, round spectacles"
+    },
+    {
+      "id": "aluno_brasa_2",
+      "nome": "Aluno da Casa Brasa 2",
+      "papel": "visual de jogador",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
+      "desc": "a young man with long dark-red hair tied back, freckles, tan skin, green eyes, a red and black academy coat with orange trim"
+    },
+    {
+      "id": "aluna_brasa_2",
+      "nome": "Aluna da Casa Brasa 2",
+      "papel": "visual de jogador",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
+      "desc": "a young woman with short spiky orange hair, a small scar on the chin, light skin, amber eyes, a red and black academy coat with orange trim"
+    },
+    {
+      "id": "aluno_mare",
+      "nome": "Aluno da Casa Maré",
+      "papel": "visual de jogador",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
+      "desc": "a young man with dark brown skin, short black curly hair, calm brown eyes, a navy academy coat with teal trim"
+    },
+    {
+      "id": "aluna_mare_2",
+      "nome": "Aluna da Casa Maré 2",
+      "papel": "visual de jogador",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
+      "desc": "a young woman with long straight black hair with bangs, light skin, dark eyes, a navy academy coat with teal trim and a small seashell hairpin"
+    },
+    {
+      "id": "aluno_mare_2",
+      "nome": "Aluno da Casa Maré 2",
+      "papel": "visual de jogador",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
+      "desc": "a young man with wavy light-brown hair and a cloth headband, light skin, blue eyes, a navy academy coat with teal trim"
+    },
+    {
+      "id": "aluna_espinho_2",
+      "nome": "Aluna da Casa Espinho 2",
+      "papel": "visual de jogador",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
+      "desc": "a young woman with short white hair, violet eyes, pale skin, a plum academy coat with silver trim and a black choker"
+    },
+    {
+      "id": "aluno_espinho_2",
+      "nome": "Aluno da Casa Espinho 2",
+      "papel": "visual de jogador",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
+      "desc": "a young man with long black hair in a low ponytail, olive skin, gray eyes, a plum academy coat with silver trim"
     }
   ],
   "cenarios": [
