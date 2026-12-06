@@ -1,0 +1,738 @@
+{
+	"atributos": [
+		{
+			"id": "forca",
+			"nome": "Força",
+			"desc": "Golpear, empurrar, resistir, carregar."
+		},
+		{
+			"id": "agilidade",
+			"nome": "Agilidade",
+			"desc": "Esquivar, escalar, correr, mirar, agir em silêncio."
+		},
+		{
+			"id": "intelecto",
+			"nome": "Intelecto",
+			"desc": "Investigar, lembrar, decifrar, planejar."
+		},
+		{
+			"id": "presenca",
+			"nome": "Presença",
+			"desc": "Convencer, enganar, inspirar, ler pessoas."
+		},
+		{
+			"id": "arcano",
+			"nome": "Arcano",
+			"desc": "Lançar magia, sentir encantamentos, lidar com o oculto."
+		}
+	],
+	"capitulos": 5,
+	"casas": {
+		"brasa": {
+			"nome": "Casa Brasa",
+			"cor": "#d4643a",
+			"lema": "Quem arde não recua.",
+			"desc": "Do reino do sul, de forjas e desertos. Valoriza coragem e lealdade."
+		},
+		"espinho": {
+			"nome": "Casa Espinho",
+			"cor": "#9a4c8c",
+			"lema": "Toda rosa tem defesa.",
+			"desc": "Do reino das montanhas do norte, de nobres e intrigas. Valoriza astúcia e ambição."
+		},
+		"mare": {
+			"nome": "Casa Maré",
+			"cor": "#2b93a0",
+			"lema": "A paciência vence a pedra.",
+			"desc": "Do reino costeiro do oeste. Valoriza estratégia, estudo e paciência."
+		}
+	},
+	"classes": [
+		{
+			"id": "espadachim",
+			"nome": "Espadachim",
+			"desc": "Linha de frente, com lâmina e escudo.",
+			"attrs": {
+				"agilidade": 1,
+				"arcano": -1,
+				"forca": 2,
+				"intelecto": 0,
+				"presenca": 1
+			},
+			"vigor": 12,
+			"itens": [
+				"espada",
+				"pocao_vida"
+			]
+		},
+		{
+			"id": "batedor",
+			"nome": "Batedor",
+			"desc": "Olhos afiados, arco e pés leves.",
+			"attrs": {
+				"agilidade": 2,
+				"arcano": 0,
+				"forca": 0,
+				"intelecto": 1,
+				"presenca": 0
+			},
+			"vigor": 10,
+			"itens": [
+				"arco",
+				"pao"
+			]
+		},
+		{
+			"id": "mago",
+			"nome": "Mago",
+			"desc": "Estudo e feitiço, frágil de corpo.",
+			"attrs": {
+				"agilidade": 0,
+				"arcano": 2,
+				"forca": -1,
+				"intelecto": 1,
+				"presenca": 0
+			},
+			"vigor": 8,
+			"itens": [
+				"cajado",
+				"tomo_fogo"
+			]
+		},
+		{
+			"id": "curandeiro",
+			"nome": "Curandeiro",
+			"desc": "Cuida dos outros e fala com o coração.",
+			"attrs": {
+				"agilidade": -1,
+				"arcano": 1,
+				"forca": 0,
+				"intelecto": 1,
+				"presenca": 2
+			},
+			"vigor": 10,
+			"itens": [
+				"erva",
+				"pocao_vida"
+			]
+		},
+		{
+			"id": "ladino",
+			"nome": "Ladino",
+			"desc": "Fechaduras, segredos e lábia.",
+			"attrs": {
+				"agilidade": 2,
+				"arcano": 0,
+				"forca": -1,
+				"intelecto": 0,
+				"presenca": 1
+			},
+			"vigor": 9,
+			"itens": [
+				"chave_antiga",
+				"bolsa_moedas"
+			]
+		}
+	],
+	"climas": [
+		"calma",
+		"misterio",
+		"tensao",
+		"batalha",
+		"triste",
+		"vitoria",
+		"epico"
+	],
+	"efeitos": [
+		"tremer",
+		"flash",
+		"fogo",
+		"gelo",
+		"cura",
+		"runas",
+		"escudo",
+		"golpe"
+	],
+	"estados": [
+		"neutro",
+		"sorriso",
+		"bravo",
+		"triste",
+		"surpreso",
+		"determinado",
+		"desperta"
+	],
+	"itens": {
+		"amuleto": {
+			"nome": "Amuleto"
+		},
+		"anel": {
+			"nome": "Anel"
+		},
+		"arco": {
+			"nome": "Arco"
+		},
+		"bolsa_moedas": {
+			"nome": "Bolsa de moedas"
+		},
+		"cajado": {
+			"nome": "Cajado"
+		},
+		"carta_selada": {
+			"nome": "Carta selada"
+		},
+		"chave": {
+			"nome": "Chave dourada"
+		},
+		"chave_antiga": {
+			"nome": "Chave antiga"
+		},
+		"cristal": {
+			"nome": "Cristal"
+		},
+		"elixir": {
+			"nome": "Elixir",
+			"vigor": 8
+		},
+		"erva": {
+			"nome": "Erva curativa",
+			"vigor": 2
+		},
+		"escudo": {
+			"nome": "Escudo"
+		},
+		"espada": {
+			"nome": "Espada"
+		},
+		"fragmento_coroa": {
+			"nome": "Fragmento da Coroa"
+		},
+		"lanca": {
+			"nome": "Lança"
+		},
+		"machado": {
+			"nome": "Machado"
+		},
+		"mapa": {
+			"nome": "Mapa"
+		},
+		"pao": {
+			"nome": "Pão",
+			"vigor": 1
+		},
+		"pergaminho": {
+			"nome": "Pergaminho"
+		},
+		"pocao_mana": {
+			"nome": "Poção de mana"
+		},
+		"pocao_vida": {
+			"nome": "Poção de vida",
+			"vigor": 4
+		},
+		"tocha": {
+			"nome": "Tocha"
+		},
+		"tomo_fogo": {
+			"nome": "Tomo do fogo"
+		},
+		"tomo_gelo": {
+			"nome": "Tomo do gelo"
+		},
+		"tomo_sombra": {
+			"nome": "Tomo das sombras"
+		}
+	},
+	"noite": [
+		"salao_principal",
+		"patio_treino",
+		"sala_aula",
+		"vila_mercado",
+		"floresta",
+		"ruinas",
+		"porto",
+		"portao_academia",
+		"refeitorio",
+		"arena_torneio",
+		"cidade_capital",
+		"palacio_trono",
+		"templo_antigo",
+		"navio",
+		"estabulo"
+	],
+	"npcs": {
+		"arauto": {
+			"nome": "O Arauto Cinzento",
+			"casa": "",
+			"voz": {
+				"tom": 0.7,
+				"tipo": "m",
+				"especial": "mascara"
+			},
+			"estados": []
+		},
+		"aurelio": {
+			"nome": "Professor Aurélio",
+			"casa": "",
+			"voz": {
+				"tom": 0.86,
+				"tipo": "m",
+				"idade": "velho"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso"
+			]
+		},
+		"bandido": {
+			"nome": "Bandido",
+			"casa": "",
+			"voz": {
+				"tom": 0.86,
+				"tipo": "m"
+			},
+			"estados": []
+		},
+		"bento": {
+			"nome": "Bento",
+			"casa": "brasa",
+			"voz": {
+				"tom": 1.04,
+				"tipo": "m"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso",
+				"determinado"
+			]
+		},
+		"bram": {
+			"nome": "Mestre Bram",
+			"casa": "",
+			"voz": {
+				"tom": 0.74,
+				"tipo": "m"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso"
+			]
+		},
+		"cavaleiro_negro": {
+			"nome": "Cavaleiro Negro",
+			"casa": "",
+			"voz": {
+				"tom": 0.64,
+				"tipo": "m",
+				"especial": "elmo"
+			},
+			"estados": []
+		},
+		"celine": {
+			"nome": "Irmã Celine",
+			"casa": "",
+			"voz": {
+				"tom": 1.06,
+				"tipo": "f"
+			},
+			"estados": [
+				"sorriso"
+			]
+		},
+		"chefe_bandido": {
+			"nome": "Chefe dos bandidos",
+			"casa": "",
+			"voz": {
+				"tom": 0.78,
+				"tipo": "m"
+			},
+			"estados": [
+				"bravo"
+			]
+		},
+		"cultista": {
+			"nome": "Cultista",
+			"casa": "",
+			"voz": {
+				"tom": 0.9,
+				"tipo": "m",
+				"especial": "mascara"
+			},
+			"estados": []
+		},
+		"dario": {
+			"nome": "Dario",
+			"casa": "brasa",
+			"voz": {
+				"tom": 0.92,
+				"tipo": "m"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"surpreso"
+			]
+		},
+		"elara": {
+			"nome": "Elara",
+			"casa": "",
+			"voz": {
+				"tom": 1.28,
+				"tipo": "f"
+			},
+			"estados": [
+				"sorriso",
+				"triste",
+				"surpreso",
+				"determinado",
+				"desperta"
+			]
+		},
+		"fera": {
+			"nome": "Fera sombria",
+			"casa": "",
+			"voz": {
+				"tom": 0.6,
+				"tipo": "m",
+				"especial": "fera"
+			},
+			"estados": []
+		},
+		"gaspar": {
+			"nome": "Gaspar",
+			"casa": "",
+			"voz": {
+				"tom": 0.9,
+				"tipo": "m"
+			},
+			"estados": [
+				"sorriso"
+			]
+		},
+		"guarda": {
+			"nome": "Guarda",
+			"casa": "",
+			"voz": {
+				"tom": 0.86,
+				"tipo": "m"
+			},
+			"estados": []
+		},
+		"isadora": {
+			"nome": "Isadora",
+			"casa": "espinho",
+			"voz": {
+				"tom": 1.1,
+				"tipo": "f"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso",
+				"determinado"
+			]
+		},
+		"lys": {
+			"nome": "Professora Lys",
+			"casa": "",
+			"voz": {
+				"tom": 1,
+				"tipo": "f"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso"
+			]
+		},
+		"mago_sombrio": {
+			"nome": "Mago sombrio",
+			"casa": "",
+			"voz": {
+				"tom": 0.9,
+				"tipo": "m",
+				"especial": "mascara"
+			},
+			"estados": []
+		},
+		"maren": {
+			"nome": "Maren",
+			"casa": "mare",
+			"voz": {
+				"tom": 1.18,
+				"tipo": "f"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso",
+				"determinado"
+			]
+		},
+		"nina": {
+			"nome": "Nina",
+			"casa": "espinho",
+			"voz": {
+				"tom": 1.12,
+				"tipo": "f"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso"
+			]
+		},
+		"odo": {
+			"nome": "Mestre Odo",
+			"casa": "",
+			"voz": {
+				"tom": 0.8,
+				"tipo": "m",
+				"idade": "velho"
+			},
+			"estados": [
+				"sorriso",
+				"surpreso",
+				"triste"
+			]
+		},
+		"rainha": {
+			"nome": "Rainha Ysolde",
+			"casa": "",
+			"voz": {
+				"tom": 1.02,
+				"tipo": "f"
+			},
+			"estados": [
+				"sorriso",
+				"triste"
+			]
+		},
+		"reva": {
+			"nome": "Capitã Reva",
+			"casa": "",
+			"voz": {
+				"tom": 0.98,
+				"tipo": "f"
+			},
+			"estados": [
+				"sorriso",
+				"surpreso"
+			]
+		},
+		"seraphine": {
+			"nome": "Diretora Seraphine",
+			"casa": "",
+			"voz": {
+				"tom": 0.96,
+				"tipo": "f",
+				"idade": "velho"
+			},
+			"estados": [
+				"sorriso",
+				"triste",
+				"surpreso"
+			]
+		},
+		"soldado": {
+			"nome": "Soldado inimigo",
+			"casa": "",
+			"voz": {
+				"tom": 0.84,
+				"tipo": "m",
+				"especial": "elmo"
+			},
+			"estados": []
+		},
+		"tomas": {
+			"nome": "Tomás",
+			"casa": "mare",
+			"voz": {
+				"tom": 0.82,
+				"tipo": "m"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso"
+			]
+		},
+		"vharos": {
+			"nome": "Conde Vharos",
+			"casa": "",
+			"voz": {
+				"tom": 0.84,
+				"tipo": "m"
+			},
+			"estados": [
+				"sorriso",
+				"surpreso"
+			]
+		}
+	},
+	"premissa": "Vel Aster é uma academia-fortaleza no alto de um penhasco, onde jovens de três reinos rivais aprendem armas, magia e estratégia. Dizem que sob suas fundações dorme a Coroa Partida, a relíquia que um dia quase uniu, e quase destruiu, os três reinos. Na noite em que vocês chegam, alguém começa a acordá-la.",
+	"retratos_jogador": [
+		{
+			"id": "aluno_brasa",
+			"casa": "brasa",
+			"voz": {
+				"tom": 1,
+				"tipo": "m"
+			}
+		},
+		{
+			"id": "aluna_brasa",
+			"casa": "brasa",
+			"voz": {
+				"tom": 1,
+				"tipo": "f"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso"
+			]
+		},
+		{
+			"id": "aluno_brasa_2",
+			"casa": "brasa",
+			"voz": {
+				"tom": 0.9,
+				"tipo": "m"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso"
+			]
+		},
+		{
+			"id": "aluna_brasa_2",
+			"casa": "brasa",
+			"voz": {
+				"tom": 1.12,
+				"tipo": "f"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso"
+			]
+		},
+		{
+			"id": "aluna_mare",
+			"casa": "mare",
+			"voz": {
+				"tom": 1.08,
+				"tipo": "f"
+			}
+		},
+		{
+			"id": "aluno_mare",
+			"casa": "mare",
+			"voz": {
+				"tom": 0.86,
+				"tipo": "m"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso"
+			]
+		},
+		{
+			"id": "aluna_mare_2",
+			"casa": "mare",
+			"voz": {
+				"tom": 0.98,
+				"tipo": "f"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso"
+			]
+		},
+		{
+			"id": "aluno_mare_2",
+			"casa": "mare",
+			"voz": {
+				"tom": 1.06,
+				"tipo": "m"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso"
+			]
+		},
+		{
+			"id": "aluno_espinho",
+			"casa": "espinho",
+			"voz": {
+				"tom": 0.96,
+				"tipo": "m"
+			}
+		},
+		{
+			"id": "aluna_espinho",
+			"casa": "espinho",
+			"voz": {
+				"tom": 1.04,
+				"tipo": "f"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso"
+			]
+		},
+		{
+			"id": "aluna_espinho_2",
+			"casa": "espinho",
+			"voz": {
+				"tom": 1.16,
+				"tipo": "f"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso"
+			]
+		},
+		{
+			"id": "aluno_espinho_2",
+			"casa": "espinho",
+			"voz": {
+				"tom": 0.84,
+				"tipo": "m"
+			},
+			"estados": [
+				"sorriso",
+				"bravo",
+				"triste",
+				"surpreso"
+			]
+		}
+	],
+	"titulo": "Academia de Vel Aster"
+}

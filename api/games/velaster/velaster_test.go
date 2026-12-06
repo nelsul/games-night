@@ -170,9 +170,110 @@ func TestTheStandInPlaysTheWholeCampaign(t *testing.T) {
 	if s.Capitulo != len(C.Capitulos)-1 {
 		t.Fatalf("ended in chapter %d", s.Capitulo)
 	}
-	last := s.Batidas[len(s.Batidas)-1]
-	if last.Texto != C.Epilogo[len(C.Epilogo)-1].Texto {
-		t.Fatalf("did not end with the epilogue: %q", last.Texto)
+	if s.Final == "" || !slices.ContainsFunc(s.Batidas, func(b Batida) bool { return b.Texto == "Final: "+s.Final }) {
+		t.Fatalf("no ending played: %q", s.Final)
+	}
+}
+
+// finish jumps a match to the last chapter with these flags and closes the round.
+func finish(t *testing.T, flags ...string) *State {
+	t.Helper()
+	s := started(t)
+	s.Capitulo = len(C.Capitulos) - 1
+	s.Flags = flags
+	s.fecharRodada()
+	if s.Fase != FaseFim {
+		t.Fatalf("flags %v did not end the campaign", flags)
+	}
+	return s
+}
+
+func TestEachChoiceHasItsEnding(t *testing.T) {
+	for flags, want := range map[string]string{
+		"coroa_destruida juramento_das_casas": "A Aliança das Três Casas",
+		"coroa_destruida":                     "A Luz de Elara",
+		"coroa_selada":                        "O Selo Renovado",
+		"coroa_tomada":                        "O Novo Soberano",
+		"derrota":                             "A Noite sem Fim",
+	} {
+		if got := finish(t, strings.Fields(flags)...).Final; got != want {
+			t.Errorf("%s → %q, want %q", flags, got, want)
+		}
+	}
+	good := finish(t, "coroa_selada", "diretora_salva", "lys_aliada")
+	dark := finish(t, "coroa_tomada", "diretora_salva")
+	says := func(s *State, who string) bool { // after the ending's title
+		i := slices.IndexFunc(s.Batidas, func(b Batida) bool { return strings.HasPrefix(b.Texto, "Final: ") })
+		return i >= 0 && slices.ContainsFunc(s.Batidas[i:], func(b Batida) bool { return b.Quem == who && b.Tipo == "fala" })
+	}
+	if !says(good, "lys") || !says(good, "seraphine") {
+		t.Error("a hopeful ending is missing the lines earned on the way")
+	}
+	if says(dark, "seraphine") {
+		t.Error("a dark ending got a grace note")
+	}
+}
+
+func TestWhatHappenedChangesTheNextOpening(t *testing.T) {
+	s := started(t)
+	s.Capitulo = 1
+	s.Flags = []string{"fragmento_perdido"}
+	s.fecharRodada()
+	if s.Capitulo != 2 || !slices.ContainsFunc(s.Batidas, func(b Batida) bool { return strings.Contains(b.Texto, "levaram o fragmento") }) {
+		t.Fatal("chapter 3 did not open with the lost fragment")
+	}
+	s = started(t)
+	s.Capitulo = 3
+	s.Flags = []string{"elara_capturada"}
+	s.fecharRodada()
+	if slices.ContainsFunc(s.Batidas, func(b Batida) bool { return b.Quem == "elara" && b.Seq > 10 }) {
+		t.Fatal("Elara speaks at the camp although the Arauto took her")
+	}
+}
+
+func TestOnlyOneWayOutOfAChapter(t *testing.T) {
+	s := started(t)
+	s.Capitulo = len(C.Capitulos) - 1
+	s.aplicar(Resposta{Batidas: []Batida{{Tipo: "narracao", Texto: "Escolhas."}}, Flags: []string{"coroa_tomada", "coroa_destruida", "flag_inventada"}})
+	if !slices.Equal(s.Flags, []string{"coroa_tomada"}) {
+		t.Fatalf("flags: %v", s.Flags)
+	}
+}
+
+func TestAFallenPartyIsRescuedButLosesTheLastFight(t *testing.T) {
+	s := started(t)
+	for _, f := range s.Fichas {
+		f.Vigor = 0
+	}
+	s.fecharRodada()
+	if s.Fase != FaseCena || s.Fichas["id-ana"].Vigor != 6 || s.Palco.Cenario != "enfermaria" {
+		t.Fatalf("not rescued: fase %s, vigor %d, %s", s.Fase, s.Fichas["id-ana"].Vigor, s.Palco.Cenario)
+	}
+	s.Capitulo = len(C.Capitulos) - 1
+	for _, f := range s.Fichas {
+		f.Vigor = 0
+	}
+	s.fecharRodada()
+	if s.Final != "A Noite sem Fim" {
+		t.Fatalf("falling in the last chapter ended as %q", s.Final)
+	}
+}
+
+func TestPlayersPickALookFromTheirHouse(t *testing.T) {
+	s, _ := Setup([]string{"id-ana"})
+	if err := Apply(s, "id-ana", ficha("Lis", "mare", "mago", "aluno_brasa"), true, rng()); err == nil {
+		t.Fatal("picked another house's uniform")
+	}
+	for _, c := range []string{"brasa", "mare", "espinho"} {
+		n := 0
+		for _, r := range C.RetratosJogador {
+			if r.Casa == c {
+				n++
+			}
+		}
+		if n < 4 {
+			t.Errorf("%s has only %d looks", c, n)
+		}
 	}
 }
 
@@ -306,13 +407,30 @@ func repo(t *testing.T, parts ...string) string {
 	return filepath.Join(append([]string{"..", "..", ".."}, parts...)...)
 }
 
-func TestTheWebShipsTheSameCampaign(t *testing.T) {
-	web, err := os.ReadFile(repo(t, "web", "src", "lib", "games", "velaster", "campanha.json"))
+// The phones get only the public part of the campaign. UPDATE_WEB=1 rewrites the file.
+func TestTheWebShipsOnlyThePublicCampaign(t *testing.T) {
+	path := repo(t, "web", "src", "lib", "games", "velaster", "elenco.json")
+	want, err := json.MarshalIndent(C.Publico(), "", "\t")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(bytes.TrimSpace(web), bytes.TrimSpace(campanhaJSON)) {
-		t.Fatal("web/src/lib/games/velaster/campanha.json differs from api/games/velaster/campanha.json: copy it over")
+	want = append(want, '\n')
+	if os.Getenv("UPDATE_WEB") == "1" {
+		if err := os.WriteFile(path, want, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatal("web/src/lib/games/velaster/elenco.json is out of date: run UPDATE_WEB=1 go test ./games/velaster")
+	}
+	for _, secret := range []string{"Odo, o bibliotecário", "selo vivo", "Juramento", `"resumo"`, `"segredos"`, `"personalidade"`, `"papel"`, `"epilogos"`} {
+		if bytes.Contains(got, []byte(secret)) {
+			t.Errorf("the public campaign leaks %q", secret)
+		}
 	}
 }
 
@@ -326,8 +444,16 @@ func TestEveryNameHasItsPicture(t *testing.T) {
 	for id := range C.NPCs {
 		art("retratos", id)
 	}
-	for _, id := range C.RetratosJogador {
-		art("retratos", id)
+	for _, r := range C.RetratosJogador {
+		art("retratos", r.ID)
+		for _, e := range r.Estados {
+			art("retratos", r.ID+"_"+e)
+		}
+	}
+	for id, n := range C.NPCs {
+		for _, e := range n.Estados {
+			art("retratos", id+"_"+e)
+		}
 	}
 	for _, id := range C.cenarios() {
 		art("cenarios", id)
@@ -352,8 +478,13 @@ func TestEveryNameHasItsPicture(t *testing.T) {
 		}
 	}
 	for i, k := range C.Capitulos {
-		if !slices.Contains(k.Flags, k.Fim) {
-			t.Errorf("chapter %d ends on a flag it doesn't list: %s", i+1, k.Fim)
+		if !slices.ContainsFunc(k.Flags, func(f Flag) bool { return f.Fim }) {
+			t.Errorf("chapter %d has no way out", i+1)
+		}
+		for _, v := range append(slices.Clone(k.Aberturas), k.Preludios...) {
+			for _, b := range v.Batidas {
+				check(b, k.Titulo)
+			}
 		}
 		for _, n := range k.NPCs {
 			if _, ok := C.NPCs[n]; !ok {
@@ -364,8 +495,13 @@ func TestEveryNameHasItsPicture(t *testing.T) {
 			check(b, k.Titulo)
 		}
 	}
-	for _, b := range C.Epilogo {
-		check(b, "epílogo")
+	for _, e := range C.Epilogos {
+		for _, b := range e.Batidas {
+			check(b, e.Titulo)
+		}
+	}
+	for _, x := range C.Extras {
+		check(x.Batida, "extra "+x.Se)
 	}
 }
 
