@@ -7,6 +7,8 @@
 # ALBUMS_URL is set, so the draw works without Albums. To try them, run Albums' own ./dev.sh
 # (API on :8096) and start this one with ALBUMS_URL=http://127.0.0.1:8096 ./dev.sh.
 cd "$(dirname "$0")/api"
+# Optional keys (language model, images) from the repo's .env, which git ignores.
+[ -f ../.env ] && { set -a; . ../.env; set +a; }
 export DATABASE_URL=postgres://gamesnight:gamesnight@127.0.0.1:5435/gamesnight
 export ACCOUNTS_INTERNAL_URL=http://127.0.0.1:8093 ACCOUNTS_TOKEN=dev-internal-token
 export ALBUMS_URL="${ALBUMS_URL-}"

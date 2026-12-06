@@ -50,6 +50,10 @@ jobs:
           # Android signing certificates' SHA-256 fingerprints (a comma list), for app links.
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          # Optional: games that use a language model or make images read these; empty turns that off.
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
         run: |
           umask 077
           for v in POSTGRES_PASSWORD ACCOUNTS_TOKEN; do
@@ -67,6 +71,9 @@ jobs:
             printf 'FCM_SERVICE_ACCOUNT=%s\n' "$(printf '%s' "$FCM_SERVICE_ACCOUNT" | base64 -w0)"
             printf 'APPLE_TEAM_ID=%s\n' "$APPLE_TEAM_ID"
             printf 'ANDROID_CERT_SHA256=%s\n' "$ANDROID_CERT_SHA256"
+            printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY"
+            printf 'CLOUDFLARE_ACCOUNT_ID=%s\n' "$CLOUDFLARE_ACCOUNT_ID"
+            printf 'CLOUDFLARE_AI_TOKEN=%s\n' "$CLOUDFLARE_AI_TOKEN"
           } > .env
 
       - name: Set up SSH (pinned host key)
