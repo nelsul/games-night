@@ -1,6 +1,6 @@
 # Vel Aster art
 
-Pixel art in the style of 32-bit handheld tactics RPGs. Portraits are 96×80 and face left (the game mirrors them on the left side of the stage). Places and cutscenes are 240×160. The game serves the final files from `web/static/games/velaster/`.
+Pixel art in the style of 32-bit handheld tactics RPGs. Every picture the game shows is made here and ships with it; nothing is generated while playing, and players pick from ready-made looks (four per house). Portraits are 96×80 and face left (the game mirrors them on the left side of the stage). Places and cutscenes are 240×160. The game serves the final files from `web/static/games/velaster/`.
 
 ## Where things are
 

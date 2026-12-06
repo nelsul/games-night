@@ -205,6 +205,26 @@ SPECS = {
     'aluna_espinho': dict(pele='clara', cabelo=ramp('#9a7a5a', '#6a4a30', '#4a301c', '#2e1c10', '#180c06'), olhos=('#2a1a3a', '#5a3a7a', '#a88ad0'),
                           roupa=ramp('#a86aa0', '#7a3a72', '#4e1e4a', '#2a0c28'), cabelo_tipo='longo', tranca=True, oculos=True,
                           detalhe=('#d8dce8', '#8a8ea0')),
+    # ready-made looks for players (the AI versions replace these)
+    'aluno_brasa_2': dict(pele='morena', cabelo=ramp('#ff9a8a', '#c8463a', '#8a2a24', '#5a1a18', '#300a0a'), olhos=('#1e3a1e', '#3a8a3a', '#8ad08a'),
+                          roupa=ramp('#5a3a3a', '#3a2222', '#241414', '#120808'), capa=ramp('#ffc08a', '#f08040', '#c4502a', '#88321a', '#4e1a0e'),
+                          cabelo_tipo='longo', homem=True, detalhe=('#f08040', '#a8461e')),
+    'aluna_brasa_2': dict(pele='clara', cabelo=ramp('#ffd8a0', '#ff9a40', '#d8641e', '#a0400e', '#5a2006'), olhos=('#4a2a08', '#a8661c', '#e8b25a'),
+                          roupa=ramp('#5a3a3a', '#3a2222', '#241414', '#120808'), capa=ramp('#ffc08a', '#f08040', '#c4502a', '#88321a', '#4e1a0e'),
+                          cabelo_tipo='curto', cicatriz=True, detalhe=('#f08040', '#a8461e')),
+    'aluno_mare': dict(pele='escura', cabelo=ramp('#5a5a6a', '#2e2e3a', '#1a1a22', '#0e0e14', '#060608'), olhos=('#2a1408', '#6a3a14', '#b07a3a'),
+                       roupa=ramp('#56669e', '#323e76', '#20264c', '#121430'), capa=ramp('#8ae0d6', '#3fb2b2', '#2a8a94', '#1b5c68', '#0f3844'),
+                       cabelo_tipo='cacheado', homem=True),
+    'aluna_mare_2': dict(pele='clara', cabelo=ramp('#5a5a7a', '#2e2e44', '#1a1a2a', '#0e0e18', '#06060c'), olhos=('#1a1410', '#4a3a2a', '#8a7a6a'),
+                         roupa=ramp('#56669e', '#323e76', '#20264c', '#121430'), capa=ramp('#8ae0d6', '#3fb2b2', '#2a8a94', '#1b5c68', '#0f3844'),
+                         cabelo_tipo='longo'),
+    'aluno_mare_2': dict(pele='clara', cabelo=ramp('#f0d0a0', '#c89a60', '#9a6a3a', '#6a4220', '#3a2210'), olhos=('#1a2a4a', '#3a6aa8', '#8ab8e8'),
+                         roupa=ramp('#56669e', '#323e76', '#20264c', '#121430'), capa=ramp('#8ae0d6', '#3fb2b2', '#2a8a94', '#1b5c68', '#0f3844'),
+                         cabelo_tipo='curto', homem=True),
+    'aluna_espinho_2': dict(pele='palida', cabelo=ramp('#ffffff', '#ecebf2', '#c8c6d4', '#9a98aa', '#6a6878'), olhos=('#2a1a3a', '#7a4ab0', '#c8a0f0'),
+                            roupa=ramp('#a86aa0', '#7a3a72', '#4e1e4a', '#2a0c28'), cabelo_tipo='curto', detalhe=('#d8dce8', '#8a8ea0')),
+    'aluno_espinho_2': dict(pele='morena', cabelo=ramp('#5a5a6a', '#2e2e3a', '#1a1a22', '#0e0e14', '#060608'), olhos=('#2a2a32', '#6a6a78', '#b0b0c0'),
+                            roupa=ramp('#a86aa0', '#7a3a72', '#4e1e4a', '#2a0c28'), cabelo_tipo='longo', homem=True, detalhe=('#d8dce8', '#8a8ea0')),
 }
 
 def awaken(path_in):
