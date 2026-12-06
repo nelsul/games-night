@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Character creation: a name, a house, a class (which sets the attributes, vigor and
-	// starting items) and a portrait. The server checks everything again.
+	// starting items), a ready-made look of that house, what drives the character and,
+	// maybe, someone from the cast they already knew. The server checks everything again.
 	import { C, ART, itemSrc, retratoSrc, type Jogador } from './types';
 
 	let {
@@ -22,13 +23,15 @@
 	let casa = $state('');
 	let classe = $state('');
 	let retrato = $state('');
+	let motivacao = $state('');
+	let laco = $state('');
 	const visuais = $derived(C.retratos_jogador.filter((r) => r.casa === casa));
-	const ok = $derived(nome.trim().length >= 2 && !!casa && !!classe && visuais.some((v) => v.id === retrato));
+	const ok = $derived(nome.trim().length >= 2 && !!casa && !!classe && visuais.some((v) => v.id === retrato) && !!motivacao);
 	const sinal = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 	function enviar(e: SubmitEvent) {
 		e.preventDefault();
-		if (ok) onenviar({ type: 'personagem', nome: nome.trim(), casa, classe, retrato });
+		if (ok) onenviar({ type: 'personagem', nome: nome.trim(), casa, classe, retrato, motivacao, laco });
 	}
 </script>
 
@@ -102,6 +105,33 @@
 			{:else}
 				<p class="muted">Escolha uma casa para ver os visuais com o uniforme dela.</p>
 			{/if}
+		</fieldset>
+
+		<fieldset>
+			<legend>O que move você</legend>
+			<div class="motivos">
+				{#each C.motivacoes as m (m.id)}
+					<button type="button" class="motivo" class:on={motivacao === m.id} aria-pressed={motivacao === m.id} onclick={() => (motivacao = m.id)}>
+						<strong>{m.nome}</strong>
+						<span>{m.desc}</span>
+					</button>
+				{/each}
+			</div>
+			<p class="nota">O mestre usa isso para criar cenas que testem você, e o seu epílogo depende disso.</p>
+		</fieldset>
+
+		<fieldset>
+			<legend>Alguém que você já conhecia</legend>
+			<div class="lacos">
+				<button type="button" class="laco" class:on={laco === ''} aria-pressed={laco === ''} onclick={() => (laco = '')}>
+					<span class="ninguem" aria-hidden="true">?</span><span>Ninguém</span>
+				</button>
+				{#each C.lacos as id (id)}
+					<button type="button" class="laco" class:on={laco === id} aria-pressed={laco === id} onclick={() => (laco = id)}>
+						<img src={retratoSrc(id)} alt="" /><span>{C.npcs[id]?.nome}</span>
+					</button>
+				{/each}
+			</div>
 		</fieldset>
 
 		<button class="btn btn-primary btn-block" disabled={!ok || busy}>Entrar na academia</button>
@@ -240,6 +270,65 @@
 		width: 28px;
 		height: 28px;
 		image-rendering: pixelated;
+	}
+	.motivos {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+		gap: 8px;
+	}
+	.motivo {
+		text-align: left;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 10px;
+		border-radius: 8px;
+		border: 2px solid var(--vel-line);
+		background: var(--vel-panel);
+		color: var(--vel-text);
+		font: 13px/1.35 var(--sans);
+		cursor: pointer;
+	}
+	.motivo strong {
+		font: 15px 'Pixelify Sans', monospace;
+	}
+	.motivo span {
+		color: var(--vel-muted);
+	}
+	.nota {
+		margin: 8px 0 0;
+		font-size: 13px;
+		color: var(--vel-muted);
+	}
+	.lacos {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+		gap: 8px;
+	}
+	.laco {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+		padding: 6px 4px;
+		border-radius: 8px;
+		border: 2px solid var(--vel-line);
+		background: var(--vel-panel);
+		color: var(--vel-text);
+		font: 13px var(--sans);
+		cursor: pointer;
+	}
+	.laco img,
+	.ninguem {
+		width: 100%;
+		aspect-ratio: 96 / 80;
+		image-rendering: pixelated;
+	}
+	.ninguem {
+		display: grid;
+		place-items: center;
+		font: 28px 'Pixelify Sans', monospace;
+		color: var(--vel-muted);
 	}
 	.retratos {
 		display: grid;

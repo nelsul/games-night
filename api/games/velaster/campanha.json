@@ -135,6 +135,52 @@
       ]
     }
   ],
+  "motivacoes": [
+    {
+      "id": "honra",
+      "nome": "Honrar minha casa",
+      "desc": "Provar à minha casa, e à minha família, que mereço o lugar que ocupo.",
+      "fim": "%s voltou para casa como alguém de quem a família fala com orgulho e, às vezes, com um pouco de medo."
+    },
+    {
+      "id": "verdade",
+      "nome": "Descobrir a verdade",
+      "desc": "Há um segredo em Vel Aster que me chama, e não descanso até entendê-lo.",
+      "fim": "%s passou anos escrevendo tudo o que viu. Esses livros ainda são os mais lidos da biblioteca nova."
+    },
+    {
+      "id": "proteger",
+      "nome": "Proteger alguém",
+      "desc": "Vim para cuidar de alguém, ou de todos. Ninguém se fere enquanto eu estiver por perto.",
+      "fim": "%s nunca mais deixou ninguém para trás. Onde há gente em perigo, sempre tem alguém que jura ter visto o mesmo rosto."
+    },
+    {
+      "id": "poder",
+      "nome": "Ser alguém poderoso",
+      "desc": "Força, magia, influência: quero o bastante para nunca mais depender de ninguém.",
+      "fim": "%s conquistou um lugar entre os poderosos dos três reinos. Resta saber o que vai fazer com ele."
+    },
+    {
+      "id": "reparar",
+      "nome": "Reparar um erro",
+      "desc": "Eu, ou minha família, fizemos algo que precisa ser consertado.",
+      "fim": "%s finalmente fez as pazes com o passado e descobriu que isso era só o começo."
+    },
+    {
+      "id": "liberdade",
+      "nome": "Ser livre",
+      "desc": "Não pedi para estar aqui. Quero escolher meu caminho, longe de casas e coroas.",
+      "fim": "%s partiu numa manhã qualquer, sem avisar. Ainda chegam cartas de lugares que nem estão no mapa."
+    }
+  ],
+  "lacos": [
+    "maren",
+    "dario",
+    "isadora",
+    "bento",
+    "tomas",
+    "nina"
+  ],
   "retratos_jogador": [
     {
       "id": "aluno_brasa",
@@ -303,6 +349,29 @@
         "triste",
         "surpreso",
         "determinado"
+      ],
+      "destinos": [
+        {
+          "id": "aliada",
+          "desc": "é aliada do grupo",
+          "epilogo": {
+            "tipo": "fala",
+            "quem": "maren",
+            "estado": "sorriso",
+            "texto": "Eu calculei mil jeitos de isso dar errado. Nenhum contava com vocês.",
+            "entra": [
+              "maren"
+            ]
+          }
+        },
+        {
+          "id": "rival",
+          "desc": "virou rival do grupo",
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "Maren passou a estudar cada passo de vocês. Para aprender, ela diz. Ninguém sabe se é verdade."
+          }
+        }
       ]
     },
     "dario": {
@@ -318,6 +387,39 @@
         "sorriso",
         "bravo",
         "surpreso"
+      ],
+      "destinos": [
+        {
+          "id": "aliado",
+          "desc": "é amigo leal do grupo",
+          "epilogo": {
+            "tipo": "fala",
+            "quem": "dario",
+            "estado": "sorriso",
+            "texto": "Da próxima vez que alguém precisar de um herói, me chamem primeiro!",
+            "entra": [
+              "dario"
+            ]
+          }
+        },
+        {
+          "id": "rival",
+          "desc": "virou rival do grupo",
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "Dario nunca admitiu que vocês estavam certos. Mas lutou ao lado de vocês sempre que foi preciso."
+          }
+        },
+        {
+          "id": "morto",
+          "desc": "morreu protegendo alguém",
+          "desde": 4,
+          "morte": true,
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "Todo ano, a Casa Brasa acende uma tocha por Dario. Ela sempre queima mais alto do que as outras."
+          }
+        }
       ]
     },
     "isadora": {
@@ -335,6 +437,38 @@
         "triste",
         "surpreso",
         "determinado"
+      ],
+      "destinos": [
+        {
+          "id": "aliada",
+          "desc": "é aliada do grupo",
+          "epilogo": {
+            "tipo": "fala",
+            "quem": "isadora",
+            "estado": "sorriso",
+            "texto": "Vocês me deviam uma. Agora eu devo a vocês. Detesto isso.",
+            "entra": [
+              "isadora"
+            ]
+          }
+        },
+        {
+          "id": "rival",
+          "desc": "virou rival do grupo",
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "Isadora virou a pessoa mais influente do reino do norte. Ainda não decidiu se vocês são amigos ou um problema."
+          }
+        },
+        {
+          "id": "traidora",
+          "desc": "vendeu o grupo ao Conde Vharos",
+          "desde": 3,
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "Isadora escolheu o lado do Conde e perdeu. Do exílio, diz que faria tudo de novo. Ninguém acredita."
+          }
+        }
       ]
     },
     "bento": {
@@ -368,6 +502,29 @@
         "bravo",
         "triste",
         "surpreso"
+      ],
+      "destinos": [
+        {
+          "id": "salvo",
+          "desc": "foi resgatado pelo grupo",
+          "epilogo": {
+            "tipo": "fala",
+            "quem": "tomas",
+            "estado": "sorriso",
+            "texto": "Devo a minha vida a vocês. Um cavaleiro da Maré não esquece isso.",
+            "entra": [
+              "tomas"
+            ]
+          }
+        },
+        {
+          "id": "desaparecido",
+          "desc": "sumiu com os ladrões e nunca mais foi visto",
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "Tomás nunca voltou. Na sala comum da Maré, a cama dele continua arrumada."
+          }
+        }
       ]
     },
     "nina": {
@@ -384,6 +541,24 @@
         "bravo",
         "triste",
         "surpreso"
+      ],
+      "destinos": [
+        {
+          "id": "protegida",
+          "desc": "foi protegida pelo grupo e virou testemunha",
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "Nina virou a melhor batedora dos três reinos. Diz a todos que aprendeu a ser corajosa com vocês."
+          }
+        },
+        {
+          "id": "culpada",
+          "desc": "foi entregue como culpada por ajudar o culto, por medo",
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "Nina cumpriu sua pena e recomeçou longe. Mandou um bilhete: \"Eu tive medo. Vocês, não.\""
+          }
+        }
       ]
     },
     "aurelio": {
@@ -417,6 +592,39 @@
         "bravo",
         "triste",
         "surpreso"
+      ],
+      "destinos": [
+        {
+          "id": "aliada",
+          "desc": "confia no grupo e luta ao lado dele",
+          "epilogo": {
+            "tipo": "fala",
+            "quem": "lys",
+            "estado": "sorriso",
+            "texto": "Minha irmã teria gostado de vocês.",
+            "entra": [
+              "lys"
+            ]
+          }
+        },
+        {
+          "id": "magoada",
+          "desc": "foi acusada pelo grupo e se afastou, agindo sozinha",
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "A Professora Lys nunca voltou a Vel Aster. Às vezes chegam cartas dela, sem remetente, só com o desenho de uma coroa riscada."
+          }
+        },
+        {
+          "id": "morta",
+          "desc": "morreu enfrentando o culto",
+          "desde": 2,
+          "morte": true,
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "No jardim da academia, uma placa lembra a Professora Lys: \"Ela não teve medo do que sabia.\""
+          }
+        }
       ]
     },
     "bram": {
@@ -449,6 +657,31 @@
         "sorriso",
         "triste",
         "surpreso"
+      ],
+      "destinos": [
+        {
+          "id": "salva",
+          "desc": "sobreviveu ao ataque do culto graças ao grupo",
+          "epilogo": {
+            "tipo": "fala",
+            "quem": "seraphine",
+            "estado": "sorriso",
+            "texto": "Vocês fizeram o que eu nunca consegui: confiaram uns nos outros.",
+            "entra": [
+              "seraphine"
+            ]
+          }
+        },
+        {
+          "id": "morta",
+          "desc": "morreu defendendo a academia",
+          "desde": 3,
+          "morte": true,
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "O retrato da Diretora Seraphine continua na sala dela. Os alunos novos juram que ele sorri para quem é corajoso."
+          }
+        }
       ]
     },
     "elara": {
@@ -482,6 +715,50 @@
         "sorriso",
         "surpreso",
         "triste"
+      ],
+      "destinos": [
+        {
+          "id": "desmascarado",
+          "desc": "foi revelado como o Arauto, mas ainda está livre",
+          "desde": 3,
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "Mestre Odo nunca foi encontrado. Na biblioteca nova, uma estante continua vazia."
+          }
+        },
+        {
+          "id": "preso",
+          "desc": "foi capturado e preso",
+          "desde": 3,
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "Mestre Odo passa os dias numa cela da capital, pedindo livros. Ninguém lhe dá nenhum."
+          }
+        },
+        {
+          "id": "redimido",
+          "desc": "ouviu os jogadores e se libertou da voz da Coroa",
+          "desde": 4,
+          "epilogo": {
+            "tipo": "fala",
+            "quem": "odo",
+            "estado": "triste",
+            "texto": "Quarenta anos ouvindo a voz errada. Obrigado por me fazerem ouvir a de vocês.",
+            "entra": [
+              "odo"
+            ]
+          }
+        },
+        {
+          "id": "morto",
+          "desc": "morreu no confronto",
+          "desde": 4,
+          "morte": true,
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "O Arauto Cinzento caiu, e com ele a última máscara. Ninguém tem coragem de encher a estante vazia da biblioteca nova."
+          }
+        }
       ]
     },
     "vharos": {
@@ -496,6 +773,45 @@
       "estados": [
         "sorriso",
         "surpreso"
+      ],
+      "destinos": [
+        {
+          "id": "desmascarado",
+          "desc": "as intrigas dele foram expostas",
+          "desde": 3,
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "O Conde Vharos perdeu os amigos que tinha na corte. Sem eles, descobriu que nunca teve outros."
+          }
+        },
+        {
+          "id": "preso",
+          "desc": "foi preso",
+          "desde": 3,
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "O Conde Vharos foi julgado diante dos três reinos. Perdeu as terras, o título e, dizem, o sono."
+          }
+        },
+        {
+          "id": "redimido",
+          "desc": "se voltou contra o Arauto",
+          "desde": 3,
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "O Conde Vharos entregou suas terras para reconstruir as vilas queimadas. Dizem que nunca mais usou um anel."
+          }
+        },
+        {
+          "id": "morto",
+          "desc": "morreu",
+          "desde": 3,
+          "morte": true,
+          "epilogo": {
+            "tipo": "narracao",
+            "texto": "O Conde Vharos foi enterrado sem cerimônia. Dos anéis que usava, nenhum foi encontrado."
+          }
+        }
       ]
     },
     "arauto": {
@@ -660,6 +976,96 @@
       "estados": []
     }
   },
+  "faccoes": [
+    {
+      "id": "brasa",
+      "nome": "A Casa Brasa"
+    },
+    {
+      "id": "mare",
+      "nome": "A Casa Maré"
+    },
+    {
+      "id": "espinho",
+      "nome": "A Casa Espinho"
+    },
+    {
+      "id": "academia",
+      "nome": "A academia"
+    },
+    {
+      "id": "povo",
+      "nome": "O povo das vilas"
+    },
+    {
+      "id": "coroa_real",
+      "nome": "A Rainha Ysolde"
+    }
+  ],
+  "relogios": [
+    {
+      "id": "despertar",
+      "nome": "O despertar da Coroa",
+      "tamanho": 8,
+      "desc": "O culto reúne fragmentos e enfraquece o selo. Avança quando o culto ganha terreno (fragmento perdido, ritual não impedido, tempo perdido); recua quando os jogadores atrapalham o culto. Cheio, a Coroa desperta e arrasta todos para o santuário.",
+      "ao_encher": {
+        "flag": "coroa_desperta",
+        "capitulo": "santuario",
+        "batidas": [
+          {
+            "tipo": "narracao",
+            "texto": "Um som grave atravessa os três reinos. Em todas as torres, os sinos tocam sozinhos: a Coroa Partida despertou antes da hora.",
+            "cena": "cg_coroa",
+            "clima": "epico",
+            "efeito": "tremer"
+          },
+          {
+            "tipo": "fala",
+            "quem": "elara",
+            "estado": "desperta",
+            "texto": "Ela acordou. Está me chamando para o santuário, e não vai esperar por vocês."
+          }
+        ]
+      }
+    },
+    {
+      "id": "guerra",
+      "nome": "A guerra entre os reinos",
+      "tamanho": 6,
+      "desc": "As rivalidades entre as casas e as intrigas do Conde Vharos empurram os três reinos para a guerra. Avança com humilhações, brigas e intrigas bem-sucedidas; recua com gestos de amizade entre as casas e intrigas expostas.",
+      "ao_encher": {
+        "flag": "reinos_em_guerra",
+        "batidas": [
+          {
+            "tipo": "narracao",
+            "texto": "Chega a notícia que todos temiam: os três reinos declararam guerra. Nas fronteiras, os exércitos já marcham, e dentro de Vel Aster as casas se olham como inimigas.",
+            "cenario": "campo_batalha",
+            "clima": "batalha"
+          }
+        ]
+      }
+    },
+    {
+      "id": "suspeita",
+      "nome": "A desconfiança da academia",
+      "tamanho": 4,
+      "desc": "Os mestres desconfiam do grupo. Avança quando os jogadores quebram regras, são pegos ou causam escândalo; recua quando ajudam a academia.",
+      "ao_encher": {
+        "flag": "grupo_vigiado",
+        "batidas": [
+          {
+            "tipo": "fala",
+            "quem": "seraphine",
+            "estado": "triste",
+            "texto": "A partir de hoje, vocês terão um guarda à porta. Não me façam me arrepender de não expulsá-los.",
+            "entra": [
+              "seraphine"
+            ]
+          }
+        ]
+      }
+    }
+  ],
   "estados": [
     "neutro",
     "sorriso",
@@ -787,7 +1193,7 @@
     }
   },
   "segredos": [
-    "O Arauto Cinzento é Mestre Odo, o bibliotecário. Há quarenta anos ele foi o guardião da Coroa; de tanto estudá-la, passou a ouvir a voz dela. Acredita que, reunida, ela trará de volta uma era dourada em que os três reinos eram um só. Sob a máscara ele sussurra para esconder a voz. Deixe pistas desde o começo; a revelação só acontece no capítulo 4 ou 5.",
+    "O Arauto Cinzento é Mestre Odo, o bibliotecário. Há quarenta anos ele foi o guardião da Coroa; de tanto estudá-la, passou a ouvir a voz dela. Acredita que, reunida, ela trará de volta uma era dourada em que os três reinos eram um só. Sob a máscara ele sussurra para esconder a voz. Deixe pistas desde o começo; a revelação só acontece nos últimos capítulos.",
     "A Professora Lys é uma pista falsa. Parece obcecada pela Coroa porque a irmã dela foi consumida por um fragmento anos atrás, e ela quer destruí-la. Se os jogadores confiarem nela, vira aliada; se a acusarem, vai embora magoada e age sozinha.",
     "O Conde Vharos financia o culto para tomar o poder nos três reinos; acha que vai controlar a Coroa através de Odo, sem perceber que a Coroa o usará e o descartará. Ele pode ser derrotado, preso ou, se os jogadores o convencerem do perigo, redimido.",
     "Elara é o selo vivo da Coroa, feita da luz dela pelos fundadores da academia. Se a Coroa for destruída, Elara se apaga junto, a menos que as três casas façam o Juramento das Casas e dividam com ela o peso do selo. A Diretora Seraphine sabe disso e esconde.",
@@ -797,7 +1203,7 @@
     {
       "titulo": "A chegada",
       "resumo": "Os jogadores chegam a Vel Aster, conhecem as três casas e seus líderes e passam a primeira noite. Perto da meia-noite, um som grave vem da biblioteca, onde há uma estante selada que ninguém consegue abrir.",
-      "objetivo": "Descobrir de onde vem o som na biblioteca à noite.",
+      "objetivo": "Conhecer a academia e descobrir o que é o som grave que vem da biblioteca à noite. O que fazer a respeito é com vocês.",
       "cenarios": [
         "portao_academia",
         "salao_principal",
@@ -832,24 +1238,96 @@
       "flags": [
         {
           "id": "conheceu_lideres",
-          "desc": "os jogadores conversaram com os líderes das casas"
+          "desc": "os jogadores conversaram com os líderes das casas",
+          "palavras": [
+            "lider",
+            "dario",
+            "isadora",
+            "maren",
+            "apresent",
+            "conhecer"
+          ]
         },
         {
           "id": "amizade_rival",
-          "desc": "um jogador fez amizade com alguém de outra casa"
+          "desc": "um jogador fez amizade com alguém de outra casa",
+          "palavras": [
+            "amigo",
+            "amizade",
+            "rival",
+            "desafi",
+            "brinde"
+          ]
         },
         {
           "id": "ouviu_o_som",
-          "desc": "os jogadores ouviram o som e saíram atrás dele"
+          "desc": "os jogadores ouviram o som e saíram atrás dele",
+          "palavras": [
+            "som",
+            "ouvir",
+            "escut"
+          ]
         },
         {
           "id": "suspeita_de_odo",
-          "desc": "algum jogador desconfiou do bibliotecário"
+          "desc": "algum jogador desconfiou do bibliotecário",
+          "palavras": [
+            "odo",
+            "bibliotecario",
+            "suspeit"
+          ]
         },
         {
           "id": "selo_visto",
           "desc": "os jogadores viram a estante selada abrir e as runas brilharem",
-          "fim": true
+          "fim": true,
+          "sorte": "boa",
+          "palavras": [
+            "biblioteca",
+            "seguir",
+            "sigo",
+            "investig",
+            "esgueir",
+            "escondid",
+            "estante"
+          ]
+        },
+        {
+          "id": "diretora_avisada",
+          "desc": "os jogadores levaram o caso à diretora (ou a um professor) em vez de investigar sozinhos",
+          "fim": true,
+          "efeitos": [
+            "reputacao:academia+1"
+          ],
+          "palavras": [
+            "diretora",
+            "seraphine",
+            "professor",
+            "avis",
+            "contar",
+            "conto",
+            "guarda",
+            "denunci"
+          ]
+        },
+        {
+          "id": "noite_perdida",
+          "desc": "os jogadores não foram atrás do som (dormiram, ficaram na festa, desistiram) e a noite passou",
+          "fim": true,
+          "efeitos": [
+            "relogio:despertar+2"
+          ],
+          "palavras": [
+            "dormir",
+            "durmo",
+            "festa",
+            "ignor",
+            "cama",
+            "descans",
+            "deitar",
+            "deito"
+          ],
+          "sorte": "ruim"
         }
       ],
       "abertura": [
@@ -912,6 +1390,29 @@
           "clima": "misterio",
           "texto": "Naquela noite, perto da meia-noite, um som grave atravessa as paredes de pedra. Vem da direção da biblioteca."
         }
+      ],
+      "id": "chegada",
+      "ato": 1,
+      "relogio": "despertar",
+      "rumos": [
+        {
+          "para": "selo",
+          "se": [
+            "selo_visto"
+          ]
+        },
+        {
+          "para": "inquerito",
+          "se": [
+            "diretora_avisada"
+          ]
+        },
+        {
+          "para": "roubo",
+          "se": [
+            "noite_perdida"
+          ]
+        }
       ]
     },
     {
@@ -948,33 +1449,106 @@
       "flags": [
         {
           "id": "achou_passagem",
-          "desc": "os jogadores desceram pela passagem atrás da estante"
+          "desc": "os jogadores desceram pela passagem atrás da estante",
+          "palavras": [
+            "desc",
+            "escada",
+            "passagem"
+          ]
         },
         {
           "id": "enfrentou_cultistas",
-          "desc": "os jogadores enfrentaram cultistas nas catacumbas"
+          "desc": "os jogadores enfrentaram cultistas nas catacumbas",
+          "palavras": [
+            "atac",
+            "lut",
+            "cultista",
+            "espada",
+            "golpe"
+          ]
         },
         {
           "id": "caligrafia_vista",
-          "desc": "os jogadores repararam na caligrafia do bilhete do culto"
+          "desc": "os jogadores repararam na caligrafia do bilhete do culto",
+          "palavras": [
+            "bilhete",
+            "caligrafia",
+            "letra",
+            "ler "
+          ]
         },
         {
           "id": "lys_aliada",
-          "desc": "os jogadores confiaram na Professora Lys"
+          "desc": "os jogadores confiaram na Professora Lys",
+          "se": [
+            "!lys_acusada"
+          ],
+          "efeitos": [
+            "destino:lys=aliada"
+          ],
+          "palavras": [
+            "confi",
+            "junto",
+            "ajuda dela",
+            "acredit"
+          ]
         },
         {
           "id": "lys_acusada",
-          "desc": "os jogadores acusaram Lys de servir ao culto"
+          "desc": "os jogadores acusaram Lys de servir ao culto",
+          "se": [
+            "!lys_aliada"
+          ],
+          "efeitos": [
+            "destino:lys=magoada"
+          ],
+          "palavras": [
+            "acus",
+            "culpada",
+            "traidora",
+            "mentirosa"
+          ]
         },
         {
           "id": "fragmento_achado",
           "desc": "os jogadores pegaram o fragmento da Coroa",
-          "fim": true
+          "fim": true,
+          "sorte": "boa",
+          "efeitos": [
+            "relogio:despertar-1"
+          ],
+          "palavras": [
+            "pegar",
+            "pego",
+            "agarr",
+            "altar"
+          ]
         },
         {
           "id": "fragmento_perdido",
           "desc": "os cultistas fugiram com o fragmento",
-          "fim": true
+          "fim": true,
+          "sorte": "ruim",
+          "efeitos": [
+            "relogio:despertar+1"
+          ]
+        },
+        {
+          "id": "fragmento_destruido",
+          "desc": "com a ajuda de Lys, os jogadores destruíram o fragmento ali mesmo: a Coroa enfraquece, mas Lys paga um preço",
+          "fim": true,
+          "se": [
+            "lys_aliada"
+          ],
+          "efeitos": [
+            "relogio:despertar-2"
+          ],
+          "palavras": [
+            "destru",
+            "quebr",
+            "despedac",
+            "esmag"
+          ]
         }
       ],
       "abertura": [
@@ -1005,13 +1579,381 @@
       ],
       "preludios": [
         {
-          "se": "suspeita_de_odo",
+          "se": [
+            "suspeita_de_odo"
+          ],
           "batidas": [
             {
               "tipo": "narracao",
               "texto": "Vocês não esqueceram o jeito como Mestre Odo desviou o olhar ontem. Hoje ele chegou primeiro à biblioteca."
             }
           ]
+        }
+      ],
+      "id": "selo",
+      "ato": 2,
+      "relogio": "despertar",
+      "rumos": [
+        {
+          "para": "torneio"
+        }
+      ]
+    },
+    {
+      "id": "inquerito",
+      "ato": 2,
+      "relogio": "suspeita",
+      "titulo": "O inquérito da diretora",
+      "resumo": "A Diretora Seraphine ouviu o relato do grupo com o rosto de pedra. Em segredo, pede que investiguem quem abriu a estante selada: ninguém pode saber que a academia guarda um fragmento da Coroa. Os suspeitos são muitos: a Professora Lys, obcecada pela Coroa; Mestre Odo, nervoso demais; Nina, vista nos corredores de madrugada; e o guarda que dormiu no turno. Enquanto isso, o culto não está parado.",
+      "objetivo": "Descobrir quem abriu a estante selada e proteger o fragmento antes que o culto o leve.",
+      "cenarios": [
+        "sala_diretora",
+        "corredor",
+        "sala_aula",
+        "observatorio",
+        "biblioteca_noite",
+        "dormitorio",
+        "estufa",
+        "oficina_alquimia",
+        "sala_comum_espinho",
+        "catacumbas",
+        "camara_selada"
+      ],
+      "npcs": [
+        "seraphine",
+        "lys",
+        "odo",
+        "nina",
+        "guarda",
+        "maren",
+        "aurelio",
+        "celine",
+        "cultista"
+      ],
+      "pistas": [
+        "Nina tem lama das catacumbas nas botas, e medo nos olhos.",
+        "O guarda foi drogado com um chá feito de ervas da estufa.",
+        "Os registros da biblioteca têm páginas arrancadas, e as que sobraram estão na letra de Odo.",
+        "Lys guarda um diário sobre uma irmã que \"a Coroa levou\"."
+      ],
+      "segredos": [
+        "Nina abriu a estante porque um mascarado ameaçou a família dela. Se for protegida, vira testemunha; se for entregue, se cala. Odo arrancou as páginas dos registros. Lys é inocente, mas mente sobre a irmã por vergonha. Na noite seguinte, cultistas descem às catacumbas atrás do fragmento."
+      ],
+      "flags": [
+        {
+          "id": "interrogou_suspeitos",
+          "desc": "os jogadores interrogaram os suspeitos",
+          "palavras": [
+            "interrog",
+            "pergunt",
+            "question",
+            "suspeit",
+            "conversar"
+          ]
+        },
+        {
+          "id": "nina_protegida",
+          "desc": "os jogadores descobriram o medo de Nina e a protegeram",
+          "se": [
+            "!nina_culpada"
+          ],
+          "efeitos": [
+            "destino:nina=protegida",
+            "reputacao:espinho+1"
+          ],
+          "palavras": [
+            "nina",
+            "proteg",
+            "acalm"
+          ]
+        },
+        {
+          "id": "nina_culpada",
+          "desc": "os jogadores entregaram Nina à diretora como culpada",
+          "se": [
+            "!nina_protegida"
+          ],
+          "efeitos": [
+            "destino:nina=culpada",
+            "reputacao:espinho-1",
+            "reputacao:academia+1"
+          ],
+          "palavras": [
+            "entreg",
+            "culpada",
+            "prender"
+          ]
+        },
+        {
+          "id": "caligrafia_vista",
+          "desc": "os jogadores repararam que os registros da biblioteca foram mexidos por Odo",
+          "palavras": [
+            "registro",
+            "pagina",
+            "letra",
+            "caligrafia"
+          ]
+        },
+        {
+          "id": "suspeita_de_odo",
+          "desc": "os jogadores desconfiaram de Mestre Odo",
+          "palavras": [
+            "odo",
+            "bibliotecario"
+          ]
+        },
+        {
+          "id": "lys_aliada",
+          "desc": "os jogadores confiaram na Professora Lys",
+          "se": [
+            "!lys_acusada"
+          ],
+          "efeitos": [
+            "destino:lys=aliada"
+          ],
+          "palavras": [
+            "confi",
+            "junto",
+            "ajuda dela",
+            "acredit"
+          ]
+        },
+        {
+          "id": "lys_acusada",
+          "desc": "os jogadores acusaram Lys de servir ao culto",
+          "se": [
+            "!lys_aliada"
+          ],
+          "efeitos": [
+            "destino:lys=magoada"
+          ],
+          "palavras": [
+            "acus",
+            "culpada",
+            "traidora",
+            "mentirosa"
+          ]
+        },
+        {
+          "id": "fragmento_achado",
+          "desc": "os jogadores chegaram à câmara a tempo e guardaram o fragmento",
+          "fim": true,
+          "efeitos": [
+            "relogio:despertar-1"
+          ],
+          "palavras": [
+            "camara",
+            "guardar",
+            "vigiar",
+            "emboscada"
+          ],
+          "sorte": "boa"
+        },
+        {
+          "id": "fragmento_perdido",
+          "desc": "o culto levou o fragmento enquanto o grupo investigava",
+          "fim": true,
+          "efeitos": [
+            "relogio:despertar+1"
+          ],
+          "sorte": "ruim"
+        }
+      ],
+      "abertura": [
+        {
+          "tipo": "narracao",
+          "texto": "A sala da diretora cheira a vela e a pergaminho velho. Seraphine ouve o relato de vocês sem piscar.",
+          "cenario": "sala_diretora",
+          "clima": "tensao"
+        },
+        {
+          "tipo": "fala",
+          "quem": "seraphine",
+          "estado": "triste",
+          "texto": "O que vocês viram não sai desta sala. Vel Aster guarda algo debaixo da biblioteca. Algo por que muita gente mataria.",
+          "entra": [
+            "seraphine"
+          ]
+        },
+        {
+          "tipo": "fala",
+          "quem": "seraphine",
+          "estado": "neutro",
+          "texto": "Alguém de dentro abriu aquela estante. Quero saber quem. Discretamente: os professores não podem saber que pedi isso a alunos."
+        },
+        {
+          "tipo": "narracao",
+          "texto": "Ela empurra pela mesa uma lista com quatro nomes: Professora Lys, Mestre Odo, a aluna Nina e o guarda da noite."
+        }
+      ],
+      "preludios": [
+        {
+          "se": [
+            "suspeita_de_odo"
+          ],
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "Vocês não esqueceram o jeito como Mestre Odo desviou o olhar ontem. O nome dele na lista não surpreende ninguém."
+            }
+          ]
+        }
+      ],
+      "rumos": [
+        {
+          "para": "torneio"
+        }
+      ]
+    },
+    {
+      "id": "roubo",
+      "ato": 2,
+      "relogio": "despertar",
+      "titulo": "O roubo do fragmento",
+      "resumo": "Vocês dormiram, e a academia acordou em pânico: a estante selada amanheceu aberta, a câmara embaixo está vazia e Tomás, um cavaleiro da Casa Maré, sumiu. Pegadas levam à vila, onde mercadores falam de mascarados comprando cavalos de madrugada. O fragmento roubado viaja para longe, e Tomás talvez esteja com ele.",
+      "objetivo": "Seguir a trilha dos ladrões, encontrar Tomás e recuperar o fragmento antes que chegue ao culto.",
+      "cenarios": [
+        "salao_principal",
+        "biblioteca_noite",
+        "vila_mercado",
+        "taverna",
+        "estabulo",
+        "floresta",
+        "floresta_sombria",
+        "ponte_suspensa",
+        "lago",
+        "cemiterio"
+      ],
+      "npcs": [
+        "maren",
+        "bram",
+        "tomas",
+        "gaspar",
+        "reva",
+        "cultista",
+        "bandido",
+        "chefe_bandido",
+        "guarda"
+      ],
+      "pistas": [
+        "Gaspar vendeu três cavalos a mascarados que pagaram com moedas antigas, de antes dos três reinos.",
+        "No estábulo, um broche da Casa Maré: Tomás passou por aqui, e lutou.",
+        "Os bandidos da estrada foram pagos para escoltar uma caixa até o cemitério velho."
+      ],
+      "segredos": [
+        "Tomás viu o roubo, seguiu os ladrões sozinho e foi capturado. Os bandidos não sabem o que carregam; se descobrirem, podem trair o culto ou ser comprados pelo grupo. No cemitério velho, um cultista espera para levar o fragmento ao Arauto."
+      ],
+      "flags": [
+        {
+          "id": "trilha_seguida",
+          "desc": "os jogadores encontraram a trilha dos ladrões",
+          "palavras": [
+            "trilha",
+            "pegada",
+            "rastr",
+            "seguir",
+            "sigo"
+          ]
+        },
+        {
+          "id": "gaspar_falou",
+          "desc": "Gaspar contou o que sabe sobre os mascarados",
+          "palavras": [
+            "gaspar",
+            "mercador",
+            "compr"
+          ]
+        },
+        {
+          "id": "tomas_resgatado",
+          "desc": "os jogadores resgataram Tomás",
+          "efeitos": [
+            "destino:tomas=salvo",
+            "reputacao:mare+1"
+          ],
+          "palavras": [
+            "tomas",
+            "resgat",
+            "solt",
+            "libert",
+            "salv"
+          ]
+        },
+        {
+          "id": "bandidos_comprados",
+          "desc": "os jogadores pagaram ou convenceram os bandidos a trair o culto",
+          "efeitos": [
+            "relogio:despertar-1"
+          ],
+          "palavras": [
+            "pag",
+            "ouro",
+            "moeda",
+            "convenc",
+            "negoci",
+            "suborn"
+          ]
+        },
+        {
+          "id": "emboscada_na_ponte",
+          "desc": "o grupo caiu numa emboscada na ponte suspensa",
+          "palavras": [
+            "ponte"
+          ]
+        },
+        {
+          "id": "fragmento_achado",
+          "desc": "os jogadores recuperaram o fragmento roubado",
+          "fim": true,
+          "efeitos": [
+            "relogio:despertar-1"
+          ],
+          "palavras": [
+            "recuper",
+            "caixa",
+            "cemiterio"
+          ],
+          "sorte": "boa"
+        },
+        {
+          "id": "fragmento_perdido",
+          "desc": "o fragmento chegou às mãos do culto",
+          "fim": true,
+          "efeitos": [
+            "relogio:despertar+1"
+          ],
+          "sorte": "ruim"
+        }
+      ],
+      "abertura": [
+        {
+          "tipo": "narracao",
+          "texto": "Vocês acordam com sinos. No Salão Principal, todo mundo fala ao mesmo tempo: a estante selada da biblioteca amanheceu aberta.",
+          "cenario": "salao_principal",
+          "clima": "tensao"
+        },
+        {
+          "tipo": "fala",
+          "quem": "maren",
+          "estado": "bravo",
+          "texto": "Tomás não dormiu no quarto, e ninguém da Maré sabe dele. E vocês? Onde estavam ontem à noite?",
+          "entra": [
+            "maren"
+          ]
+        },
+        {
+          "tipo": "fala",
+          "quem": "bram",
+          "estado": "bravo",
+          "texto": "Pegadas de cavalo saindo pelo portão dos fundos, rumo à vila. Quem tiver pernas, me siga. Quem tiver cabeça, pense mais rápido do que os ladrões.",
+          "entra": [
+            "bram"
+          ]
+        }
+      ],
+      "rumos": [
+        {
+          "para": "torneio"
         }
       ]
     },
@@ -1051,29 +1993,104 @@
       "flags": [
         {
           "id": "torneio_vencido",
-          "desc": "um jogador venceu uma luta do torneio"
+          "desc": "um jogador venceu uma luta do torneio",
+          "efeitos": [
+            "reputacao:academia+1"
+          ],
+          "palavras": [
+            "venc",
+            "ganh",
+            "torneio",
+            "campeao"
+          ]
         },
         {
           "id": "duelo_honrado",
-          "desc": "um jogador poupou ou ajudou um rival no torneio"
+          "desc": "um jogador poupou ou ajudou um rival no torneio",
+          "efeitos": [
+            "relogio:guerra-1"
+          ],
+          "palavras": [
+            "honra",
+            "levant",
+            "respeit",
+            "cumpriment"
+          ]
         },
         {
           "id": "conheceu_elara",
-          "desc": "os jogadores conversaram com Elara"
+          "desc": "os jogadores conversaram com Elara",
+          "palavras": [
+            "elara",
+            "garota"
+          ]
         },
         {
           "id": "vharos_suspeito",
-          "desc": "os jogadores desconfiaram do Conde Vharos"
+          "desc": "os jogadores desconfiaram do Conde Vharos",
+          "palavras": [
+            "vharos",
+            "conde",
+            "suspeit"
+          ]
+        },
+        {
+          "id": "casas_aproximadas",
+          "desc": "os jogadores aproximaram as casas rivais (um gesto de amizade, uma aliança no torneio)",
+          "efeitos": [
+            "relogio:guerra-1",
+            "reputacao:brasa+1",
+            "reputacao:mare+1",
+            "reputacao:espinho+1"
+          ],
+          "palavras": [
+            "alianc",
+            "juntos",
+            "unir",
+            "amizade",
+            "paz"
+          ]
         },
         {
           "id": "sabotador_descoberto",
           "desc": "os jogadores pegaram o sabotador e souberam que ele serve a alguém poderoso",
-          "fim": true
+          "fim": true,
+          "sorte": "boa",
+          "efeitos": [
+            "relogio:guerra-1"
+          ],
+          "palavras": [
+            "sabot",
+            "descobr",
+            "flagr",
+            "investig"
+          ]
         },
         {
           "id": "sabotador_escapou",
           "desc": "o sabotador escapou, mas deixou uma pista que aponta para a nobreza",
-          "fim": true
+          "fim": true,
+          "sorte": "ruim",
+          "efeitos": [
+            "relogio:guerra+1"
+          ]
+        },
+        {
+          "id": "torneio_em_chamas",
+          "desc": "a rivalidade entre as casas explodiu: o torneio terminou numa briga generalizada",
+          "fim": true,
+          "efeitos": [
+            "relogio:guerra+2",
+            "reputacao:academia-1"
+          ],
+          "palavras": [
+            "brig",
+            "provoc",
+            "humilh",
+            "soc",
+            "insult"
+          ],
+          "sorte": "ruim"
         }
       ],
       "abertura": [
@@ -1116,7 +2133,9 @@
       ],
       "preludios": [
         {
-          "se": "fragmento_perdido",
+          "se": [
+            "fragmento_perdido"
+          ],
           "batidas": [
             {
               "tipo": "narracao",
@@ -1127,7 +2146,9 @@
           ]
         },
         {
-          "se": "fragmento_achado",
+          "se": [
+            "fragmento_achado"
+          ],
           "batidas": [
             {
               "tipo": "narracao",
@@ -1138,7 +2159,9 @@
           ]
         },
         {
-          "se": "lys_aliada",
+          "se": [
+            "lys_aliada"
+          ],
           "batidas": [
             {
               "tipo": "fala",
@@ -1149,6 +2172,91 @@
               ],
               "texto": "Fiquem de olho em quem olha demais para o cofre. Eu estarei de olho também."
             }
+          ]
+        },
+        {
+          "se": [
+            "fragmento_destruido"
+          ],
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "O fragmento virou pó nas mãos de Lys. Desde então ela anda pálida, como se tivesse deixado um pedaço de si lá embaixo."
+            }
+          ]
+        },
+        {
+          "se": [
+            "destino:tomas=salvo"
+          ],
+          "batidas": [
+            {
+              "tipo": "fala",
+              "quem": "tomas",
+              "estado": "sorriso",
+              "texto": "Ainda não agradeci direito. No torneio, se precisarem de um escudo, o meu é de vocês.",
+              "entra": [
+                "tomas"
+              ]
+            }
+          ]
+        },
+        {
+          "se": [
+            "destino:nina=protegida"
+          ],
+          "batidas": [
+            {
+              "tipo": "fala",
+              "quem": "nina",
+              "estado": "sorriso",
+              "texto": "Contei tudo à diretora. Ela disse que vocês me salvaram de mim mesma.",
+              "entra": [
+                "nina"
+              ]
+            }
+          ]
+        },
+        {
+          "se": [
+            "destino:nina=culpada"
+          ],
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "A cadeira de Nina na sala comum da Espinho está vazia. Os alunos da casa não olham para vocês."
+            }
+          ]
+        }
+      ],
+      "id": "torneio",
+      "ato": 3,
+      "relogio": "guerra",
+      "rumos": [
+        {
+          "para": "cerco",
+          "se": [
+            "torneio_em_chamas"
+          ]
+        },
+        {
+          "para": "cerco",
+          "se": [
+            "reinos_em_guerra"
+          ]
+        },
+        {
+          "para": "cerco",
+          "se": [
+            "relogio:guerra>=4"
+          ]
+        },
+        {
+          "para": "baile",
+          "se": [
+            "!torneio_em_chamas",
+            "!reinos_em_guerra",
+            "relogio:guerra<4"
           ]
         }
       ]
@@ -1191,29 +2299,102 @@
       "flags": [
         {
           "id": "traicao_revelada",
-          "desc": "Vharos mostrou de que lado está"
+          "desc": "Vharos mostrou de que lado está",
+          "palavras": [
+            "traic",
+            "traidor"
+          ]
         },
         {
           "id": "alunos_salvos",
-          "desc": "os jogadores tiraram alunos presos do salão"
+          "desc": "os jogadores tiraram alunos presos do salão",
+          "efeitos": [
+            "reputacao:academia+1"
+          ],
+          "palavras": [
+            "alunos",
+            "salvar",
+            "salvo",
+            "evacu",
+            "proteg"
+          ]
         },
         {
           "id": "diretora_salva",
-          "desc": "os jogadores salvaram a Diretora Seraphine"
+          "desc": "os jogadores salvaram a Diretora Seraphine",
+          "efeitos": [
+            "destino:seraphine=salva"
+          ],
+          "palavras": [
+            "diretora",
+            "seraphine"
+          ]
         },
         {
           "id": "arauto_desmascarado",
-          "desc": "os jogadores descobriram que o Arauto é Mestre Odo"
+          "desc": "os jogadores descobriram que o Arauto é Mestre Odo",
+          "efeitos": [
+            "destino:odo=desmascarado"
+          ],
+          "palavras": [
+            "mascara",
+            "arranc",
+            "desmascar"
+          ]
+        },
+        {
+          "id": "vharos_desmascarado",
+          "desc": "os jogadores expuseram Vharos como quem financia o culto",
+          "efeitos": [
+            "destino:vharos=desmascarado",
+            "relogio:guerra-1"
+          ],
+          "palavras": [
+            "vharos",
+            "conde",
+            "expor",
+            "prova",
+            "acus"
+          ]
         },
         {
           "id": "fuga_com_elara",
           "desc": "os jogadores fugiram da academia levando Elara",
-          "fim": true
+          "fim": true,
+          "sorte": "boa",
+          "palavras": [
+            "fugir",
+            "fuga",
+            "escapar",
+            "levar elara"
+          ]
         },
         {
           "id": "elara_capturada",
           "desc": "o Arauto levou Elara",
-          "fim": true
+          "fim": true,
+          "sorte": "ruim",
+          "efeitos": [
+            "relogio:despertar+1"
+          ]
+        },
+        {
+          "id": "academia_defendida",
+          "desc": "os jogadores defenderam a academia e mantiveram Elara lá dentro; o culto recuou",
+          "fim": true,
+          "efeitos": [
+            "reputacao:academia+1",
+            "relogio:despertar-1"
+          ],
+          "palavras": [
+            "defend",
+            "resist",
+            "ficar",
+            "fico",
+            "barric",
+            "muralha"
+          ],
+          "sorte": "boa"
         }
       ],
       "abertura": [
@@ -1243,7 +2424,9 @@
       ],
       "preludios": [
         {
-          "se": "lys_acusada",
+          "se": [
+            "lys_acusada"
+          ],
           "batidas": [
             {
               "tipo": "narracao",
@@ -1252,7 +2435,9 @@
           ]
         },
         {
-          "se": "vharos_suspeito",
+          "se": [
+            "vharos_suspeito"
+          ],
           "batidas": [
             {
               "tipo": "narracao",
@@ -1261,7 +2446,9 @@
           ]
         },
         {
-          "se": "duelo_honrado",
+          "se": [
+            "duelo_honrado"
+          ],
           "batidas": [
             {
               "tipo": "fala",
@@ -1274,170 +2461,1088 @@
             }
           ]
         }
-      ]
+      ],
+      "id": "baile",
+      "ato": 4,
+      "relogio": "despertar",
+      "rumos": [
+        {
+          "para": "capital",
+          "titulo": "Ir à corte da Rainha Ysolde",
+          "desc": "Levar a verdade à capital, desmascarar quem financia o culto e reunir os exércitos dos três reinos."
+        },
+        {
+          "para": "ruinas",
+          "titulo": "Atravessar a floresta até as ruínas dos fundadores",
+          "desc": "Seguir os mapas antigos até onde a Coroa foi forjada e descobrir como destruí-la, ou selá-la, sem perder Elara."
+        }
+      ],
+      "pergunta": "Vel Aster ficou para trás, e a Coroa ainda chama. O que vem agora depende de vocês: para onde o grupo vai?"
     },
     {
-      "titulo": "A jornada da Coroa",
-      "resumo": "Com Vel Aster perdida, o grupo atravessa os reinos até o santuário onde a Coroa foi forjada, sob a fortaleza do Arauto. Precisam de aliados (a Rainha Ysolde, a Capitã Reva, os líderes das casas) e de uma decisão: destruir a Coroa, selá-la de novo ou tomá-la.",
-      "objetivo": "Reunir aliados, chegar ao santuário e decidir o destino da Coroa Partida.",
+      "id": "cerco",
+      "ato": 4,
+      "relogio": "guerra",
+      "titulo": "O cerco de Vel Aster",
+      "resumo": "A briga no torneio virou notícia nos três reinos, e o Conde Vharos soprou as brasas. Agora três exércitos acampam diante do portão de Vel Aster, cada um exigindo que seus alunos voltem para casa, e cada um desconfiando dos outros dois. Na confusão do cerco, o culto do Arauto vê sua chance: tomar o santuário sob a academia e levar Elara.",
+      "objetivo": "Impedir que o cerco vire guerra e proteger Elara do culto, que ataca no meio da confusão.",
       "cenarios": [
+        "portao_academia",
+        "ponte_suspensa",
+        "campo_batalha",
         "acampamento",
-        "floresta",
-        "floresta_sombria",
-        "passo_montanha",
-        "porto",
-        "navio",
-        "cidade_capital",
-        "palacio_trono",
-        "vila_queimada",
-        "ruinas",
-        "templo_antigo",
-        "caverna_cristal",
-        "fortaleza_inimiga",
-        "sala_trono",
+        "patio_treino",
+        "sala_conselho",
+        "salao_principal",
+        "capela",
+        "catacumbas",
         "santuario_coroa"
       ],
       "npcs": [
-        "elara",
-        "maren",
+        "seraphine",
+        "vharos",
         "dario",
         "isadora",
-        "rainha",
-        "reva",
-        "lys",
-        "arauto",
-        "vharos",
-        "cavaleiro_negro",
-        "chefe_bandido",
-        "fera",
+        "maren",
+        "elara",
+        "bram",
         "soldado",
-        "gaspar"
+        "cavaleiro_negro",
+        "cultista",
+        "arauto"
       ],
       "pistas": [
-        "Só os três estandartes juntos abrem o portão do santuário.",
-        "Destruir a Coroa pode apagar Elara junto.",
-        "Nos templos antigos há registros de um juramento que dividia o peso de um selo entre muitos."
+        "Os três generais receberam a mesma carta anônima, com o mesmo selo de cera preta.",
+        "Soldados do Conde Vharos trocam de cores toda noite, fingindo ser de casas diferentes.",
+        "Do fundo da capela vem o cheiro do incenso cinzento do culto."
       ],
       "segredos": [
-        "O Juramento das Casas salva Elara se as três casas juram juntas no santuário (os líderes ou jogadores de cada casa). Vharos pode ser redimido se convencido de que a Coroa vai descartá-lo. Se o grupo inteiro cair no confronto final, é derrota."
+        "As cartas que incitaram os exércitos foram escritas por ordem de Vharos. Se os generais, ou os líderes das casas, conversarem, o cerco se desfaz. Enquanto todos olham para o portão, o Cavaleiro Negro e os cultistas entram pelas catacumbas atrás de Elara."
       ],
       "flags": [
         {
-          "id": "aliados_reunidos",
-          "desc": "a Rainha Ysolde ou a Capitã Reva aceitaram ajudar"
+          "id": "tregua_negociada",
+          "desc": "os jogadores levaram os exércitos a negociar uma trégua",
+          "efeitos": [
+            "relogio:guerra-2",
+            "reputacao:brasa+1",
+            "reputacao:mare+1",
+            "reputacao:espinho+1"
+          ],
+          "palavras": [
+            "tregua",
+            "negoci",
+            "paz",
+            "acordo",
+            "reunir",
+            "generais"
+          ]
+        },
+        {
+          "id": "vharos_desmascarado",
+          "desc": "os jogadores expuseram Vharos como quem financia o culto",
+          "efeitos": [
+            "destino:vharos=desmascarado",
+            "relogio:guerra-1"
+          ],
+          "palavras": [
+            "vharos",
+            "conde",
+            "expor",
+            "prova",
+            "acus"
+          ]
+        },
+        {
+          "id": "muralha_defendida",
+          "desc": "os jogadores defenderam o portão de um ataque",
+          "efeitos": [
+            "reputacao:academia+1"
+          ],
+          "palavras": [
+            "portao",
+            "muralha",
+            "ponte",
+            "defend"
+          ]
+        },
+        {
+          "id": "cultistas_nas_catacumbas",
+          "desc": "os jogadores descobriram que o culto entra pelas catacumbas",
+          "palavras": [
+            "catacumba",
+            "capela",
+            "incenso"
+          ]
+        },
+        {
+          "id": "diretora_salva",
+          "desc": "os jogadores salvaram a Diretora Seraphine",
+          "efeitos": [
+            "destino:seraphine=salva"
+          ],
+          "palavras": [
+            "diretora",
+            "seraphine"
+          ]
         },
         {
           "id": "arauto_desmascarado",
-          "desc": "o grupo descobriu que o Arauto é Mestre Odo"
+          "desc": "o grupo descobriu que o Arauto é Mestre Odo",
+          "efeitos": [
+            "destino:odo=desmascarado"
+          ],
+          "palavras": [
+            "mascara",
+            "arranc",
+            "desmascar"
+          ]
         },
         {
-          "id": "fortaleza_invadida",
-          "desc": "o grupo entrou na fortaleza do Arauto"
+          "id": "fuga_com_elara",
+          "desc": "os jogadores fugiram do cerco levando Elara",
+          "fim": true,
+          "palavras": [
+            "fugir",
+            "fuga",
+            "escapar",
+            "levar elara"
+          ],
+          "sorte": "boa"
         },
         {
-          "id": "vharos_redimido",
-          "desc": "Vharos se voltou contra o Arauto"
+          "id": "elara_capturada",
+          "desc": "o culto levou Elara no meio da confusão",
+          "fim": true,
+          "efeitos": [
+            "relogio:despertar+1"
+          ],
+          "sorte": "ruim"
         },
         {
-          "id": "vharos_derrotado",
-          "desc": "Vharos foi vencido ou preso"
-        },
-        {
-          "id": "juramento_das_casas",
-          "desc": "as três casas fizeram o juramento no santuário"
-        },
-        {
-          "id": "coroa_destruida",
-          "desc": "a Coroa foi destruída",
-          "fim": true
-        },
-        {
-          "id": "coroa_selada",
-          "desc": "a Coroa foi selada de novo, inteira",
-          "fim": true
-        },
-        {
-          "id": "coroa_tomada",
-          "desc": "alguém pegou a Coroa para si",
-          "fim": true
-        },
-        {
-          "id": "derrota",
-          "desc": "o grupo caiu e o Arauto reuniu a Coroa",
-          "fim": true
+          "id": "academia_defendida",
+          "desc": "os jogadores defenderam a academia e mantiveram Elara lá dentro; o culto recuou",
+          "fim": true,
+          "efeitos": [
+            "reputacao:academia+1",
+            "relogio:despertar-1"
+          ],
+          "palavras": [
+            "defend",
+            "resist",
+            "ficar",
+            "fico",
+            "barric",
+            "muralha"
+          ],
+          "sorte": "boa"
         }
       ],
       "abertura": [
         {
           "tipo": "narracao",
-          "cena": "cg_partida",
-          "clima": "triste",
-          "texto": "Ao amanhecer, Vel Aster é só fumaça atrás de vocês. A estrada é longa, e a Coroa ainda chama."
+          "texto": "Do alto da muralha, Vel Aster vê três fogueiras de acampamento, uma para cada reino. Os estandartes das casas, que lá dentro dividiam o mesmo salão, agora se encaram dos dois lados do fosso.",
+          "cenario": "portao_academia",
+          "clima": "tensao"
+        },
+        {
+          "tipo": "fala",
+          "quem": "dario",
+          "estado": "bravo",
+          "texto": "Meu pai está lá embaixo. Quer que eu volte para casa. Ou que eu escolha um lado.",
+          "entra": [
+            "dario"
+          ]
+        },
+        {
+          "tipo": "fala",
+          "quem": "isadora",
+          "estado": "determinado",
+          "texto": "Alguém quer muito essa guerra. E não é nenhuma das três casas.",
+          "entra": [
+            "isadora"
+          ]
+        },
+        {
+          "tipo": "fala",
+          "quem": "seraphine",
+          "estado": "triste",
+          "texto": "Enquanto todos olham para o portão, ninguém olha para baixo. É disso que eu tenho medo.",
+          "entra": [
+            "seraphine"
+          ]
+        }
+      ],
+      "preludios": [
+        {
+          "se": [
+            "lys_acusada"
+          ],
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "A Professora Lys não veio ao baile. Desde a acusação, ninguém a vê pelos corredores."
+            }
+          ]
+        },
+        {
+          "se": [
+            "vharos_suspeito"
+          ],
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "Vocês reparam que o Conde Vharos não tira os olhos da porta que leva às catacumbas."
+            }
+          ]
+        },
+        {
+          "se": [
+            "duelo_honrado"
+          ],
+          "batidas": [
+            {
+              "tipo": "fala",
+              "quem": "dario",
+              "estado": "sorriso",
+              "entra": [
+                "dario"
+              ],
+              "texto": "Vocês lutaram limpo no torneio. Se precisarem de mim hoje, é só gritar."
+            }
+          ]
+        },
+        {
+          "se": [
+            "torneio_em_chamas"
+          ],
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "Depois da briga no torneio, ninguém mais se senta à mesa de outra casa no refeitório."
+            }
+          ]
+        },
+        {
+          "se": [
+            "reinos_em_guerra"
+          ],
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "A guerra já foi declarada. O cerco é só o primeiro movimento."
+            }
+          ]
+        }
+      ],
+      "rumos": [
+        {
+          "para": "capital",
+          "titulo": "Ir à corte da Rainha Ysolde",
+          "desc": "Levar a verdade à capital, desmascarar quem financia o culto e reunir os exércitos dos três reinos."
+        },
+        {
+          "para": "ruinas",
+          "titulo": "Atravessar a floresta até as ruínas dos fundadores",
+          "desc": "Seguir os mapas antigos até onde a Coroa foi forjada e descobrir como destruí-la, ou selá-la, sem perder Elara."
+        }
+      ],
+      "pergunta": "Vel Aster ficou para trás, e a Coroa ainda chama. O que vem agora depende de vocês: para onde o grupo vai?"
+    },
+    {
+      "id": "capital",
+      "ato": 5,
+      "relogio": "guerra",
+      "titulo": "A corte da Rainha",
+      "resumo": "A capital do reino central é um labirinto de mercados, palácios e intrigas. A Rainha Ysolde é a única que pode reunir os três reinos, mas ouve demais o Conde Vharos, que tem amigos em cada corredor do palácio. Para chegar ao santuário com um exército, e não sozinhos, o grupo precisa da confiança da rainha, de provas contra o Conde e de um jeito de fazer as três casas jurarem juntas.",
+      "objetivo": "Conquistar a Rainha Ysolde, expor (ou conquistar) o Conde Vharos e partir para o santuário, de preferência com aliados.",
+      "cenarios": [
+        "cidade_capital",
+        "porto",
+        "navio",
+        "taverna",
+        "vila_mercado",
+        "palacio_trono",
+        "sala_trono",
+        "sala_conselho",
+        "prisao",
+        "acampamento"
+      ],
+      "npcs": [
+        "rainha",
+        "reva",
+        "vharos",
+        "maren",
+        "dario",
+        "isadora",
+        "elara",
+        "lys",
+        "gaspar",
+        "soldado"
+      ],
+      "pistas": [
+        "A Capitã Reva não confia no Conde, mas precisa de provas.",
+        "Nos registros do porto, navios de Vharos levam caixas para o norte, rumo à fortaleza do Arauto.",
+        "Um costume antigo obriga a rainha a ouvir quem falar em nome das três casas juntas."
+      ],
+      "segredos": [
+        "A Rainha Ysolde sabe da Coroa e teme usá-la. Se o grupo provar que Vharos serve ao Arauto, ela manda prendê-lo e cede a Capitã Reva e seus soldados. Encurralado, Vharos pode ser convencido de que a Coroa vai descartá-lo, e mudar de lado. O Juramento das Casas pode nascer aqui, se líderes ou jogadores das três casas aceitarem."
+      ],
+      "flags": [
+        {
+          "id": "audiencia_com_rainha",
+          "desc": "os jogadores conseguiram falar com a Rainha Ysolde",
+          "efeitos": [
+            "reputacao:coroa_real+1"
+          ],
+          "palavras": [
+            "rainha",
+            "ysolde",
+            "audiencia",
+            "palacio"
+          ]
+        },
+        {
+          "id": "reva_aliada",
+          "desc": "a Capitã Reva se juntou ao grupo",
+          "palavras": [
+            "reva",
+            "capita"
+          ]
+        },
+        {
+          "id": "provas_contra_vharos",
+          "desc": "os jogadores conseguiram provas de que Vharos serve ao culto",
+          "efeitos": [
+            "destino:vharos=desmascarado"
+          ],
+          "palavras": [
+            "prova",
+            "porto",
+            "navio",
+            "registro",
+            "caixa"
+          ]
+        },
+        {
+          "id": "vharos_preso",
+          "desc": "Vharos foi preso por ordem da rainha",
+          "se": [
+            "provas_contra_vharos",
+            "!vharos_redimido"
+          ],
+          "efeitos": [
+            "destino:vharos=preso",
+            "relogio:guerra-2"
+          ],
+          "palavras": [
+            "prend",
+            "preso",
+            "prisao"
+          ]
+        },
+        {
+          "id": "vharos_redimido",
+          "desc": "Vharos se voltou contra o Arauto",
+          "se": [
+            "!vharos_preso"
+          ],
+          "efeitos": [
+            "destino:vharos=redimido",
+            "relogio:guerra-1"
+          ],
+          "palavras": [
+            "convenc",
+            "perdo",
+            "redim"
+          ]
+        },
+        {
+          "id": "paz_selada",
+          "desc": "a rainha selou a paz entre os três reinos",
+          "se": [
+            "audiencia_com_rainha"
+          ],
+          "efeitos": [
+            "relogio:guerra-3"
+          ],
+          "palavras": [
+            "tratado",
+            "paz"
+          ]
+        },
+        {
+          "id": "juramento_proposto",
+          "desc": "as três casas aceitaram fazer o Juramento das Casas no santuário",
+          "efeitos": [
+            "reputacao:brasa+1",
+            "reputacao:mare+1",
+            "reputacao:espinho+1"
+          ],
+          "palavras": [
+            "juramento",
+            "jurar",
+            "tres casas"
+          ]
+        },
+        {
+          "id": "presos_no_palacio",
+          "desc": "o grupo foi preso no palácio e precisou fugir",
+          "efeitos": [
+            "reputacao:coroa_real-1"
+          ],
+          "palavras": [
+            "invadir",
+            "invado",
+            "roubar",
+            "roubo"
+          ]
+        },
+        {
+          "id": "partida_com_aliados",
+          "desc": "o grupo parte para o santuário com soldados e aliados",
+          "fim": true,
+          "palavras": [
+            "exercito",
+            "aliados",
+            "soldados",
+            "juntos"
+          ],
+          "sorte": "boa"
+        },
+        {
+          "id": "partida_sozinhos",
+          "desc": "o grupo parte para o santuário sozinho, perseguido",
+          "fim": true,
+          "palavras": [
+            "fugir",
+            "fujo",
+            "escondid",
+            "sozinho"
+          ],
+          "sorte": "ruim"
+        }
+      ],
+      "abertura": [
+        {
+          "tipo": "narracao",
+          "texto": "A capital nunca dorme. Sinos, gritos de mercadores, cheiro de pão e de maresia. No alto da colina, o palácio da Rainha Ysolde brilha como se nada no mundo estivesse errado.",
+          "cenario": "cidade_capital",
+          "clima": "calma"
         },
         {
           "tipo": "fala",
           "quem": "elara",
-          "estado": "triste",
-          "cenario": "acampamento",
+          "estado": "determinado",
+          "texto": "Ela está mais perto daqui. Eu sinto. Mas a rainha precisa nos ouvir primeiro.",
           "entra": [
             "elara"
-          ],
-          "texto": "Ela quer voltar a ser inteira. Eu consigo segurá-la. Por enquanto."
+          ]
         },
         {
           "tipo": "fala",
           "quem": "maren",
           "estado": "determinado",
+          "texto": "Uma audiência com a rainha leva semanas. Nós temos dias. Alguma ideia que não envolva invadir o palácio?",
           "entra": [
             "maren"
-          ],
-          "texto": "Então não vamos perder tempo. Precisamos de aliados, de um mapa e de um plano. Nessa ordem."
+          ]
         }
       ],
       "aberturas": [
         {
-          "se": "elara_capturada",
+          "se": [
+            "elara_capturada"
+          ],
           "batidas": [
             {
               "tipo": "narracao",
-              "cena": "cg_partida",
-              "clima": "triste",
-              "texto": "Ao amanhecer, Vel Aster é só fumaça atrás de vocês. E Elara não está com vocês."
+              "texto": "A capital nunca dorme. Sinos, gritos de mercadores, cheiro de pão e de maresia. Ninguém aqui sabe que o mundo está por um fio.",
+              "cenario": "cidade_capital",
+              "clima": "tensao"
             },
             {
               "tipo": "fala",
               "quem": "maren",
-              "estado": "determinado",
-              "cenario": "acampamento",
+              "estado": "triste",
+              "texto": "O culto levou Elara para o norte. Sozinhos, nunca chegaremos à fortaleza. Precisamos da rainha, de um exército, ou dos dois.",
               "entra": [
                 "maren"
-              ],
-              "texto": "O Arauto levou a Elara para a fortaleza dele. Enquanto ela segurar a Coroa, ainda há tempo. Precisamos de aliados e de um plano."
-            },
-            {
-              "tipo": "fala",
-              "quem": "isadora",
-              "estado": "determinado",
-              "entra": [
-                "isadora"
-              ],
-              "texto": "E de uma porta dos fundos. Toda fortaleza tem uma."
+              ]
             }
           ]
         }
       ],
       "preludios": [
         {
-          "se": "diretora_salva",
+          "se": [
+            "destino:seraphine=salva"
+          ],
           "batidas": [
             {
               "tipo": "fala",
               "quem": "seraphine",
               "estado": "triste",
+              "texto": "Antes de partirem: há uma coisa sobre Elara que eu devia ter contado há muito tempo.",
               "entra": [
                 "seraphine"
-              ],
-              "texto": "Antes de partirem: há uma coisa sobre Elara que eu devia ter contado há muito tempo."
+              ]
+            }
+          ]
+        }
+      ],
+      "rumos": [
+        {
+          "para": "santuario"
+        }
+      ]
+    },
+    {
+      "id": "ruinas",
+      "ato": 5,
+      "relogio": "despertar",
+      "titulo": "As ruínas dos fundadores",
+      "resumo": "Os mapas antigos apontam para o norte: além da floresta sombria e do passo nas montanhas ficam as ruínas do templo onde os fundadores de Vel Aster forjaram a Coroa e o selo que a prendia. Bandidos controlam a estrada, uma fera nascida da Coroa caça na floresta, e as paredes do templo guardam o segredo de como acabar com a Coroa sem que Elara se apague junto.",
+      "objetivo": "Atravessar a floresta e as montanhas, chegar ao templo dos fundadores e descobrir o segredo do selo antes do culto.",
+      "cenarios": [
+        "floresta",
+        "floresta_sombria",
+        "acampamento",
+        "vila_queimada",
+        "passo_montanha",
+        "lago",
+        "ruinas",
+        "templo_antigo",
+        "caverna_cristal",
+        "mapa_mundo"
+      ],
+      "npcs": [
+        "elara",
+        "maren",
+        "lys",
+        "nina",
+        "reva",
+        "chefe_bandido",
+        "bandido",
+        "fera",
+        "cultista",
+        "mago_sombrio"
+      ],
+      "pistas": [
+        "Nas paredes do templo, três brasões dão as mãos em volta de uma coroa partida.",
+        "A fera sombria foge da luz de Elara.",
+        "Os bandidos da estrada estão fugindo de alguma coisa: da fera, ou do culto."
+      ],
+      "segredos": [
+        "As inscrições do templo revelam o Juramento das Casas: se as três casas jurarem juntas no santuário, dividem com Elara o peso do selo, e ela sobrevive à destruição da Coroa. A caverna de cristal guarda um cristal capaz de selar a Coroa de novo. A fera é um dos primeiros guardiões, transformado pela Coroa, e pode ser acalmada."
+      ],
+      "flags": [
+        {
+          "id": "estrada_livre",
+          "desc": "o grupo passou pelos bandidos (lutando, negociando ou se esgueirando)",
+          "palavras": [
+            "bandido",
+            "estrada",
+            "negoci",
+            "esgueir"
+          ]
+        },
+        {
+          "id": "vila_ajudada",
+          "desc": "os jogadores ajudaram os sobreviventes da vila queimada",
+          "efeitos": [
+            "reputacao:povo+1"
+          ],
+          "palavras": [
+            "vila",
+            "sobrevivente",
+            "curar",
+            "ajudar",
+            "ajudo"
+          ]
+        },
+        {
+          "id": "fera_acalmada",
+          "desc": "os jogadores acalmaram a fera em vez de matá-la",
+          "se": [
+            "!fera_abatida"
+          ],
+          "efeitos": [
+            "relogio:despertar-1"
+          ],
+          "palavras": [
+            "acalm",
+            "luz",
+            "domar"
+          ]
+        },
+        {
+          "id": "fera_abatida",
+          "desc": "os jogadores mataram a fera",
+          "se": [
+            "!fera_acalmada"
+          ],
+          "palavras": [
+            "matar",
+            "mato",
+            "abat"
+          ]
+        },
+        {
+          "id": "segredo_dos_fundadores",
+          "desc": "os jogadores leram nas ruínas o segredo do Juramento das Casas",
+          "palavras": [
+            "inscric",
+            "parede",
+            "templo",
+            "decifr",
+            "ler "
+          ]
+        },
+        {
+          "id": "cristal_obtido",
+          "desc": "os jogadores pegaram o cristal capaz de selar a Coroa",
+          "palavras": [
+            "cristal",
+            "caverna"
+          ]
+        },
+        {
+          "id": "juramento_proposto",
+          "desc": "as três casas aceitaram fazer o Juramento das Casas no santuário",
+          "efeitos": [
+            "reputacao:brasa+1",
+            "reputacao:mare+1",
+            "reputacao:espinho+1"
+          ],
+          "palavras": [
+            "juramento",
+            "jurar",
+            "tres casas"
+          ]
+        },
+        {
+          "id": "partida_com_aliados",
+          "desc": "o grupo chega ao santuário com aliados (Reva, os sobreviventes, a fera acalmada…)",
+          "fim": true,
+          "palavras": [
+            "aliados",
+            "juntos"
+          ],
+          "sorte": "boa"
+        },
+        {
+          "id": "partida_sozinhos",
+          "desc": "o grupo chega ao santuário sozinho e ferido",
+          "fim": true,
+          "palavras": [
+            "sozinho"
+          ],
+          "sorte": "ruim"
+        }
+      ],
+      "abertura": [
+        {
+          "tipo": "narracao",
+          "texto": "Ao amanhecer, a estrada para o norte some entre árvores cada vez mais escuras. Vel Aster ficou para trás.",
+          "cena": "cg_partida",
+          "clima": "misterio"
+        },
+        {
+          "tipo": "fala",
+          "quem": "elara",
+          "estado": "desperta",
+          "texto": "Eu já estive aqui. Não eu… alguém que eu fui. Os fundadores me fizeram perto daqui.",
+          "cenario": "floresta",
+          "entra": [
+            "elara"
+          ]
+        },
+        {
+          "tipo": "fala",
+          "quem": "maren",
+          "estado": "determinado",
+          "texto": "Então vamos descobrir o que mais eles fizeram. E como desfazer.",
+          "entra": [
+            "maren"
+          ]
+        }
+      ],
+      "aberturas": [
+        {
+          "se": [
+            "elara_capturada"
+          ],
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "Ao amanhecer, a estrada para o norte some entre árvores cada vez mais escuras. E Elara não está com vocês.",
+              "cena": "cg_partida",
+              "clima": "triste"
+            },
+            {
+              "tipo": "fala",
+              "quem": "maren",
+              "estado": "determinado",
+              "texto": "O Arauto a levou para o santuário. Se as ruínas guardam o segredo do selo, é lá que vamos achar um jeito de tirá-la viva.",
+              "cenario": "floresta",
+              "entra": [
+                "maren"
+              ]
+            }
+          ]
+        }
+      ],
+      "preludios": [
+        {
+          "se": [
+            "destino:seraphine=salva"
+          ],
+          "batidas": [
+            {
+              "tipo": "fala",
+              "quem": "seraphine",
+              "estado": "triste",
+              "texto": "Antes de partirem: há uma coisa sobre Elara que eu devia ter contado há muito tempo.",
+              "entra": [
+                "seraphine"
+              ]
+            }
+          ]
+        }
+      ],
+      "rumos": [
+        {
+          "para": "santuario"
+        }
+      ]
+    },
+    {
+      "id": "santuario",
+      "ato": 6,
+      "final": true,
+      "relogio": "despertar",
+      "titulo": "O santuário da Coroa",
+      "resumo": "Sob a fortaleza do Arauto, no fundo da terra, fica o santuário onde a Coroa Partida foi forjada. O culto reuniu ali tudo o que conseguiu, e o ritual para despertá-la já começou. É aqui que se decide o destino da Coroa, de Elara, dos três reinos e de quem está por trás da máscara cinzenta.",
+      "objetivo": "Chegar ao coração do santuário e decidir o destino da Coroa Partida.",
+      "cenarios": [
+        "fortaleza_inimiga",
+        "campo_batalha",
+        "sala_trono",
+        "catacumbas",
+        "camara_selada",
+        "caverna_cristal",
+        "santuario_coroa",
+        "ceu_noite"
+      ],
+      "npcs": [
+        "arauto",
+        "odo",
+        "cavaleiro_negro",
+        "mago_sombrio",
+        "cultista",
+        "elara",
+        "vharos",
+        "lys",
+        "maren",
+        "dario",
+        "isadora",
+        "reva",
+        "fera"
+      ],
+      "pistas": [
+        "O Arauto sussurra para esconder uma voz que todos conhecem da biblioteca.",
+        "Os três estandartes juntos abrem o portão do santuário.",
+        "A Coroa só se desfaz nas mãos de quem a toca sem desejá-la."
+      ],
+      "segredos": [
+        "Desmascarado, o Arauto (Mestre Odo) pode ser preso, morto ou, se alguém o tratar com bondade, redimido. Vharos, se não estiver preso nem redimido, tenta pegar a Coroa para si no último momento. Destruir a Coroa sem o Juramento das Casas apaga Elara; com o Juramento, ela sobrevive, e a Coroa pode até ser partilhada entre as casas. Se o grupo inteiro cair, é derrota. Se ninguém impedir o ritual, o Arauto põe a Coroa."
+      ],
+      "flags": [
+        {
+          "id": "portao_aberto",
+          "desc": "os jogadores entraram no santuário",
+          "palavras": [
+            "portao",
+            "entrar",
+            "entro",
+            "estandarte",
+            "invad"
+          ]
+        },
+        {
+          "id": "elara_libertada",
+          "desc": "os jogadores libertaram Elara do ritual",
+          "se": [
+            "elara_capturada"
+          ],
+          "palavras": [
+            "libert",
+            "solt",
+            "corrente",
+            "elara"
+          ]
+        },
+        {
+          "id": "arauto_desmascarado",
+          "desc": "o grupo arrancou a máscara do Arauto: é Mestre Odo",
+          "efeitos": [
+            "destino:odo=desmascarado"
+          ],
+          "palavras": [
+            "mascara",
+            "arranc",
+            "desmascar"
+          ]
+        },
+        {
+          "id": "odo_redimido",
+          "desc": "Odo largou a Coroa, convencido pelos jogadores",
+          "se": [
+            "arauto_desmascarado"
+          ],
+          "efeitos": [
+            "destino:odo=redimido"
+          ],
+          "palavras": [
+            "convenc",
+            "perdo",
+            "bondade"
+          ]
+        },
+        {
+          "id": "odo_derrotado",
+          "desc": "o Arauto foi vencido e preso",
+          "se": [
+            "!odo_redimido"
+          ],
+          "efeitos": [
+            "destino:odo=preso"
+          ],
+          "palavras": [
+            "derrot",
+            "venc",
+            "prend"
+          ]
+        },
+        {
+          "id": "vharos_traiu",
+          "desc": "Vharos tentou pegar a Coroa para si",
+          "se": [
+            "!destino:vharos=redimido",
+            "!destino:vharos=preso",
+            "!destino:vharos=morto"
+          ],
+          "palavras": [
+            "vharos",
+            "conde"
+          ]
+        },
+        {
+          "id": "juramento_das_casas",
+          "desc": "as três casas fizeram o Juramento no santuário",
+          "palavras": [
+            "juramento",
+            "jurar",
+            "jur"
+          ]
+        },
+        {
+          "id": "coroa_destruida",
+          "desc": "a Coroa foi destruída",
+          "fim": true,
+          "palavras": [
+            "destru",
+            "quebr",
+            "despedac",
+            "esmag"
+          ],
+          "sorte": "boa"
+        },
+        {
+          "id": "coroa_selada",
+          "desc": "a Coroa foi selada de novo, inteira",
+          "fim": true,
+          "palavras": [
+            "selar",
+            "selo",
+            "cristal",
+            "adormec"
+          ]
+        },
+        {
+          "id": "coroa_partilhada",
+          "desc": "a Coroa foi partida em três, e cada casa jurou guardar um pedaço",
+          "fim": true,
+          "se": [
+            "juramento_das_casas"
+          ],
+          "palavras": [
+            "dividir",
+            "partilh",
+            "pedaco"
+          ]
+        },
+        {
+          "id": "coroa_tomada",
+          "desc": "alguém do grupo pôs a Coroa na cabeça",
+          "fim": true,
+          "palavras": [
+            "coloco a coroa",
+            "colocar a coroa",
+            "ponho a coroa",
+            "uso a coroa",
+            "coroar",
+            "visto a coroa"
+          ]
+        },
+        {
+          "id": "coroa_do_arauto",
+          "desc": "o Arauto completou o ritual e pôs a Coroa",
+          "fim": true,
+          "sorte": "ruim"
+        },
+        {
+          "id": "derrota",
+          "desc": "todo o grupo caiu no santuário",
+          "fim": true
+        }
+      ],
+      "abertura": [
+        {
+          "tipo": "narracao",
+          "texto": "A fortaleza do Arauto se agarra à montanha como uma garra. Lá dentro, muito abaixo, um canto grave faz as pedras vibrarem.",
+          "cenario": "fortaleza_inimiga",
+          "clima": "tensao"
+        },
+        {
+          "tipo": "fala",
+          "quem": "elara",
+          "estado": "desperta",
+          "texto": "Ela está acordando. Se entrarmos, não dá mais para voltar atrás.",
+          "entra": [
+            "elara"
+          ]
+        },
+        {
+          "tipo": "fala",
+          "quem": "maren",
+          "estado": "determinado",
+          "texto": "Então ninguém volta atrás. Nem eu.",
+          "entra": [
+            "maren"
+          ]
+        }
+      ],
+      "aberturas": [
+        {
+          "se": [
+            "coroa_desperta"
+          ],
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "Não há mais tempo para planos. A Coroa despertou, e o chamado dela arrasta vocês até o santuário sob a fortaleza do Arauto.",
+              "cena": "cg_arauto",
+              "clima": "epico",
+              "efeito": "tremer"
+            },
+            {
+              "tipo": "fala",
+              "quem": "elara",
+              "estado": "desperta",
+              "texto": "Ela me puxa, e puxa vocês junto. Segurem firme!",
+              "cenario": "santuario_coroa",
+              "entra": [
+                "elara"
+              ]
+            }
+          ]
+        },
+        {
+          "se": [
+            "elara_capturada"
+          ],
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "Na fortaleza do Arauto, um canto grave sobe das profundezas. Em algum lugar lá embaixo, Elara está acorrentada no centro do ritual.",
+              "cenario": "fortaleza_inimiga",
+              "clima": "tensao"
+            },
+            {
+              "tipo": "fala",
+              "quem": "maren",
+              "estado": "determinado",
+              "texto": "Entramos, achamos Elara e saímos. Se alguém tiver um plano melhor, a hora é agora.",
+              "entra": [
+                "maren"
+              ]
+            }
+          ]
+        }
+      ],
+      "preludios": [
+        {
+          "se": [
+            "partida_com_aliados"
+          ],
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "Os aliados que vocês reuniram atacam os portões da fortaleza. É a distração de que precisavam.",
+              "cenario": "campo_batalha",
+              "clima": "batalha"
+            }
+          ]
+        },
+        {
+          "se": [
+            "destino:lys=aliada"
+          ],
+          "batidas": [
+            {
+              "tipo": "fala",
+              "quem": "lys",
+              "estado": "neutro",
+              "texto": "Vou com vocês até o fim. Devo isso à minha irmã.",
+              "entra": [
+                "lys"
+              ]
+            }
+          ]
+        },
+        {
+          "se": [
+            "segredo_dos_fundadores"
+          ],
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "Vocês carregam o segredo das ruínas: juntas, as três casas podem dividir com Elara o peso do selo."
+            }
+          ]
+        },
+        {
+          "se": [
+            "cristal_obtido"
+          ],
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "O cristal da caverna pulsa na bolsa de vocês, frio como o fundo de um lago."
+            }
+          ]
+        },
+        {
+          "se": [
+            "reinos_em_guerra",
+            "!paz_selada"
+          ],
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "Lá fora, a guerra entre os reinos continua. O Arauto conta com isso."
             }
           ]
         }
@@ -1462,6 +3567,25 @@
           "tipo": "narracao",
           "cena": "cg_final",
           "texto": "Meses depois, Vel Aster é reconstruída. Sobre o novo portão tremula um estandarte com as três cores juntas, e Elara é a primeira aluna sem casa, ou de todas elas."
+        }
+      ]
+    },
+    {
+      "titulo": "Os Três Guardiões",
+      "se": [
+        "coroa_partilhada"
+      ],
+      "batidas": [
+        {
+          "tipo": "narracao",
+          "texto": "A Coroa se parte em três, e cada pedaço apaga a própria luz ao tocar a mão de uma casa diferente. Elara respira fundo, livre pela primeira vez.",
+          "cena": "cg_juramento",
+          "clima": "vitoria"
+        },
+        {
+          "tipo": "narracao",
+          "texto": "Desde então, cada casa guarda um pedaço, e as três precisam concordar para que a Coroa volte a existir. Até hoje, nunca concordaram. Talvez seja esse o selo mais forte de todos.",
+          "cena": "cg_final"
         }
       ]
     },
@@ -1524,6 +3648,31 @@
       ]
     },
     {
+      "titulo": "A Era Dourada do Arauto",
+      "se": [
+        "coroa_do_arauto"
+      ],
+      "sem_extras": true,
+      "batidas": [
+        {
+          "tipo": "narracao",
+          "texto": "O Arauto ergue a Coroa inteira e a põe sobre a própria cabeça. A máscara cinzenta cai, e por baixo dela sorri Mestre Odo, finalmente ouvindo uma voz só.",
+          "cena": "cg_arauto",
+          "clima": "triste"
+        },
+        {
+          "tipo": "narracao",
+          "texto": "Os três reinos se tornam um, como ele prometeu. Ninguém se lembra de ter concordado com isso.",
+          "cena": "cg_coroa"
+        },
+        {
+          "tipo": "narracao",
+          "texto": "Longe dali, uns poucos ainda se lembram de Vel Aster. Enquanto lembrarem, a história não acabou.",
+          "cenario": "acampamento"
+        }
+      ]
+    },
+    {
       "titulo": "A Noite sem Fim",
       "se": [
         "derrota"
@@ -1556,50 +3705,120 @@
       ]
     }
   ],
+  "mundos": [
+    {
+      "sub": "Reinos em paz",
+      "se": [
+        "paz_selada"
+      ],
+      "batidas": [
+        {
+          "tipo": "narracao",
+          "texto": "Pela primeira vez em um século, os estandartes das três casas pendem lado a lado no salão de um palácio, e não num campo de batalha.",
+          "cenario": "palacio_trono",
+          "clima": "calma"
+        }
+      ]
+    },
+    {
+      "sub": "Reinos em paz",
+      "se": [
+        "!reinos_em_guerra",
+        "reputacao:brasa>=1",
+        "reputacao:mare>=1",
+        "reputacao:espinho>=1"
+      ],
+      "batidas": [
+        {
+          "tipo": "narracao",
+          "texto": "Pela primeira vez em um século, os estandartes das três casas pendem lado a lado no salão de um palácio, e não num campo de batalha.",
+          "cenario": "palacio_trono",
+          "clima": "calma"
+        }
+      ]
+    },
+    {
+      "sub": "Reinos em guerra",
+      "se": [
+        "reinos_em_guerra"
+      ],
+      "batidas": [
+        {
+          "tipo": "narracao",
+          "texto": "Mas a guerra entre os reinos, uma vez começada, não terminou com a Coroa. Vocês ainda verão muitas batalhas, de lados que talvez não tenham escolhido.",
+          "cenario": "campo_batalha",
+          "clima": "triste"
+        }
+      ]
+    },
+    {
+      "sub": "Uma paz frágil",
+      "se": [],
+      "batidas": [
+        {
+          "tipo": "narracao",
+          "texto": "Os três reinos voltam a desconfiar uns dos outros, como sempre. Mas, nas salas de aula de Vel Aster, os filhos deles aprendem lado a lado.",
+          "cenario": "sala_aula",
+          "clima": "calma"
+        }
+      ]
+    }
+  ],
   "extras": [
     {
-      "se": "diretora_salva",
-      "batida": {
-        "tipo": "fala",
-        "quem": "seraphine",
-        "estado": "sorriso",
-        "entra": [
-          "seraphine"
-        ],
-        "texto": "Vocês fizeram o que eu nunca consegui: confiaram uns nos outros."
-      }
-    },
-    {
-      "se": "lys_aliada",
-      "batida": {
-        "tipo": "fala",
-        "quem": "lys",
-        "estado": "sorriso",
-        "entra": [
-          "lys"
-        ],
-        "texto": "Minha irmã teria gostado de vocês."
-      }
-    },
-    {
-      "se": "vharos_redimido",
-      "batida": {
-        "tipo": "narracao",
-        "texto": "O Conde Vharos entregou suas terras para reconstruir as vilas queimadas. Dizem que nunca mais usou um anel."
-      }
-    },
-    {
-      "se": "alunos_salvos",
+      "se": [
+        "alunos_salvos"
+      ],
       "batida": {
         "tipo": "narracao",
         "texto": "Os alunos que vocês salvaram no baile voltaram anos depois, como professores."
       }
     },
     {
-      "se": "arauto_desmascarado",
+      "se": [
+        "vila_ajudada"
+      ],
       "batida": {
         "tipo": "narracao",
-        "texto": "Mestre Odo nunca foi encontrado. Na biblioteca nova, uma estante continua vazia."
+        "texto": "Na vila reconstruída do norte, uma estátua malfeita mostra jovens com uniformes de Vel Aster. Ninguém lá aceita ouvir que vocês não eram tão altos."
+      }
+    },
+    {
+      "se": [
+        "fera_acalmada"
+      ],
+      "batida": {
+        "tipo": "narracao",
+        "texto": "Às vezes, na floresta sombria, viajantes perdidos são guiados até a estrada por uma sombra enorme e silenciosa."
+      }
+    },
+    {
+      "se": [
+        "reputacao:povo>=2"
+      ],
+      "batida": {
+        "tipo": "narracao",
+        "texto": "Nas tavernas dos três reinos canta-se uma canção sobre vocês. Metade é inventada. A outra metade, ninguém acreditaria."
+      }
+    },
+    {
+      "se": [
+        "grupo_vigiado"
+      ],
+      "batida": {
+        "tipo": "narracao",
+        "texto": "A academia nunca tirou o guarda da porta de vocês. Por via das dúvidas."
+      }
+    },
+    {
+      "se": [
+        "vharos_traiu",
+        "!destino:vharos=morto",
+        "!destino:vharos=preso"
+      ],
+      "batida": {
+        "tipo": "narracao",
+        "texto": "O Conde Vharos fugiu do santuário de mãos vazias. Dizem que ainda procura, nos mapas antigos, outro pedaço de coroa para chamar de seu."
       }
     }
   ]

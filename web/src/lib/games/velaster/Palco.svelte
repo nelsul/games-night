@@ -104,12 +104,9 @@
 		som.play(stage.clima);
 	});
 
-	// New beats arrive: play them. After a long gap (a phone that slept), only the last few.
+	// New beats arrive: play them.
 	$effect(() => {
-		if (iniciado && !tocando && lastSeq > visto) {
-			if (lastSeq - visto > 40) saltar(lastSeq - 6);
-			proxima();
-		}
+		if (iniciado && !tocando && lastSeq > visto) proxima();
 		onidle?.(!tocando && lastSeq <= visto);
 	});
 
@@ -145,6 +142,8 @@
 	function proxima() {
 		clearTimeout(timer);
 		clearInterval(typing);
+		// After a long gap (a phone that slept, a table that played on), only the last few.
+		if (lastSeq - visto > 40) saltar(lastSeq - 6);
 		const b = batidas.find((x) => (x.seq ?? 0) > visto);
 		if (!b) {
 			tocando = false;

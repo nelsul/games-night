@@ -1,30 +1,37 @@
 package velaster
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"strings"
 )
 
 // The game master. Each round becomes one background job (games.Worker): the server
-// writes what the model needs to know (the chapter, the cast in play, the party, the story
-// so far, this round's actions and dice) and the model answers with beats and changes in
-// JSON. Nothing from the answer is trusted: unknown people, places, items and flags are
-// dropped, damage is capped, text is trimmed. If there's no model, or it fails twice, a
-// scripted stand-in tells the round, so a match never gets stuck.
+// writes what the model needs to know (the chapter, the world, the cast in play, the party,
+// the story so far, this round's actions and dice) and the model answers with beats and
+// changes in JSON: sheets, flags, threat clocks, reputations, fates. Nothing from the
+// answer is trusted: unknown ids are dropped, every change is capped, text is trimmed. If
+// there's no model, or it fails twice, a scripted stand-in tells the round, steered by
+// the players' words and dice, so a match never gets stuck. The ending is one more job:
+// the model writes each character's last page.
 
 // Resposta is what the game master answers for a round.
 type Resposta struct {
-	Batidas   []Batida  `json:"batidas"`
-	Mudancas  []Mudanca `json:"mudancas"`
-	Flags     []string  `json:"flags"`
-	Resumo    string    `json:"resumo"`
-	Gancho    string    `json:"gancho"`
-	Sugestoes []string  `json:"sugestoes"`
+	Batidas   []Batida      `json:"batidas"`
+	Mudancas  []Mudanca     `json:"mudancas"`
+	Flags     []string      `json:"flags"`
+	Relogios  []Ajuste      `json:"relogios"`
+	Reputacao []Ajuste      `json:"reputacao"`
+	Destinos  []NovoDestino `json:"destinos"`
+	Resumo    string        `json:"resumo"`
+	Gancho    string        `json:"gancho"`
+	Sugestoes []string      `json:"sugestoes"`
 }
 
 // Mudanca changes a sheet: vigor (valor −4…4), item (valor 1 gains, −1 loses) or
@@ -38,8 +45,24 @@ type Mudanca struct {
 	Motivo string `json:"motivo,omitempty"`
 }
 
+// Ajuste moves a threat clock or a faction's reputation by valor (−1 … 1 a round).
+type Ajuste struct {
+	ID     string `json:"id"`
+	Valor  int    `json:"valor"`
+	Motivo string `json:"motivo,omitempty"`
+}
+
+// NovoDestino is what became of a cast member.
+type NovoDestino struct {
+	NPC     string `json:"npc"`
+	Destino string `json:"destino"`
+}
+
 // MaxTentativas is how often a round goes to the model before the stand-in tells it.
 const MaxTentativas = 2
+
+// ChaveEpilogo is the job that writes the characters' last pages.
+const ChaveEpilogo = "epilogo"
 
 var errSemMestre = errors.New("no game master configured")
 
@@ -63,6 +86,9 @@ func (s *State) job() (key string, run func(ctx context.Context) ([]byte, error)
 		return key, func(context.Context) ([]byte, error) { return nil, errSemMestre }
 	}
 	sistema, usuario := s.prompt()
+	if s.Trabalho.Chave == ChaveEpilogo {
+		sistema, usuario = s.promptEpilogo()
+	}
 	return key, func(ctx context.Context) ([]byte, error) { return n.Narrar(ctx, sistema, usuario) }
 }
 
@@ -72,6 +98,7 @@ func (s *State) terminar(key string, result []byte, runErr error, rng *rand.Rand
 	if s.Fase != FaseMestre || s.Trabalho == nil || key != fmt.Sprintf("%s/%d", s.Trabalho.Chave, s.Trabalho.Tentativas) {
 		return "" // stale: the match moved on while the model was thinking
 	}
+	epilogo := s.Trabalho.Chave == ChaveEpilogo
 	var r Resposta
 	err := runErr
 	if err == nil {
@@ -86,10 +113,24 @@ func (s *State) terminar(key string, result []byte, runErr error, rng *rand.Rand
 				return falha // the hub asks for the job again
 			}
 		}
-		r = s.reserva(rng)
+		if epilogo {
+			r = s.reservaEpilogo()
+		} else {
+			r = s.reserva(rng)
+		}
 		s.Reserva = true
 	} else {
 		s.Reserva = false
+	}
+	if epilogo {
+		var pessoais []Batida
+		for _, b := range r.Batidas {
+			if b, ok := s.limpar(b); ok && len(pessoais) < 2*len(s.Jogadores)+2 {
+				pessoais = append(pessoais, b)
+			}
+		}
+		s.epilogo(pessoais)
+		return falha
 	}
 	s.aplicar(r)
 	s.fecharRodada()
@@ -132,36 +173,44 @@ func (s *State) quemValido(q string) bool {
 	return s.byAlias(q) != ""
 }
 
+// limpar checks one beat from the model; false drops it (empty, or the dead speaking).
+func (s *State) limpar(b Batida) (Batida, bool) {
+	b.Texto = cleanText(b.Texto, 420)
+	if b.Texto == "" || (b.Tipo == "fala" && s.morto(b.Quem)) {
+		return b, false
+	}
+	if b.Tipo != "fala" || !s.quemValido(b.Quem) {
+		b.Tipo, b.Quem = "narracao", ""
+	}
+	if b.Quem == "" || !slices.Contains(C.Estados, b.Estado) {
+		b.Estado = ""
+	}
+	if !s.cenarioValido(b.Cenario) {
+		b.Cenario = ""
+	}
+	b.Cena = "" // cutscene pictures are for scripted beats only
+	if !slices.Contains(C.Climas, b.Clima) {
+		b.Clima = ""
+	}
+	if !slices.Contains(C.Efeitos, b.Efeito) {
+		b.Efeito = ""
+	}
+	fora := func(q string) bool { return !s.quemValido(q) || s.morto(q) }
+	b.Entra = slices.DeleteFunc(slices.Clone(b.Entra), fora)
+	b.Sai = slices.DeleteFunc(slices.Clone(b.Sai), func(q string) bool { return !s.quemValido(q) })
+	b.Rolagem, b.Atributo, b.Seq, b.Rodada = nil, "", 0, 0
+	return b, true
+}
+
 // aplicar validates the game master's answer and plays it into the match.
 func (s *State) aplicar(r Resposta) {
 	for i, b := range r.Batidas {
 		if i >= 16 {
 			break
 		}
-		b.Texto = cleanText(b.Texto, 420)
-		if b.Texto == "" {
-			continue
+		if b, ok := s.limpar(b); ok {
+			s.add(b)
 		}
-		if b.Tipo != "fala" || !s.quemValido(b.Quem) {
-			b.Tipo, b.Quem = "narracao", ""
-		}
-		if b.Quem == "" || !slices.Contains(C.Estados, b.Estado) {
-			b.Estado = ""
-		}
-		if !s.cenarioValido(b.Cenario) {
-			b.Cenario = ""
-		}
-		b.Cena = "" // cutscene pictures are for scripted beats only
-		if !slices.Contains(C.Climas, b.Clima) {
-			b.Clima = ""
-		}
-		if !slices.Contains(C.Efeitos, b.Efeito) {
-			b.Efeito = ""
-		}
-		b.Entra = slices.DeleteFunc(slices.Clone(b.Entra), func(q string) bool { return !s.quemValido(q) })
-		b.Sai = slices.DeleteFunc(slices.Clone(b.Sai), func(q string) bool { return !s.quemValido(q) })
-		b.Rolagem, b.Atributo, b.Seq, b.Rodada = nil, "", 0, 0
-		s.add(b)
 	}
 	perda := map[string]int{}
 	for i, m := range r.Mudancas {
@@ -218,10 +267,29 @@ func (s *State) aplicar(r Resposta) {
 	k := C.Capitulos[s.Capitulo]
 	for _, id := range r.Flags {
 		f, ok := k.flag(id)
-		if !ok || s.temFlag(id) || (f.Fim && s.fim() != "") { // one way out of a chapter
+		if !ok || s.temFlag(id) || !s.conds(f.Se) || (f.Fim && s.fim() != "") { // one way out of a chapter
 			continue
 		}
-		s.Flags = append(s.Flags, id)
+		s.marcar(id)
+	}
+	// The world moves a step at a time: one point per clock or faction a round.
+	feitos := map[string]bool{}
+	for i, a := range r.Relogios {
+		if i < 4 && !feitos["r:"+a.ID] {
+			feitos["r:"+a.ID] = true
+			s.mexerRelogio(a.ID, max(-1, min(1, a.Valor)))
+		}
+	}
+	for i, a := range r.Reputacao {
+		if i < 4 && !feitos["f:"+a.ID] {
+			feitos["f:"+a.ID] = true
+			s.mexerReputacao(a.ID, max(-1, min(1, a.Valor)))
+		}
+	}
+	for i, d := range r.Destinos {
+		if i < 3 {
+			s.mudarDestino(d.NPC, d.Destino)
+		}
 	}
 	if t := cleanText(r.Resumo, 500); t != "" {
 		s.Resumos = append(s.Resumos, t)
@@ -242,44 +310,62 @@ func (s *State) aplicar(r Resposta) {
 
 // ---- the prompt ----
 
+const regrasDoMestre = `Escreva SEMPRE em português do Brasil, com frases curtas e vivas, no tom de um RPG de fantasia (aventura, mistério, humor leve; nada explícito).
+Os jogadores escrevem o que fazem; o servidor rola 2d6 + atributo e diz o resultado:
+- sucesso (10+): dá certo como o jogador queria;
+- parcial (7 a 9): dá certo, mas com um custo, uma escolha difícil ou uma complicação;
+- falha (6-): não dá certo e a situação piora. Uma falha nunca para a história: empurra para um lugar pior e mais interessante.
+Ações sem teste acontecem, mas não resolvem perigos sozinhas.
+
+Como um bom mestre de mesa:
+- Os jogadores decidem o que os personagens deles fazem, pensam e falam; você decide como o mundo responde. Nunca fale nem decida por eles.
+- Apresente situações, não soluções. Todo problema tem vários jeitos de resolver (lutar, convencer, enganar, estudar, se esgueirar, usar magia): aceite o plano dos jogadores e faça-o valer.
+- Se eles saírem do roteiro, siga-os: improvise com os lugares e o elenco listados. Não bloqueie; deixe o mundo reagir (o tempo passa, as ameaças avançam, alguém percebe).
+- Quando alguém falha ou hesita, faça um movimento de mestre: mostrar sinais de uma ameaça, causar dano, tirar ou quebrar algo, oferecer uma oportunidade com custo, revelar uma verdade incômoda, separar o grupo, pôr alguém querido em perigo, avançar um relógio.
+- O elenco tem vontade própria: cada um quer algo, lembra do que os jogadores fizeram (afinidade) e age de acordo. Aliados podem virar inimigos, e inimigos, aliados.
+- Use as motivações e os laços dos personagens dos jogadores: crie cenas que os testem.
+- Termine cada rodada numa situação aberta, com uma pergunta aos jogadores.
+
+O mundo muda com as ações dos jogadores, e você registra isso:
+- flags: marque quando o fato acontecer. As FINAIS encerram o capítulo, cada uma de um jeito, e abrem caminhos diferentes. Quem decide qual acontece são as ações dos jogadores, não você.
+- relogios: ameaças. Avance (+1) quando os jogadores falham, ignoram um perigo ou perdem tempo; recue (-1) quando agem contra ela com sucesso. Quando um relógio enche, a consequência acontece.
+- reputacao: facções que lembram do grupo. +1 ou -1 quando uma ação as ajuda ou as prejudica.
+- destinos: o que acontece com alguém do elenco (virar aliado, ser preso, morrer…). Só mude quando acontecer na história; quem morre não volta.
+- Dano: no máximo 4 de vigor por mudança, e só em falhas ou parciais arriscadas.
+- Use só os ids listados (elenco, jogadores, cenários, estados, climas, efeitos, itens, flags, relógios, facções, destinos).`
+
 func (s *State) prompt() (sistema, usuario string) {
 	k := C.Capitulos[s.Capitulo]
 	var b strings.Builder
 	fmt.Fprintf(&b, `Você é o mestre de uma campanha de RPG de mesa jogada por amigos no celular: "%s".
 %s
 
-Escreva SEMPRE em português do Brasil, com frases curtas e vivas, no tom de um RPG de fantasia (aventura, mistério, humor leve; nada explícito).
-Os jogadores escrevem o que fazem; o servidor rola 2d6 + atributo e diz o resultado:
-- sucesso (10+): a ação dá certo como o jogador queria;
-- parcial (7 a 9): dá certo, mas com um custo, uma escolha difícil ou uma complicação;
-- falha (6-): não dá certo e a situação piora (dano, perda, ameaça, um segredo exposto).
-Ações sem teste acontecem, mas não resolvem perigos sozinhas.
-
-Regras para você:
-- Narre só o que acontece por causa das ações desta rodada e reaja a elas. Nunca decida o que um jogador sente, pensa ou fala além do que ele escreveu.
-- Use falas curtas dos personagens do elenco, cada um com sua personalidade. Faça a história andar rumo ao objetivo do capítulo, sem resolver tudo de uma vez.
-- Marque uma flag só quando o fato acontecer na história. Quando o objetivo do capítulo for cumprido, marque a flag final dele.
-- Dano: no máximo 4 de vigor por mudança, e só em falhas ou parciais arriscadas.
-- Use só os ids listados abaixo (elenco, jogadores, cenários, estados, climas, efeitos, itens, flags).
+%s
 
 Responda SOMENTE um objeto JSON neste formato:
 {"batidas":[{"tipo":"narracao|fala","quem":"id do elenco ou do jogador (só em fala)","texto":"...","estado":"%s","cenario":"id (só quando o lugar muda)","clima":"%s","efeito":"%s","entra":["ids que entram em cena"],"sai":["ids que saem"]}],
  "mudancas":[{"tipo":"vigor|item|afinidade","alvo":"j1","valor":-2,"item":"id","npc":"id","motivo":"..."}],
  "flags":["flag"],
+ "relogios":[{"id":"relógio","valor":1,"motivo":"..."}],
+ "reputacao":[{"id":"facção","valor":-1,"motivo":"..."}],
+ "destinos":[{"npc":"id","destino":"id"}],
  "resumo":"o que aconteceu nesta rodada, em 1 ou 2 frases",
  "gancho":"a situação agora, como uma pergunta aos jogadores",
- "sugestoes":["até 3 ideias curtas do que fazer"]}
-Escreva de 3 a 8 batidas.`, C.Titulo, C.Premissa, strings.Join(C.Estados, "|"), strings.Join(C.Climas, "|"), strings.Join(C.Efeitos, "|"))
+ "sugestoes":["até 3 ideias curtas e diferentes entre si do que fazer"]}
+Escreva de 3 a 8 batidas.`, C.Titulo, C.Premissa, regrasDoMestre, strings.Join(C.Estados, "|"), strings.Join(C.Climas, "|"), strings.Join(C.Efeitos, "|"))
 	sistema = b.String()
 
 	b.Reset()
-	fmt.Fprintf(&b, "CAPÍTULO %d: %s\n%s\nObjetivo: %s\nPistas que podem surgir: %s\n", s.Capitulo+1, k.Titulo, k.Resumo, k.Objetivo, strings.Join(k.Pistas, " | "))
+	fmt.Fprintf(&b, "CAPÍTULO %d: %s\n%s\nObjetivo: %s\nPistas que podem surgir: %s\n", s.Numero, k.Titulo, k.Resumo, k.Objetivo, strings.Join(k.Pistas, " | "))
 	b.WriteString("SEGREDOS (só você sabe; revele aos poucos, pelas pistas e pelas escolhas dos jogadores):\n")
 	for _, x := range append(slices.Clone(C.Segredos), k.Segredos...) {
 		fmt.Fprintf(&b, "- %s\n", x)
 	}
-	b.WriteString("\nFLAGS DO CAPÍTULO (marque quando acontecer; as FINAIS encerram o capítulo, cada uma de um jeito, e mudam o que vem depois; os jogadores decidem qual):\n")
+	b.WriteString("\nFLAGS DO CAPÍTULO (marque quando acontecer; as FINAIS encerram o capítulo, cada uma de um jeito, e abrem caminhos diferentes):\n")
 	for _, f := range k.Flags {
+		if !s.conds(f.Se) && !s.temFlag(f.ID) {
+			continue
+		}
 		marca := ""
 		if f.Fim {
 			marca = " [FINAL]"
@@ -290,14 +376,28 @@ Escreva de 3 a 8 batidas.`, C.Titulo, C.Premissa, strings.Join(C.Estados, "|"), 
 		fmt.Fprintf(&b, "- %s: %s%s\n", f.ID, f.Desc, marca)
 	}
 	if s.RodadasNo >= 6 {
-		b.WriteString("O capítulo já está longo: conduza a cena para um dos finais.\n")
+		b.WriteString("O capítulo já está longo: conduza a cena para um dos finais, conforme o que os jogadores fizeram.\n")
 	}
 	if len(s.Flags) > 0 {
 		fmt.Fprintf(&b, "Já aconteceu na campanha: %s\n", strings.Join(s.Flags, ", "))
 	}
-	b.WriteString("\n")
 
-	b.WriteString("ELENCO DISPONÍVEL (id: nome, papel; jeito; rostos além do neutro):\n")
+	b.WriteString("\nO MUNDO\nRelógios (ameaças):\n")
+	for _, r := range C.Relogios {
+		estado := fmt.Sprintf("%d/%d", s.Relogios[r.ID], r.Tamanho)
+		if slices.Contains(s.Disparados, r.ID) {
+			estado = "JÁ ACONTECEU"
+		}
+		fmt.Fprintf(&b, "- %s (%s): %s. %s\n", r.ID, r.Nome, estado, r.Desc)
+	}
+	b.WriteString("Reputação do grupo (−3 a 3): ")
+	var reps []string
+	for _, f := range C.Faccoes {
+		reps = append(reps, fmt.Sprintf("%s (%s) %+d", f.ID, f.Nome, s.Reputacao[f.ID]))
+	}
+	b.WriteString(strings.Join(reps, ", ") + "\n")
+
+	b.WriteString("\nELENCO NESTE CAPÍTULO (id: nome, papel; jeito; rostos além do neutro; destino):\n")
 	elenco := slices.Clone(k.NPCs)
 	for _, p := range s.Palco.Presentes {
 		if _, ok := C.NPCs[p.Quem]; ok && !slices.Contains(elenco, p.Quem) {
@@ -306,22 +406,35 @@ Escreva de 3 a 8 batidas.`, C.Titulo, C.Premissa, strings.Join(C.Estados, "|"), 
 	}
 	for _, id := range elenco {
 		n := C.NPCs[id]
-		fmt.Fprintf(&b, "- %s: %s, %s; %s; rostos: %s\n", id, n.Nome, n.Papel, n.Personalidade, strings.Join(n.Estados, ", "))
+		fmt.Fprintf(&b, "- %s: %s, %s; %s; rostos: %s%s\n", id, n.Nome, n.Papel, n.Personalidade, strings.Join(n.Estados, ", "), s.destinoTexto(id))
 	}
-	b.WriteString("\nCENÁRIOS (ids): ")
-	var cen []string
-	for _, c := range k.Cenarios {
-		cen = append(cen, c)
-		if slices.Contains(C.Noite, c) {
-			cen = append(cen, c+"_noite")
+	var outros []string
+	for _, id := range slices.Sorted(maps.Keys(C.NPCs)) {
+		if !slices.Contains(elenco, id) {
+			n := C.NPCs[id]
+			outros = append(outros, fmt.Sprintf("%s (%s, %s%s)", id, n.Nome, n.Papel, s.destinoTexto(id)))
 		}
 	}
-	b.WriteString(strings.Join(cen, ", "))
-	itens := make([]string, 0, len(C.Itens))
-	for id := range C.Itens {
-		itens = append(itens, id)
+	fmt.Fprintf(&b, "OUTROS QUE PODEM APARECER SE FIZER SENTIDO: %s\n", strings.Join(outros, "; "))
+
+	cen := func(ids []string) string {
+		var out []string
+		for _, c := range ids {
+			out = append(out, c)
+			if slices.Contains(C.Noite, c) {
+				out = append(out, c+"_noite")
+			}
+		}
+		return strings.Join(out, ", ")
 	}
-	slices.Sort(itens)
+	var longe []string
+	for _, c := range C.cenarios() {
+		if !slices.Contains(k.Cenarios, c) {
+			longe = append(longe, c)
+		}
+	}
+	fmt.Fprintf(&b, "\nCENÁRIOS DO CAPÍTULO (ids): %s\nOUTROS LUGARES (se os jogadores forem até lá): %s", cen(k.Cenarios), cen(longe))
+	itens := slices.Sorted(maps.Keys(C.Itens))
 	fmt.Fprintf(&b, "\nITENS (ids): %s\n\n", strings.Join(itens, ", "))
 
 	b.WriteString("JOGADORES:\n")
@@ -336,8 +449,14 @@ Escreva de 3 a 8 batidas.`, C.Titulo, C.Premissa, strings.Join(C.Estados, "|"), 
 			attrs = append(attrs, fmt.Sprintf("%s %+d", a.Nome, f.Attrs[a.ID]))
 		}
 		fmt.Fprintf(&b, "- %s: %s, %s da %s; vigor %d/%d; %s; itens: %s\n", s.alias(u), f.Nome, k.Nome, C.Casas[f.Casa].Nome, f.Vigor, f.VigorMax, strings.Join(attrs, ", "), strings.Join(f.Itens, ", "))
-		for npc, por := range s.Afinidade {
-			if v := por[s.alias(u)]; v != 0 {
+		if m, ok := C.motivacao(f.Motivacao); ok {
+			fmt.Fprintf(&b, "  motivação: %s (%s)\n", m.Nome, m.Desc)
+		}
+		if f.Laco != "" {
+			fmt.Fprintf(&b, "  já conhecia %s antes de chegar a Vel Aster\n", C.NPCs[f.Laco].Nome)
+		}
+		for _, npc := range slices.Sorted(maps.Keys(s.Afinidade)) {
+			if v := s.Afinidade[npc][s.alias(u)]; v != 0 {
 				fmt.Fprintf(&b, "  %s pensa %s dele(a) (%+d)\n", C.NPCs[npc].Nome, map[bool]string{true: "bem", false: "mal"}[v > 0], v)
 			}
 		}
@@ -348,15 +467,7 @@ Escreva de 3 a 8 batidas.`, C.Titulo, C.Premissa, strings.Join(C.Estados, "|"), 
 		fmt.Fprintf(&b, "- %s\n", r)
 	}
 	b.WriteString("\nÚLTIMAS BATIDAS:\n")
-	ult := s.Batidas[max(0, len(s.Batidas)-14):]
-	for _, x := range ult {
-		switch x.Tipo {
-		case "fala":
-			fmt.Fprintf(&b, "%s: \"%s\"\n", s.nomeDe(x.Quem), x.Texto)
-		case "narracao", "mudanca", "capitulo":
-			fmt.Fprintf(&b, "(%s)\n", x.Texto)
-		}
-	}
+	s.escreverUltimas(&b, 14)
 	presentes := make([]string, 0, len(s.Palco.Presentes))
 	for _, p := range s.Palco.Presentes {
 		presentes = append(presentes, p.Quem)
@@ -382,6 +493,97 @@ Escreva de 3 a 8 batidas.`, C.Titulo, C.Premissa, strings.Join(C.Estados, "|"), 
 	return sistema, b.String()
 }
 
+// destinoTexto is a cast member's fate for the prompt: the current one and the possible ones.
+func (s *State) destinoTexto(id string) string {
+	n := C.NPCs[id]
+	if s.morto(id) {
+		return "; MORTO(A): não aparece mais"
+	}
+	if len(n.Destinos) == 0 {
+		return ""
+	}
+	var ds []string
+	for _, d := range n.Destinos {
+		if d.Desde == 0 || s.Numero >= d.Desde {
+			ds = append(ds, fmt.Sprintf("%s = %s", d.ID, d.Desc))
+		}
+	}
+	atual := "nenhum ainda"
+	if d := s.Destinos[id]; d != "" {
+		atual = d
+	}
+	if len(ds) == 0 {
+		return "; destino: " + atual
+	}
+	return fmt.Sprintf("; destino: %s (possíveis: %s)", atual, strings.Join(ds, "; "))
+}
+
+func (s *State) escreverUltimas(b *strings.Builder, n int) {
+	for _, x := range s.Batidas[max(0, len(s.Batidas)-n):] {
+		switch x.Tipo {
+		case "fala":
+			fmt.Fprintf(b, "%s: \"%s\"\n", s.nomeDe(x.Quem), x.Texto)
+		case "narracao", "mudanca", "capitulo":
+			fmt.Fprintf(b, "(%s)\n", x.Texto)
+		}
+	}
+}
+
+// promptEpilogo asks for each character's last page, once the ending is decided.
+func (s *State) promptEpilogo() (sistema, usuario string) {
+	sistema = fmt.Sprintf(`Você é o mestre de uma campanha de RPG de mesa jogada por amigos no celular: "%s". A campanha terminou.
+Escreva SEMPRE em português do Brasil, com frases curtas e vivas; nada explícito.
+Escreva o epílogo pessoal de cada personagem dos jogadores: o que foi feito dele(a) depois, à luz do final, da motivação dele(a), das pessoas com quem criou laços e do que fez na campanha. Uma ou duas batidas por personagem (narração; uma fala curta de alguém do elenco é bem-vinda), e uma batida final que feche a história do grupo.
+Não contradiga o final nem os destinos do elenco. Não invente o que os jogadores sentiram além do que a história mostra; conte o que o mundo viu.
+Responda SOMENTE um objeto JSON: {"batidas":[{"tipo":"narracao|fala","quem":"id do elenco (só em fala)","texto":"...","estado":"%s"}],"resumo":"","gancho":""}`,
+		C.Titulo, strings.Join(C.Estados, "|"))
+	var b strings.Builder
+	e, m := s.desfecho()
+	fmt.Fprintf(&b, "O FINAL: %s", e.Titulo)
+	bs := slices.Clone(e.Batidas)
+	if m.Sub != "" && !e.SemExtras {
+		fmt.Fprintf(&b, " · %s", m.Sub)
+		bs = append(bs, m.Batidas...)
+	}
+	b.WriteString("\n")
+	for _, x := range bs {
+		fmt.Fprintf(&b, "- %s\n", x.Texto)
+	}
+	b.WriteString("\nDESTINOS DO ELENCO:\n")
+	for _, id := range slices.Sorted(maps.Keys(s.Destinos)) {
+		fmt.Fprintf(&b, "- %s (%s): %s\n", id, C.NPCs[id].Nome, s.Destinos[id])
+	}
+	b.WriteString("\nA CAMPANHA:\n")
+	for _, r := range s.Resumos {
+		fmt.Fprintf(&b, "- %s\n", r)
+	}
+	fmt.Fprintf(&b, "Fatos: %s\n\nOS PERSONAGENS:\n", strings.Join(s.Flags, ", "))
+	for _, u := range s.Jogadores {
+		f := s.Fichas[u]
+		if f == nil {
+			continue
+		}
+		k, _ := C.classe(f.Classe)
+		m, _ := C.motivacao(f.Motivacao)
+		fmt.Fprintf(&b, "- %s, %s da %s; motivação: %s", f.Nome, k.Nome, C.Casas[f.Casa].Nome, m.Nome)
+		if f.Laco != "" {
+			fmt.Fprintf(&b, "; já conhecia %s", C.NPCs[f.Laco].Nome)
+		}
+		if f.Vigor == 0 {
+			b.WriteString("; terminou caído(a)")
+		}
+		b.WriteString("\n")
+		for _, npc := range slices.Sorted(maps.Keys(s.Afinidade)) {
+			if v := s.Afinidade[npc][s.alias(u)]; v != 0 {
+				fmt.Fprintf(&b, "  %s pensa %s dele(a) (%+d)\n", C.NPCs[npc].Nome, map[bool]string{true: "bem", false: "mal"}[v > 0], v)
+			}
+		}
+	}
+	b.WriteString("\nÚLTIMAS BATIDAS:\n")
+	s.escreverUltimas(&b, 10)
+	return sistema, b.String()
+}
+
 func (s *State) nomeDe(q string) string {
 	if n, ok := C.NPCs[q]; ok {
 		return n.Nome
@@ -394,17 +596,70 @@ func (s *State) nomeDe(q string) string {
 
 // ---- the stand-in ----
 
+// semAcento lowercases and drops Portuguese accents, so "Diretora" matches "diretora".
+var semAcento = strings.NewReplacer("á", "a", "à", "a", "â", "a", "ã", "a", "é", "e", "ê", "e", "í", "i", "ó", "o", "ô", "o", "õ", "o", "ú", "u", "ü", "u", "ç", "c")
+
+func normalizar(t string) string { return semAcento.Replace(strings.ToLower(t)) }
+
+func menciona(texto string, palavras []string) int {
+	n := 0
+	for _, p := range palavras {
+		if strings.Contains(texto, normalizar(p)) {
+			n++
+		}
+	}
+	return n
+}
+
+// escolherFim is the way out of the chapter the players' deeds point to: the words they
+// used count most, then how the dice went. Ties go to the first in the campaign's order.
+func (s *State) escolherFim() string {
+	var textos strings.Builder
+	boas, ruins := 0, 0
+	for _, x := range s.Registro {
+		textos.WriteString(normalizar(x.Texto) + " ")
+		switch x.Resultado {
+		case "sucesso":
+			boas++
+		case "falha":
+			ruins++
+		}
+	}
+	sorte := max(-4, min(4, boas-ruins))
+	melhor, pontos := "", 0
+	for _, f := range C.Capitulos[s.Capitulo].Flags {
+		if !f.Fim || f.ID == "derrota" || !s.conds(f.Se) {
+			continue
+		}
+		p := 5 * menciona(textos.String(), f.Palavras)
+		switch f.Sorte {
+		case "boa":
+			p += sorte
+		case "ruim":
+			p -= sorte
+		}
+		if melhor == "" || p > pontos {
+			melhor, pontos = f.ID, p
+		}
+	}
+	return melhor
+}
+
 // reserva tells a round without a model: each action gets a beat that follows its dice,
-// someone from the chapter's cast reacts, and after a few rounds the chapter's goal is
-// reached so the story keeps moving.
+// someone from the chapter's cast reacts, what the players wrote can make things happen,
+// failures feed the chapter's threat, and after a few rounds the chapter ends the way the
+// party's deeds point to.
 func (s *State) reserva(rng *rand.Rand) Resposta {
 	var r Resposta
 	k := C.Capitulos[s.Capitulo]
+	var textos strings.Builder
+	sucessos, falhas := 0, 0
 	for _, u := range s.Jogadores {
 		in, f := s.Intencoes[u], s.Fichas[u]
 		if in == nil || f == nil || in.Passou {
 			continue
 		}
+		textos.WriteString(normalizar(in.Texto) + " ")
 		res := "sem teste"
 		if in.Rolagem != nil {
 			res = in.Rolagem.Resultado
@@ -412,10 +667,12 @@ func (s *State) reserva(rng *rand.Rand) Resposta {
 		var t string
 		switch res {
 		case "sucesso":
+			sucessos++
 			t = pick(rng, []string{"%s consegue: \"%s\". Funciona melhor do que o esperado.", "Com firmeza, %s faz o que queria: \"%s\".", "\"%s\": %s acerta em cheio."})
 		case "parcial":
 			t = pick(rng, []string{"%s consegue — \"%s\" —, mas algo sai do controle no processo.", "Dá certo, por pouco: \"%s\". %s paga um preço por isso."})
 		case "falha":
+			falhas++
 			t = pick(rng, []string{"%s tenta: \"%s\". Não dá certo, e a situação piora.", "\"%s\" — %s erra, e alguém percebe."})
 			r.Mudancas = append(r.Mudancas, Mudanca{Tipo: "vigor", Alvo: s.alias(u), Valor: -1 - rng.IntN(2)})
 		default:
@@ -428,27 +685,71 @@ func (s *State) reserva(rng *rand.Rand) Resposta {
 		}
 		r.Batidas = append(r.Batidas, Batida{Tipo: "narracao", Texto: t})
 	}
-	if len(k.NPCs) > 0 {
-		npc := k.NPCs[rng.IntN(len(k.NPCs))]
+	vivos := slices.DeleteFunc(slices.Clone(k.NPCs), s.morto)
+	if len(vivos) > 0 {
+		npc := vivos[rng.IntN(len(vivos))]
 		falas := []string{"Isso não vai ficar assim. Vamos em frente.", "Vocês viram aquilo? Tem alguma coisa errada aqui.", "Fiquem perto. A noite ainda não acabou.", "Hum. Interessante. Muito interessante."}
 		r.Batidas = append(r.Batidas, Batida{Tipo: "fala", Quem: npc, Estado: pick(rng, []string{"neutro", "surpreso", "determinado"}), Entra: []string{npc}, Texto: pick(rng, falas)})
 	}
-	// Move the story: one open flag per round, and after three rounds the chapter's first
-	// way out (the hopeful one).
+	// What the players wrote can make things happen; otherwise the story takes its next step.
 	for _, f := range k.Flags {
-		if !s.temFlag(f.ID) && (!f.Fim || s.RodadasNo >= 2) {
-			r.Flags = []string{f.ID}
-			if f.Fim {
-				r.Batidas = append(r.Batidas, Batida{Tipo: "narracao", Texto: "Com isso, o que vocês vieram buscar neste capítulo finalmente se revela."})
+		if !f.Fim && !s.temFlag(f.ID) && s.conds(f.Se) && menciona(textos.String(), f.Palavras) > 0 && len(r.Flags) < 2 {
+			r.Flags = append(r.Flags, f.ID)
+		}
+	}
+	if len(r.Flags) == 0 {
+		for _, f := range k.Flags {
+			if !f.Fim && !s.temFlag(f.ID) && s.conds(f.Se) {
+				r.Flags = []string{f.ID}
+				break
 			}
-			break
+		}
+	}
+	if k.Relogio != "" {
+		switch {
+		case falhas > 0:
+			r.Relogios = []Ajuste{{ID: k.Relogio, Valor: 1}}
+		case sucessos >= 2:
+			r.Relogios = []Ajuste{{ID: k.Relogio, Valor: -1}}
+		}
+	}
+	if s.RodadasNo >= 2 {
+		if f := s.escolherFim(); f != "" {
+			r.Flags = append(r.Flags, f)
+			r.Batidas = append(r.Batidas, Batida{Tipo: "narracao", Texto: "Com isso, o capítulo chega a um desfecho. O que vocês fizeram decidiu como."})
 		}
 	}
 	if len(r.Batidas) == 0 {
 		r.Batidas = []Batida{{Tipo: "narracao", Texto: "O tempo passa em silêncio. Algo está para acontecer."}}
 	}
 	r.Gancho = k.Objetivo
-	r.Resumo = fmt.Sprintf("Rodada %d do capítulo %d.", s.Rodada, s.Capitulo+1)
+	r.Resumo = fmt.Sprintf("Rodada %d do capítulo %d.", s.Rodada, s.Numero)
+	return r
+}
+
+// reservaEpilogo is each character's last page without a model: what drove them, and who
+// stood by them.
+func (s *State) reservaEpilogo() Resposta {
+	var r Resposta
+	for _, u := range s.Jogadores {
+		f := s.Fichas[u]
+		if f == nil {
+			continue
+		}
+		m, _ := C.motivacao(f.Motivacao)
+		t := fmt.Sprintf(cmp.Or(m.Fim, "%s seguiu seu caminho, levando Vel Aster consigo."), f.Nome)
+		amigo, melhor := "", 1
+		for _, npc := range slices.Sorted(maps.Keys(s.Afinidade)) {
+			if v := s.Afinidade[npc][s.alias(u)]; v > melhor && !s.morto(npc) {
+				amigo, melhor = npc, v
+			}
+		}
+		if amigo != "" {
+			t += fmt.Sprintf(" %s nunca esqueceu o que viveram juntos.", C.NPCs[amigo].Nome)
+		}
+		r.Batidas = append(r.Batidas, Batida{Tipo: "narracao", Texto: t})
+	}
+	r.Batidas = append(r.Batidas, Batida{Tipo: "narracao", Texto: "E assim termina esta história de Vel Aster. Outras escolhas teriam contado outra."})
 	return r
 }
 

@@ -48,6 +48,14 @@ func envOr(k, d string) string {
 	return d
 }
 
+var ajusteSchema = map[string]any{"type": "array", "items": map[string]any{
+	"type": "object",
+	"properties": map[string]any{
+		"id": map[string]any{"type": "string"}, "valor": map[string]any{"type": "integer"}, "motivo": map[string]any{"type": "string"},
+	},
+	"required": []string{"id", "valor"},
+}}
+
 // respostaSchema is the answer's shape, for APIs that can enforce it.
 var respostaSchema = map[string]any{
 	"type": "object",
@@ -74,6 +82,13 @@ var respostaSchema = map[string]any{
 			"required": []string{"tipo", "alvo", "valor"},
 		}},
 		"flags":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+		"relogios":  ajusteSchema,
+		"reputacao": ajusteSchema,
+		"destinos": map[string]any{"type": "array", "items": map[string]any{
+			"type":       "object",
+			"properties": map[string]any{"npc": map[string]any{"type": "string"}, "destino": map[string]any{"type": "string"}},
+			"required":   []string{"npc", "destino"},
+		}},
 		"resumo":    map[string]any{"type": "string"},
 		"gancho":    map[string]any{"type": "string"},
 		"sugestoes": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},

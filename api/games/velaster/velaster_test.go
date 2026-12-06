@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -26,7 +27,7 @@ func withNarrador(t *testing.T, n Narrador) {
 }
 
 func ficha(nome, casa, classe, retrato string) Action {
-	return Action{Type: "personagem", Nome: nome, Casa: casa, Classe: classe, Retrato: retrato}
+	return Action{Type: "personagem", Nome: nome, Casa: casa, Classe: classe, Retrato: retrato, Motivacao: "verdade"}
 }
 
 func started(t *testing.T) *State {
@@ -47,30 +48,52 @@ func started(t *testing.T) *State {
 	return s
 }
 
+// at moves a started match into a chapter, as if the story had got there.
+func at(t *testing.T, id string) *State {
+	t.Helper()
+	s := started(t)
+	s.Capitulo = C.capitulo(id)
+	s.Numero = C.Capitulos[s.Capitulo].Ato
+	if s.Capitulo < 0 {
+		t.Fatalf("no chapter %q", id)
+	}
+	return s
+}
+
+func said(s *State, from int, texto string) bool {
+	return slices.ContainsFunc(s.Batidas[from:], func(b Batida) bool { return strings.Contains(b.Texto, texto) })
+}
+
 func TestCharactersThenTheOpening(t *testing.T) {
 	s := started(t)
-	if s.Fase != FaseCena || s.Rodada != 1 {
-		t.Fatalf("after the sheets: fase %s, rodada %d", s.Fase, s.Rodada)
+	if s.Fase != FaseCena || s.Rodada != 1 || s.Numero != 1 || C.Capitulos[s.Capitulo].ID != "chegada" {
+		t.Fatalf("after the sheets: fase %s, rodada %d, capítulo %d", s.Fase, s.Rodada, s.Numero)
 	}
-	if got := len(s.Batidas); got != 1+len(C.Capitulos[0].Abertura) {
-		t.Fatalf("opening beats: %d", got)
+	if got := len(s.Batidas); got != 1+len(C.Capitulos[0].Abertura) || s.Batidas[0].Texto != "Capítulo 1: A chegada" {
+		t.Fatalf("opening beats: %d, %q", got, s.Batidas[0].Texto)
 	}
 	if s.Palco.Cenario != "dormitorio" || s.Palco.Clima != "misterio" {
 		t.Fatalf("stage after the opening: %+v", s.Palco)
 	}
 	f := s.Fichas["id-ana"]
-	if f.Vigor != 12 || f.Attrs["forca"] != 2 || !slices.Contains(f.Itens, "espada") {
+	if f.Vigor != 12 || f.Attrs["forca"] != 2 || !slices.Contains(f.Itens, "espada") || f.Motivacao != "verdade" {
 		t.Fatalf("sheet from the class: %+v", f)
 	}
 }
 
 func TestBadSheetsAreRefused(t *testing.T) {
 	s, _ := Setup([]string{"id-ana"})
+	semMotivo := ficha("Kael", "brasa", "mago", "aluno_brasa")
+	semMotivo.Motivacao = ""
+	lacoEstranho := ficha("Kael", "brasa", "mago", "aluno_brasa")
+	lacoEstranho.Laco = "arauto"
 	for _, a := range []Action{
 		ficha("K", "brasa", "mago", "aluno_brasa"),
 		ficha("Kael", "lua", "mago", "aluno_brasa"),
 		ficha("Kael", "brasa", "bardo", "aluno_brasa"),
 		ficha("Kael", "brasa", "mago", "maren"),
+		semMotivo,
+		lacoEstranho,
 		{Type: "agir", Texto: "ataco"},
 	} {
 		if err := Apply(s, "id-ana", a, true, rng()); err == nil {
@@ -79,6 +102,23 @@ func TestBadSheetsAreRefused(t *testing.T) {
 	}
 	if err := Apply(s, "eva", ficha("Eva", "brasa", "mago", "aluno_brasa"), false, rng()); err == nil {
 		t.Error("someone outside the match made a character")
+	}
+}
+
+func TestAnOldFriendStartsOnYourSide(t *testing.T) {
+	s, _ := Setup([]string{"id-ana"})
+	a := ficha("Kael", "brasa", "espadachim", "aluno_brasa")
+	a.Laco = "dario"
+	if err := Apply(s, "id-ana", a, true, rng()); err != nil {
+		t.Fatal(err)
+	}
+	if s.Afinidade["dario"]["j1"] != 2 {
+		t.Fatalf("affinity: %v", s.Afinidade)
+	}
+	s.Intencoes["id-ana"] = &Intencao{Texto: "Procuro o Dario"}
+	_, usuario := s.prompt()
+	if !strings.Contains(usuario, "já conhecia Dario") || !strings.Contains(usuario, "motivação: Descobrir a verdade") {
+		t.Fatalf("the master doesn't know Kael's past: %s", usuario)
 	}
 }
 
@@ -102,6 +142,9 @@ func TestTheRoundGoesToTheMasterWhenEveryoneActs(t *testing.T) {
 	r := s.Intencoes["id-ana"].Rolagem
 	if r == nil || r.Total != r.Dados[0]+r.Dados[1]+2 {
 		t.Fatalf("roll: %+v", r)
+	}
+	if len(s.Registro) != 1 || s.Registro[0].Alias != "j1" || s.Registro[0].Resultado != r.Resultado {
+		t.Fatalf("the chapter's record: %+v", s.Registro)
 	}
 	if err := Apply(s, "id-ana", Action{Type: "agir", Texto: "outra coisa"}, true, rng()); err == nil {
 		t.Fatal("acted while the master narrates")
@@ -143,19 +186,34 @@ func TestUsingAPotionHeals(t *testing.T) {
 	}
 }
 
-// The whole campaign plays to the end with the scripted stand-in.
-func TestTheStandInPlaysTheWholeCampaign(t *testing.T) {
+// play runs stand-in rounds where everyone does texto (no roll, so only words steer),
+// voting for the first road at crossroads, until the campaign ends or stop says so.
+func play(t *testing.T, s *State, texto, atributo string, stop func(*State) bool) {
+	t.Helper()
 	withNarrador(t, nil)
-	s := started(t)
 	r := rng()
-	for round := 0; s.Fase != FaseFim; round++ {
-		if round > 60 {
-			t.Fatalf("stuck in chapter %d with flags %v", s.Capitulo, s.Flags)
+	for round := 0; s.Fase != FaseFim && !stop(s); round++ {
+		if round > 120 {
+			t.Fatalf("stuck in %s with flags %v", C.Capitulos[s.Capitulo].ID, s.Flags)
 		}
-		for _, u := range s.Jogadores {
-			if s.Fase == FaseCena {
-				_ = Apply(s, u, Action{Type: "agir", Texto: "Procuro pistas pela sala", Atributo: "intelecto"}, u == "id-ana", r)
+		switch s.Fase {
+		case FaseCena:
+			for _, u := range s.Jogadores {
+				if s.Fase == FaseCena {
+					if err := Apply(s, u, Action{Type: "agir", Texto: texto, Atributo: atributo}, u == "id-ana", r); err != nil {
+						t.Fatal(err)
+					}
+				}
 			}
+		case FaseRumo:
+			for _, u := range s.Jogadores {
+				if s.Fase == FaseRumo {
+					if err := Apply(s, u, Action{Type: "votar", Rumo: s.Encruzilhada.Opcoes[0].Para}, u == "id-ana", r); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			continue
 		}
 		key, run := s.job()
 		if run == nil {
@@ -163,25 +221,244 @@ func TestTheStandInPlaysTheWholeCampaign(t *testing.T) {
 		}
 		out, err := run(context.Background())
 		s.terminar(key, out, err, r)
-		if !s.Reserva && s.Fase != FaseFim {
-			t.Fatal("the stand-in told the round but Reserva is off")
-		}
-	}
-	if s.Capitulo != len(C.Capitulos)-1 {
-		t.Fatalf("ended in chapter %d", s.Capitulo)
-	}
-	if s.Final == "" || !slices.ContainsFunc(s.Batidas, func(b Batida) bool { return b.Texto == "Final: "+s.Final }) {
-		t.Fatalf("no ending played: %q", s.Final)
 	}
 }
 
-// finish jumps a match to the last chapter with these flags and closes the round.
-func finish(t *testing.T, flags ...string) *State {
-	t.Helper()
+func nunca(*State) bool { return false }
+
+// The whole campaign plays to an ending with the scripted stand-in, through a vote.
+func TestTheStandInPlaysTheWholeCampaign(t *testing.T) {
 	s := started(t)
-	s.Capitulo = len(C.Capitulos) - 1
-	s.Flags = flags
+	var caminho []string
+	play(t, s, "Procuro pistas pela sala", "intelecto", func(s *State) bool {
+		if id := C.Capitulos[s.Capitulo].ID; !slices.Contains(caminho, id) {
+			caminho = append(caminho, id)
+		}
+		return false
+	})
+	if !C.Capitulos[s.Capitulo].Final || s.Numero != 6 {
+		t.Fatalf("ended in %s after %d chapters (%v)", C.Capitulos[s.Capitulo].ID, s.Numero, caminho)
+	}
+	if s.Final == "" || !slices.ContainsFunc(s.Batidas, func(b Batida) bool { return b.Texto == "Final: "+s.Final }) || !s.Reserva {
+		t.Fatalf("no ending played: %q", s.Final)
+	}
+	if !said(s, 0, "O grupo decide:") {
+		t.Fatal("the party never chose a road")
+	}
+	t.Logf("path %v → %q", caminho, s.Final)
+	f := s.Fichas["id-ana"]
+	if f.Attrs["intelecto"] != MaxAtributo || f.VigorMax <= 12 {
+		t.Fatalf("Kael did not grow: %+v", f)
+	}
+}
+
+// What the players write steers the stand-in: three ways out of the first chapter.
+func TestThePlayersWordsPickTheRoad(t *testing.T) {
+	for texto, want := range map[string]string{
+		"Sigo o som até a biblioteca, escondido":    "selo",
+		"Conto tudo à diretora Seraphine":           "inquerito",
+		"Ignoro o barulho e volto a dormir na cama": "roubo",
+	} {
+		s := started(t)
+		play(t, s, texto, "", func(s *State) bool { return s.Numero > 1 })
+		if got := C.Capitulos[s.Capitulo].ID; got != want {
+			t.Errorf("%q led to %s, want %s", texto, got, want)
+		}
+	}
+}
+
+func TestHowAChapterEndsPicksTheNext(t *testing.T) {
+	next := func(cap string, flags []string, relogios map[string]int) string {
+		s := at(t, cap)
+		s.Flags = flags
+		maps.Copy(s.Relogios, relogios)
+		s.fecharRodada()
+		return C.Capitulos[s.Capitulo].ID
+	}
+	for _, c := range []struct {
+		cap      string
+		flags    []string
+		relogios map[string]int
+		want     string
+	}{
+		{"torneio", []string{"sabotador_descoberto"}, nil, "baile"},
+		{"torneio", []string{"torneio_em_chamas"}, nil, "cerco"},
+		{"torneio", []string{"sabotador_escapou"}, map[string]int{"guerra": 4}, "cerco"},
+		{"capital", []string{"partida_sozinhos"}, nil, "santuario"},
+		{"ruinas", []string{"partida_com_aliados"}, nil, "santuario"},
+	} {
+		if got := next(c.cap, c.flags, c.relogios); got != c.want {
+			t.Errorf("%s with %v → %s, want %s", c.cap, c.flags, got, c.want)
+		}
+	}
+}
+
+func TestWhatHappenedChangesTheNextOpening(t *testing.T) {
+	s := at(t, "selo")
+	s.Flags = []string{"fragmento_perdido"}
+	from := len(s.Batidas)
 	s.fecharRodada()
+	if C.Capitulos[s.Capitulo].ID != "torneio" || !said(s, from, "levaram o fragmento") {
+		t.Fatal("the tournament did not open with the lost fragment")
+	}
+	s = at(t, "ruinas")
+	s.Flags = []string{"elara_capturada", "partida_sozinhos"}
+	from = len(s.Batidas)
+	s.fecharRodada()
+	if C.Capitulos[s.Capitulo].ID != "santuario" || slices.ContainsFunc(s.Batidas[from:], func(b Batida) bool { return b.Quem == "elara" }) {
+		t.Fatal("Elara speaks at the fortress although the Arauto took her")
+	}
+}
+
+func TestThePartyVotesWhereToGo(t *testing.T) {
+	s := at(t, "baile")
+	s.Flags = []string{"fuga_com_elara"}
+	s.fecharRodada()
+	if s.Fase != FaseRumo || len(s.Encruzilhada.Opcoes) != 2 {
+		t.Fatalf("no vote: fase %s", s.Fase)
+	}
+	if err := Apply(s, "id-ana", Action{Type: "agir", Texto: "Vou sozinho"}, true, rng()); err == nil {
+		t.Fatal("acted during a vote")
+	}
+	if err := Apply(s, "id-bia", Action{Type: "votar", Rumo: "santuario"}, false, rng()); err == nil {
+		t.Fatal("voted for a road that isn't open")
+	}
+	if err := Apply(s, "id-bia", Action{Type: "resolver"}, false, rng()); err == nil {
+		t.Fatal("a guest decided the vote")
+	}
+	_ = Apply(s, "id-bia", Action{Type: "votar", Rumo: "ruinas"}, false, rng())
+	v := ViewFor(s, "id-ana")
+	if v.Rumo == nil || v.Rumo.Votos["j2"] != "ruinas" || v.Rumo.Opcoes[0].Titulo == "" {
+		t.Fatalf("view of the vote: %+v", v.Rumo)
+	}
+	_ = Apply(s, "id-ana", Action{Type: "votar", Rumo: "capital"}, true, rng())
+	if s.Fase != FaseCena || C.Capitulos[s.Capitulo].ID != "capital" {
+		t.Fatalf("a tie should go the host's way: %s", C.Capitulos[s.Capitulo].ID)
+	}
+
+	s = at(t, "cerco")
+	s.Flags = []string{"academia_defendida"}
+	s.fecharRodada()
+	_ = Apply(s, "id-bia", Action{Type: "votar", Rumo: "ruinas"}, false, rng())
+	if err := Apply(s, "id-ana", Action{Type: "resolver"}, true, rng()); err != nil {
+		t.Fatal(err)
+	}
+	if C.Capitulos[s.Capitulo].ID != "ruinas" {
+		t.Fatalf("the host called the vote: %s", C.Capitulos[s.Capitulo].ID)
+	}
+}
+
+func TestOnlyOneWayOutOfAChapter(t *testing.T) {
+	s := at(t, "santuario")
+	s.aplicar(Resposta{Batidas: []Batida{{Tipo: "narracao", Texto: "Escolhas."}}, Flags: []string{"coroa_partilhada", "coroa_tomada", "coroa_destruida", "flag_inventada"}})
+	if !slices.Equal(s.Flags, []string{"coroa_tomada"}) {
+		t.Fatalf("flags: %v (sharing the Crown needs the oath first)", s.Flags)
+	}
+}
+
+func TestFlagsHaveConsequences(t *testing.T) {
+	s := started(t)
+	from := len(s.Batidas)
+	s.marcar("noite_perdida")
+	if s.Relogios["despertar"] != 2 || !said(s, from, "O despertar da Coroa avança: 2 de 8.") {
+		t.Fatalf("clock %d", s.Relogios["despertar"])
+	}
+	s = at(t, "selo")
+	s.marcar("lys_aliada")
+	if s.Destinos["lys"] != "aliada" {
+		t.Fatalf("fates: %v", s.Destinos)
+	}
+	s.aplicar(Resposta{Batidas: []Batida{{Tipo: "narracao", Texto: "Lys aponta Odo."}}, Flags: []string{"lys_acusada"}})
+	if s.temFlag("lys_acusada") {
+		t.Fatal("accused the Lys the party trusts")
+	}
+}
+
+func TestAFullClockFires(t *testing.T) {
+	s := at(t, "selo")
+	s.Relogios["guerra"] = 5
+	s.aplicar(Resposta{Batidas: []Batida{{Tipo: "narracao", Texto: "Insultos voam."}}, Relogios: []Ajuste{{ID: "guerra", Valor: 3}}})
+	if s.Relogios["guerra"] != 6 {
+		t.Fatalf("the master moved a clock %d steps at once", s.Relogios["guerra"]-5)
+	}
+	s.fecharRodada()
+	if !s.temFlag("reinos_em_guerra") || C.Capitulos[s.Capitulo].ID != "selo" {
+		t.Fatalf("war: %v, chapter %s", s.Flags, C.Capitulos[s.Capitulo].ID)
+	}
+	s.aplicar(Resposta{Batidas: []Batida{{Tipo: "narracao", Texto: "."}}, Relogios: []Ajuste{{ID: "guerra", Valor: -1}}})
+	if s.Relogios["guerra"] != 6 {
+		t.Fatal("a fired clock moved again")
+	}
+
+	s = at(t, "torneio")
+	s.Relogios["despertar"] = 8
+	from := len(s.Batidas)
+	s.fecharRodada()
+	if C.Capitulos[s.Capitulo].ID != "santuario" || s.Numero != 4 || !said(s, from, "despertou antes da hora") || !said(s, from, "arrasta vocês") {
+		t.Fatalf("the Crown woke but the story is in %s (%d)", C.Capitulos[s.Capitulo].ID, s.Numero)
+	}
+}
+
+func TestTheMasterMovesTheWorldWithinLimits(t *testing.T) {
+	s := started(t)
+	s.aplicar(Resposta{
+		Batidas:   []Batida{{Tipo: "narracao", Texto: "O mundo gira."}},
+		Relogios:  []Ajuste{{ID: "despertar", Valor: 5}, {ID: "relogio_inventado", Valor: 1}},
+		Reputacao: []Ajuste{{ID: "brasa", Valor: -3}, {ID: "brasa", Valor: -1}, {ID: "dragoes", Valor: 1}},
+		Destinos:  []NovoDestino{{NPC: "lys", Destino: "morta"}, {NPC: "dario", Destino: "aliado"}, {NPC: "maren", Destino: "rainha"}},
+	})
+	if s.Relogios["despertar"] != 1 || s.Reputacao["brasa"] != -1 || len(s.Relogios) != 1 || len(s.Reputacao) != 1 {
+		t.Fatalf("clocks %v, reputation %v", s.Relogios, s.Reputacao)
+	}
+	if s.Destinos["lys"] != "" || s.Destinos["dario"] != "aliado" || s.Destinos["maren"] != "" {
+		t.Fatalf("fates %v (Lys can't die in chapter 1)", s.Destinos)
+	}
+	s.Numero = 3
+	s.aplicar(Resposta{Batidas: []Batida{{Tipo: "narracao", Texto: "Lys cai."}}, Destinos: []NovoDestino{{NPC: "lys", Destino: "morta"}}})
+	from := len(s.Batidas)
+	s.aplicar(Resposta{
+		Batidas:  []Batida{{Tipo: "fala", Quem: "lys", Texto: "Voltei!"}, {Tipo: "narracao", Texto: "Silêncio.", Entra: []string{"lys", "maren"}}},
+		Destinos: []NovoDestino{{NPC: "lys", Destino: "aliada"}},
+	})
+	if said(s, from, "Voltei!") || slices.Contains(s.Batidas[len(s.Batidas)-1].Entra, "lys") || s.Destinos["lys"] != "morta" {
+		t.Fatal("the dead came back")
+	}
+	_, usuario := s.prompt()
+	if !strings.Contains(usuario, "MORTO(A)") || !strings.Contains(usuario, "O despertar da Coroa): 1/8") {
+		t.Fatalf("the master doesn't see the world: %s", usuario)
+	}
+}
+
+func TestCharactersGrowBetweenChapters(t *testing.T) {
+	s := started(t)
+	s.Registro = []Feito{{Alias: "j1", Atributo: "intelecto"}, {Alias: "j1", Atributo: "intelecto"}, {Alias: "j1", Atributo: "forca"}, {Alias: "j2", Texto: "olho"}}
+	s.Fichas["id-ana"].Vigor = 2
+	s.marcar("selo_visto")
+	s.fecharRodada()
+	a, b := s.Fichas["id-ana"], s.Fichas["id-bia"]
+	if a.Attrs["intelecto"] != 1 || a.Attrs["forca"] != 2 || a.VigorMax != 13 || a.Vigor != 9 {
+		t.Fatalf("Kael after chapter 1: %+v", a)
+	}
+	if b.Attrs["intelecto"] != 1 || b.VigorMax != 9 {
+		t.Fatalf("Lis after chapter 1: %+v", b)
+	}
+	if C.Capitulos[s.Capitulo].ID != "selo" || len(s.Registro) != 0 {
+		t.Fatal("the next chapter did not start clean")
+	}
+}
+
+// finish ends the finale with these flags (and fates) and tells the ending with the stand-in.
+func finish(t *testing.T, flags []string, destinos map[string]string) *State {
+	t.Helper()
+	withNarrador(t, nil)
+	s := at(t, "santuario")
+	s.Flags = flags
+	maps.Copy(s.Destinos, destinos)
+	s.fecharRodada()
+	if s.Fase != FaseMestre || s.Trabalho.Chave != ChaveEpilogo {
+		t.Fatalf("flags %v did not call for the epilogue: %s", flags, s.Fase)
+	}
+	runJob(s)
 	if s.Fase != FaseFim {
 		t.Fatalf("flags %v did not end the campaign", flags)
 	}
@@ -190,53 +467,49 @@ func finish(t *testing.T, flags ...string) *State {
 
 func TestEachChoiceHasItsEnding(t *testing.T) {
 	for flags, want := range map[string]string{
-		"coroa_destruida juramento_das_casas": "A Aliança das Três Casas",
-		"coroa_destruida":                     "A Luz de Elara",
-		"coroa_selada":                        "O Selo Renovado",
-		"coroa_tomada":                        "O Novo Soberano",
-		"derrota":                             "A Noite sem Fim",
+		"coroa_destruida juramento_das_casas":  "A Aliança das Três Casas · Uma paz frágil",
+		"coroa_partilhada juramento_das_casas": "Os Três Guardiões · Uma paz frágil",
+		"coroa_destruida paz_selada":           "A Luz de Elara · Reinos em paz",
+		"coroa_selada reinos_em_guerra":        "O Selo Renovado · Reinos em guerra",
+		"coroa_tomada reinos_em_guerra":        "O Novo Soberano",
+		"coroa_do_arauto":                      "A Era Dourada do Arauto",
+		"derrota":                              "A Noite sem Fim",
 	} {
-		if got := finish(t, strings.Fields(flags)...).Final; got != want {
+		if got := finish(t, strings.Fields(flags), nil).Final; got != want {
 			t.Errorf("%s → %q, want %q", flags, got, want)
 		}
 	}
-	good := finish(t, "coroa_selada", "diretora_salva", "lys_aliada")
-	dark := finish(t, "coroa_tomada", "diretora_salva")
+	good := finish(t, []string{"coroa_selada"}, map[string]string{"seraphine": "salva", "lys": "aliada", "odo": "preso"})
+	dark := finish(t, []string{"coroa_tomada"}, map[string]string{"seraphine": "salva"})
 	says := func(s *State, who string) bool { // after the ending's title
 		i := slices.IndexFunc(s.Batidas, func(b Batida) bool { return strings.HasPrefix(b.Texto, "Final: ") })
 		return i >= 0 && slices.ContainsFunc(s.Batidas[i:], func(b Batida) bool { return b.Quem == who && b.Tipo == "fala" })
 	}
-	if !says(good, "lys") || !says(good, "seraphine") {
-		t.Error("a hopeful ending is missing the lines earned on the way")
+	if !says(good, "lys") || !says(good, "seraphine") || !said(good, 0, "cela da capital") {
+		t.Error("a hopeful ending is missing the fates earned on the way")
 	}
 	if says(dark, "seraphine") {
 		t.Error("a dark ending got a grace note")
 	}
-}
-
-func TestWhatHappenedChangesTheNextOpening(t *testing.T) {
-	s := started(t)
-	s.Capitulo = 1
-	s.Flags = []string{"fragmento_perdido"}
-	s.fecharRodada()
-	if s.Capitulo != 2 || !slices.ContainsFunc(s.Batidas, func(b Batida) bool { return strings.Contains(b.Texto, "levaram o fragmento") }) {
-		t.Fatal("chapter 3 did not open with the lost fragment")
-	}
-	s = started(t)
-	s.Capitulo = 3
-	s.Flags = []string{"elara_capturada"}
-	s.fecharRodada()
-	if slices.ContainsFunc(s.Batidas, func(b Batida) bool { return b.Quem == "elara" && b.Seq > 10 }) {
-		t.Fatal("Elara speaks at the camp although the Arauto took her")
+	if !said(good, 0, "Kael passou anos escrevendo") || !said(dark, 0, "Lis passou anos escrevendo") {
+		t.Error("a character has no last page")
 	}
 }
 
-func TestOnlyOneWayOutOfAChapter(t *testing.T) {
-	s := started(t)
-	s.Capitulo = len(C.Capitulos) - 1
-	s.aplicar(Resposta{Batidas: []Batida{{Tipo: "narracao", Texto: "Escolhas."}}, Flags: []string{"coroa_tomada", "coroa_destruida", "flag_inventada"}})
-	if !slices.Equal(s.Flags, []string{"coroa_tomada"}) {
-		t.Fatalf("flags: %v", s.Flags)
+// The Crown's fate, the kingdoms' and the cast's make many different endings.
+func TestManyEndings(t *testing.T) {
+	titulos := map[string]bool{}
+	for _, coroa := range [][]string{{"coroa_destruida", "juramento_das_casas"}, {"coroa_partilhada"}, {"coroa_destruida"}, {"coroa_selada"}, {"coroa_tomada"}, {"coroa_do_arauto"}, {"derrota"}} {
+		for _, mundo := range [][]string{nil, {"paz_selada"}, {"reinos_em_guerra"}} {
+			s := at(t, "santuario")
+			s.Flags = append(slices.Clone(coroa), mundo...)
+			e, m := s.desfecho()
+			titulos[e.Titulo+"/"+map[bool]string{true: "", false: m.Sub}[e.SemExtras]] = true
+		}
+	}
+	t.Logf("%d endings before the cast's fates and the characters' last pages", len(titulos))
+	if len(titulos) < 15 {
+		t.Fatalf("only %d endings: %v", len(titulos), titulos)
 	}
 }
 
@@ -246,16 +519,18 @@ func TestAFallenPartyIsRescuedButLosesTheLastFight(t *testing.T) {
 		f.Vigor = 0
 	}
 	s.fecharRodada()
-	if s.Fase != FaseCena || s.Fichas["id-ana"].Vigor != 6 || s.Palco.Cenario != "enfermaria" {
-		t.Fatalf("not rescued: fase %s, vigor %d, %s", s.Fase, s.Fichas["id-ana"].Vigor, s.Palco.Cenario)
+	if s.Fase != FaseCena || s.Fichas["id-ana"].Vigor != 6 || s.Palco.Cenario != "enfermaria" || s.Relogios["despertar"] != 1 {
+		t.Fatalf("not rescued: fase %s, vigor %d, %s, clock %d", s.Fase, s.Fichas["id-ana"].Vigor, s.Palco.Cenario, s.Relogios["despertar"])
 	}
-	s.Capitulo = len(C.Capitulos) - 1
+	withNarrador(t, nil)
+	s = at(t, "santuario")
 	for _, f := range s.Fichas {
 		f.Vigor = 0
 	}
 	s.fecharRodada()
+	runJob(s)
 	if s.Final != "A Noite sem Fim" {
-		t.Fatalf("falling in the last chapter ended as %q", s.Final)
+		t.Fatalf("falling in the finale ended as %q", s.Final)
 	}
 }
 
@@ -321,6 +596,7 @@ func TestTheMastersAnswerIsCheckedBeforeItCounts(t *testing.T) {
 	             {"tipo":"item","alvo":"j2","valor":1,"item":"fragmento_coroa"},{"tipo":"item","alvo":"j2","valor":1,"item":"espada_lendaria"},
 	             {"tipo":"afinidade","alvo":"j2","npc":"odo","valor":5}],
 	 "flags":["ouviu_o_som","coroa_destruida"],
+	 "relogios":[{"id":"despertar","valor":1,"motivo":"o selo cedeu"}],
 	 "resumo":"Kael forçou a estante; Odo se assustou.","gancho":"O que vocês fazem agora?","sugestoes":["Acalmar o Odo","Olhar as runas","Chamar a Maren","Fugir"]}` + "\n```"
 	n := &fakeNarrador{answers: []string{answer}}
 	s := roundWith(t, n)
@@ -348,15 +624,18 @@ func TestTheMastersAnswerIsCheckedBeforeItCounts(t *testing.T) {
 	if s.Afinidade["odo"]["j2"] != 1 {
 		t.Errorf("affinity not capped at 1 per round: %v", s.Afinidade)
 	}
-	if !s.temFlag("ouviu_o_som") || s.temFlag("coroa_destruida") {
-		t.Errorf("flags: %v", s.Flags)
+	if !s.temFlag("ouviu_o_som") || s.temFlag("coroa_destruida") || s.Relogios["despertar"] != 1 {
+		t.Errorf("flags: %v, clocks %v", s.Flags, s.Relogios)
 	}
 	if len(s.Sugestoes) != 3 || s.Gancho != "O que vocês fazem agora?" || s.Reserva {
 		t.Errorf("hook %q, ideas %v, reserva %v", s.Gancho, s.Sugestoes, s.Reserva)
 	}
-	// The prompt names players by alias and carries this round's dice.
+	// The prompt names players by alias, carries this round's dice and the table's rules.
 	if strings.Contains(n.usuario, "id-ana") || !strings.Contains(n.usuario, "j1 (Kael)") || !strings.Contains(n.usuario, "testou Força") {
 		t.Errorf("prompt: %s", n.usuario)
+	}
+	if !strings.Contains(n.sistema, "movimento de mestre") || !strings.Contains(n.usuario, "OUTROS LUGARES") {
+		t.Errorf("system prompt: %s", n.sistema)
 	}
 }
 
@@ -370,6 +649,22 @@ func TestTheMasterGetsTwoTriesThenTheStandInTells(t *testing.T) {
 	runJob(s)
 	if s.Fase != FaseCena || !s.Reserva || n.calls != 2 {
 		t.Fatalf("after two failures: fase %s, reserva %v, calls %d", s.Fase, s.Reserva, n.calls)
+	}
+}
+
+func TestTheMasterWritesTheLastPages(t *testing.T) {
+	n := &fakeNarrador{answers: []string{`{"batidas":[{"tipo":"narracao","texto":"Kael virou bibliotecário, para espanto geral."},{"tipo":"fala","quem":"maren","estado":"sorriso","texto":"Eu sabia."}],"resumo":"","gancho":""}`}}
+	withNarrador(t, n)
+	s := at(t, "santuario")
+	s.Flags = []string{"coroa_selada"}
+	s.Destinos["odo"] = "preso"
+	s.fecharRodada()
+	runJob(s)
+	if s.Fase != FaseFim || s.Reserva || !said(s, 0, "Kael virou bibliotecário") || !said(s, 0, "cela da capital") {
+		t.Fatalf("ending: %q, reserva %v", s.Final, s.Reserva)
+	}
+	if !strings.Contains(n.usuario, "O FINAL: O Selo Renovado") || !strings.Contains(n.usuario, "motivação: Descobrir a verdade") || !strings.Contains(n.usuario, "odo (Mestre Odo): preso") {
+		t.Fatalf("epilogue prompt: %s", n.usuario)
 	}
 }
 
@@ -399,6 +694,14 @@ func TestViewHidesOthersActions(t *testing.T) {
 	if ViewFor(s, "id-ana").Minha == nil {
 		t.Fatal("Ana doesn't see her own action")
 	}
+	s.Relogios["guerra"] = 2
+	s.Reputacao["povo"] = -1
+	s.Destinos["lys"] = "aliada"
+	v = ViewFor(s, "id-bia")
+	b, _ = json.Marshal(v)
+	if len(v.Mundo.Relogios) != len(C.Relogios) || v.Mundo.Reputacao["povo"] != -1 || strings.Contains(string(b), "aliada") || v.Capitulo != 0 {
+		t.Fatalf("world view: %+v", v.Mundo)
+	}
 }
 
 // ---- the campaign data and its pictures ----
@@ -427,9 +730,132 @@ func TestTheWebShipsOnlyThePublicCampaign(t *testing.T) {
 	if !bytes.Equal(got, want) {
 		t.Fatal("web/src/lib/games/velaster/elenco.json is out of date: run UPDATE_WEB=1 go test ./games/velaster")
 	}
-	for _, secret := range []string{"Odo, o bibliotecário", "selo vivo", "Juramento", `"resumo"`, `"segredos"`, `"personalidade"`, `"papel"`, `"epilogos"`} {
+	for _, secret := range []string{"Odo, o bibliotecário", "selo vivo", "Juramento", "enfraquece o selo", "passou anos escrevendo",
+		`"resumo"`, `"segredos"`, `"personalidade"`, `"papel"`, `"epilogos"`, `"destinos"`, `"rumos"`, `"ao_encher"`, `"capitulos"`} {
 		if bytes.Contains(got, []byte(secret)) {
 			t.Errorf("the public campaign leaks %q", secret)
+		}
+	}
+}
+
+// Every condition and consequence in the campaign names something that exists.
+func TestTheMapHoldsTogether(t *testing.T) {
+	flags := map[string]bool{}
+	for _, k := range C.Capitulos {
+		for _, f := range k.Flags {
+			flags[f.ID] = true
+		}
+	}
+	for _, r := range C.Relogios {
+		flags[r.AoEncher.Flag] = true
+	}
+	known := func(where, c string) {
+		c = strings.TrimPrefix(c, "!")
+		kind, expr, ok := strings.Cut(c, ":")
+		switch {
+		case !ok:
+			if !flags[c] {
+				t.Errorf("%s: unknown flag %q", where, c)
+			}
+		case kind == "destino":
+			npc, d, _ := strings.Cut(expr, "=")
+			if _, ok := C.NPCs[npc].destino(d); !ok {
+				t.Errorf("%s: unknown fate %q", where, c)
+			}
+		case kind == "relogio" || kind == "reputacao":
+			id := expr[:strings.IndexAny(expr, "<>=+-")]
+			_, okR := C.relogio(id)
+			_, okF := C.faccao(id)
+			if (kind == "relogio" && !okR) || (kind == "reputacao" && !okF) {
+				t.Errorf("%s: unknown %s %q", where, kind, id)
+			}
+		default:
+			t.Errorf("%s: unknown condition %q", where, c)
+		}
+	}
+	if C.Capitulos[0].ID != "chegada" {
+		t.Fatal("the campaign must start at the arrival")
+	}
+	finais := 0
+	alcancados := map[string]bool{"chegada": true}
+	for _, r := range C.Relogios {
+		if r.AoEncher.Capitulo != "" {
+			alcancados[r.AoEncher.Capitulo] = true
+		}
+	}
+	for _, k := range C.Capitulos {
+		if k.Final {
+			finais++
+		}
+		if !slices.ContainsFunc(k.Flags, func(f Flag) bool { return f.Fim && len(f.Se) == 0 && f.ID != "derrota" }) {
+			t.Errorf("%s: no way out the stand-in can always take", k.ID)
+		}
+		for _, f := range k.Flags {
+			for _, c := range append(slices.Clone(f.Se), f.Efeitos...) {
+				known(k.ID+"/"+f.ID, c)
+			}
+		}
+		for _, v := range append(slices.Clone(k.Aberturas), k.Preludios...) {
+			for _, c := range v.Se {
+				known(k.ID, c)
+			}
+		}
+		for _, r := range k.Rumos {
+			alcancados[r.Para] = true
+			n := C.capitulo(r.Para)
+			if n < 0 || C.Capitulos[n].Ato <= k.Ato {
+				t.Errorf("%s: road to %q goes nowhere, or backwards", k.ID, r.Para)
+			}
+			for _, c := range r.Se {
+				known(k.ID+" → "+r.Para, c)
+			}
+		}
+		// Every way out of a chapter leads somewhere.
+		for _, f := range k.Flags {
+			if !f.Fim || k.Final {
+				continue
+			}
+			s := at(t, k.ID)
+			s.Flags = []string{f.ID}
+			if len(s.rumos()) == 0 {
+				t.Errorf("%s ending in %s leads nowhere", k.ID, f.ID)
+			}
+		}
+		if len(k.Rumos) > 1 && k.Pergunta == "" && len(slices.DeleteFunc(slices.Clone(k.Rumos), func(r Rumo) bool { return len(r.Se) > 0 })) > 1 {
+			t.Errorf("%s asks the party to choose without a question", k.ID)
+		}
+	}
+	if finais != 1 {
+		t.Errorf("%d final chapters", finais)
+	}
+	for _, k := range C.Capitulos {
+		if !alcancados[k.ID] {
+			t.Errorf("no road leads to %s", k.ID)
+		}
+	}
+	for _, x := range append(slices.Clone(C.Epilogos), Epilogo{}) {
+		for _, c := range x.Se {
+			known("final "+x.Titulo, c)
+		}
+	}
+	for _, m := range C.Mundos {
+		for _, c := range m.Se {
+			known("mundo "+m.Sub, c)
+		}
+	}
+	for _, x := range C.Extras {
+		for _, c := range x.Se {
+			known("extra", c)
+		}
+	}
+	for _, id := range C.Lacos {
+		if _, ok := C.NPCs[id]; !ok {
+			t.Errorf("unknown bond %q", id)
+		}
+	}
+	for _, m := range C.Motivacoes {
+		if !strings.Contains(m.Fim, "%s") {
+			t.Errorf("drive %s: its last page doesn't name the character", m.ID)
 		}
 	}
 }
@@ -476,23 +902,23 @@ func TestEveryNameHasItsPicture(t *testing.T) {
 				t.Errorf("%s: unknown cast %q", where, q)
 			}
 		}
-	}
-	for i, k := range C.Capitulos {
-		if !slices.ContainsFunc(k.Flags, func(f Flag) bool { return f.Fim }) {
-			t.Errorf("chapter %d has no way out", i+1)
+		if b.Quem != "" && b.Estado != "" && b.Estado != "neutro" && !slices.Contains(C.NPCs[b.Quem].Estados, b.Estado) {
+			t.Errorf("%s: %s has no %q face", where, b.Quem, b.Estado)
 		}
+	}
+	for _, k := range C.Capitulos {
 		for _, v := range append(slices.Clone(k.Aberturas), k.Preludios...) {
 			for _, b := range v.Batidas {
-				check(b, k.Titulo)
+				check(b, k.ID)
 			}
 		}
 		for _, n := range k.NPCs {
 			if _, ok := C.NPCs[n]; !ok {
-				t.Errorf("chapter %d: unknown cast %q", i+1, n)
+				t.Errorf("%s: unknown cast %q", k.ID, n)
 			}
 		}
 		for _, b := range k.Abertura {
-			check(b, k.Titulo)
+			check(b, k.ID)
 		}
 	}
 	for _, e := range C.Epilogos {
@@ -500,8 +926,25 @@ func TestEveryNameHasItsPicture(t *testing.T) {
 			check(b, e.Titulo)
 		}
 	}
+	for _, m := range C.Mundos {
+		for _, b := range m.Batidas {
+			check(b, m.Sub)
+		}
+	}
+	for _, r := range C.Relogios {
+		for _, b := range r.AoEncher.Batidas {
+			check(b, r.ID)
+		}
+	}
 	for _, x := range C.Extras {
-		check(x.Batida, "extra "+x.Se)
+		check(x.Batida, "extra "+strings.Join(x.Se, " "))
+	}
+	for id, n := range C.NPCs {
+		for _, d := range n.Destinos {
+			if d.Epilogo != nil {
+				check(*d.Epilogo, id+"="+d.ID)
+			}
+		}
 	}
 }
 

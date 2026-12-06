@@ -26,7 +26,6 @@
 			"desc": "Lançar magia, sentir encantamentos, lidar com o oculto."
 		}
 	],
-	"capitulos": 5,
 	"casas": {
 		"brasa": {
 			"nome": "Casa Brasa",
@@ -162,6 +161,32 @@
 		"determinado",
 		"desperta"
 	],
+	"faccoes": [
+		{
+			"id": "brasa",
+			"nome": "A Casa Brasa"
+		},
+		{
+			"id": "mare",
+			"nome": "A Casa Maré"
+		},
+		{
+			"id": "espinho",
+			"nome": "A Casa Espinho"
+		},
+		{
+			"id": "academia",
+			"nome": "A academia"
+		},
+		{
+			"id": "povo",
+			"nome": "O povo das vilas"
+		},
+		{
+			"id": "coroa_real",
+			"nome": "A Rainha Ysolde"
+		}
+	],
 	"itens": {
 		"amuleto": {
 			"nome": "Amuleto"
@@ -243,6 +268,46 @@
 			"nome": "Tomo das sombras"
 		}
 	},
+	"lacos": [
+		"maren",
+		"dario",
+		"isadora",
+		"bento",
+		"tomas",
+		"nina"
+	],
+	"motivacoes": [
+		{
+			"id": "honra",
+			"nome": "Honrar minha casa",
+			"desc": "Provar à minha casa, e à minha família, que mereço o lugar que ocupo."
+		},
+		{
+			"id": "verdade",
+			"nome": "Descobrir a verdade",
+			"desc": "Há um segredo em Vel Aster que me chama, e não descanso até entendê-lo."
+		},
+		{
+			"id": "proteger",
+			"nome": "Proteger alguém",
+			"desc": "Vim para cuidar de alguém, ou de todos. Ninguém se fere enquanto eu estiver por perto."
+		},
+		{
+			"id": "poder",
+			"nome": "Ser alguém poderoso",
+			"desc": "Força, magia, influência: quero o bastante para nunca mais depender de ninguém."
+		},
+		{
+			"id": "reparar",
+			"nome": "Reparar um erro",
+			"desc": "Eu, ou minha família, fizemos algo que precisa ser consertado."
+		},
+		{
+			"id": "liberdade",
+			"nome": "Ser livre",
+			"desc": "Não pedi para estar aqui. Quero escolher meu caminho, longe de casas e coroas."
+		}
+	],
 	"noite": [
 		"salao_principal",
 		"patio_treino",
@@ -582,6 +647,23 @@
 		}
 	},
 	"premissa": "Vel Aster é uma academia-fortaleza no alto de um penhasco, onde jovens de três reinos rivais aprendem armas, magia e estratégia. Dizem que sob suas fundações dorme a Coroa Partida, a relíquia que um dia quase uniu, e quase destruiu, os três reinos. Na noite em que vocês chegam, alguém começa a acordá-la.",
+	"relogios": [
+		{
+			"id": "despertar",
+			"nome": "O despertar da Coroa",
+			"tamanho": 8
+		},
+		{
+			"id": "guerra",
+			"nome": "A guerra entre os reinos",
+			"tamanho": 6
+		},
+		{
+			"id": "suspeita",
+			"nome": "A desconfiança da academia",
+			"tamanho": 4
+		}
+	],
 	"retratos_jogador": [
 		{
 			"id": "aluno_brasa",
