@@ -1,7 +1,8 @@
 <script lang="ts">
 	// A Vel Aster match: a tabletop RPG campaign told by a game master (a language model on
 	// the server). Everything shown comes from the server's view; this file never decides a
-	// rule. The stage plays the story; below it, each player writes what their character does.
+	// rule. The stage plays the story; above it tick the threats the party knows of; below
+	// it, each player writes what their character does, or votes where the party goes.
 	import { onDestroy, onMount } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import { feel, haptic, ms, saveFeel } from '$lib/feel.svelte';
@@ -130,6 +131,10 @@
 	let confirmar = $state(false);
 
 	const sinal = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
+	const coracoes = (v: number) => (v > 0 ? '♥'.repeat(v) : v < 0 ? '✕'.repeat(-v) : '—');
+	const personagem = (alias: string) => match.jogadores.find((j) => j.alias === alias)?.ficha?.nome ?? alias;
+	const relogioNome = (id: string) => C.relogios.find((r) => r.id === id)?.nome ?? id;
+	const votos = $derived(match.rumo ? Object.keys(match.rumo.votos).length : 0);
 	const vigorPct = (j: Jogador) => (j.ficha ? Math.round((100 * j.ficha.vigor) / j.ficha.vigor_max) : 0);
 </script>
 
@@ -159,6 +164,17 @@
 	{:else}
 		{#if match.titulo}
 			<p class="cap">Capítulo {match.capitulo + 1}: {match.titulo}<span> · rodada {match.rodada}</span></p>
+		{/if}
+		{#if match.mundo?.relogios?.length}
+			<!-- The threats tick where everyone can see them, like clocks on the table. -->
+			<section class="ameacas" aria-label="Ameaças">
+				{#each match.mundo.relogios as r (r.id)}
+					<div class="relogio" class:cheio={r.disparou} role="img" aria-label="{relogioNome(r.id)}: {r.disparou ? 'aconteceu' : `${r.valor} de ${r.tamanho}`}">
+						<span class="segs" aria-hidden="true">{#each { length: r.tamanho }, i (i)}<span class:on={r.disparou || i < r.valor}></span>{/each}</span>
+						<small aria-hidden="true">{relogioNome(r.id)}</small>
+					</div>
+				{/each}
+			</section>
 		{/if}
 
 		<Palco
@@ -196,6 +212,25 @@
 				<button class="btn btn-ghost btn-block" onclick={() => (diario = true)}><Icon name="book" size={18} />Ler o diário</button>
 				{#if isHost}<button class="btn btn-primary btn-block" onclick={stop}>Voltar ao lobby</button>{/if}
 				<button class="btn btn-ghost btn-block" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
+			</section>
+		{:else if match.fase === 'rumo' && match.rumo}
+			<!-- A crossroads: everyone votes; a tie goes the host's way. -->
+			<section class="rumo" in:fade={{ duration: ms(200) }}>
+				<p class="gancho">Votem no caminho do grupo.</p>
+				{#each match.rumo.opcoes as o (o.id)}
+					{@const quem = Object.entries(match.rumo.votos)
+						.filter(([, v]) => v === o.id)
+						.map(([a]) => personagem(a))}
+					<button class="caminho" class:on={match.rumo.votos[match.eu] === o.id} aria-pressed={match.rumo.votos[match.eu] === o.id} disabled={busy || !minhaFicha} onclick={() => send({ type: 'votar', rumo: o.id })}>
+						<strong>{o.titulo}</strong>
+						<span>{o.desc}</span>
+						{#if quem.length}<span class="quem-votou">Votos: {quem.join(', ')}</span>{/if}
+					</button>
+				{/each}
+				<p class="muted">{votos} de {match.jogadores.length} votaram.{#if match.rumo.votos[match.eu] && votos < match.jogadores.length} Dá para mudar o voto até todos votarem.{/if}</p>
+				{#if isHost && votos > 0 && votos < match.jogadores.length}
+					<button class="btn btn-ghost btn-block" disabled={busy} onclick={() => send({ type: 'resolver' })}>Decidir agora</button>
+				{/if}
 			</section>
 		{:else if match.fase === 'mestre'}
 			<p class="pensando" in:fade={{ duration: ms(200) }}>
@@ -274,6 +309,9 @@
 					<h3>{f.nome}</h3>
 					<p class="muted">{C.classes.find((k) => k.id === f.classe)?.nome} da {C.casas[f.casa]?.nome} · {nomeDe(j.user_id)}</p>
 					<p class="vig">Vigor {f.vigor}/{f.vigor_max}</p>
+					{#if f.motivacao}
+						<p class="motivo">{C.motivacoes.find((m) => m.id === f.motivacao)?.nome}{#if f.laco} · já conhecia {C.npcs[f.laco]?.nome}{/if}</p>
+					{/if}
 				</div>
 			</div>
 			<ul class="lista-attrs">
@@ -307,6 +345,17 @@
 		<div class="painel diario" role="dialog" aria-label="Diário" tabindex="-1" onclick={(e) => e.stopPropagation()}>
 			<button class="fechar" onclick={() => (diario = false)} aria-label="Fechar"><Icon name="close" /></button>
 			<h3>Diário</h3>
+			<h4>O mundo</h4>
+			<ul class="afin mundo">
+				{#each match.mundo?.relogios ?? [] as r (r.id)}
+					<li><span>{relogioNome(r.id)}</span><b class="neutro">{r.disparou ? 'aconteceu' : `${r.valor} de ${r.tamanho}`}</b></li>
+				{/each}
+				{#each C.faccoes as fac (fac.id)}
+					{@const v = match.mundo?.reputacao?.[fac.id] ?? 0}
+					<li><span>{fac.nome}</span><b class:bom={v > 0} class:neutro={v === 0} aria-label={v > 0 ? `confia ${v}` : v < 0 ? `desconfia ${-v}` : 'neutra'}>{coracoes(v)}</b></li>
+				{/each}
+			</ul>
+			<h4>A história</h4>
 			<ol>
 				{#each match.batidas ?? [] as b (b.seq)}
 					<li class={b.tipo}>
@@ -332,6 +381,8 @@
 		color: inherit;
 	}
 	.vel {
+		/* Quick taps on choices must not zoom the page (Safari's double-tap zoom). */
+		touch-action: manipulation;
 		--vel-bg: #14111d;
 		--vel-panel: #1f1a2c;
 		--vel-panel-on: #2c2440;
@@ -704,6 +755,82 @@
 	}
 	.afin b.bom {
 		color: #ff8ab0;
+	}
+	.afin b.neutro {
+		color: var(--vel-muted);
+		font-weight: 400;
+	}
+	.mundo li {
+		justify-content: space-between;
+	}
+	.motivo {
+		margin: 4px 0 0;
+		font-size: 13px;
+		color: var(--vel-gold);
+	}
+	.ameacas {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+		gap: 10px;
+	}
+	.relogio {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 0;
+	}
+	.relogio small {
+		font-size: 11px;
+		line-height: 1.2;
+		color: var(--vel-muted);
+	}
+	.segs {
+		display: flex;
+		gap: 2px;
+	}
+	.segs span {
+		flex: 1;
+		height: 6px;
+		border-radius: 1px;
+		background: var(--vel-line);
+	}
+	.segs span.on {
+		background: #e0604a;
+	}
+	.relogio.cheio small {
+		color: #ff9a8a;
+	}
+	.rumo {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.caminho {
+		text-align: left;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 12px;
+		border-radius: 8px;
+		border: 2px solid var(--vel-line);
+		background: var(--vel-panel);
+		color: var(--vel-text);
+		font: 14px/1.4 var(--sans);
+		cursor: pointer;
+	}
+	.caminho strong {
+		font: 17px 'Pixelify Sans', monospace;
+	}
+	.caminho span {
+		color: var(--vel-muted);
+	}
+	.caminho .quem-votou {
+		color: var(--vel-gold);
+		font-size: 13px;
+	}
+	.caminho.on {
+		border-color: var(--vel-gold);
+		background: var(--vel-panel-on);
 	}
 	.diario ol {
 		list-style: none;

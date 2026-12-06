@@ -18,15 +18,17 @@ export const info: GameInfo = {
 	tags: 'RPG · Narrativo · Campanha',
 	players: '1–5 jogadores',
 	minutes: 'Campanha de várias noites',
-	synopsis: `${C.premissa} Cada pessoa cria um personagem; a cada rodada, todos escrevem o que fazem, o servidor rola os dados e um mestre de inteligência artificial conta o que acontece, com as vozes e os rostos do elenco.`,
+	synopsis: `${C.premissa} Cada pessoa cria um personagem; a cada rodada, todos escrevem o que fazem, o servidor rola os dados e um mestre de inteligência artificial conta o que acontece, com as vozes e os rostos do elenco. As escolhas de vocês mudam o caminho, o mundo e o final.`,
 	howTo: [
-		'Crie seu personagem: nome, uma das três casas, uma classe (que define seus atributos, vigor e itens) e um dos visuais prontos com o uniforme da casa.',
-		'A cada rodada, escreva o que seu personagem faz e escolha o atributo que a ação testa: Força, Agilidade, Intelecto, Presença ou Arcano. Ou escolha "Sem teste" para conversar, observar ou planejar.',
+		'Crie seu personagem: nome, uma das três casas, uma classe (que define seus atributos, vigor e itens), um dos visuais prontos da casa, o que move você e, se quiser, alguém do elenco que você já conhecia.',
+		'A cada rodada, escreva o que seu personagem faz, do jeito que quiser: lutar, convencer, enganar, estudar, se esgueirar, ir para outro lugar. Escolha o atributo que a ação testa (Força, Agilidade, Intelecto, Presença ou Arcano), ou "Sem teste" para conversar, observar ou planejar.',
 		'O servidor rola 2d6 + o atributo. 10 ou mais é sucesso; de 7 a 9, sucesso com custo; 6 ou menos, falha, e a situação piora.',
 		'Quando todos agem (ou o host chama), o mestre narra o que acontece. Toque na caixa de diálogo para avançar.',
-		'Vigor é a sua resistência. Poções e ervas recuperam vigor; use pela ficha (toque no seu retrato).',
-		'Cada capítulo tem um objetivo e mais de um jeito de terminar. O que o grupo decide muda o capítulo seguinte e leva a um de vários finais.',
-		'Se o grupo inteiro cair, alguém os resgata, mas o tempo perdido custa caro. No último capítulo, cair é derrota.',
+		'O mundo reage: ameaças avançam quando vocês falham ou perdem tempo (os relógios acima da cena), as casas e a rainha lembram do que vocês fizeram, e o elenco pode virar aliado, inimigo, ser preso ou morrer.',
+		'A história não é um trilho. O jeito como cada capítulo termina escolhe o próximo, e nas encruzilhadas o grupo vota para onde ir. Se uma ameaça se completar, ela muda tudo, e pode até levar direto ao confronto final.',
+		'A cada capítulo seu personagem cresce: mais vigor e um ponto no atributo que mais usou.',
+		'O final junta tudo: o destino da Coroa, dos três reinos e de cada um do elenco, e um epílogo para cada personagem.',
+		'Vigor é a sua resistência. Poções e ervas recuperam vigor; use pela ficha (toque no seu retrato). Se o grupo inteiro cair, alguém os resgata, mas o tempo perdido custa caro. No confronto final, cair é derrota.',
 		'A campanha fica salva na sala: dá para jogar em várias noites.'
 	],
 	roles: [

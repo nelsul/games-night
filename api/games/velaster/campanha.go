@@ -6,9 +6,12 @@ import (
 	"slices"
 )
 
-// The campaign is data: houses, classes, the cast, the places, the items and the chapters,
-// with each chapter's goal, clues, secrets, the flags that mark progress (some of which end
-// the chapter, each in its own way), its scripted openings, and the endings.
+// The campaign is data: houses, classes, the cast, the places, the items, and a map of
+// chapters rather than a line. Each chapter has a goal, clues, secrets, the flags that mark
+// what happened (some end the chapter, each in its own way) and the routes out of it: how
+// a chapter ends picks the next one, and where more than one route is open the party votes.
+// Threats tick on clocks and fire when full; factions remember the party; the cast has
+// fates. The ending is put together from all of that (see State.epilogo).
 //
 // Most of it is for the game master's eyes only. The web client ships just the public part
 // (Publico: names, houses, voices, pictures, items), in lib/games/velaster/elenco.json, which
@@ -48,12 +51,63 @@ type Voz struct {
 }
 
 type NPC struct {
-	Nome          string   `json:"nome"`
-	Casa          string   `json:"casa"`
-	Papel         string   `json:"papel"`         // game master only
-	Personalidade string   `json:"personalidade"` // game master only
-	Voz           Voz      `json:"voz"`
-	Estados       []string `json:"estados"` // faces drawn besides the neutral one
+	Nome          string    `json:"nome"`
+	Casa          string    `json:"casa"`
+	Papel         string    `json:"papel"`         // game master only
+	Personalidade string    `json:"personalidade"` // game master only
+	Voz           Voz       `json:"voz"`
+	Estados       []string  `json:"estados"`            // faces drawn besides the neutral one
+	Destinos      []Destino `json:"destinos,omitempty"` // game master only
+}
+
+// Destino is what can become of a cast member ("aliada", "presa", "morta"…). The story sets
+// it; the ending tells it. A dead character never speaks again.
+type Destino struct {
+	ID      string  `json:"id"`
+	Desc    string  `json:"desc"`
+	Desde   int     `json:"desde,omitempty"` // not before this chapter number (1 = the first)
+	Morte   bool    `json:"morte,omitempty"`
+	Epilogo *Batida `json:"epilogo,omitempty"`
+}
+
+// Motivacao is what drives a player's character; the game master builds scenes on it.
+type Motivacao struct {
+	ID   string `json:"id"`
+	Nome string `json:"nome"`
+	Desc string `json:"desc"`
+	Fim  string `json:"fim"` // the stand-in's last page for it (%s is the character's name)
+}
+
+// Faccao is a group that remembers what the party did (reputation −3 … 3).
+type Faccao struct {
+	ID   string `json:"id"`
+	Nome string `json:"nome"`
+}
+
+// Relogio is a threat that ticks toward a consequence. When it fills, its flag is set, its
+// beats play and, if it names a chapter, the story jumps there.
+type Relogio struct {
+	ID       string  `json:"id"`
+	Nome     string  `json:"nome"`
+	Tamanho  int     `json:"tamanho"`
+	Desc     string  `json:"desc"`             // game master only
+	Oculto   bool    `json:"oculto,omitempty"` // players don't see it
+	AoEncher Disparo `json:"ao_encher"`
+}
+
+type Disparo struct {
+	Flag     string   `json:"flag"`
+	Capitulo string   `json:"capitulo,omitempty"`
+	Batidas  []Batida `json:"batidas"`
+}
+
+// Rumo is a way out of a chapter: to chapter Para, when the conditions Se hold. Titulo and
+// Desc are what the party reads when it has to choose.
+type Rumo struct {
+	Para   string   `json:"para"`
+	Se     []string `json:"se,omitempty"`
+	Titulo string   `json:"titulo,omitempty"`
+	Desc   string   `json:"desc,omitempty"`
 }
 
 // RetratoJogador is a ready-made look a player can pick: the house uniform, the voice and
@@ -66,30 +120,45 @@ type RetratoJogador struct {
 }
 
 // Flag marks something that happened. A chapter ends when any of its Fim flags is set.
+// Se are the conditions for it to be possible at all; Efeitos are its consequences
+// ("destino:lys=aliada", "relogio:guerra+2", "reputacao:povo-1"). The scripted stand-in
+// uses Palavras (words in the players' actions) and Sorte (how the dice went) to pick.
 type Flag struct {
-	ID   string `json:"id"`
-	Desc string `json:"desc"`
-	Fim  bool   `json:"fim,omitempty"`
+	ID       string   `json:"id"`
+	Desc     string   `json:"desc"`
+	Fim      bool     `json:"fim,omitempty"`
+	Se       []string `json:"se,omitempty"`
+	Efeitos  []string `json:"efeitos,omitempty"`
+	Palavras []string `json:"palavras,omitempty"`
+	Sorte    string   `json:"sorte,omitempty"` // "boa", "ruim" or ""
 }
 
-// Variante is a set of beats that plays when a flag from earlier chapters is set.
+// Variante is a set of beats that plays when its conditions hold.
 type Variante struct {
-	Se      string   `json:"se"`
+	Se      []string `json:"se"`
 	Batidas []Batida `json:"batidas"`
 }
 
-// Epilogo is one ending: the first whose flags are all set plays.
+// Epilogo is how the Crown's story ends: the first whose conditions hold plays.
 type Epilogo struct {
 	Titulo    string   `json:"titulo"`
 	Se        []string `json:"se"`
-	SemExtras bool     `json:"sem_extras,omitempty"` // dark endings skip the grace notes
+	SemExtras bool     `json:"sem_extras,omitempty"` // dark endings skip the grace notes and fates
 	Batidas   []Batida `json:"batidas"`
 }
 
-// Extra is a line added to a (good) ending when a flag is set.
+// Mundo is how the three kingdoms end up: the first whose conditions hold adds its
+// subtitle to the ending's title and its beats after the Crown's.
+type Mundo struct {
+	Sub     string   `json:"sub"`
+	Se      []string `json:"se"`
+	Batidas []Batida `json:"batidas"`
+}
+
+// Extra is a line added to a (not dark) ending when its conditions hold.
 type Extra struct {
-	Se     string `json:"se"`
-	Batida Batida `json:"batida"`
+	Se     []string `json:"se"`
+	Batida Batida   `json:"batida"`
 }
 
 type Item struct {
@@ -98,6 +167,10 @@ type Item struct {
 }
 
 type Capitulo struct {
+	ID        string     `json:"id"`
+	Ato       int        `json:"ato"` // chapters of the same act are alternatives
+	Final     bool       `json:"final,omitempty"`
+	Relogio   string     `json:"relogio,omitempty"` // the threat this chapter pushes (for the stand-in)
 	Titulo    string     `json:"titulo"`
 	Resumo    string     `json:"resumo"`
 	Objetivo  string     `json:"objetivo"`
@@ -109,6 +182,8 @@ type Capitulo struct {
 	Abertura  []Batida   `json:"abertura"`
 	Aberturas []Variante `json:"aberturas,omitempty"` // replace the opening (first match)
 	Preludios []Variante `json:"preludios,omitempty"` // play before the opening (every match)
+	Rumos     []Rumo     `json:"rumos,omitempty"`
+	Pergunta  string     `json:"pergunta,omitempty"` // asked when the party has to choose a route
 }
 
 func (k Capitulo) flag(id string) (Flag, bool) {
@@ -132,10 +207,51 @@ type Campanha struct {
 	Efeitos         []string         `json:"efeitos"`
 	Noite           []string         `json:"noite"` // places that also have a night picture (<id>_noite)
 	Itens           map[string]Item  `json:"itens"`
+	Motivacoes      []Motivacao      `json:"motivacoes"`
+	Lacos           []string         `json:"lacos"` // cast a character may have known before
+	Faccoes         []Faccao         `json:"faccoes"`
+	Relogios        []Relogio        `json:"relogios"`
 	Segredos        []string         `json:"segredos"`
-	Capitulos       []Capitulo       `json:"capitulos"`
+	Capitulos       []Capitulo       `json:"capitulos"` // the first is where every campaign starts
 	Epilogos        []Epilogo        `json:"epilogos"`
+	Mundos          []Mundo          `json:"mundos"`
 	Extras          []Extra          `json:"extras"`
+}
+
+func (c *Campanha) capitulo(id string) int {
+	return slices.IndexFunc(c.Capitulos, func(k Capitulo) bool { return k.ID == id })
+}
+
+func (c *Campanha) relogio(id string) (Relogio, bool) {
+	i := slices.IndexFunc(c.Relogios, func(r Relogio) bool { return r.ID == id })
+	if i < 0 {
+		return Relogio{}, false
+	}
+	return c.Relogios[i], true
+}
+
+func (c *Campanha) faccao(id string) (Faccao, bool) {
+	i := slices.IndexFunc(c.Faccoes, func(f Faccao) bool { return f.ID == id })
+	if i < 0 {
+		return Faccao{}, false
+	}
+	return c.Faccoes[i], true
+}
+
+func (c *Campanha) motivacao(id string) (Motivacao, bool) {
+	i := slices.IndexFunc(c.Motivacoes, func(m Motivacao) bool { return m.ID == id })
+	if i < 0 {
+		return Motivacao{}, false
+	}
+	return c.Motivacoes[i], true
+}
+
+func (n NPC) destino(id string) (Destino, bool) {
+	i := slices.IndexFunc(n.Destinos, func(d Destino) bool { return d.ID == id })
+	if i < 0 {
+		return Destino{}, false
+	}
+	return n.Destinos[i], true
 }
 
 func (c *Campanha) retratoJogador(id string) (RetratoJogador, bool) {
@@ -146,8 +262,9 @@ func (c *Campanha) retratoJogador(id string) (RetratoJogador, bool) {
 	return c.RetratosJogador[i], true
 }
 
-// Publico is the part of the campaign the phones may know: no chapters, secrets or endings,
-// and only each cast member's name, house, voice and faces.
+// Publico is the part of the campaign the phones may know: no chapters, secrets, fates or
+// endings; only each cast member's name, house, voice and faces, and the threats the
+// players can see (by name).
 func (c *Campanha) Publico() map[string]any {
 	type npc struct {
 		Nome    string   `json:"nome"`
@@ -159,10 +276,31 @@ func (c *Campanha) Publico() map[string]any {
 	for id, n := range c.NPCs {
 		npcs[id] = npc{n.Nome, n.Casa, n.Voz, n.Estados}
 	}
+	type relogio struct {
+		ID      string `json:"id"`
+		Nome    string `json:"nome"`
+		Tamanho int    `json:"tamanho"`
+	}
+	type motivacao struct {
+		ID   string `json:"id"`
+		Nome string `json:"nome"`
+		Desc string `json:"desc"`
+	}
+	var motivacoes []motivacao
+	for _, m := range c.Motivacoes {
+		motivacoes = append(motivacoes, motivacao{m.ID, m.Nome, m.Desc})
+	}
+	var relogios []relogio
+	for _, r := range c.Relogios {
+		if !r.Oculto {
+			relogios = append(relogios, relogio{r.ID, r.Nome, r.Tamanho})
+		}
+	}
 	return map[string]any{
 		"titulo": c.Titulo, "premissa": c.Premissa, "casas": c.Casas, "atributos": c.Atributos, "classes": c.Classes,
 		"retratos_jogador": c.RetratosJogador, "npcs": npcs, "estados": c.Estados, "climas": c.Climas,
-		"efeitos": c.Efeitos, "noite": c.Noite, "itens": c.Itens, "capitulos": len(c.Capitulos),
+		"efeitos": c.Efeitos, "noite": c.Noite, "itens": c.Itens,
+		"motivacoes": motivacoes, "lacos": c.Lacos, "faccoes": c.Faccoes, "relogios": relogios,
 	}
 }
 

@@ -1,6 +1,7 @@
 // The server's view of a Vel Aster match (api/games/velaster/view.go) and the public part of
-// the campaign (elenco.json: names, houses, voices, faces, items). The story itself, its
-// secrets and its endings stay on the server; a Go test keeps elenco.json up to date.
+// the campaign (elenco.json: names, houses, voices, faces, items, drives, factions, the
+// threats' names). The story, its map of chapters, its secrets, the cast's fates and the
+// endings stay on the server; a Go test keeps elenco.json up to date.
 import elencoJSON from './elenco.json';
 
 export interface Rolagem {
@@ -44,6 +45,8 @@ export interface Ficha {
 	casa: string;
 	classe: string;
 	retrato: string;
+	motivacao: string;
+	laco?: string;
 	attrs: Record<string, number>;
 	vigor: number;
 	vigor_max: number;
@@ -65,9 +68,28 @@ export interface Intencao {
 	rolagem?: Rolagem;
 }
 
+export interface Opcao {
+	id: string;
+	titulo: string;
+	desc: string;
+}
+
+/** A vote on where the party goes next; votes are open, as at a table (alias → option). */
+export interface RumoView {
+	pergunta: string;
+	opcoes: Opcao[];
+	votos: Record<string, string>;
+}
+
+export interface MundoView {
+	relogios: { id: string; valor: number; tamanho: number; disparou?: boolean }[] | null;
+	reputacao: Record<string, number>;
+}
+
 export interface MatchView {
-	fase: 'criacao' | 'cena' | 'mestre' | 'fim';
+	fase: 'criacao' | 'cena' | 'mestre' | 'rumo' | 'fim';
 	rodada: number;
+	/** The chapter's number, from 0 (each table's road differs). */
 	capitulo: number;
 	titulo: string;
 	objetivo: string;
@@ -82,6 +104,8 @@ export interface MatchView {
 	sugestoes: string[] | null;
 	minha?: Intencao;
 	mestre: { pensando: boolean; reserva: boolean; nome: string; erro?: boolean };
+	rumo?: RumoView;
+	mundo: MundoView;
 }
 
 export interface Voz {
@@ -106,13 +130,18 @@ export interface Elenco {
 	classes: { id: string; nome: string; desc: string; attrs: Record<string, number>; vigor: number; itens: string[] }[];
 	/** Ready-made looks players pick from, four per house. Nothing is ever generated in play. */
 	retratos_jogador: Visual[];
+	motivacoes: { id: string; nome: string; desc: string }[];
+	/** Cast a character may have known before the academy. */
+	lacos: string[];
+	faccoes: { id: string; nome: string }[];
+	/** The threats the players can see; their clocks tick in the match view. */
+	relogios: { id: string; nome: string; tamanho: number }[];
 	npcs: Record<string, { nome: string; casa: string; voz: Voz; estados: string[] | null }>;
 	estados: string[];
 	climas: string[];
 	efeitos: string[];
 	noite: string[];
 	itens: Record<string, { nome: string; vigor?: number }>;
-	capitulos: number;
 }
 
 export const C = elencoJSON as unknown as Elenco;
