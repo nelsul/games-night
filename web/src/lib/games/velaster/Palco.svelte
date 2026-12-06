@@ -104,9 +104,12 @@
 		som.play(stage.clima);
 	});
 
-	// New beats arrive: play them.
+	// New beats arrive: play them. After a long gap (a phone that slept), only the last few.
 	$effect(() => {
-		if (iniciado && !tocando && lastSeq > visto) proxima();
+		if (iniciado && !tocando && lastSeq > visto) {
+			if (lastSeq - visto > 40) saltar(lastSeq - 6);
+			proxima();
+		}
 		onidle?.(!tocando && lastSeq <= visto);
 	});
 
@@ -131,6 +134,12 @@
 		const j = jogadores.find((x) => x.alias === q);
 		if (j) return j.ficha ? visual(j.ficha.retrato)?.voz : undefined;
 		return C.npcs[q]?.voz;
+	}
+
+	function saltar(v: number) {
+		visto = v;
+		salvarVisto(v);
+		stage = ate(v);
 	}
 
 	function proxima() {
@@ -257,6 +266,8 @@
 	};
 	const fundo = $derived(stage.cena ? cenaSrc(stage.cena) : cenarioSrc(stage.cenario || palco.cenario));
 	const texto = $derived(atual ? atual.texto.slice(0, mostrados) : '');
+	// The part not typed yet still takes its space, so the box doesn't grow line by line.
+	const resto = $derived(atual ? atual.texto.slice(mostrados) : '');
 </script>
 
 <div class="palco-wrap">
@@ -309,7 +320,7 @@
 		{#if atual?.tipo === 'fala'}
 			<span class="placa {ladoDe(atual.quem)}" style="--casa:{quemCasa(atual.quem) || '#4a4560'}">{quemNome(atual.quem)}</span>
 		{/if}
-		<p class="texto" aria-live="polite">{texto}{#if !pronto}<span class="cursor">▍</span>{/if}</p>
+		<p class="texto" aria-live="polite">{texto}{#if !pronto}<span class="cursor" aria-hidden="true">▍</span>{/if}<span class="resto" aria-hidden="true">{resto}</span></p>
 		{#if pronto && tocando}<span class="seta" aria-hidden="true">▼</span>{/if}
 		<div class="ctl">
 			<button
@@ -449,7 +460,8 @@
 	.caixa {
 		position: relative;
 		margin-top: -4px;
-		min-height: 6.6em;
+		/* Four lines of text: the box keeps one size from beat to beat. */
+		min-height: calc(4 * 1.45 * 17px + 54px);
 		padding: 18px 14px 30px;
 		background: #f6eedb;
 		color: #2a1a10;
@@ -488,7 +500,12 @@
 		overflow-wrap: anywhere;
 	}
 	.cursor {
+		display: inline-block;
+		width: 0;
 		opacity: 0.6;
+	}
+	.resto {
+		visibility: hidden;
 	}
 	.seta {
 		position: absolute;

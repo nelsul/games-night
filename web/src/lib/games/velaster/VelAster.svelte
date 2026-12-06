@@ -186,7 +186,10 @@
 		</section>
 
 		<!-- What happens now -->
-		{#if match.fase === 'fim'}
+		{#if !parado}
+			<p class="dica">Toque na caixa para avançar.</p>
+		{:else if match.fase === 'fim'}
+			<!-- Only once the last beats (the epilogue) have played. -->
 			<section class="fim" in:fly={{ y: 12, duration: ms(300) }}>
 				<h2>{match.final ?? 'Fim da campanha'}</h2>
 				<p class="muted">{match.final ? 'Um dos finais da Academia de Vel Aster. Outras escolhas levam a outros.' : 'A campanha foi encerrada.'} A história de vocês está no diário.</p>
@@ -194,8 +197,6 @@
 				{#if isHost}<button class="btn btn-primary btn-block" onclick={stop}>Voltar ao lobby</button>{/if}
 				<button class="btn btn-ghost btn-block" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
 			</section>
-		{:else if !parado}
-			<p class="dica">Toque na caixa para avançar.</p>
 		{:else if match.fase === 'mestre'}
 			<p class="pensando" in:fade={{ duration: ms(200) }}>
 				<span class="pena">✒</span> O mestre está narrando…{#if match.mestre.erro}<span class="small"> (tentando de novo)</span>{/if}
