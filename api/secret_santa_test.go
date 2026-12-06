@@ -381,7 +381,7 @@ func newSantaTest(t *testing.T, withAlbums bool) *santaTest {
 	db := testDB(t)
 	migrateAll(t, db)
 	st := &santaTest{t: t, accounts: newFakeAccounts(santaPeopleHandles...), logs: &bytes.Buffer{}, ids: map[string]string{}}
-	st.app = &App{db: db, accounts: st.accounts, hub: NewHub(), bots: newBotRunner(), contributors: &contributorsCache{},
+	st.app = &App{db: db, accounts: st.accounts, hub: NewHub(), bots: newBotRunner(), work: newWorkRunner(), contributors: &contributorsCache{},
 		log: slog.New(slog.NewTextHandler(st.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))}
 	if withAlbums {
 		st.albums = newFakeAlbums(st.accounts)

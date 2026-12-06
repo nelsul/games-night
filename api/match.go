@@ -130,6 +130,7 @@ func (a *App) handleStartMatch(w http.ResponseWriter, r *http.Request) {
 	}
 	a.wakeBots(rr.ID)
 	a.pushMatchStarted(ctx, rr)
+	a.wakeWorker(rr.ID)
 	a.respondRoom(w, r, rr.ID)
 }
 
@@ -169,6 +170,7 @@ func (a *App) handleMatchAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.wakeBots(rr.ID)
+	a.wakeWorker(rr.ID)
 	a.respondRoom(w, r, rr.ID)
 }
 

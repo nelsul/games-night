@@ -14,6 +14,7 @@ Terms used in code, issues and PRs. The site shows the Portuguese word in parent
 - **Match history** (*histórico de partidas*, `matches`): the matches someone played that ended, each with every player's result as the game tells it; one the host stopped early shows as *encerrada antes do fim* and never counts for a ranking.
 - **Ranking** (*ranking*): a game's players ordered by wins in its ranked matches (ones with winners and losers), then win rate; of everyone or of you and your friends. Bots never count.
 - **Achievement** (*conquista*): a goal earned when a match ends, general (*Geral*) or a game's own. Shown once as a toast, then listed on `/conquistas`.
+- **Job** (*trabalho*): slow work a game hands the hub, like a call to a language model (`games.Worker`). The hub runs it outside any transaction, gives the result back to the game and updates the screens. One job at a time per room.
 
 ## Apps
 
