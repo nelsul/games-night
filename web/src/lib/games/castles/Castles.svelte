@@ -1,0 +1,1045 @@
+<script lang="ts">
+	// A Castles match. Everything shown comes from the server's view for this player;
+	// this file never decides a rule. It runs the reaction countdown on the phone, asks
+	// the server to close the window once it ends, and shows the beginner tips.
+	import { onDestroy, untrack } from 'svelte';
+	import { fade, fly } from 'svelte/transition';
+	import { feel, haptic, ms, saveFeel, sound } from '$lib/feel.svelte';
+	import { api, ApiError, type Room, type RoomPlayer } from '$lib/api';
+	import Avatar from '$lib/components/Avatar.svelte';
+	import Icon from '$lib/components/Icon.svelte';
+	import Title from './Title.svelte';
+	import Castle from './art/Castle.svelte';
+	import RoleArt from './art/RoleArt.svelte';
+	import Intro from './Intro.svelte';
+	import Reference from './Reference.svelte';
+	import Tip from './Tip.svelte';
+	import { markSeen, seenTips, setTipsOff, tips, tipsOff, type Tip as TipT } from './tips';
+	import { kindInfo, kinds, roleInfo, roles, type Card, type GameEvent, type Kind, type MatchView, type Role } from './types';
+
+	let {
+		room,
+		match,
+		me,
+		isHost,
+		onroom,
+		onchat,
+		onleave,
+		unread = 0,
+		onplayer
+	}: {
+		room: Room;
+		match: MatchView;
+		me: string;
+		isHost: boolean;
+		onroom: (r: Room) => void;
+		onchat: () => void;
+		onleave: () => void;
+		unread?: number;
+		onplayer?: (userId: string) => void;
+	} = $props();
+
+	const people = $derived(Object.fromEntries(room.players.map((p) => [p.id, p])) as Record<string, RoomPlayer>);
+	const name = (id?: string) => (!id ? '?' : id === me ? 'você' : (people[id]?.name ?? 'Alguém').split(' ')[0]);
+	const Name = (id?: string) => {
+		const n = name(id);
+		return n.charAt(0).toUpperCase() + n.slice(1);
+	};
+	const roleName = (r?: Role) => (r ? roleInfo[r].name : '?');
+	const fallbackUser = (id: string) => ({ id, name: '?', avatar_url: '' });
+
+	const mine = $derived(match.players.find((p) => p.id === me));
+	const myTurn = $derived(match.phase === 'turn' && match.turn === me && !match.me.out);
+	const can = $derived(new Set(match.me.can));
+
+	// ---- Talking to the server ----
+	let error = $state('');
+	let busy = $state(false);
+	let confirmStop = $state(false);
+
+	async function act(action: Record<string, unknown>, quiet = false) {
+		if (!quiet) {
+			error = '';
+			busy = true;
+		}
+		try {
+			onroom(await api.post<Room>(`/rooms/${room.code}/action`, action));
+			return true;
+		} catch (err) {
+			if (!quiet) {
+				error = err instanceof ApiError ? err.message : 'Algo deu errado.';
+				haptic('warning');
+			}
+			return false;
+		} finally {
+			if (!quiet) busy = false;
+		}
+	}
+
+	async function stop() {
+		confirmStop = false;
+		try {
+			onroom(await api.post<Room>(`/rooms/${room.code}/stop`));
+		} catch (err) {
+			error = err instanceof ApiError ? err.message : 'Algo deu errado.';
+		}
+	}
+
+	function toggleSound() {
+		feel.sound = !feel.sound;
+		saveFeel();
+		if (feel.sound) sound('select');
+	}
+
+	// ---- Clock: the server's time, whatever this phone's clock says ----
+	let offset = $state(0);
+	$effect(() => {
+		offset = Date.parse(match.server_time) - Date.now();
+	});
+	let now = $state(Date.now());
+	const tick = setInterval(() => (now = Date.now()), 200);
+	onDestroy(() => clearInterval(tick));
+
+	const deadline = $derived(match.pending?.deadline);
+	const remaining = $derived(deadline ? Math.max(0, Date.parse(deadline) - (now + offset)) : 0);
+	const windowMs = $derived(match.options.react_seconds * 1000);
+
+	// When the countdown ends, ask the server to close the window. The actor's phone asks
+	// first; everyone else a moment later, in case that phone is asleep.
+	let asked = '';
+	$effect(() => {
+		const d = deadline;
+		if (!d || remaining > 0 || asked === d) return;
+		asked = d;
+		const wait = match.pending?.actor === me ? 0 : 400 + Math.random() * 900;
+		setTimeout(() => {
+			if (match.pending?.deadline === d) act({ type: 'resolve' }, true);
+		}, wait);
+	});
+
+	// ---- Choosing an action ----
+	let choosing = $state<Kind | null>(null);
+	let target = $state('');
+	let guess = $state<Role | ''>('');
+	const targets = $derived(match.players.filter((p) => p.id !== me && !p.out));
+	const needsGuess = $derived(choosing === 'siege' && match.options.siege_guess);
+	const ready = $derived(!!choosing && (!kindInfo[choosing].target || !!target) && (!needsGuess || !!guess));
+
+	function choose(k: Kind) {
+		if (!can.has(k) || busy) return;
+		sound('tap');
+		if (!kindInfo[k].target) {
+			act({ type: k });
+			return;
+		}
+		choosing = k;
+		guess = '';
+		target = targets.length === 1 ? targets[0].id : '';
+	}
+	async function confirmAction() {
+		if (!choosing || !ready) return;
+		const a: Record<string, unknown> = { type: choosing, target };
+		if (needsGuess) a.guess = guess;
+		if (await act(a)) choosing = null;
+	}
+	$effect(() => {
+		if (!myTurn) choosing = null;
+	});
+
+	// What the open cards say about each character: how many are in sight for me.
+	const inSight = $derived.by(() => {
+		const n: Record<string, number> = {};
+		for (const p of match.players) for (const r of p.fallen) n[r] = (n[r] ?? 0) + 1;
+		for (const c of match.me.hand) if (!c.lost) n[c.role] = (n[c.role] ?? 0) + 1;
+		return n;
+	});
+
+	// ---- Losing a castle, the Diplomacy ----
+	let keep = $state<number[]>([]);
+	$effect(() => {
+		if (!can.has('keep')) keep = [];
+	});
+	function toggleKeep(id: number) {
+		if (keep.includes(id)) keep = keep.filter((x) => x !== id);
+		else if (keep.length < match.me.keep) keep = [...keep, id];
+		sound('tap');
+	}
+	const standing = $derived(match.me.hand.filter((c) => !c.lost));
+
+	// ---- Reactions ----
+	const pd = $derived(match.pending);
+	const blocks = $derived(match.me.can.filter((c) => c.startsWith('block:')).map((c) => c.slice(6) as Role));
+
+	function describePending(): string {
+		if (!pd) return '';
+		const k = kindInfo[pd.kind];
+		const who = Name(pd.actor);
+		let s = `${who} escolheu ${k.name}`;
+		if (pd.target) s += ` contra ${pd.target === me ? 'você' : name(pd.target)}`;
+		if (pd.claim) s += `, afirmando ser ${roleName(pd.claim)}`;
+		return s + '.';
+	}
+	const question = $derived.by(() => {
+		if (!pd) return '';
+		switch (match.phase) {
+			case 'challenge':
+				return pd.actor === me ? 'Alguém vai duvidar de você?' : `Duvidar que ${name(pd.actor)} é ${roleName(pd.claim)}?`;
+			case 'block':
+				return pd.target === me ? 'Você quer bloquear?' : pd.kind === 'aid' ? 'Alguém bloqueia como Barão?' : `${Name(pd.target)} vai bloquear?`;
+			case 'block_challenge':
+				return pd.blocker === me
+					? `Você bloqueou como ${roleName(pd.block_claim)}. Alguém vai duvidar?`
+					: `${Name(pd.blocker)} bloqueia como ${roleName(pd.block_claim)}. Duvidar?`;
+		}
+		return '';
+	});
+
+	// ---- The table's story ----
+	function eventText(e: GameEvent): string {
+		const P = Name(e.player);
+		const T = e.target === me ? 'você' : name(e.target);
+		switch (e.type) {
+			case 'declare':
+				return `${P}: ${kindInfo[e.kind as Kind]?.name ?? e.kind}${e.target ? ` contra ${T}` : ''}${e.role ? ` (diz ser ${roleName(e.role)})` : ''}.`;
+			case 'income':
+				return `${P} fez a Colheita: +1.`;
+			case 'coins':
+				return e.kind === 'steal' ? `${P} saqueou ${e.n} de ${T}.` : `${P} ganhou ${e.n} ${e.n === 1 ? 'moeda' : 'moedas'}.`;
+			case 'challenge':
+				return e.ok ? `${P} duvidou de ${T}: era blefe!` : `${P} duvidou de ${T}, mas era verdade.`;
+			case 'proved':
+				return `${P} mostrou ${roleName(e.role)} e trocou a carta.`;
+			case 'block':
+				return `${P} bloqueia como ${roleName(e.role)}.`;
+			case 'blocked':
+				return `O bloqueio de ${name(e.player)} valeu.`;
+			case 'lose':
+				return `Caiu um castelo de ${name(e.player)}: ${roleName(e.role)}.`;
+			case 'out':
+				return `${P} perdeu todos os castelos.`;
+			case 'siege':
+				if (!e.role) return `${P} sitiou ${T}.`;
+				return e.ok ? `${P} sitiou ${T} e acertou: ${roleName(e.role)}!` : `${P} sitiou ${T} chutando ${roleName(e.role)} e errou.`;
+			case 'exchange':
+				return `${P} trocou cartas com o baralho.`;
+			case 'win':
+				return `${P} venceu!`;
+		}
+		return '';
+	}
+	const story = $derived(match.events.slice(-6).reverse());
+
+	// A sound and a buzz for the moments that matter to me.
+	let lastSeq = $state(-1);
+	$effect(() => {
+		const evs = match.events;
+		const top = evs.length ? evs[evs.length - 1].seq : 0;
+		if (lastSeq < 0) {
+			lastSeq = top;
+			return;
+		}
+		for (const e of evs) {
+			if (e.seq <= lastSeq) continue;
+			if (e.type === 'lose' && e.player === me) {
+				sound('lose');
+				haptic('warning');
+			} else if (e.type === 'lose' || e.type === 'siege') sound('reveal');
+			else if (e.type === 'win') sound('win');
+			else if (e.type === 'challenge') sound('vote');
+		}
+		lastSeq = top;
+	});
+	let wasMyTurn = false;
+	$effect(() => {
+		if (myTurn && !wasMyTurn) {
+			sound('turn');
+			haptic('select');
+		}
+		wasMyTurn = myTurn;
+	});
+
+	// ---- Tutorial and tips ----
+	const INTRO = 'castles.intro.seen';
+	let showIntro = $state(false);
+	let showRef = $state(false);
+	let off = $state(tipsOff());
+	let seen = $state(seenTips());
+	// The walkthrough opens once, on the first match this phone sees (if the host left
+	// the tips on); later changes to the match don't reopen it.
+	untrack(() => {
+		try {
+			showIntro = match.options.tips && localStorage.getItem(INTRO) !== '1' && match.phase !== 'over';
+		} catch {
+			showIntro = match.options.tips;
+		}
+	});
+	function closeIntro() {
+		showIntro = false;
+		try {
+			localStorage.setItem(INTRO, '1');
+		} catch {
+			/* private windows may refuse storage */
+		}
+	}
+	const tip = $derived.by((): TipT | null => {
+		if (!match.options.tips || off || showIntro || showRef || choosing || match.phase === 'over') return null;
+		return tips.find((t) => !seen.has(t.id) && t.when(match, me)) ?? null;
+	});
+	function tipOk() {
+		if (!tip) return;
+		seen = new Set([...seen, tip.id]);
+		markSeen(seen);
+	}
+	function tipsAllOff() {
+		off = true;
+		setTipsOff(true);
+	}
+	function toggleTips() {
+		off = !off;
+		setTipsOff(off);
+		if (!off) seen = new Set();
+	}
+
+	// ---- The end ----
+	const ranking = $derived.by(() => {
+		if (match.phase !== 'over') return [];
+		const outOrder = match.events.filter((e) => e.type === 'out').map((e) => e.player!);
+		const rest = match.players.map((p) => p.id).filter((id) => id !== match.winner && !outOrder.includes(id));
+		return [match.winner!, ...rest, ...outOrder.reverse()].filter(Boolean);
+	});
+	const handOf = (id: string): Card[] => match.hands?.[id] ?? [];
+</script>
+
+<div class="ct">
+	<header class="bar">
+		<a href="/" aria-label="Voltar ao início"><Icon name="back" /></a>
+		<Title size={20} />
+		<span class="bar-actions">
+			<button class="pill" onclick={() => (showRef = true)} aria-label="Personagens e regras">?</button>
+			<button class="pill" onclick={toggleSound} aria-label={feel.sound ? 'Desligar sons' : 'Ligar sons'} aria-pressed={feel.sound}>
+				<Icon name={feel.sound ? 'sound' : 'mute'} size={18} />
+			</button>
+			<button class="pill chat" onclick={onchat} aria-label={unread ? `Chat, ${unread} novas` : 'Chat'}>
+				<Icon name="chat" size={18} />{#if unread}<span class="badge" aria-hidden="true">{unread}</span>{/if}
+			</button>
+		</span>
+	</header>
+
+	<ul class="seats" aria-label="Lordes na mesa" data-tip="seats">
+		{#each match.players as p (p.id)}
+			{@const pickable = !!choosing && kindInfo[choosing].target && !p.out && p.id !== me}
+			<li class:turn={p.id === match.turn && match.phase !== 'over'} class:out={p.out} class:picked={pickable && target === p.id} class:pickable>
+				<button
+					onclick={() => (pickable ? ((target = p.id), sound('tap')) : onplayer?.(p.id))}
+					aria-label="{Name(p.id)}: {p.out ? 'fora' : `${p.standing} castelos, ${p.coins} moedas`}"
+				>
+					<Avatar user={people[p.id] ?? fallbackUser(p.id)} size={40} radius={20} online={people[p.id]?.online} />
+					<span class="who">{p.id === me ? 'Você' : name(p.id)}</span>
+					<span class="coins"><span class="coin" aria-hidden="true"></span>{p.coins}</span>
+					<span class="keep">
+						{#each Array(p.standing) as _, i (i)}<Castle size={18} />{/each}
+						{#each p.fallen as r, i (i)}<RoleArt role={r} size={18} dim />{/each}
+					</span>
+				</button>
+			</li>
+		{/each}
+	</ul>
+
+	{#if match.phase === 'over'}
+		<section class="over" in:fly={{ y: 20, duration: ms(400) }}>
+			<Castle size={64} />
+			<h1>{match.winner === me ? 'Seu castelo é o último de pé!' : `${Name(match.winner)} venceu!`}</h1>
+			{#if isHost}
+				<button class="btn gold" onclick={stop}>Jogar de novo</button>
+			{:else}
+				<p class="muted center">Esperando o host começar outra partida.</p>
+			{/if}
+			<button class="btn ghost" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
+			<ol class="ranking">
+				{#each ranking as id, i (id)}
+					<li>
+						<span class="place">{i + 1}º</span>
+						<Avatar user={people[id] ?? fallbackUser(id)} size={32} radius={16} />
+						<span class="rname">{Name(id)}</span>
+						<span class="rcards">
+							{#each handOf(id) as c (c.id)}<RoleArt role={c.role} size={26} dim={c.lost} />{/each}
+						</span>
+					</li>
+				{/each}
+			</ol>
+		</section>
+	{:else}
+		<!-- What's happening now -->
+		<section class="now" data-tip="react" aria-live="polite">
+			{#if match.phase === 'turn'}
+				<p class="headline">{myTurn ? 'Sua vez.' : `Vez de ${name(match.turn)}.`}</p>
+			{:else if match.phase === 'lose'}
+				<p class="headline">
+					{match.loser === me ? 'Escolha qual dos seus castelos cai.' : `${Name(match.loser)} escolhe qual castelo cai.`}
+				</p>
+			{:else if match.phase === 'exchange'}
+				<p class="headline">{pd?.actor === me ? 'Diplomacia: escolha suas cartas.' : `${Name(pd?.actor)} está trocando cartas.`}</p>
+			{:else if pd}
+				<p class="desc">{describePending()}</p>
+				<p class="headline" data-tip="question">{question}</p>
+				{#if deadline}
+					<div class="timer" data-tip="timer" role="progressbar" aria-label="Tempo para reagir" aria-valuenow={Math.ceil(remaining / 1000)} aria-valuemin="0" aria-valuemax={match.options.react_seconds}>
+						<span style="width: {windowMs ? Math.min(100, (remaining / windowMs) * 100) : 0}%"></span>
+					</div>
+				{/if}
+				{#if can.has('pass')}
+					<div class="reacts">
+						{#if can.has('challenge')}
+							<button class="btn danger" disabled={busy} onclick={() => act({ type: 'challenge' })}>Duvidar</button>
+						{/if}
+						{#each blocks as r (r)}
+							<button class="btn block" disabled={busy} onclick={() => act({ type: 'block', claim: r })}>
+								<RoleArt role={r} size={22} />Bloquear como {roleName(r)}
+							</button>
+						{/each}
+						<button class="btn ghost" disabled={busy} onclick={() => act({ type: 'pass' })}>Deixar passar</button>
+					</div>
+				{:else if pd.waiting.length}
+					<p class="muted small">Esperando {pd.waiting.map((id) => name(id)).join(', ')}.</p>
+				{/if}
+			{/if}
+		</section>
+
+		<!-- My castles -->
+		<section class="mine" data-tip="hand" aria-label="Seus castelos">
+			<div class="mine-head">
+				<span>{match.me.out ? 'Seus castelos caíram' : 'Seus castelos'}</span>
+				<span class="coins big" data-tip="coins"><span class="coin" aria-hidden="true"></span>{mine?.coins ?? 0}</span>
+			</div>
+			{#if can.has('keep')}
+				<p class="muted small">Fique com {match.me.keep} {match.me.keep === 1 ? 'carta' : 'cartas'}.</p>
+				<div class="cards">
+					{#each [...standing, ...match.me.drawn] as c (c.id)}
+						<button class="card" class:sel={keep.includes(c.id)} onclick={() => toggleKeep(c.id)} aria-pressed={keep.includes(c.id)}>
+							<RoleArt role={c.role} size={52} />
+							<span>{roleName(c.role)}</span>
+						</button>
+					{/each}
+				</div>
+				<button class="btn gold" disabled={busy || keep.length !== match.me.keep} onclick={() => act({ type: 'keep', cards: keep })}>Ficar com essas</button>
+			{:else}
+				<div class="cards">
+					{#each match.me.hand as c (c.id)}
+						{@const losing = can.has('lose') && !c.lost}
+						<button class="card" class:lost={c.lost} class:losing disabled={!losing || busy} onclick={() => act({ type: 'lose', card: c.id })}>
+							{#if c.lost}<span class="ribbon">caiu</span>{/if}
+							<RoleArt role={c.role} size={52} dim={c.lost} />
+							<span>{roleName(c.role)}</span>
+							<span class="small muted">{c.lost ? 'à vista de todos' : (roleInfo[c.role].action.split(':')[0] ?? '')}</span>
+						</button>
+					{/each}
+				</div>
+				{#if can.has('lose')}
+					<p class="warn">
+						{match.me.owe === 'challenge' ? 'Você perdeu a disputa.' : match.me.owe === 'ambush' ? 'Emboscada!' : 'Cerco!'} Toque no castelo que vai cair.
+					</p>
+				{/if}
+			{/if}
+		</section>
+
+		<!-- Actions -->
+		{#if !match.me.out}
+			<section class="actions" data-tip="actions" aria-label="Ações">
+				{#each kinds as k (k)}
+					{@const info = kindInfo[k]}
+					<button class="act" class:claim={!!info.claim} data-tip="act-{k}" disabled={!myTurn || !can.has(k) || busy} onclick={() => choose(k)}>
+						<span class="aname">{info.name}</span>
+						<span class="ashort">{info.short}</span>
+						{#if info.claim}<span class="aclaim">{roleName(info.claim)}</span>{:else}<span class="aclaim free">qualquer um</span>{/if}
+					</button>
+				{/each}
+			</section>
+		{/if}
+
+		{#if error}<p class="error" role="alert">{error}</p>{/if}
+
+		<section class="story" aria-label="O que aconteceu">
+			{#each story as e (e.seq)}
+				<p in:fade={{ duration: ms(200) }}>{eventText(e)}</p>
+			{/each}
+		</section>
+
+		{#if isHost}
+			<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
+		{/if}
+	{/if}
+</div>
+
+{#if choosing}
+	<div class="veil" role="dialog" aria-modal="true" aria-labelledby="ct-pick-title" transition:fade={{ duration: ms(150) }}>
+		<button class="close-area" aria-label="Cancelar" onclick={() => (choosing = null)}></button>
+		<div class="sheet" in:fly={{ y: 60, duration: ms(240) }}>
+			<h2 id="ct-pick-title">{kindInfo[choosing].name}</h2>
+			<p class="muted small">{kindInfo[choosing].text}</p>
+			<p class="label">Contra quem?</p>
+			<div class="targets">
+				{#each targets as p (p.id)}
+					<button class="tgt" class:sel={target === p.id} onclick={() => ((target = p.id), sound('tap'))} aria-pressed={target === p.id}>
+						<Avatar user={people[p.id] ?? fallbackUser(p.id)} size={32} radius={16} />
+						<span class="tname">{name(p.id)}</span>
+						<span class="small">{p.standing} {p.standing === 1 ? 'castelo' : 'castelos'} · {p.coins} moedas</span>
+					</button>
+				{/each}
+			</div>
+			{#if needsGuess}
+				<p class="label">Qual personagem guarda um castelo de {target ? name(target) : 'do alvo'}?</p>
+				<div class="guesses" data-tip="guess">
+					{#each roles as r (r)}
+						{@const gone = (inSight[r] ?? 0) >= match.copies}
+						<button class="guess" class:sel={guess === r} onclick={() => ((guess = r), sound('tap'))} aria-pressed={guess === r}>
+							<RoleArt role={r} size={36} dim={gone} />
+							<span>{roleName(r)}</span>
+							<span class="small muted">{inSight[r] ?? 0}/{match.copies} à vista</span>
+						</button>
+					{/each}
+				</div>
+				<p class="muted small">Errou? As 7 moedas se perdem e o castelo continua de pé.</p>
+			{/if}
+			<button class="btn gold" disabled={!ready || busy} onclick={confirmAction}>Confirmar</button>
+			<button class="btn ghost" onclick={() => (choosing = null)}>Cancelar</button>
+			{#if error}<p class="error" role="alert">{error}</p>{/if}
+		</div>
+	</div>
+{/if}
+
+{#if showIntro}
+	<Intro options={match.options} onclose={closeIntro} />
+{/if}
+
+{#if showRef}
+	<Reference
+		options={match.options}
+		copies={match.copies}
+		tipsOff={off}
+		ontips={toggleTips}
+		onclose={() => (showRef = false)}
+		onintro={() => ((showRef = false), (showIntro = true))}
+	/>
+{/if}
+
+{#if tip}
+	{#key tip.id}
+		<Tip {tip} onok={tipOk} onoff={tipsAllOff} />
+	{/key}
+{/if}
+
+{#if confirmStop}
+	<div class="veil center" role="dialog" aria-modal="true" aria-labelledby="ct-stop-title">
+		<div class="sheet small-sheet">
+			<h2 id="ct-stop-title">Encerrar a partida?</h2>
+			<p class="muted">Todo mundo volta para o lobby e a partida não conta.</p>
+			<button class="btn danger" onclick={stop}>Encerrar</button>
+			<button class="btn ghost" onclick={() => (confirmStop = false)}>Continuar jogando</button>
+		</div>
+	</div>
+{/if}
+
+<style>
+	.ct,
+	.veil {
+		--parch: #f4e6c4;
+		--gold: #f0c96a;
+		--wood: #2a1f14;
+		--edge: #8a5a22;
+		--muted-c: #bba886;
+		--blood: #c8453a;
+	}
+	.ct {
+		background: radial-gradient(120% 60% at 50% 0%, #3a2a1a, #17110a 65%);
+		color: var(--parch);
+		min-height: 100dvh;
+		max-width: 560px;
+		margin: 0 auto;
+		padding: calc(8px + var(--safe-top)) 14px calc(20px + var(--safe-bottom));
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		overflow-x: hidden;
+	}
+	:global(body:has(.ct)) {
+		background: #17110a;
+	}
+	.bar {
+		height: 48px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+	.bar a {
+		width: 44px;
+		height: 44px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		margin-left: -10px;
+		color: var(--parch);
+	}
+	.bar-actions {
+		display: flex;
+		gap: 6px;
+	}
+	.pill {
+		position: relative;
+		width: 40px;
+		height: 40px;
+		border-radius: 50%;
+		border: 1px solid rgba(244, 230, 196, 0.25);
+		background: rgba(0, 0, 0, 0.25);
+		color: var(--parch);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font: inherit;
+		font-weight: 800;
+		font-size: 17px;
+		cursor: pointer;
+	}
+	.badge {
+		position: absolute;
+		top: -4px;
+		right: -4px;
+		min-width: 18px;
+		height: 18px;
+		border-radius: 999px;
+		background: var(--gold);
+		color: #2a1d10;
+		font-size: 11px;
+		font-weight: 800;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.seats {
+		list-style: none;
+		margin: 0 -14px;
+		padding: 2px 14px 4px;
+		display: flex;
+		gap: 6px;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.seats li button {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 2px;
+		min-width: 72px;
+		padding: 6px 4px;
+		border-radius: 10px;
+		border: 1px solid rgba(244, 230, 196, 0.12);
+		background: rgba(0, 0, 0, 0.25);
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+	.seats li.turn button {
+		border-color: var(--gold);
+		box-shadow: 0 0 0 1px var(--gold) inset;
+	}
+	.seats li.out button {
+		opacity: 0.45;
+	}
+	.seats li.pickable button {
+		border-style: dashed;
+		border-color: var(--gold);
+	}
+	.seats li.picked button {
+		background: rgba(240, 201, 106, 0.25);
+	}
+	.who {
+		font-size: 12px;
+		font-weight: 700;
+		max-width: 68px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.coins {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		font-size: 13px;
+		font-weight: 700;
+	}
+	.coins.big {
+		font-size: 18px;
+	}
+	.coin {
+		width: 0.85em;
+		height: 0.85em;
+		border-radius: 50%;
+		background: radial-gradient(circle at 35% 35%, #ffe7a0, #d9a441 60%, #8a5a22);
+		display: inline-block;
+	}
+	.keep {
+		display: flex;
+		gap: 2px;
+	}
+	.now {
+		background: rgba(0, 0, 0, 0.3);
+		border: 1px solid rgba(244, 230, 196, 0.15);
+		border-radius: 12px;
+		padding: 12px;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.headline {
+		margin: 0;
+		font-size: 18px;
+		font-weight: 800;
+		color: var(--gold);
+	}
+	.desc {
+		margin: 0;
+		font-size: 14px;
+	}
+	.timer {
+		height: 6px;
+		background: rgba(244, 230, 196, 0.15);
+		border-radius: 3px;
+		overflow: hidden;
+	}
+	.timer span {
+		display: block;
+		height: 100%;
+		background: var(--gold);
+		transition: width 0.2s linear;
+	}
+	.reacts {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.btn {
+		min-height: 44px;
+		border-radius: 10px;
+		border: 1px solid transparent;
+		font: inherit;
+		font-weight: 700;
+		font-size: 15px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		cursor: pointer;
+		padding: 0 12px;
+		width: 100%;
+	}
+	.btn:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+	.btn.gold {
+		background: var(--gold);
+		color: #2a1d10;
+	}
+	.btn.danger {
+		background: var(--blood);
+		color: #fff;
+	}
+	.btn.block {
+		background: #3d5a80;
+		color: #fff;
+	}
+	.btn.ghost {
+		background: transparent;
+		border-color: rgba(244, 230, 196, 0.3);
+		color: var(--parch);
+	}
+	.mine {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.mine-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		font-weight: 700;
+	}
+	.cards {
+		display: flex;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+	.card {
+		position: relative;
+		flex: 1 1 0;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 2px;
+		padding: 10px 2px;
+		border-radius: 12px;
+		border: 2px solid var(--edge);
+		background: linear-gradient(#3a2a1a, #2a1f14);
+		color: var(--parch);
+		font: inherit;
+		font-weight: 700;
+		min-height: 44px;
+	}
+	.card:disabled {
+		opacity: 1;
+		cursor: default;
+	}
+	.card > span:not(.ribbon) {
+		max-width: 100%;
+		text-align: center;
+		font-size: 12px;
+		letter-spacing: -0.01em;
+	}
+	.card.lost {
+		border-style: dashed;
+		border-color: #5a4630;
+		color: var(--muted-c);
+	}
+	.card.losing {
+		border-color: var(--blood);
+		animation: gn-pulse 1.2s infinite;
+		cursor: pointer;
+	}
+	.card.sel {
+		border-color: var(--gold);
+		background: linear-gradient(#5a4320, #3a2a1a);
+	}
+	.ribbon {
+		position: absolute;
+		top: 6px;
+		right: -2px;
+		background: var(--blood);
+		color: #fff;
+		font-size: 11px;
+		padding: 1px 6px;
+		border-radius: 4px 0 0 4px;
+	}
+	.warn {
+		margin: 0;
+		color: #ffb3a8;
+		font-weight: 700;
+	}
+	.actions {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+		gap: 6px;
+	}
+	.act {
+		min-height: 64px;
+		border-radius: 10px;
+		border: 1px solid rgba(244, 230, 196, 0.25);
+		background: rgba(0, 0, 0, 0.3);
+		color: var(--parch);
+		font: inherit;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 1px;
+		padding: 6px 4px;
+		cursor: pointer;
+	}
+	.act.claim {
+		border-color: rgba(240, 201, 106, 0.45);
+	}
+	.act:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+	.aname {
+		font-weight: 800;
+		font-size: 13px;
+		text-align: center;
+	}
+	.ashort {
+		font-size: 15px;
+		font-weight: 800;
+		color: var(--gold);
+	}
+	.aclaim {
+		font-size: 11px;
+		color: var(--muted-c);
+	}
+	.story {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		font-size: 13px;
+		color: var(--muted-c);
+	}
+	.story p {
+		margin: 0;
+	}
+	.story p:first-child {
+		color: var(--parch);
+	}
+	.over {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
+		padding-top: 12px;
+	}
+	.over h1 {
+		margin: 0;
+		text-align: center;
+		color: var(--gold);
+		font-size: 24px;
+	}
+	.ranking {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		width: 100%;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.ranking li {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		background: rgba(0, 0, 0, 0.25);
+		border-radius: 10px;
+		padding: 6px 10px;
+	}
+	.place {
+		font-weight: 800;
+		width: 24px;
+	}
+	.rname {
+		flex: 1;
+		font-weight: 700;
+	}
+	.rcards {
+		display: flex;
+		gap: 4px;
+	}
+	.link {
+		background: none;
+		border: none;
+		color: var(--muted-c);
+		text-decoration: underline;
+		font: inherit;
+		min-height: 44px;
+		align-self: center;
+		cursor: pointer;
+	}
+	.error {
+		color: #ff9b8f;
+		margin: 0;
+		font-size: 14px;
+	}
+	.muted {
+		color: var(--muted-c);
+	}
+	.small {
+		font-size: 12px;
+	}
+	.center {
+		text-align: center;
+	}
+	.veil {
+		position: fixed;
+		inset: 0;
+		z-index: 30;
+		background: rgba(10, 6, 2, 0.7);
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+	}
+	.veil.center {
+		align-items: center;
+		padding: 16px;
+	}
+	.close-area {
+		position: absolute;
+		inset: 0;
+		background: none;
+		border: none;
+	}
+	.sheet {
+		position: relative;
+		width: min(560px, 100%);
+		max-height: 92dvh;
+		overflow-y: auto;
+		background: var(--wood);
+		border-top: 2px solid var(--edge);
+		border-radius: 14px 14px 0 0;
+		padding: 16px 14px calc(14px + var(--safe-bottom));
+		color: var(--parch);
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.small-sheet {
+		border: 2px solid var(--edge);
+		border-radius: 14px;
+		width: min(380px, 100%);
+	}
+	.sheet h2 {
+		margin: 0;
+		color: var(--gold);
+	}
+	.sheet p {
+		margin: 0;
+	}
+	.label {
+		font-weight: 700;
+		font-size: 14px;
+	}
+	.targets {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.tgt {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 48px;
+		padding: 6px 10px;
+		border-radius: 10px;
+		border: 1px solid rgba(244, 230, 196, 0.2);
+		background: rgba(0, 0, 0, 0.25);
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+		text-align: left;
+	}
+	.tname {
+		flex: 1;
+		font-weight: 700;
+	}
+	.tgt.sel,
+	.guess.sel {
+		border-color: var(--gold);
+		background: rgba(240, 201, 106, 0.2);
+	}
+	.guesses {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+		gap: 6px;
+	}
+	.guess {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 2px;
+		padding: 6px 4px;
+		min-height: 44px;
+		border-radius: 10px;
+		border: 1px solid rgba(244, 230, 196, 0.2);
+		background: rgba(0, 0, 0, 0.25);
+		color: inherit;
+		font: inherit;
+		font-weight: 700;
+		font-size: 13px;
+		cursor: pointer;
+	}
+</style>
