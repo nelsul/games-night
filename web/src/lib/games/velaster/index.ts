@@ -20,12 +20,13 @@ export const info: GameInfo = {
 	minutes: 'Campanha de várias noites',
 	synopsis: `${C.premissa} Cada pessoa cria um personagem; a cada rodada, todos escrevem o que fazem, o servidor rola os dados e um mestre de inteligência artificial conta o que acontece, com as vozes e os rostos do elenco.`,
 	howTo: [
-		'Crie seu personagem: nome, uma das três casas, uma classe (que define seus atributos, vigor e itens) e um retrato.',
+		'Crie seu personagem: nome, uma das três casas, uma classe (que define seus atributos, vigor e itens) e um dos visuais prontos com o uniforme da casa.',
 		'A cada rodada, escreva o que seu personagem faz e escolha o atributo que a ação testa: Força, Agilidade, Intelecto, Presença ou Arcano. Ou escolha "Sem teste" para conversar, observar ou planejar.',
 		'O servidor rola 2d6 + o atributo. 10 ou mais é sucesso; de 7 a 9, sucesso com custo; 6 ou menos, falha, e a situação piora.',
 		'Quando todos agem (ou o host chama), o mestre narra o que acontece. Toque na caixa de diálogo para avançar.',
 		'Vigor é a sua resistência. Poções e ervas recuperam vigor; use pela ficha (toque no seu retrato).',
-		'Cada capítulo tem um objetivo. Cumprido, a história segue para o próximo, até o fim da Coroa Partida.',
+		'Cada capítulo tem um objetivo e mais de um jeito de terminar. O que o grupo decide muda o capítulo seguinte e leva a um de vários finais.',
+		'Se o grupo inteiro cair, alguém os resgata, mas o tempo perdido custa caro. No último capítulo, cair é derrota.',
 		'A campanha fica salva na sala: dá para jogar em várias noites.'
 	],
 	roles: [

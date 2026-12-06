@@ -7,7 +7,7 @@
 	import { onDestroy } from 'svelte';
 	import { fade, scale } from 'svelte/transition';
 	import { ms, reducedMotion } from '$lib/feel.svelte';
-	import { C, cenaSrc, cenarioSrc, resultadoNome, retratoSrc, type Batida, type Jogador, type Palco, type Presente } from './types';
+	import { C, cenaSrc, cenarioSrc, resultadoNome, retratoSrc, visual, type Batida, type Jogador, type Palco, type Presente } from './types';
 	import type { Sound } from './audio';
 
 	let {
@@ -123,16 +123,13 @@
 	}
 	function retrato(p: Presente) {
 		const j = jogadores.find((x) => x.alias === p.quem);
-		if (j) return j.ficha ? retratoSrc(j.ficha.retrato) : '';
+		if (j) return j.ficha ? retratoSrc(j.ficha.retrato, p.estado) : '';
 		return retratoSrc(p.quem, p.estado);
 	}
 	function voz(q?: string) {
 		if (!q) return undefined;
 		const j = jogadores.find((x) => x.alias === q);
-		if (j) {
-			const f = j.ficha?.retrato ?? '';
-			return { tom: 1 + ((q.charCodeAt(1) % 3) - 1) * 0.06, tipo: f.startsWith('aluna') ? 'f' : 'm' };
-		}
+		if (j) return j.ficha ? visual(j.ficha.retrato)?.voz : undefined;
 		return C.npcs[q]?.voz;
 	}
 

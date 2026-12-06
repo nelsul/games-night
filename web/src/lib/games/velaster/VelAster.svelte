@@ -95,7 +95,6 @@
 	const eu = $derived(match.jogadores.find((j) => j.alias === match.eu));
 	const minhaFicha = $derived(eu?.ficha);
 	const agiram = $derived(match.jogadores.filter((j) => j.agiu).length);
-	const capitulo = $derived(C.capitulos[match.capitulo]);
 
 	// ---- what I do this round
 	let texto = $state('');
@@ -158,8 +157,8 @@
 	{#if match.fase === 'criacao'}
 		<Criacao eu={match.eu} jogadores={match.jogadores} {nomeDe} {busy} onenviar={send} />
 	{:else}
-		{#if capitulo}
-			<p class="cap">Capítulo {match.capitulo + 1}: {capitulo.titulo}<span> · rodada {match.rodada}</span></p>
+		{#if match.titulo}
+			<p class="cap">Capítulo {match.capitulo + 1}: {match.titulo}<span> · rodada {match.rodada}</span></p>
 		{/if}
 
 		<Palco
@@ -189,8 +188,8 @@
 		<!-- What happens now -->
 		{#if match.fase === 'fim'}
 			<section class="fim" in:fly={{ y: 12, duration: ms(300) }}>
-				<h2>Fim da campanha</h2>
-				<p class="muted">A história de vocês em Vel Aster está no diário.</p>
+				<h2>{match.final ?? 'Fim da campanha'}</h2>
+				<p class="muted">{match.final ? 'Um dos finais da Academia de Vel Aster. Outras escolhas levam a outros.' : 'A campanha foi encerrada.'} A história de vocês está no diário.</p>
 				<button class="btn btn-ghost btn-block" onclick={() => (diario = true)}><Icon name="book" size={18} />Ler o diário</button>
 				{#if isHost}<button class="btn btn-primary btn-block" onclick={stop}>Voltar ao lobby</button>{/if}
 				<button class="btn btn-ghost btn-block" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>

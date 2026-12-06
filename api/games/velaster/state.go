@@ -55,6 +55,8 @@ type State struct {
 	Trabalho  *Trabalho                 `json:"trabalho,omitempty"`
 	// Reserva says the last round was told by the scripted stand-in (no model, or it failed).
 	Reserva bool `json:"reserva"`
+	// Final is the title of the ending the campaign reached.
+	Final string `json:"final,omitempty"`
 }
 
 // Ficha is a player's character sheet.
@@ -245,8 +247,8 @@ func (s *State) criar(userID string, a Action) error {
 	if !ok {
 		return ruleErr("Escolha uma classe.")
 	}
-	if !slices.Contains(C.RetratosJogador, a.Retrato) {
-		return ruleErr("Escolha um retrato.")
+	if r, ok := C.retratoJogador(a.Retrato); !ok || r.Casa != a.Casa {
+		return ruleErr("Escolha um visual da sua casa.")
 	}
 	attrs := map[string]int{}
 	for id, v := range k.Attrs {
@@ -401,7 +403,22 @@ func (s *State) comecarCapitulo(n int) {
 	s.RodadasNo = 0
 	k := C.Capitulos[n]
 	s.add(Batida{Tipo: "capitulo", Texto: fmt.Sprintf("Capítulo %d: %s", n+1, k.Titulo)})
-	for _, b := range k.Abertura {
+	// What happened before shapes how the chapter opens.
+	for _, v := range k.Preludios {
+		if s.temFlag(v.Se) {
+			for _, b := range v.Batidas {
+				s.add(b)
+			}
+		}
+	}
+	abertura := k.Abertura
+	for _, v := range k.Aberturas {
+		if s.temFlag(v.Se) {
+			abertura = v.Batidas
+			break
+		}
+	}
+	for _, b := range abertura {
 		s.add(b)
 	}
 	s.Gancho = k.Objetivo
@@ -418,22 +435,78 @@ func (s *State) abrirRodada() {
 
 func (s *State) temFlag(f string) bool { return slices.Contains(s.Flags, f) }
 
-// fecharRodada runs after the game master's beats: the chapter may end (the next one
-// starts, or the epilogue plays) and a new round opens.
+// fim is the flag that closed the current chapter, or "".
+func (s *State) fim() string {
+	for _, f := range C.Capitulos[s.Capitulo].Flags {
+		if f.Fim && s.temFlag(f.ID) {
+			return f.ID
+		}
+	}
+	return ""
+}
+
+// todosCaidos says every character is out of vigor.
+func (s *State) todosCaidos() bool {
+	for _, u := range s.Jogadores {
+		if f := s.Fichas[u]; f != nil && f.Vigor > 0 {
+			return false
+		}
+	}
+	return len(s.Fichas) > 0
+}
+
+// fecharRodada runs after the game master's beats. If the whole party fell, they are
+// rescued (or, in the last chapter, it's a defeat). The chapter may end, and the next one
+// starts or an ending plays; otherwise a new round opens.
 func (s *State) fecharRodada() {
 	s.RodadasNo++
-	k := C.Capitulos[s.Capitulo]
-	if !s.temFlag(k.Fim) {
+	last := s.Capitulo == len(C.Capitulos)-1
+	if s.todosCaidos() && s.fim() == "" {
+		if last {
+			s.Flags = append(s.Flags, "derrota")
+		} else {
+			s.add(Batida{Tipo: "narracao", Cenario: "enfermaria", Clima: "triste", Entra: []string{"celine"},
+				Texto: "Tudo escurece. Quando vocês acordam, estão na enfermaria, enfaixados e doloridos. Alguém os encontrou e trouxe de volta, mas o tempo perdido custou caro."})
+			s.add(Batida{Tipo: "fala", Quem: "celine", Estado: "neutro", Texto: "Heroísmo burro tem limite. Descansem. Lá fora, as coisas não esperaram por vocês."})
+			for _, u := range s.Jogadores {
+				if f := s.Fichas[u]; f != nil {
+					f.Vigor = (f.VigorMax + 1) / 2
+				}
+			}
+		}
+	}
+	if s.fim() == "" {
 		s.abrirRodada()
 		return
 	}
-	if s.Capitulo+1 < len(C.Capitulos) {
+	if !last {
 		s.comecarCapitulo(s.Capitulo + 1)
 		return
 	}
-	s.add(Batida{Tipo: "capitulo", Texto: "Epílogo"})
-	for _, b := range C.Epilogo {
+	s.epilogo()
+}
+
+// epilogo plays the first ending whose flags are all set, plus the grace notes earned on
+// the way, and ends the campaign.
+func (s *State) epilogo() {
+	e := C.Epilogos[len(C.Epilogos)-1]
+	for _, x := range C.Epilogos {
+		if !slices.ContainsFunc(x.Se, func(f string) bool { return !s.temFlag(f) }) {
+			e = x
+			break
+		}
+	}
+	s.Final = e.Titulo
+	s.add(Batida{Tipo: "capitulo", Texto: "Final: " + e.Titulo})
+	for _, b := range e.Batidas {
 		s.add(b)
+	}
+	if !e.SemExtras {
+		for _, x := range C.Extras {
+			if s.temFlag(x.Se) {
+				s.add(x.Batida)
+			}
+		}
 	}
 	s.Fase = FaseFim
 	s.Trabalho = nil

@@ -22,7 +22,8 @@
 	let casa = $state('');
 	let classe = $state('');
 	let retrato = $state('');
-	const ok = $derived(nome.trim().length >= 2 && !!casa && !!classe && !!retrato);
+	const visuais = $derived(C.retratos_jogador.filter((r) => r.casa === casa));
+	const ok = $derived(nome.trim().length >= 2 && !!casa && !!classe && visuais.some((v) => v.id === retrato));
 	const sinal = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 	function enviar(e: SubmitEvent) {
@@ -59,7 +60,7 @@
 			<legend>Casa</legend>
 			<div class="casas">
 				{#each Object.entries(C.casas) as [id, c] (id)}
-					<button type="button" class="casa" class:on={casa === id} style="--c:{c.cor}" aria-pressed={casa === id} onclick={() => (casa = id)}>
+					<button type="button" class="casa" class:on={casa === id} style="--c:{c.cor}" aria-pressed={casa === id} onclick={() => ((casa = id), (retrato = ''))}>
 						<strong>{c.nome}</strong>
 						<em>“{c.lema}”</em>
 						<span>{c.desc}</span>
@@ -89,14 +90,18 @@
 		</fieldset>
 
 		<fieldset>
-			<legend>Retrato</legend>
-			<div class="retratos">
-				{#each C.retratos_jogador as r, i (r)}
-					<button type="button" class="opcao" class:on={retrato === r} aria-pressed={retrato === r} onclick={() => (retrato = r)} aria-label="Retrato {i + 1}">
-						<img src={retratoSrc(r)} alt="" />
-					</button>
-				{/each}
-			</div>
+			<legend>Visual</legend>
+			{#if casa}
+				<div class="retratos">
+					{#each visuais as v, i (v.id)}
+						<button type="button" class="opcao" class:on={retrato === v.id} aria-pressed={retrato === v.id} onclick={() => (retrato = v.id)} aria-label="Visual {i + 1} da {C.casas[casa].nome}">
+							<img src={retratoSrc(v.id)} alt="" />
+						</button>
+					{/each}
+				</div>
+			{:else}
+				<p class="muted">Escolha uma casa para ver os visuais com o uniforme dela.</p>
+			{/if}
 		</fieldset>
 
 		<button class="btn btn-primary btn-block" disabled={!ok || busy}>Entrar na academia</button>

@@ -145,7 +145,7 @@ func (s *State) aplicar(r Resposta) {
 		if b.Tipo != "fala" || !s.quemValido(b.Quem) {
 			b.Tipo, b.Quem = "narracao", ""
 		}
-		if b.Quem == "" || s.byAlias(b.Quem) != "" || !slices.Contains(C.Estados, b.Estado) {
+		if b.Quem == "" || !slices.Contains(C.Estados, b.Estado) {
 			b.Estado = ""
 		}
 		if !s.cenarioValido(b.Cenario) {
@@ -216,10 +216,12 @@ func (s *State) aplicar(r Resposta) {
 		}
 	}
 	k := C.Capitulos[s.Capitulo]
-	for _, f := range r.Flags {
-		if slices.Contains(k.Flags, f) && !s.temFlag(f) {
-			s.Flags = append(s.Flags, f)
+	for _, id := range r.Flags {
+		f, ok := k.flag(id)
+		if !ok || s.temFlag(id) || (f.Fim && s.fim() != "") { // one way out of a chapter
+			continue
 		}
+		s.Flags = append(s.Flags, id)
 	}
 	if t := cleanText(r.Resumo, 500); t != "" {
 		s.Resumos = append(s.Resumos, t)
@@ -272,15 +274,30 @@ Escreva de 3 a 8 batidas.`, C.Titulo, C.Premissa, strings.Join(C.Estados, "|"), 
 
 	b.Reset()
 	fmt.Fprintf(&b, "CAPÍTULO %d: %s\n%s\nObjetivo: %s\nPistas que podem surgir: %s\n", s.Capitulo+1, k.Titulo, k.Resumo, k.Objetivo, strings.Join(k.Pistas, " | "))
-	var faltam []string
-	for _, f := range k.Flags {
-		if !s.temFlag(f) {
-			faltam = append(faltam, f)
-		}
+	b.WriteString("SEGREDOS (só você sabe; revele aos poucos, pelas pistas e pelas escolhas dos jogadores):\n")
+	for _, x := range append(slices.Clone(C.Segredos), k.Segredos...) {
+		fmt.Fprintf(&b, "- %s\n", x)
 	}
-	fmt.Fprintf(&b, "Flags ainda abertas: %s (a final é %s)\n\n", strings.Join(faltam, ", "), k.Fim)
+	b.WriteString("\nFLAGS DO CAPÍTULO (marque quando acontecer; as FINAIS encerram o capítulo, cada uma de um jeito, e mudam o que vem depois; os jogadores decidem qual):\n")
+	for _, f := range k.Flags {
+		marca := ""
+		if f.Fim {
+			marca = " [FINAL]"
+		}
+		if s.temFlag(f.ID) {
+			marca += " (já aconteceu)"
+		}
+		fmt.Fprintf(&b, "- %s: %s%s\n", f.ID, f.Desc, marca)
+	}
+	if s.RodadasNo >= 6 {
+		b.WriteString("O capítulo já está longo: conduza a cena para um dos finais.\n")
+	}
+	if len(s.Flags) > 0 {
+		fmt.Fprintf(&b, "Já aconteceu na campanha: %s\n", strings.Join(s.Flags, ", "))
+	}
+	b.WriteString("\n")
 
-	b.WriteString("ELENCO DISPONÍVEL (id: nome, papel; jeito):\n")
+	b.WriteString("ELENCO DISPONÍVEL (id: nome, papel; jeito; rostos além do neutro):\n")
 	elenco := slices.Clone(k.NPCs)
 	for _, p := range s.Palco.Presentes {
 		if _, ok := C.NPCs[p.Quem]; ok && !slices.Contains(elenco, p.Quem) {
@@ -289,7 +306,7 @@ Escreva de 3 a 8 batidas.`, C.Titulo, C.Premissa, strings.Join(C.Estados, "|"), 
 	}
 	for _, id := range elenco {
 		n := C.NPCs[id]
-		fmt.Fprintf(&b, "- %s: %s, %s; %s\n", id, n.Nome, n.Papel, n.Personalidade)
+		fmt.Fprintf(&b, "- %s: %s, %s; %s; rostos: %s\n", id, n.Nome, n.Papel, n.Personalidade, strings.Join(n.Estados, ", "))
 	}
 	b.WriteString("\nCENÁRIOS (ids): ")
 	var cen []string
@@ -416,11 +433,12 @@ func (s *State) reserva(rng *rand.Rand) Resposta {
 		falas := []string{"Isso não vai ficar assim. Vamos em frente.", "Vocês viram aquilo? Tem alguma coisa errada aqui.", "Fiquem perto. A noite ainda não acabou.", "Hum. Interessante. Muito interessante."}
 		r.Batidas = append(r.Batidas, Batida{Tipo: "fala", Quem: npc, Estado: pick(rng, []string{"neutro", "surpreso", "determinado"}), Entra: []string{npc}, Texto: pick(rng, falas)})
 	}
-	// Move the story: one open flag per round, the chapter's last one after three rounds.
+	// Move the story: one open flag per round, and after three rounds the chapter's first
+	// way out (the hopeful one).
 	for _, f := range k.Flags {
-		if !s.temFlag(f) && (f != k.Fim || s.RodadasNo >= 2) {
-			r.Flags = []string{f}
-			if f == k.Fim {
+		if !s.temFlag(f.ID) && (!f.Fim || s.RodadasNo >= 2) {
+			r.Flags = []string{f.ID}
+			if f.Fim {
 				r.Batidas = append(r.Batidas, Batida{Tipo: "narracao", Texto: "Com isso, o que vocês vieram buscar neste capítulo finalmente se revela."})
 			}
 			break

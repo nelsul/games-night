@@ -1,6 +1,6 @@
 {
   "titulo": "Academia de Vel Aster",
-  "premissa": "Vel Aster é uma academia-fortaleza no alto de um penhasco, onde jovens de três reinos rivais aprendem armas, magia e estratégia. Sob suas fundações dorme a Coroa Partida, uma relíquia que corrompe quem a reúne. Alguém está tentando acordá-la.",
+  "premissa": "Vel Aster é uma academia-fortaleza no alto de um penhasco, onde jovens de três reinos rivais aprendem armas, magia e estratégia. Dizem que sob suas fundações dorme a Coroa Partida, a relíquia que um dia quase uniu, e quase destruiu, os três reinos. Na noite em que vocês chegam, alguém começa a acordá-la.",
   "casas": {
     "brasa": {
       "nome": "Casa Brasa",
@@ -136,22 +136,174 @@
     }
   ],
   "retratos_jogador": [
-    "aluno_brasa",
-    "aluna_brasa",
-    "aluna_mare",
-    "aluno_espinho",
-    "aluna_espinho"
+    {
+      "id": "aluno_brasa",
+      "casa": "brasa",
+      "voz": {
+        "tom": 1.0,
+        "tipo": "m"
+      }
+    },
+    {
+      "id": "aluna_brasa",
+      "casa": "brasa",
+      "voz": {
+        "tom": 1.0,
+        "tipo": "f"
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
+    },
+    {
+      "id": "aluno_brasa_2",
+      "casa": "brasa",
+      "voz": {
+        "tom": 0.9,
+        "tipo": "m"
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
+    },
+    {
+      "id": "aluna_brasa_2",
+      "casa": "brasa",
+      "voz": {
+        "tom": 1.12,
+        "tipo": "f"
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
+    },
+    {
+      "id": "aluna_mare",
+      "casa": "mare",
+      "voz": {
+        "tom": 1.08,
+        "tipo": "f"
+      }
+    },
+    {
+      "id": "aluno_mare",
+      "casa": "mare",
+      "voz": {
+        "tom": 0.86,
+        "tipo": "m"
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
+    },
+    {
+      "id": "aluna_mare_2",
+      "casa": "mare",
+      "voz": {
+        "tom": 0.98,
+        "tipo": "f"
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
+    },
+    {
+      "id": "aluno_mare_2",
+      "casa": "mare",
+      "voz": {
+        "tom": 1.06,
+        "tipo": "m"
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
+    },
+    {
+      "id": "aluno_espinho",
+      "casa": "espinho",
+      "voz": {
+        "tom": 0.96,
+        "tipo": "m"
+      }
+    },
+    {
+      "id": "aluna_espinho",
+      "casa": "espinho",
+      "voz": {
+        "tom": 1.04,
+        "tipo": "f"
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
+    },
+    {
+      "id": "aluna_espinho_2",
+      "casa": "espinho",
+      "voz": {
+        "tom": 1.16,
+        "tipo": "f"
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
+    },
+    {
+      "id": "aluno_espinho_2",
+      "casa": "espinho",
+      "voz": {
+        "tom": 0.84,
+        "tipo": "m"
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
+    }
   ],
   "npcs": {
     "maren": {
       "nome": "Maren",
       "casa": "mare",
-      "papel": "estrategista da Casa Maré, rival e futura aliada",
+      "papel": "estrategista da Casa Maré, rival que pode virar aliada",
       "personalidade": "séria, precisa, desconfia de quem age sem pensar; ironia seca; protege quem conquista seu respeito",
       "voz": {
         "tom": 1.18,
         "tipo": "f"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso",
+        "determinado"
+      ]
     },
     "dario": {
       "nome": "Dario",
@@ -161,7 +313,12 @@
       "voz": {
         "tom": 0.92,
         "tipo": "m"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "surpreso"
+      ]
     },
     "isadora": {
       "nome": "Isadora",
@@ -171,7 +328,14 @@
       "voz": {
         "tom": 1.1,
         "tipo": "f"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso",
+        "determinado"
+      ]
     },
     "bento": {
       "nome": "Bento",
@@ -181,7 +345,14 @@
       "voz": {
         "tom": 1.04,
         "tipo": "m"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso",
+        "determinado"
+      ]
     },
     "tomas": {
       "nome": "Tomás",
@@ -191,7 +362,13 @@
       "voz": {
         "tom": 0.82,
         "tipo": "m"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
     },
     "nina": {
       "nome": "Nina",
@@ -201,28 +378,46 @@
       "voz": {
         "tom": 1.12,
         "tipo": "f"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
     },
     "aurelio": {
       "nome": "Professor Aurélio",
       "casa": "",
       "papel": "professor de estratégia",
-      "personalidade": "paciente, responde perguntas com outras perguntas; esconde um passado de guerra",
+      "personalidade": "paciente, responde perguntas com outras perguntas; lutou numa guerra de que não gosta de falar",
       "voz": {
         "tom": 0.86,
         "tipo": "m",
         "idade": "velho"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
     },
     "lys": {
       "nome": "Professora Lys",
       "casa": "",
       "papel": "professora de magia",
-      "personalidade": "brilhante, impaciente, obcecada pela Coroa Partida por razões que não conta",
+      "personalidade": "brilhante, impaciente, fala da Coroa com uma intensidade que assusta",
       "voz": {
         "tom": 1.0,
         "tipo": "f"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
     },
     "bram": {
       "nome": "Mestre Bram",
@@ -232,60 +427,88 @@
       "voz": {
         "tom": 0.74,
         "tipo": "m"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
     },
     "seraphine": {
       "nome": "Diretora Seraphine",
       "casa": "",
       "papel": "diretora da academia",
-      "personalidade": "serena, firme, guarda os segredos da fundação de Vel Aster",
+      "personalidade": "serena, firme, carrega um segredo sobre a fundação de Vel Aster",
       "voz": {
         "tom": 0.96,
         "tipo": "f",
         "idade": "velho"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "triste",
+        "surpreso"
+      ]
     },
     "elara": {
       "nome": "Elara",
       "casa": "",
-      "papel": "a garota ligada à Coroa Partida",
-      "personalidade": "quieta, estranha, fala em frases curtas como se ouvisse algo que ninguém ouve",
+      "papel": "garota misteriosa que ouve a Coroa",
+      "personalidade": "quieta, estranha, fala em frases curtas como se ouvisse algo que ninguém ouve; doce quando confia",
       "voz": {
         "tom": 1.28,
         "tipo": "f"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "triste",
+        "surpreso",
+        "determinado",
+        "desperta"
+      ]
     },
     "odo": {
       "nome": "Mestre Odo",
       "casa": "",
       "papel": "bibliotecário",
-      "personalidade": "gentil, esquecido, sabe muito mais do que admite sobre a estante selada",
+      "personalidade": "gentil, esquecido, sempre com chá; muda de assunto quando falam da estante selada",
       "voz": {
         "tom": 0.8,
         "tipo": "m",
         "idade": "velho"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "surpreso",
+        "triste"
+      ]
     },
     "vharos": {
       "nome": "Conde Vharos",
       "casa": "",
-      "papel": "nobre patrono da academia, antagonista oculto",
-      "personalidade": "charmoso, generoso em público, frio e paciente em segredo; quer a Coroa para refazer os três reinos à sua imagem",
+      "papel": "nobre patrono da academia",
+      "personalidade": "charmoso, generoso em público, sempre sorrindo; ninguém sabe de onde vem tanto ouro",
       "voz": {
         "tom": 0.84,
         "tipo": "m"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "surpreso"
+      ]
     },
     "arauto": {
       "nome": "O Arauto Cinzento",
       "casa": "",
-      "papel": "vilão mascarado, servo da Coroa",
-      "personalidade": "fala em sussurros solenes, nunca em primeira pessoa; ninguém sabe quem está sob a máscara",
+      "papel": "mascarado que lidera o culto da Coroa",
+      "personalidade": "fala em sussurros solenes, nunca em primeira pessoa",
       "voz": {
         "tom": 0.7,
         "tipo": "m",
         "especial": "mascara"
-      }
+      },
+      "estados": []
     },
     "celine": {
       "nome": "Irmã Celine",
@@ -295,17 +518,23 @@
       "voz": {
         "tom": 1.06,
         "tipo": "f"
-      }
+      },
+      "estados": [
+        "sorriso"
+      ]
     },
     "gaspar": {
       "nome": "Gaspar",
       "casa": "",
       "papel": "mercador da vila",
-      "personalidade": "falante, exagerado, sempre com uma oferta imperdível",
+      "personalidade": "falante, exagerado, sempre com uma oferta imperdível; sabe de todos os boatos",
       "voz": {
         "tom": 0.9,
         "tipo": "m"
-      }
+      },
+      "estados": [
+        "sorriso"
+      ]
     },
     "guarda": {
       "nome": "Guarda",
@@ -315,27 +544,36 @@
       "voz": {
         "tom": 0.86,
         "tipo": "m"
-      }
+      },
+      "estados": []
     },
     "rainha": {
       "nome": "Rainha Ysolde",
       "casa": "",
       "papel": "monarca do reino central",
-      "personalidade": "majestosa, justa, cansada de guerras",
+      "personalidade": "majestosa, justa, cansada de guerras; não confia em quem promete fácil",
       "voz": {
         "tom": 1.02,
         "tipo": "f"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "triste"
+      ]
     },
     "reva": {
       "nome": "Capitã Reva",
       "casa": "",
       "papel": "capitã da guarda real",
-      "personalidade": "direta, militar, desconfia de estudantes",
+      "personalidade": "direta, militar, desconfia de estudantes até que provem valor",
       "voz": {
         "tom": 0.98,
         "tipo": "f"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "surpreso"
+      ]
     },
     "cavaleiro_negro": {
       "nome": "Cavaleiro Negro",
@@ -346,7 +584,8 @@
         "tom": 0.64,
         "tipo": "m",
         "especial": "elmo"
-      }
+      },
+      "estados": []
     },
     "mago_sombrio": {
       "nome": "Mago sombrio",
@@ -357,17 +596,21 @@
         "tom": 0.9,
         "tipo": "m",
         "especial": "mascara"
-      }
+      },
+      "estados": []
     },
     "chefe_bandido": {
       "nome": "Chefe dos bandidos",
       "casa": "",
       "papel": "líder de bandidos da estrada",
-      "personalidade": "ganancioso, bravateiro, covarde quando perde",
+      "personalidade": "ganancioso, bravateiro, covarde quando perde; aceita suborno",
       "voz": {
         "tom": 0.78,
         "tipo": "m"
-      }
+      },
+      "estados": [
+        "bravo"
+      ]
     },
     "bandido": {
       "nome": "Bandido",
@@ -377,40 +620,44 @@
       "voz": {
         "tom": 0.86,
         "tipo": "m"
-      }
+      },
+      "estados": []
     },
     "cultista": {
       "nome": "Cultista",
       "casa": "",
-      "papel": "inimigo comum",
+      "papel": "seguidor do Arauto",
       "personalidade": "fanático",
       "voz": {
         "tom": 0.9,
         "tipo": "m",
         "especial": "mascara"
-      }
+      },
+      "estados": []
     },
     "soldado": {
       "nome": "Soldado inimigo",
       "casa": "",
-      "papel": "inimigo comum",
+      "papel": "soldado a serviço do Conde",
       "personalidade": "disciplinado",
       "voz": {
         "tom": 0.84,
         "tipo": "m",
         "especial": "elmo"
-      }
+      },
+      "estados": []
     },
     "fera": {
       "nome": "Fera sombria",
       "casa": "",
-      "papel": "monstro da Coroa",
+      "papel": "monstro nascido da Coroa",
       "personalidade": "rosna e ataca",
       "voz": {
         "tom": 0.6,
         "tipo": "m",
         "especial": "fera"
-      }
+      },
+      "estados": []
     }
   },
   "estados": [
@@ -539,10 +786,17 @@
       "nome": "Cristal"
     }
   },
+  "segredos": [
+    "O Arauto Cinzento é Mestre Odo, o bibliotecário. Há quarenta anos ele foi o guardião da Coroa; de tanto estudá-la, passou a ouvir a voz dela. Acredita que, reunida, ela trará de volta uma era dourada em que os três reinos eram um só. Sob a máscara ele sussurra para esconder a voz. Deixe pistas desde o começo; a revelação só acontece no capítulo 4 ou 5.",
+    "A Professora Lys é uma pista falsa. Parece obcecada pela Coroa porque a irmã dela foi consumida por um fragmento anos atrás, e ela quer destruí-la. Se os jogadores confiarem nela, vira aliada; se a acusarem, vai embora magoada e age sozinha.",
+    "O Conde Vharos financia o culto para tomar o poder nos três reinos; acha que vai controlar a Coroa através de Odo, sem perceber que a Coroa o usará e o descartará. Ele pode ser derrotado, preso ou, se os jogadores o convencerem do perigo, redimido.",
+    "Elara é o selo vivo da Coroa, feita da luz dela pelos fundadores da academia. Se a Coroa for destruída, Elara se apaga junto, a menos que as três casas façam o Juramento das Casas e dividam com ela o peso do selo. A Diretora Seraphine sabe disso e esconde.",
+    "O tom é de aventura: há perdas, mas nada gratuito ou explícito. Os jogadores sempre têm escolha, e as escolhas deles mudam o final."
+  ],
   "capitulos": [
     {
       "titulo": "A chegada",
-      "resumo": "Os jogadores chegam a Vel Aster como novos alunos. Conhecem as três casas e seus líderes. Na primeira noite, um som estranho vem da biblioteca, onde há uma estante selada que ninguém pode abrir.",
+      "resumo": "Os jogadores chegam a Vel Aster, conhecem as três casas e seus líderes e passam a primeira noite. Perto da meia-noite, um som grave vem da biblioteca, onde há uma estante selada que ninguém consegue abrir.",
       "objetivo": "Descobrir de onde vem o som na biblioteca à noite.",
       "cenarios": [
         "portao_academia",
@@ -553,7 +807,8 @@
         "refeitorio",
         "corredor",
         "biblioteca_noite",
-        "dormitorio"
+        "dormitorio",
+        "patio_treino"
       ],
       "npcs": [
         "seraphine",
@@ -561,20 +816,42 @@
         "dario",
         "isadora",
         "bento",
+        "tomas",
+        "nina",
         "odo",
         "guarda"
       ],
       "pistas": [
-        "A estante selada da biblioteca tem runas que brilham à noite.",
+        "As runas da estante selada brilham à noite.",
         "Mestre Odo fica nervoso quando perguntam da estante.",
-        "Alguém de capuz cinzento foi visto no corredor."
+        "Alguém de capuz cinzento foi visto no corredor depois do toque de recolher."
+      ],
+      "segredos": [
+        "O som é o selo da estante rachando. Quem o rachou foi Odo, mas ainda não há como provar."
       ],
       "flags": [
-        "conheceu_lideres",
-        "ouviu_o_som",
-        "selo_visto"
+        {
+          "id": "conheceu_lideres",
+          "desc": "os jogadores conversaram com os líderes das casas"
+        },
+        {
+          "id": "amizade_rival",
+          "desc": "um jogador fez amizade com alguém de outra casa"
+        },
+        {
+          "id": "ouviu_o_som",
+          "desc": "os jogadores ouviram o som e saíram atrás dele"
+        },
+        {
+          "id": "suspeita_de_odo",
+          "desc": "algum jogador desconfiou do bibliotecário"
+        },
+        {
+          "id": "selo_visto",
+          "desc": "os jogadores viram a estante selada abrir e as runas brilharem",
+          "fim": true
+        }
       ],
-      "fim": "selo_visto",
       "abertura": [
         {
           "tipo": "narracao",
@@ -633,26 +910,22 @@
           "tipo": "narracao",
           "cenario": "dormitorio",
           "clima": "misterio",
-          "sai": [
-            "maren",
-            "isadora"
-          ],
           "texto": "Naquela noite, perto da meia-noite, um som grave atravessa as paredes de pedra. Vem da direção da biblioteca."
         }
       ]
     },
     {
       "titulo": "O selo da biblioteca",
-      "resumo": "A estante selada esconde uma passagem para as catacumbas. Lá embaixo, os jogadores encontram cultistas do Arauto Cinzento tentando quebrar um selo. Professora Lys e Mestre Odo sabem mais do que contam.",
-      "objetivo": "Seguir a passagem até as catacumbas e impedir que o selo seja quebrado.",
+      "resumo": "Atrás da estante, uma escada desce às catacumbas. Lá embaixo, cultistas de máscara cinzenta tentam quebrar o selo de uma câmara antiga, onde descansa um fragmento da Coroa. A Professora Lys aparece com respostas demais; Mestre Odo, com respostas de menos.",
+      "objetivo": "Seguir a passagem até as catacumbas e chegar ao fragmento antes dos cultistas.",
       "cenarios": [
         "biblioteca_noite",
-        "sala_aula",
-        "estufa",
-        "oficina_alquimia",
         "corredor",
         "catacumbas",
         "camara_selada",
+        "sala_aula",
+        "oficina_alquimia",
+        "estufa",
         "enfermaria"
       ],
       "npcs": [
@@ -660,21 +933,50 @@
         "odo",
         "maren",
         "nina",
+        "celine",
         "cultista",
-        "mago_sombrio",
-        "celine"
+        "mago_sombrio"
       ],
       "pistas": [
         "As runas da estante formam um mapa das catacumbas.",
-        "Os cultistas usam máscaras de porcelana cinzenta.",
+        "Um bilhete do culto tem a mesma caligrafia dos registros da biblioteca.",
         "No altar da câmara há um pedaço de coroa dourada."
       ],
-      "flags": [
-        "achou_passagem",
-        "enfrentou_cultistas",
-        "fragmento_achado"
+      "segredos": [
+        "A caligrafia é de Odo. Lys conhece a Coroa porque a irmã foi consumida por um fragmento; ela quer destruí-lo, não usá-lo."
       ],
-      "fim": "fragmento_achado",
+      "flags": [
+        {
+          "id": "achou_passagem",
+          "desc": "os jogadores desceram pela passagem atrás da estante"
+        },
+        {
+          "id": "enfrentou_cultistas",
+          "desc": "os jogadores enfrentaram cultistas nas catacumbas"
+        },
+        {
+          "id": "caligrafia_vista",
+          "desc": "os jogadores repararam na caligrafia do bilhete do culto"
+        },
+        {
+          "id": "lys_aliada",
+          "desc": "os jogadores confiaram na Professora Lys"
+        },
+        {
+          "id": "lys_acusada",
+          "desc": "os jogadores acusaram Lys de servir ao culto"
+        },
+        {
+          "id": "fragmento_achado",
+          "desc": "os jogadores pegaram o fragmento da Coroa",
+          "fim": true
+        },
+        {
+          "id": "fragmento_perdido",
+          "desc": "os cultistas fugiram com o fragmento",
+          "fim": true
+        }
+      ],
       "abertura": [
         {
           "tipo": "narracao",
@@ -694,17 +996,28 @@
         {
           "tipo": "fala",
           "quem": "lys",
-          "estado": "determinado",
+          "estado": "neutro",
           "entra": [
             "lys"
           ],
-          "texto": "Mas alguém abriu. E se desceu, vocês vão descer atrás. Eu vou junto."
+          "texto": "Mas alguém abriu. E, se desceu, vocês vão descer atrás. Eu vou junto."
+        }
+      ],
+      "preludios": [
+        {
+          "se": "suspeita_de_odo",
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "Vocês não esqueceram o jeito como Mestre Odo desviou o olhar ontem. Hoje ele chegou primeiro à biblioteca."
+            }
+          ]
         }
       ]
     },
     {
       "titulo": "O torneio das casas",
-      "resumo": "Vel Aster celebra o torneio anual entre as casas. O Conde Vharos, patrono generoso, assiste da tribuna. Uma garota estranha, Elara, surge sem que ninguém saiba de onde veio, e um competidor é sabotado com magia proibida.",
+      "resumo": "Semanas depois, Vel Aster celebra o torneio anual entre as casas, financiado pelo generoso Conde Vharos. Uma garota que ninguém conhece, Elara, aparece na arena e parece ouvir a Coroa. Durante uma luta, uma arma é sabotada com magia proibida.",
       "objetivo": "Descobrir quem sabotou o torneio e quem é Elara.",
       "cenarios": [
         "arena_torneio",
@@ -729,15 +1042,40 @@
       ],
       "pistas": [
         "A arma sabotada tinha runas iguais às das catacumbas.",
-        "Elara reage ao fragmento da coroa.",
-        "O Conde Vharos financia a reforma da biblioteca."
+        "Elara reage ao fragmento e fala dele como se fosse vivo.",
+        "O Conde Vharos pagou a reforma da biblioteca."
+      ],
+      "segredos": [
+        "Um cultista sabotou a arma a mando de Vharos, para ver se o fragmento reage a uma luta. Elara é o selo vivo da Coroa e nem ela sabe disso."
       ],
       "flags": [
-        "torneio_vencido",
-        "conheceu_elara",
-        "sabotador_descoberto"
+        {
+          "id": "torneio_vencido",
+          "desc": "um jogador venceu uma luta do torneio"
+        },
+        {
+          "id": "duelo_honrado",
+          "desc": "um jogador poupou ou ajudou um rival no torneio"
+        },
+        {
+          "id": "conheceu_elara",
+          "desc": "os jogadores conversaram com Elara"
+        },
+        {
+          "id": "vharos_suspeito",
+          "desc": "os jogadores desconfiaram do Conde Vharos"
+        },
+        {
+          "id": "sabotador_descoberto",
+          "desc": "os jogadores pegaram o sabotador e souberam que ele serve a alguém poderoso",
+          "fim": true
+        },
+        {
+          "id": "sabotador_escapou",
+          "desc": "o sabotador escapou, mas deixou uma pista que aponta para a nobreza",
+          "fim": true
+        }
       ],
-      "fim": "sabotador_descoberto",
       "abertura": [
         {
           "tipo": "narracao",
@@ -775,12 +1113,50 @@
           ],
           "texto": "Vocês trazem uma coisa que canta. Eu ouço daqui."
         }
+      ],
+      "preludios": [
+        {
+          "se": "fragmento_perdido",
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "cenario": "salao_principal",
+              "clima": "tensao",
+              "texto": "Desde que os cultistas levaram o fragmento, a academia dobrou a guarda. Mesmo assim, a diretora decidiu manter o torneio: \"O medo não vai mandar em Vel Aster.\""
+            }
+          ]
+        },
+        {
+          "se": "fragmento_achado",
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "cenario": "sala_diretora",
+              "clima": "misterio",
+              "texto": "O fragmento que vocês resgataram está guardado no cofre da diretora. À noite, quem passa perto jura que ouve alguém cantar."
+            }
+          ]
+        },
+        {
+          "se": "lys_aliada",
+          "batidas": [
+            {
+              "tipo": "fala",
+              "quem": "lys",
+              "estado": "sorriso",
+              "entra": [
+                "lys"
+              ],
+              "texto": "Fiquem de olho em quem olha demais para o cofre. Eu estarei de olho também."
+            }
+          ]
+        }
       ]
     },
     {
       "titulo": "A noite do baile",
-      "resumo": "No baile de inverno, o Conde Vharos revela sua traição: os cultistas tomam a academia, o Arauto Cinzento desperta a Coroa e Vel Aster arde. Os jogadores precisam salvar quem puderem e fugir com Elara.",
-      "objetivo": "Sobreviver à queda da academia e fugir com Elara.",
+      "resumo": "No baile de inverno, o Conde Vharos revela sua traição e os cultistas tomam a academia. O Arauto Cinzento desce às catacumbas para despertar a Coroa. Os jogadores precisam salvar quem puderem, descobrir quem está sob a máscara e fugir com Elara, ou perdê-la.",
+      "objetivo": "Sobreviver à queda da academia e proteger Elara.",
       "cenarios": [
         "salao_baile",
         "corredor",
@@ -789,7 +1165,8 @@
         "catacumbas",
         "santuario_coroa",
         "portao_academia",
-        "ponte_suspensa"
+        "ponte_suspensa",
+        "sala_conselho"
       ],
       "npcs": [
         "vharos",
@@ -799,20 +1176,46 @@
         "maren",
         "dario",
         "isadora",
+        "lys",
         "cavaleiro_negro",
         "cultista"
       ],
       "pistas": [
         "Vharos usa um anel com o símbolo do Arauto.",
-        "A diretora guarda uma passagem secreta na sala dela.",
-        "Elara pode conter a Coroa por pouco tempo."
+        "A sala da diretora tem uma passagem secreta para a ponte.",
+        "O Arauto conhece cada corredor da biblioteca como a própria casa."
+      ],
+      "segredos": [
+        "É o melhor momento para desmascarar o Arauto: é Mestre Odo. A Diretora Seraphine morre defendendo a passagem, a menos que alguém a ajude."
       ],
       "flags": [
-        "traicao_revelada",
-        "diretora_salva",
-        "fuga_com_elara"
+        {
+          "id": "traicao_revelada",
+          "desc": "Vharos mostrou de que lado está"
+        },
+        {
+          "id": "alunos_salvos",
+          "desc": "os jogadores tiraram alunos presos do salão"
+        },
+        {
+          "id": "diretora_salva",
+          "desc": "os jogadores salvaram a Diretora Seraphine"
+        },
+        {
+          "id": "arauto_desmascarado",
+          "desc": "os jogadores descobriram que o Arauto é Mestre Odo"
+        },
+        {
+          "id": "fuga_com_elara",
+          "desc": "os jogadores fugiram da academia levando Elara",
+          "fim": true
+        },
+        {
+          "id": "elara_capturada",
+          "desc": "o Arauto levou Elara",
+          "fim": true
+        }
       ],
-      "fim": "fuga_com_elara",
       "abertura": [
         {
           "tipo": "narracao",
@@ -837,12 +1240,46 @@
           "efeito": "tremer",
           "texto": "As portas se abrem de uma vez. Figuras de máscara cinzenta tomam o salão, e o chão treme sob os pés de todos."
         }
+      ],
+      "preludios": [
+        {
+          "se": "lys_acusada",
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "A Professora Lys não veio ao baile. Desde a acusação, ninguém a vê pelos corredores."
+            }
+          ]
+        },
+        {
+          "se": "vharos_suspeito",
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "Vocês reparam que o Conde Vharos não tira os olhos da porta que leva às catacumbas."
+            }
+          ]
+        },
+        {
+          "se": "duelo_honrado",
+          "batidas": [
+            {
+              "tipo": "fala",
+              "quem": "dario",
+              "estado": "sorriso",
+              "entra": [
+                "dario"
+              ],
+              "texto": "Vocês lutaram limpo no torneio. Se precisarem de mim hoje, é só gritar."
+            }
+          ]
+        }
       ]
     },
     {
       "titulo": "A jornada da Coroa",
-      "resumo": "Com a academia perdida, o grupo atravessa os reinos para destruir a Coroa Partida no santuário onde ela foi forjada. Precisam de aliados: a Rainha Ysolde, a Capitã Reva e os líderes das casas. No fim, enfrentam o Arauto e o Conde Vharos.",
-      "objetivo": "Reunir aliados, chegar ao santuário e destruir a Coroa Partida.",
+      "resumo": "Com Vel Aster perdida, o grupo atravessa os reinos até o santuário onde a Coroa foi forjada, sob a fortaleza do Arauto. Precisam de aliados (a Rainha Ysolde, a Capitã Reva, os líderes das casas) e de uma decisão: destruir a Coroa, selá-la de novo ou tomá-la.",
+      "objetivo": "Reunir aliados, chegar ao santuário e decidir o destino da Coroa Partida.",
       "cenarios": [
         "acampamento",
         "floresta",
@@ -855,10 +1292,10 @@
         "vila_queimada",
         "ruinas",
         "templo_antigo",
+        "caverna_cristal",
         "fortaleza_inimiga",
         "sala_trono",
-        "santuario_coroa",
-        "caverna_cristal"
+        "santuario_coroa"
       ],
       "npcs": [
         "elara",
@@ -867,24 +1304,69 @@
         "isadora",
         "rainha",
         "reva",
+        "lys",
         "arauto",
         "vharos",
         "cavaleiro_negro",
         "chefe_bandido",
         "fera",
-        "soldado"
+        "soldado",
+        "gaspar"
       ],
       "pistas": [
-        "O santuário fica sob a fortaleza do Arauto.",
         "Só os três estandartes juntos abrem o portão do santuário.",
-        "Elara pode escolher não se sacrificar, se alguém lhe der outro caminho."
+        "Destruir a Coroa pode apagar Elara junto.",
+        "Nos templos antigos há registros de um juramento que dividia o peso de um selo entre muitos."
+      ],
+      "segredos": [
+        "O Juramento das Casas salva Elara se as três casas juram juntas no santuário (os líderes ou jogadores de cada casa). Vharos pode ser redimido se convencido de que a Coroa vai descartá-lo. Se o grupo inteiro cair no confronto final, é derrota."
       ],
       "flags": [
-        "aliados_reunidos",
-        "fortaleza_invadida",
-        "coroa_destruida"
+        {
+          "id": "aliados_reunidos",
+          "desc": "a Rainha Ysolde ou a Capitã Reva aceitaram ajudar"
+        },
+        {
+          "id": "arauto_desmascarado",
+          "desc": "o grupo descobriu que o Arauto é Mestre Odo"
+        },
+        {
+          "id": "fortaleza_invadida",
+          "desc": "o grupo entrou na fortaleza do Arauto"
+        },
+        {
+          "id": "vharos_redimido",
+          "desc": "Vharos se voltou contra o Arauto"
+        },
+        {
+          "id": "vharos_derrotado",
+          "desc": "Vharos foi vencido ou preso"
+        },
+        {
+          "id": "juramento_das_casas",
+          "desc": "as três casas fizeram o juramento no santuário"
+        },
+        {
+          "id": "coroa_destruida",
+          "desc": "a Coroa foi destruída",
+          "fim": true
+        },
+        {
+          "id": "coroa_selada",
+          "desc": "a Coroa foi selada de novo, inteira",
+          "fim": true
+        },
+        {
+          "id": "coroa_tomada",
+          "desc": "alguém pegou a Coroa para si",
+          "fim": true
+        },
+        {
+          "id": "derrota",
+          "desc": "o grupo caiu e o Arauto reuniu a Coroa",
+          "fim": true
+        }
       ],
-      "fim": "coroa_destruida",
       "abertura": [
         {
           "tipo": "narracao",
@@ -911,21 +1393,214 @@
           ],
           "texto": "Então não vamos perder tempo. Precisamos de aliados, de um mapa e de um plano. Nessa ordem."
         }
+      ],
+      "aberturas": [
+        {
+          "se": "elara_capturada",
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "cena": "cg_partida",
+              "clima": "triste",
+              "texto": "Ao amanhecer, Vel Aster é só fumaça atrás de vocês. E Elara não está com vocês."
+            },
+            {
+              "tipo": "fala",
+              "quem": "maren",
+              "estado": "determinado",
+              "cenario": "acampamento",
+              "entra": [
+                "maren"
+              ],
+              "texto": "O Arauto levou a Elara para a fortaleza dele. Enquanto ela segurar a Coroa, ainda há tempo. Precisamos de aliados e de um plano."
+            },
+            {
+              "tipo": "fala",
+              "quem": "isadora",
+              "estado": "determinado",
+              "entra": [
+                "isadora"
+              ],
+              "texto": "E de uma porta dos fundos. Toda fortaleza tem uma."
+            }
+          ]
+        }
+      ],
+      "preludios": [
+        {
+          "se": "diretora_salva",
+          "batidas": [
+            {
+              "tipo": "fala",
+              "quem": "seraphine",
+              "estado": "triste",
+              "entra": [
+                "seraphine"
+              ],
+              "texto": "Antes de partirem: há uma coisa sobre Elara que eu devia ter contado há muito tempo."
+            }
+          ]
+        }
       ]
     }
   ],
-  "epilogo": [
+  "epilogos": [
     {
-      "tipo": "narracao",
-      "cena": "cg_coroa_final",
-      "clima": "vitoria",
-      "texto": "A Coroa Partida se desfaz em luz. Pela primeira vez em séculos, ela fica em silêncio."
+      "titulo": "A Aliança das Três Casas",
+      "se": [
+        "coroa_destruida",
+        "juramento_das_casas"
+      ],
+      "batidas": [
+        {
+          "tipo": "narracao",
+          "cena": "cg_coroa_final",
+          "clima": "vitoria",
+          "texto": "A Coroa Partida se desfaz em luz. Elara cai de joelhos e respira. O peso do selo, dividido entre as três casas, já não é só dela."
+        },
+        {
+          "tipo": "narracao",
+          "cena": "cg_final",
+          "texto": "Meses depois, Vel Aster é reconstruída. Sobre o novo portão tremula um estandarte com as três cores juntas, e Elara é a primeira aluna sem casa, ou de todas elas."
+        }
+      ]
     },
     {
-      "tipo": "narracao",
-      "cena": "cg_final",
-      "clima": "vitoria",
-      "texto": "Meses depois, Vel Aster começa a ser reconstruída. Dizem que, nas novas muralhas, há um estandarte com as três cores juntas."
+      "titulo": "A Luz de Elara",
+      "se": [
+        "coroa_destruida"
+      ],
+      "batidas": [
+        {
+          "tipo": "narracao",
+          "cena": "cg_coroa_final",
+          "clima": "triste",
+          "texto": "A Coroa se desfaz em luz, e Elara se desfaz com ela, sorrindo, como quem finalmente descansa."
+        },
+        {
+          "tipo": "narracao",
+          "cena": "cg_luto",
+          "texto": "Na capela reconstruída de Vel Aster, uma vela fica acesa noite e dia. Ninguém nunca precisou explicar por quê."
+        }
+      ]
+    },
+    {
+      "titulo": "O Selo Renovado",
+      "se": [
+        "coroa_selada"
+      ],
+      "batidas": [
+        {
+          "tipo": "narracao",
+          "cena": "cg_coroa",
+          "clima": "misterio",
+          "texto": "A Coroa volta a dormir, inteira, sob um selo mais forte do que o primeiro. Elara aceita ser sua guardiã."
+        },
+        {
+          "tipo": "narracao",
+          "cena": "cg_final",
+          "clima": "calma",
+          "texto": "Vel Aster se reergue sobre o santuário. Às vezes os alunos novos ouvem um som grave vindo de baixo, e aprendem a não ter medo dele. Por enquanto."
+        }
+      ]
+    },
+    {
+      "titulo": "O Novo Soberano",
+      "se": [
+        "coroa_tomada"
+      ],
+      "sem_extras": true,
+      "batidas": [
+        {
+          "tipo": "narracao",
+          "cenario": "sala_trono",
+          "clima": "tensao",
+          "texto": "A Coroa se fecha sobre uma nova cabeça. Os três reinos se ajoelham, e a guerra acaba de um dia para o outro."
+        },
+        {
+          "tipo": "narracao",
+          "texto": "Ninguém sabe ainda se isso foi uma vitória. Nas sombras do salão, uma voz sussurra que a Coroa sempre escolhe quem a usa."
+        }
+      ]
+    },
+    {
+      "titulo": "A Noite sem Fim",
+      "se": [
+        "derrota"
+      ],
+      "sem_extras": true,
+      "batidas": [
+        {
+          "tipo": "narracao",
+          "cena": "cg_arauto",
+          "clima": "triste",
+          "texto": "O Arauto ergue a Coroa inteira, e o céu dos três reinos escurece."
+        },
+        {
+          "tipo": "narracao",
+          "cenario": "acampamento",
+          "texto": "Longe dali, os sobreviventes acendem uma fogueira. Enquanto alguém se lembrar de Vel Aster, a história não acabou."
+        }
+      ]
+    },
+    {
+      "titulo": "Epílogo",
+      "se": [],
+      "batidas": [
+        {
+          "tipo": "narracao",
+          "cena": "cg_final",
+          "clima": "calma",
+          "texto": "A estrada continua, e a Coroa Partida ainda espera em algum lugar. Mas vocês já não são os calouros que chegaram a Vel Aster."
+        }
+      ]
+    }
+  ],
+  "extras": [
+    {
+      "se": "diretora_salva",
+      "batida": {
+        "tipo": "fala",
+        "quem": "seraphine",
+        "estado": "sorriso",
+        "entra": [
+          "seraphine"
+        ],
+        "texto": "Vocês fizeram o que eu nunca consegui: confiaram uns nos outros."
+      }
+    },
+    {
+      "se": "lys_aliada",
+      "batida": {
+        "tipo": "fala",
+        "quem": "lys",
+        "estado": "sorriso",
+        "entra": [
+          "lys"
+        ],
+        "texto": "Minha irmã teria gostado de vocês."
+      }
+    },
+    {
+      "se": "vharos_redimido",
+      "batida": {
+        "tipo": "narracao",
+        "texto": "O Conde Vharos entregou suas terras para reconstruir as vilas queimadas. Dizem que nunca mais usou um anel."
+      }
+    },
+    {
+      "se": "alunos_salvos",
+      "batida": {
+        "tipo": "narracao",
+        "texto": "Os alunos que vocês salvaram no baile voltaram anos depois, como professores."
+      }
+    },
+    {
+      "se": "arauto_desmascarado",
+      "batida": {
+        "tipo": "narracao",
+        "texto": "Mestre Odo nunca foi encontrado. Na biblioteca nova, uma estante continua vazia."
+      }
     }
   ]
 }
