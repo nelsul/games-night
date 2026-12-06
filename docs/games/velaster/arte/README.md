@@ -1,0 +1,37 @@
+# Vel Aster art
+
+Pixel art in the style of 32-bit handheld tactics RPGs. Portraits are 96×80 and face left (the game mirrors them on the left side of the stage). Places and cutscenes are 240×160. The game serves the final files from `web/static/games/velaster/`.
+
+## Where things are
+
+- `catalogo.json`: every portrait (with its states), place and cutscene, with the prompt description the AI draws from. The game's own campaign data is `api/games/velaster/campanha.json`, whose ids match these.
+- `ferramentas/`: the scripts (Python 3, standard library only; macOS `sips` for picture conversion).
+- `raw/` and `revisao/`: the AI's original pictures, the day's neuron ledger and review sheets. Local only: git ignores them.
+
+## Making more
+
+1. Add a portrait, a state, a place or a cutscene to `catalogo.json`.
+2. Run `python3 -I ferramentas/gerar.py`. It generates what's missing with FLUX.2 klein 4B on Cloudflare Workers AI and skips what exists.
+   - Credentials: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` in the repo's `.env`, which git ignores.
+   - The free tier is 10,000 neurons a day and resets at 00:00 UTC. A portrait is about 26 neurons on the price table, an expression about 31 and a place about 52. Real use came out at about 1.6 times that, so the script plans with that margin.
+   - The script stops by itself when the day's quota runs out. On the Workers Free plan going over only fails, it never charges.
+   - The game master can also use Workers AI for text, from the same daily quota.
+3. Run `python3 -I ferramentas/encaixar.py`. It snaps everything to a real pixel grid and remakes the review sheets.
+   - Each character has one 24-color palette shared by all its expressions, so colors don't jump when the face changes.
+   - Places use 32 colors.
+   - Day places listed in `NIGHT` also get a night version, color-graded in code.
+4. Some art is drawn entirely in code, with no quota:
+   - item icons: `ferramentas/itens.py`;
+   - interface pieces and transition skies: `ferramentas/interface.py`;
+   - stand-ins for portraits, places and cutscenes the AI hasn't made yet: `ferramentas/provisorios.py` and `ferramentas/motor_cenario.py`.
+
+   Stand-ins use the final file names. Once the AI makes a file, the code never overwrites it again; the review folder keeps the list of what is still a stand-in.
+
+## The content filter
+
+Workers AI sometimes refuses a generated picture ("Your output has been flagged"). It happened with:
+- older faces;
+- angry faces showing teeth;
+- a character too close to a famous red-haired hero.
+
+`gerar.py` retries with gentler wording. If a picture still won't pass, make its description more original and milder.

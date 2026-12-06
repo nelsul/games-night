@@ -1,0 +1,610 @@
+{
+  "campanha": "Academia de Vel Aster",
+  "estilo": "Pixel art de RPG tático portátil de 32 bits: retratos 96x80 virados para a esquerda, cenários 240x160.",
+  "estados": {
+    "neutro": "",
+    "sorriso": "a gentle smile",
+    "bravo": "annoyed and stern: frowning brows, narrowed eyes, a tight-lipped scowl",
+    "triste": "sad and worried: raised inner brows, downcast eyes, a small frown",
+    "surpreso": "surprised: eyes wide open, raised brows, mouth slightly open",
+    "determinado": "determined: focused narrowed eyes, firm closed mouth, slight confident frown",
+    "desperta": "awakened: eyes glowing bright gold, faint golden runes appearing on her cheeks, a serene distant gaze"
+  },
+  "retratos": [
+    {
+      "id": "maren",
+      "nome": "Maren Valcrest",
+      "papel": "Casa Maré, estrategista e rival",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso",
+        "determinado"
+      ],
+      "desc": "a young woman student-knight, 20, long straight silver hair with side-swept bangs, sharp teal eyes, navy high-collared academy coat with gold trim and a teal cape fastened with a gold clasp"
+    },
+    {
+      "id": "dario",
+      "nome": "Dario Valente",
+      "papel": "líder da Casa Brasa",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "surpreso"
+      ],
+      "desc": "a confident male student-knight with dark brown skin, short copper-orange locs tied back, amber eyes, a warm grin, a black academy coat with orange trim and a gold flame emblem on the chest",
+      "alt": "a friendly male academy cadet with dark brown skin, copper locs tied back, amber eyes, a black and orange uniform"
+    },
+    {
+      "id": "isadora",
+      "nome": "Isadora Venn",
+      "papel": "líder da Casa Espinho",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso",
+        "determinado"
+      ],
+      "desc": "a poised young woman, 20, wavy dark wine-red hair tied with a black ribbon, violet eyes, plum academy coat with silver trim and a silver thorned-rose brooch"
+    },
+    {
+      "id": "bento",
+      "nome": "Bento",
+      "papel": "aluno da Casa Brasa, alegre",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso",
+        "determinado"
+      ],
+      "desc": "a cheerful young man, 18, messy chestnut-brown hair, amber eyes, freckles, dark brown academy coat with an orange scarf and a leather shoulder pad"
+    },
+    {
+      "id": "tomas",
+      "nome": "Tomás Ferro",
+      "papel": "cavaleiro gentil da Casa Maré",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
+      "desc": "a big gentle young man, 19, short brown hair, kind brown eyes, a steel breastplate over a navy tunic with a teal sash"
+    },
+    {
+      "id": "nina",
+      "nome": "Nina Corvo",
+      "papel": "batedora da Casa Espinho",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
+      "desc": "a sharp-eyed young woman, 19, short black bob hair, gray eyes, a small scar on the cheek, dark plum hooded leather jerkin"
+    },
+    {
+      "id": "aurelio",
+      "nome": "Professor Aurélio Thorne",
+      "papel": "professor de estratégia",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
+      "desc": "a male professor in his forties, short gray swept-back hair, neat gray beard, blue eyes, plum and gold high-collared scholar robe"
+    },
+    {
+      "id": "lys",
+      "nome": "Professora Lys Morvaine",
+      "papel": "professora de magia",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
+      "desc": "a woman magic professor in her thirties, long straight black hair with one silver streak, violet eyes, dark violet high-collared mage robe with silver runes"
+    },
+    {
+      "id": "bram",
+      "nome": "Bram Holt",
+      "papel": "mestre de armas",
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ],
+      "desc": "a broad-shouldered weapons master in his forties, shaved head, thick brown beard, a scar across the nose, steel pauldrons over a brown leather coat"
+    },
+    {
+      "id": "seraphine",
+      "nome": "Diretora Seraphine Aldren",
+      "papel": "diretora da academia",
+      "estados": [
+        "sorriso",
+        "triste",
+        "surpreso"
+      ],
+      "desc": "the headmistress of a magic academy, a dignified woman with silver-white hair in a braided crown, calm gray eyes, deep blue high-collared robe with white trim and gold embroidery",
+      "alt": "a dignified academy headmistress with long silver hair pinned up, calm gray eyes, a royal-blue wizard robe with a tall white collar and gold embroidery"
+    },
+    {
+      "id": "elara",
+      "nome": "Elara",
+      "papel": "a garota ligada à Coroa Partida",
+      "estados": [
+        "sorriso",
+        "triste",
+        "surpreso",
+        "determinado",
+        "desperta"
+      ],
+      "desc": "a quiet teenage girl with long white hair, pale glowing golden eyes, a simple white hooded cloak with a faint golden rune on the hood"
+    },
+    {
+      "id": "odo",
+      "nome": "Mestre Odo",
+      "papel": "bibliotecário",
+      "estados": [
+        "sorriso",
+        "surpreso",
+        "triste"
+      ],
+      "desc": "a kindly librarian with a bald head, white hair on the sides, round spectacles, a long white beard, a brown scholar robe",
+      "alt": "a kindly bearded librarian wearing round spectacles and a brown scholar robe with a quill tucked in the collar"
+    },
+    {
+      "id": "vharos",
+      "nome": "Conde Vharos",
+      "papel": "nobre patrono, antagonista oculto",
+      "estados": [
+        "sorriso",
+        "surpreso"
+      ],
+      "desc": "a handsome noble in his forties, slicked-back black hair with gray temples, cold pale-blue eyes, a thin mustache, a black velvet coat with a white cravat and a ruby pin"
+    },
+    {
+      "id": "arauto",
+      "nome": "O Arauto Cinzento",
+      "papel": "vilão mascarado",
+      "estados": [],
+      "desc": "a mysterious masked sorcerer, a smooth ash-gray porcelain mask with a cracked crown motif, a deep gray hood, tattered dark robes, a faint violet glow in the mask's eye slits"
+    },
+    {
+      "id": "celine",
+      "nome": "Irmã Celine",
+      "papel": "curandeira da enfermaria",
+      "estados": [
+        "sorriso"
+      ],
+      "desc": "a kind healer in her thirties, light-brown hair under a white veil, green eyes, a white and gold healer's habit"
+    },
+    {
+      "id": "gaspar",
+      "nome": "Gaspar",
+      "papel": "mercador",
+      "estados": [
+        "sorriso"
+      ],
+      "desc": "a jovial plump merchant, curly brown hair, a big mustache, a feathered red cap, a patterned merchant coat"
+    },
+    {
+      "id": "guarda",
+      "nome": "Guarda da academia",
+      "papel": "genérico",
+      "estados": [],
+      "desc": "an academy gate guard, a steel helmet with a blue plume, chainmail, a navy tabard"
+    },
+    {
+      "id": "aluno_brasa",
+      "nome": "Aluno da Casa Brasa",
+      "papel": "genérico",
+      "estados": [],
+      "desc": "a young male student with short black hair, a red and black academy coat with orange trim"
+    },
+    {
+      "id": "aluna_mare",
+      "nome": "Aluna da Casa Maré",
+      "papel": "genérico",
+      "estados": [],
+      "desc": "a young female student with a blond ponytail, a navy academy coat with teal trim"
+    },
+    {
+      "id": "aluno_espinho",
+      "nome": "Aluno da Casa Espinho",
+      "papel": "genérico",
+      "estados": [],
+      "desc": "a young male student with neat dark-blond hair, a plum academy coat with silver trim"
+    },
+    {
+      "id": "bandido",
+      "nome": "Bandido",
+      "papel": "inimigo genérico",
+      "estados": [],
+      "desc": "a scruffy bandit, a red bandana, stubble, worn leather armor"
+    },
+    {
+      "id": "cultista",
+      "nome": "Cultista",
+      "papel": "inimigo genérico",
+      "estados": [],
+      "desc": "a hooded cultist in gray robes, the face in shadow, glowing violet eyes"
+    },
+    {
+      "id": "soldado",
+      "nome": "Soldado inimigo",
+      "papel": "inimigo genérico",
+      "estados": [],
+      "desc": "an enemy soldier in black iron armor and a red-crested helmet, half the face visible"
+    },
+    {
+      "id": "rainha",
+      "nome": "Rainha Ysolde",
+      "papel": "monarca do reino central",
+      "estados": [
+        "sorriso",
+        "triste"
+      ],
+      "desc": "a regal queen with long auburn hair under a slim gold crown, green-gray eyes, a deep green and gold royal gown with a white fur mantle"
+    },
+    {
+      "id": "reva",
+      "nome": "Capitã Reva",
+      "papel": "capitã da guarda real",
+      "estados": [
+        "sorriso",
+        "surpreso"
+      ],
+      "desc": "a tough female guard captain with short silver-blond hair, a scar on the chin, steel plate armor with a blue tabard and a captain's gold badge"
+    },
+    {
+      "id": "cavaleiro_negro",
+      "nome": "Cavaleiro Negro",
+      "papel": "chefe inimigo",
+      "estados": [],
+      "desc": "a towering knight in black spiked plate armor, a closed helmet with a narrow visor glowing red, a tattered dark cape"
+    },
+    {
+      "id": "mago_sombrio",
+      "nome": "Mago sombrio",
+      "papel": "inimigo genérico",
+      "estados": [],
+      "desc": "a gaunt dark mage with pale skin, black hood, violet runic tattoos on the cheeks, cold violet eyes"
+    },
+    {
+      "id": "chefe_bandido",
+      "nome": "Chefe dos bandidos",
+      "papel": "chefe inimigo",
+      "estados": [
+        "bravo"
+      ],
+      "desc": "a burly bandit chief with a black eyepatch, wild dark beard, fur-lined leather armor and an iron earring"
+    },
+    {
+      "id": "fera",
+      "nome": "Fera sombria",
+      "papel": "monstro",
+      "estados": [],
+      "desc": "a monstrous shadow wolf head with glowing violet eyes, bared fangs, smoky black fur"
+    },
+    {
+      "id": "aluna_brasa",
+      "nome": "Aluna da Casa Brasa",
+      "papel": "genérico",
+      "estados": [],
+      "desc": "a young female student with short curly black hair and brown skin, a red and black academy coat with orange trim"
+    },
+    {
+      "id": "aluna_espinho",
+      "nome": "Aluna da Casa Espinho",
+      "papel": "genérico",
+      "estados": [],
+      "desc": "a young female student with a long dark braid, a plum academy coat with silver trim, round spectacles"
+    }
+  ],
+  "cenarios": [
+    {
+      "id": "salao_principal",
+      "nome": "Salão principal",
+      "desc": "the grand hall of a medieval magic academy by day, tall stone arches, three hanging house banners in orange, teal and plum, long stained-glass windows"
+    },
+    {
+      "id": "sala_aula",
+      "nome": "Sala de aula",
+      "desc": "an academy classroom by day, wooden desks in rows, a large chalkboard covered in magic runes and diagrams, bookshelves, sunlight through tall windows"
+    },
+    {
+      "id": "patio_treino",
+      "nome": "Pátio de treino",
+      "desc": "an academy training yard by day, straw training dummies, weapon racks with swords and spears, stone walls, a castle tower in the background"
+    },
+    {
+      "id": "dormitorio",
+      "nome": "Dormitório",
+      "desc": "a cozy student dorm room at night, two beds with quilts, a desk with a candle and books, a small window with the moon"
+    },
+    {
+      "id": "refeitorio",
+      "nome": "Refeitório",
+      "desc": "the academy dining hall, long wooden tables with bread and fruit, chandeliers with candles, warm evening light"
+    },
+    {
+      "id": "estufa",
+      "nome": "Estufa",
+      "desc": "a magical greenhouse with a glass dome, glowing blue and purple plants, hanging vines, potted herbs on wooden tables"
+    },
+    {
+      "id": "observatorio",
+      "nome": "Observatório",
+      "desc": "an astronomy tower room at night, a large brass telescope pointing through an open dome, star charts on the walls, a starry sky"
+    },
+    {
+      "id": "capela",
+      "nome": "Capela",
+      "desc": "a quiet academy chapel, rows of wooden pews, tall stained-glass windows casting colored light, candles on a stone altar"
+    },
+    {
+      "id": "portao_academia",
+      "nome": "Portões da academia",
+      "desc": "the gates of a castle academy on a cliff at sunset, a stone bridge, banners, mountains and clouds in the distance"
+    },
+    {
+      "id": "enfermaria",
+      "nome": "Enfermaria",
+      "desc": "an academy infirmary, white beds with curtains, shelves of potion bottles, herbs drying from the ceiling, soft daylight"
+    },
+    {
+      "id": "sala_diretora",
+      "nome": "Sala da diretora",
+      "desc": "the headmistress's office, a large carved desk, a world map on the wall, tall bookcases, an arched window over the valley"
+    },
+    {
+      "id": "corredor",
+      "nome": "Corredor",
+      "desc": "a long stone corridor of a castle academy at night, torches on the walls, suits of armor, a red carpet"
+    },
+    {
+      "id": "catacumbas",
+      "nome": "Catacumbas",
+      "desc": "ancient catacombs beneath the academy, stone tombs and skull niches, cold blue torchlight, cobwebs"
+    },
+    {
+      "id": "camara_selada",
+      "nome": "Câmara selada",
+      "desc": "a sealed underground chamber with a broken golden crown on a stone altar, glowing violet runes on the floor, cracked pillars"
+    },
+    {
+      "id": "vila_mercado",
+      "nome": "Vila e mercado",
+      "desc": "a medieval market town below a castle by day, colorful stalls with awnings, timber-framed houses, a fountain"
+    },
+    {
+      "id": "taverna",
+      "nome": "Taverna",
+      "desc": "a busy medieval tavern interior at night, wooden tables, barrels, a stone fireplace, warm lantern light"
+    },
+    {
+      "id": "floresta",
+      "nome": "Floresta",
+      "desc": "a forest road by day, tall ancient trees, sunbeams through the leaves, ferns and mossy rocks"
+    },
+    {
+      "id": "ruinas",
+      "nome": "Ruínas antigas",
+      "desc": "overgrown ancient ruins, broken columns and arches covered in vines, a crumbled statue, afternoon light"
+    },
+    {
+      "id": "acampamento",
+      "nome": "Acampamento",
+      "desc": "a travel camp at night in a clearing, a campfire, canvas tents, packs and weapons, a starry sky"
+    },
+    {
+      "id": "passo_montanha",
+      "nome": "Passo da montanha",
+      "desc": "a snowy mountain pass, a narrow path between cliffs, falling snow, a ruined watchtower"
+    },
+    {
+      "id": "porto",
+      "nome": "Porto",
+      "desc": "a harbor town by day, wooden docks, sailing ships, seagulls, stone warehouses"
+    },
+    {
+      "id": "campo_batalha",
+      "nome": "Campo de batalha",
+      "desc": "a battlefield before a ruined fort, smoke rising, broken banners, scorched earth, a gray sky"
+    },
+    {
+      "id": "fortaleza_inimiga",
+      "nome": "Fortaleza inimiga",
+      "desc": "a dark fortress on black rocks during a storm, lightning, jagged towers, a red glow in the windows"
+    },
+    {
+      "id": "sala_trono",
+      "nome": "Sala do trono sombria",
+      "desc": "a dark throne room, a black throne under a broken stained-glass window, violet torches, long shadows"
+    },
+    {
+      "id": "mapa_mundo",
+      "nome": "Mapa do mundo",
+      "desc": "a parchment fantasy world map, three kingdoms with borders, mountains, forests, rivers, a castle academy at the center, a compass rose, no text"
+    },
+    {
+      "id": "sala_comum_brasa",
+      "nome": "Sala comum da Casa Brasa",
+      "desc": "the common room of a fire-themed academy house, warm red and orange tapestries, a large hearth with a roaring fire, armchairs, a flame crest above the fireplace"
+    },
+    {
+      "id": "sala_comum_mare",
+      "nome": "Sala comum da Casa Maré",
+      "desc": "the common room of a sea-themed academy house, teal and navy drapes, round windows over the sea, ship models and maps, a wave crest on the wall"
+    },
+    {
+      "id": "sala_comum_espinho",
+      "nome": "Sala comum da Casa Espinho",
+      "desc": "the common room of a rose-themed academy house, plum velvet sofas, climbing roses on dark stone walls, a chessboard, a thorned-rose crest"
+    },
+    {
+      "id": "salao_baile",
+      "nome": "Salão de baile",
+      "desc": "a grand ballroom at night, crystal chandeliers, a polished marble floor, tall windows with velvet curtains, garlands of flowers"
+    },
+    {
+      "id": "arena_torneio",
+      "nome": "Arena do torneio",
+      "desc": "a tournament arena by day, a sandy ring surrounded by wooden stands full of colorful banners in orange, teal and plum"
+    },
+    {
+      "id": "lago",
+      "nome": "Lago da academia",
+      "desc": "a calm lake below a castle academy at dusk, a wooden pier, reeds, the castle reflected in the water, fireflies"
+    },
+    {
+      "id": "cemiterio",
+      "nome": "Cemitério",
+      "desc": "an old graveyard on a hill at night, crooked tombstones, a stone angel statue, mist, bare trees, a full moon"
+    },
+    {
+      "id": "caverna_cristal",
+      "nome": "Caverna de cristal",
+      "desc": "a deep cave with giant glowing blue and violet crystals, an underground pool reflecting the light"
+    },
+    {
+      "id": "cidade_capital",
+      "nome": "Capital",
+      "desc": "a grand capital city by day, white stone buildings with blue roofs, a wide avenue, a royal palace on a hill"
+    },
+    {
+      "id": "palacio_trono",
+      "nome": "Salão do trono real",
+      "desc": "a bright royal throne room, a white and gold throne, blue carpets, tall columns, royal banners, sunlight from high windows"
+    },
+    {
+      "id": "prisao",
+      "nome": "Prisão",
+      "desc": "a dark dungeon cell, iron bars, straw on the stone floor, chains on the wall, a single torch outside the bars"
+    },
+    {
+      "id": "templo_antigo",
+      "nome": "Templo antigo",
+      "desc": "an ancient temple of white stone half-buried in a jungle, giant statues of robed figures, golden sunlight"
+    },
+    {
+      "id": "santuario_coroa",
+      "nome": "Santuário da Coroa",
+      "desc": "a vast underground sanctum, a floating ring of broken golden crown pieces above a glowing pit, violet and gold light, stairs of black stone"
+    },
+    {
+      "id": "vila_queimada",
+      "nome": "Vila queimada",
+      "desc": "a burned village at dusk, charred houses, smoke, broken carts, embers floating"
+    },
+    {
+      "id": "floresta_sombria",
+      "nome": "Floresta sombria",
+      "desc": "a corrupted dark forest, twisted black trees, violet mist, glowing eyes in the shadows"
+    },
+    {
+      "id": "navio",
+      "nome": "Convés do navio",
+      "desc": "the deck of a sailing ship at sea by day, the mast and sails, ropes, barrels, the ocean and gulls"
+    },
+    {
+      "id": "estabulo",
+      "nome": "Estábulo",
+      "desc": "the academy stables, wooden stalls with horses, hay bales, saddles on the walls, warm afternoon light"
+    },
+    {
+      "id": "ponte_suspensa",
+      "nome": "Ponte suspensa",
+      "desc": "a rope bridge over a deep misty canyon between cliffs, a waterfall in the distance"
+    },
+    {
+      "id": "oficina_alquimia",
+      "nome": "Laboratório de alquimia",
+      "desc": "an alchemy laboratory, bubbling flasks and cauldrons, colorful potions on shelves, a stone workbench with scrolls"
+    },
+    {
+      "id": "sala_conselho",
+      "nome": "Sala do conselho",
+      "desc": "a council chamber with a round stone table, three high-backed chairs with orange, teal and plum cushions, a stained-glass window"
+    }
+  ],
+  "cenas": [
+    {
+      "id": "cg_chegada",
+      "nome": "Chegada à academia",
+      "desc": "a cutscene illustration: young students with travel bags arriving at the gates of a castle academy on a cliff at dawn, seen from behind"
+    },
+    {
+      "id": "cg_coroa",
+      "nome": "A Coroa Partida",
+      "desc": "a cutscene illustration: a broken golden crown floating above a stone altar in a dark chamber, glowing violet cracks, swirling runes"
+    },
+    {
+      "id": "cg_juramento",
+      "nome": "O juramento das casas",
+      "desc": "a cutscene illustration: exactly three academy students, one in an orange coat, one in a teal coat, one in a plum coat, standing in a circle in a grand hall and crossing their three swords together above them, seen from the side, full bodies, no hoods"
+    },
+    {
+      "id": "cg_arauto",
+      "nome": "O Arauto desperta",
+      "desc": "a cutscene illustration: a masked gray-hooded sorcerer rising from violet smoke in ancient catacombs, glowing eye slits"
+    },
+    {
+      "id": "cg_queda",
+      "nome": "A queda da academia",
+      "desc": "a cutscene illustration: a castle academy on a cliff burning at night, smoke and embers, small silhouettes of people fleeing across a bridge"
+    },
+    {
+      "id": "cg_final",
+      "nome": "Amanhecer",
+      "desc": "a cutscene illustration: a small group of young adventurers standing on a cliff at sunrise, capes in the wind, looking at a vast valley, seen from behind"
+    },
+    {
+      "id": "titulo",
+      "nome": "Tela de título",
+      "desc": "key art for a title screen: a castle academy on a high cliff at dusk, a crescent moon, a long winding road, empty sky at the top for the logo, no text"
+    },
+    {
+      "id": "cg_baile",
+      "nome": "O baile da academia",
+      "desc": "a cutscene illustration: young academy students in elegant formal clothes dancing in a ballroom under crystal chandeliers"
+    },
+    {
+      "id": "cg_torneio",
+      "nome": "O torneio",
+      "desc": "a cutscene illustration: two academy students dueling with swords in a sandy tournament arena while a crowd cheers in the stands"
+    },
+    {
+      "id": "cg_traicao",
+      "nome": "A traição",
+      "desc": "a cutscene illustration: a nobleman in a black velvet coat smiling coldly in a dark hall while masked hooded figures with violet glowing eyes stand behind him"
+    },
+    {
+      "id": "cg_elara",
+      "nome": "O despertar de Elara",
+      "desc": "a cutscene illustration: a white-haired girl in a white cloak floating in the air with glowing golden eyes, golden runes swirling around her in a dark chamber"
+    },
+    {
+      "id": "cg_luto",
+      "nome": "Luto",
+      "desc": "a cutscene illustration: students in dark cloaks holding candles at a memorial in a chapel at night, heads bowed"
+    },
+    {
+      "id": "cg_partida",
+      "nome": "A partida",
+      "desc": "a cutscene illustration: a small group of young adventurers with packs and cloaks walking away from a ruined castle on a long road at dawn, seen from behind"
+    },
+    {
+      "id": "cg_coroa_final",
+      "nome": "A Coroa destruída",
+      "desc": "a cutscene illustration: a broken golden crown shattering into light above an altar while young heroes shield their eyes"
+    }
+  ]
+}
