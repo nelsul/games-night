@@ -9,11 +9,13 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Title from './Title.svelte';
-	import Castle from './art/Castle.svelte';
+	import CardBack from './art/CardBack.svelte';
+	import NoteCard from './NoteCard.svelte';
 	import RoleArt from './art/RoleArt.svelte';
 	import Intro from './Intro.svelte';
 	import Reference from './Reference.svelte';
 	import Tip from './Tip.svelte';
+	import { applyEvents, loadNotes, saveNotes, type Notes } from './notes';
 	import { markSeen, seenTips, setTipsOff, tips, tipsOff, type Tip as TipT } from './tips';
 	import { kindInfo, kinds, roleInfo, roles, type Card, type GameEvent, type Kind, type MatchView, type Role } from './types';
 
@@ -154,7 +156,55 @@
 		return n;
 	});
 
-	// ---- Losing a castle, the Diplomacy ----
+	// ---- My guesses about the rivals' cards (only on this phone) ----
+	const seatIds = $derived(match.players.map((p) => p.id));
+	const topSeq = $derived(match.events.length ? match.events[match.events.length - 1].seq : 0);
+	let notes = $state<Notes>({});
+	let noteSeq = 0;
+	untrack(() => {
+		const saved = loadNotes(room.code, seatIds, topSeq);
+		notes = saved.notes;
+		noteSeq = saved.seq;
+	});
+	$effect(() => {
+		const top = topSeq;
+		if (top <= noteSeq) return;
+		const next = applyEvents(untrack(() => notes), match.events, noteSeq, me);
+		noteSeq = top;
+		notes = next;
+		saveNotes(room.code, untrack(() => seatIds), top, next);
+	});
+	const noteOf = (id: string, i: number) => notes[id]?.[i] ?? null;
+	function setNote(id: string, i: number, r: Role | null) {
+		const p = match.players.find((x) => x.id === id);
+		const list = [...(notes[id] ?? [])];
+		while (list.length < (p?.standing ?? 0)) list.push(null);
+		list[i] = r;
+		notes = { ...notes, [id]: list };
+		saveNotes(room.code, seatIds, noteSeq, notes);
+		spinCard(id, i);
+		sound('tap');
+	}
+	let spins = $state<Record<string, number>>({});
+	const spinOf = (id: string, i: number) => spins[`${id}:${i}`] ?? 0;
+	function spinCard(id: string, i: number) {
+		const k = `${id}:${i}`;
+		spins = { ...spins, [k]: (spins[k] ?? 0) + 1 };
+	}
+	let noting = $state<{ id: string; slot: number } | null>(null);
+	const notingSeat = $derived(noting ? match.players.find((p) => p.id === noting!.id) : undefined);
+	function openNote(id: string, slot: number) {
+		spinCard(id, slot);
+		sound('tap');
+		noting = { id, slot };
+	}
+	// A rival who is out, or a match that ended, has nothing left to guess.
+	$effect(() => {
+		if (noting && (match.phase === 'over' || !notingSeat || notingSeat.out || noting.slot >= notingSeat.standing)) noting = null;
+	});
+	const firstRival = $derived(match.players.find((p) => p.id !== me && !p.out)?.id);
+
+	// ---- Losing a card, the Diplomacy ----
 	let keep = $state<number[]>([]);
 	$effect(() => {
 		if (!can.has('keep')) keep = [];
@@ -214,9 +264,9 @@
 			case 'blocked':
 				return `O bloqueio de ${name(e.player)} valeu.`;
 			case 'lose':
-				return `Caiu um castelo de ${name(e.player)}: ${roleName(e.role)}.`;
+				return `${P} perdeu uma carta: ${roleName(e.role)}.`;
 			case 'out':
-				return `${P} perdeu todos os castelos.`;
+				return `${P} perdeu todas as cartas.`;
 			case 'siege':
 				if (!e.role) return `${P} sitiou ${T}.`;
 				return e.ok ? `${P} sitiou ${T} e acertou: ${roleName(e.role)}!` : `${P} sitiou ${T} chutando ${roleName(e.role)} e errou.`;
@@ -282,7 +332,7 @@
 		}
 	}
 	const tip = $derived.by((): TipT | null => {
-		if (!match.options.tips || off || showIntro || showRef || choosing || match.phase === 'over') return null;
+		if (!match.options.tips || off || showIntro || showRef || choosing || noting || match.phase === 'over') return null;
 		return tips.find((t) => !seen.has(t.id) && t.when(match, me)) ?? null;
 	});
 	function tipOk() {
@@ -328,27 +378,43 @@
 	<ul class="seats" aria-label="Lordes na mesa" data-tip="seats">
 		{#each match.players as p (p.id)}
 			{@const pickable = !!choosing && kindInfo[choosing].target && !p.out && p.id !== me}
+			{@const notable = p.id !== me && !p.out && match.phase !== 'over'}
 			<li class:turn={p.id === match.turn && match.phase !== 'over'} class:out={p.out} class:picked={pickable && target === p.id} class:pickable>
 				<button
+					class="seat"
 					onclick={() => (pickable ? ((target = p.id), sound('tap')) : onplayer?.(p.id))}
-					aria-label="{Name(p.id)}: {p.out ? 'fora' : `${p.standing} castelos, ${p.coins} moedas`}"
+					aria-label="{Name(p.id)}: {p.out ? 'fora' : `${p.standing} ${p.standing === 1 ? 'carta' : 'cartas'}, ${p.coins} moedas`}"
 				>
 					<Avatar user={people[p.id] ?? fallbackUser(p.id)} size={40} radius={20} online={people[p.id]?.online} />
 					<span class="who">{p.id === me ? 'Você' : name(p.id)}</span>
 					<span class="coins"><span class="coin" aria-hidden="true"></span>{p.coins}</span>
-					<span class="keep">
-						{#each Array(p.standing) as _, i (i)}<Castle size={18} />{/each}
-						{#each p.fallen as r, i (i)}<RoleArt role={r} size={18} dim />{/each}
-					</span>
 				</button>
+				<span class="keep" data-tip={p.id === firstRival ? 'notes' : undefined}>
+					{#each Array(p.standing) as _, i (i)}
+						{#if notable}
+							<button
+								class="mini"
+								onclick={() => openNote(p.id, i)}
+								aria-label="Palpite para a carta {i + 1} de {name(p.id)}: {noteOf(p.id, i) ? roleName(noteOf(p.id, i)!) : 'nenhum'}"
+							>
+								<NoteCard role={noteOf(p.id, i)} height={44} spin={spinOf(p.id, i)} />
+							</button>
+						{:else}
+							<span class="mini"><CardBack size={44} /></span>
+						{/if}
+					{/each}
+					{#each p.fallen as r, i (i)}
+						<span class="mini open" title="{roleName(r)}, à vista"><RoleArt role={r} size={26} dim /></span>
+					{/each}
+				</span>
 			</li>
 		{/each}
 	</ul>
 
 	{#if match.phase === 'over'}
 		<section class="over" in:fly={{ y: 20, duration: ms(400) }}>
-			<Castle size={64} />
-			<h1>{match.winner === me ? 'Seu castelo é o último de pé!' : `${Name(match.winner)} venceu!`}</h1>
+			<CardBack size={72} />
+			<h1>{match.winner === me ? 'Você venceu!' : `${Name(match.winner)} venceu!`}</h1>
 			{#if isHost}
 				<button class="btn gold" onclick={stop}>Jogar de novo</button>
 			{:else}
@@ -375,7 +441,7 @@
 				<p class="headline">{myTurn ? 'Sua vez.' : `Vez de ${name(match.turn)}.`}</p>
 			{:else if match.phase === 'lose'}
 				<p class="headline">
-					{match.loser === me ? 'Escolha qual dos seus castelos cai.' : `${Name(match.loser)} escolhe qual castelo cai.`}
+					{match.loser === me ? 'Escolha qual das suas cartas perder.' : `${Name(match.loser)} escolhe qual carta perder.`}
 				</p>
 			{:else if match.phase === 'exchange'}
 				<p class="headline">{pd?.actor === me ? 'Diplomacia: escolha suas cartas.' : `${Name(pd?.actor)} está trocando cartas.`}</p>
@@ -405,10 +471,10 @@
 			{/if}
 		</section>
 
-		<!-- My castles -->
-		<section class="mine" data-tip="hand" aria-label="Seus castelos">
+		<!-- My cards -->
+		<section class="mine" data-tip="hand" aria-label="Suas cartas">
 			<div class="mine-head">
-				<span>{match.me.out ? 'Seus castelos caíram' : 'Seus castelos'}</span>
+				<span>{match.me.out ? 'Você perdeu suas cartas' : 'Suas cartas'}</span>
 				<span class="coins big" data-tip="coins"><span class="coin" aria-hidden="true"></span>{mine?.coins ?? 0}</span>
 			</div>
 			{#if can.has('keep')}
@@ -427,7 +493,7 @@
 					{#each match.me.hand as c (c.id)}
 						{@const losing = can.has('lose') && !c.lost}
 						<button class="card" class:lost={c.lost} class:losing disabled={!losing || busy} onclick={() => act({ type: 'lose', card: c.id })}>
-							{#if c.lost}<span class="ribbon">caiu</span>{/if}
+							{#if c.lost}<span class="ribbon">perdida</span>{/if}
 							<RoleArt role={c.role} size={52} dim={c.lost} />
 							<span>{roleName(c.role)}</span>
 							<span class="small muted">{c.lost ? 'à vista de todos' : (roleInfo[c.role].action.split(':')[0] ?? '')}</span>
@@ -436,7 +502,7 @@
 				</div>
 				{#if can.has('lose')}
 					<p class="warn">
-						{match.me.owe === 'challenge' ? 'Você perdeu a disputa.' : match.me.owe === 'ambush' ? 'Emboscada!' : 'Cerco!'} Toque no castelo que vai cair.
+						{match.me.owe === 'challenge' ? 'Você perdeu a disputa.' : match.me.owe === 'ambush' ? 'Emboscada!' : 'Cerco!'} Toque na carta que vai perder.
 					</p>
 				{/if}
 			{/if}
@@ -482,12 +548,12 @@
 					<button class="tgt" class:sel={target === p.id} onclick={() => ((target = p.id), sound('tap'))} aria-pressed={target === p.id}>
 						<Avatar user={people[p.id] ?? fallbackUser(p.id)} size={32} radius={16} />
 						<span class="tname">{name(p.id)}</span>
-						<span class="small">{p.standing} {p.standing === 1 ? 'castelo' : 'castelos'} · {p.coins} moedas</span>
+						<span class="small">{p.standing} {p.standing === 1 ? 'carta' : 'cartas'} · {p.coins} moedas</span>
 					</button>
 				{/each}
 			</div>
 			{#if needsGuess}
-				<p class="label">Qual personagem guarda um castelo de {target ? name(target) : 'do alvo'}?</p>
+				<p class="label">Qual personagem {target ? name(target) : 'o alvo'} tem na mão?</p>
 				<div class="guesses" data-tip="guess">
 					{#each roles as r (r)}
 						{@const gone = (inSight[r] ?? 0) >= match.copies}
@@ -495,14 +561,56 @@
 							<RoleArt role={r} size={36} dim={gone} />
 							<span>{roleName(r)}</span>
 							<span class="small muted">{inSight[r] ?? 0}/{match.copies} à vista</span>
+							{#if target && notes[target]?.includes(r)}<span class="mynote">seu palpite</span>{/if}
 						</button>
 					{/each}
 				</div>
-				<p class="muted small">Errou? As 7 moedas se perdem e o castelo continua de pé.</p>
+				<p class="muted small">Errou? As 7 moedas se perdem e o alvo fica com as cartas.</p>
 			{/if}
 			<button class="btn gold" disabled={!ready || busy} onclick={confirmAction}>Confirmar</button>
 			<button class="btn ghost" onclick={() => (choosing = null)}>Cancelar</button>
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
+		</div>
+	</div>
+{/if}
+
+{#if noting && notingSeat}
+	{@const cur = noteOf(noting.id, noting.slot)}
+	<div class="veil" role="dialog" aria-modal="true" aria-labelledby="ct-note-title" transition:fade={{ duration: ms(150) }}>
+		<button class="close-area" aria-label="Fechar" onclick={() => (noting = null)}></button>
+		<div class="sheet" in:fly={{ y: 60, duration: ms(240) }}>
+			<h2 id="ct-note-title">Palpite: {name(noting.id)}</h2>
+			<p class="muted small">Quem você acha que está nas cartas de {name(noting.id)}? Só você vê. Não é obrigatório.</p>
+			<div class="note-cards">
+				{#each Array(notingSeat.standing) as _, i (i)}
+					<button class="note-pick" class:sel={noting.slot === i} onclick={() => ((noting = { id: noting!.id, slot: i }), spinCard(noting!.id, i))} aria-pressed={noting.slot === i} aria-label="Carta {i + 1}">
+						<NoteCard role={noteOf(noting.id, i)} height={78} spin={spinOf(noting.id, i)} />
+						<span class="small">Carta {i + 1}</span>
+					</button>
+				{/each}
+				{#each notingSeat.fallen as r, i (i)}
+					<span class="note-pick open">
+						<RoleArt role={r} size={44} dim />
+						<span class="small muted">perdida</span>
+					</span>
+				{/each}
+			</div>
+			<div class="guesses">
+				{#each roles as r (r)}
+					{@const gone = (inSight[r] ?? 0) >= match.copies}
+					<button class="guess" class:sel={cur === r} onclick={() => setNote(noting!.id, noting!.slot, r)} aria-pressed={cur === r}>
+						<RoleArt role={r} size={36} dim={gone} />
+						<span>{roleName(r)}</span>
+						<span class="small muted">{inSight[r] ?? 0}/{match.copies} à vista</span>
+					</button>
+				{/each}
+				<button class="guess" class:sel={!cur} onclick={() => setNote(noting!.id, noting!.slot, null)} aria-pressed={!cur}>
+					<span class="qmark" aria-hidden="true">?</span>
+					<span>Não sei</span>
+					<span class="small muted">limpar</span>
+				</button>
+			</div>
+			<button class="btn gold" onclick={() => (noting = null)}>Pronto</button>
 		</div>
 	</div>
 {/if}
@@ -623,33 +731,62 @@
 		overflow-x: auto;
 		scrollbar-width: none;
 	}
-	.seats li button {
+	.seats li {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+		min-width: 88px;
+		padding: 4px 4px 6px;
+		border-radius: 10px;
+		border: 1px solid rgba(244, 230, 196, 0.12);
+		background: rgba(0, 0, 0, 0.25);
+	}
+	.seats li.turn {
+		border-color: var(--gold);
+		box-shadow: 0 0 0 1px var(--gold) inset;
+	}
+	.seats li.out {
+		opacity: 0.45;
+	}
+	.seats li.pickable {
+		border-style: dashed;
+		border-color: var(--gold);
+	}
+	.seats li.picked {
+		background: rgba(240, 201, 106, 0.25);
+	}
+	.seat {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		gap: 2px;
-		min-width: 72px;
-		padding: 6px 4px;
-		border-radius: 10px;
-		border: 1px solid rgba(244, 230, 196, 0.12);
-		background: rgba(0, 0, 0, 0.25);
+		width: 100%;
+		min-height: 44px;
+		padding: 2px 0 0;
+		border: none;
+		background: none;
 		color: inherit;
 		font: inherit;
 		cursor: pointer;
 	}
-	.seats li.turn button {
-		border-color: var(--gold);
-		box-shadow: 0 0 0 1px var(--gold) inset;
+	.mini {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 48px;
+		padding: 0;
+		border: none;
+		background: none;
+		border-radius: 6px;
 	}
-	.seats li.out button {
-		opacity: 0.45;
+	button.mini {
+		cursor: pointer;
 	}
-	.seats li.pickable button {
-		border-style: dashed;
-		border-color: var(--gold);
-	}
-	.seats li.picked button {
-		background: rgba(240, 201, 106, 0.25);
+	.mini.open {
+		border: 1.5px dashed #5a4630;
+		box-sizing: border-box;
 	}
 	.who {
 		font-size: 12px;
@@ -678,7 +815,48 @@
 	}
 	.keep {
 		display: flex;
-		gap: 2px;
+		gap: 4px;
+	}
+	.mynote {
+		font-size: 11px;
+		color: var(--gold);
+	}
+	.note-cards {
+		display: flex;
+		gap: 10px;
+		justify-content: center;
+		padding: 4px 0;
+	}
+	.note-pick {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		min-width: 76px;
+		padding: 6px;
+		border-radius: 10px;
+		border: 2px solid transparent;
+		background: none;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+	.note-pick.sel {
+		border-color: var(--gold);
+		background: rgba(240, 201, 106, 0.12);
+	}
+	.note-pick.open {
+		cursor: default;
+	}
+	.qmark {
+		height: 36px;
+		display: flex;
+		align-items: center;
+		font-size: 30px;
+		font-weight: 800;
+		color: var(--gold);
+		font-family: Georgia, 'Times New Roman', serif;
 	}
 	.now {
 		background: rgba(0, 0, 0, 0.3);

@@ -40,8 +40,8 @@
 			<li>
 				<strong>{kindInfo.siege.name}:</strong>
 				{options.siege_guess
-					? 'paga 7 e nomeia um personagem do alvo. Se ele tiver, aquele castelo cai; se não, as moedas se perdem.'
-					: 'paga 7 e o alvo escolhe qual castelo cai.'}
+					? 'paga 7 e nomeia um personagem do alvo. Se ele tiver, perde aquela carta; se não, as moedas se perdem.'
+					: 'paga 7 e o alvo escolhe qual carta perde.'}
 				{#if options.forced_siege}Obrigatório com 10 moedas.{/if}
 			</li>
 		</ul>

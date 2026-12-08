@@ -21,8 +21,8 @@ export const tips: Tip[] = [
 	{
 		id: 'castles',
 		anchor: 'hand',
-		title: 'Seus castelos',
-		text: 'Você governa 2 castelos. Cada um é guardado por um personagem que só você vê. Perdeu os dois? Está fora.',
+		title: 'Suas cartas',
+		text: 'Você tem 2 cartas, cada uma com um personagem que só você vê. Perdeu as duas? Está fora.',
 		when: (m) => m.phase !== 'over' && !m.me.out
 	},
 	{
@@ -36,21 +36,21 @@ export const tips: Tip[] = [
 		id: 'siege',
 		anchor: 'act-siege',
 		title: 'Cerco liberado',
-		text: 'Com 7 moedas você pode sitiar um castelo. Ninguém pode impedir o Cerco.',
+		text: 'Com 7 moedas você pode fazer um Cerco e tirar uma carta de alguém. Ninguém pode impedir o Cerco.',
 		when: (m, me) => myTurn(m, me) && m.me.can.includes('siege') && !m.options.siege_guess
 	},
 	{
 		id: 'siege_guess',
 		anchor: 'act-siege',
 		title: 'Cerco com palpite',
-		text: 'Com 7 moedas você pode sitiar, mas precisa adivinhar um personagem do alvo. Errou? Perde as moedas. Olhe os castelos caídos e o que o alvo já afirmou ter.',
+		text: 'Com 7 moedas você pode sitiar, mas precisa adivinhar um personagem do alvo. Errou? Perde as moedas. Olhe as cartas abertas e o que o alvo já afirmou ter.',
 		when: (m, me) => myTurn(m, me) && m.me.can.includes('siege') && m.options.siege_guess
 	},
 	{
 		id: 'ambush',
 		anchor: 'act-ambush',
 		title: 'Emboscada',
-		text: `Com 3 moedas você pode afirmar ser ${roleInfo.mercenary.name} e derrubar um castelo. O alvo pode se defender dizendo que tem a ${roleInfo.guardian.name}.`,
+		text: `Com 3 moedas você pode afirmar ser ${roleInfo.mercenary.name} e tirar uma carta do alvo. O alvo pode se defender dizendo que tem a ${roleInfo.guardian.name}.`,
 		when: (m, me) => myTurn(m, me) && m.me.can.includes('ambush')
 	},
 	{
@@ -64,7 +64,7 @@ export const tips: Tip[] = [
 		id: 'bluff',
 		anchor: 'actions',
 		title: 'Pode blefar',
-		text: 'Você pode usar a ação de qualquer personagem, mesmo sem tê-lo. Mas se alguém duvidar e você não tiver, um castelo seu cai.',
+		text: 'Você pode usar a ação de qualquer personagem, mesmo sem tê-lo. Mas se alguém duvidar e você não tiver, você perde uma carta.',
 		when: (m, me) => myTurn(m, me) && m.events.some((e) => e.type === 'declare' || e.type === 'income')
 	},
 	{
@@ -85,8 +85,15 @@ export const tips: Tip[] = [
 		id: 'doubt',
 		anchor: 'question',
 		title: 'Duvidar',
-		text: 'Alguém afirmou ter um personagem. Se achar que é blefe, duvide: quem estiver errado perde um castelo. Quem prova troca a carta por outra do baralho.',
+		text: 'Alguém afirmou ter um personagem. Se achar que é blefe, duvide: quem estiver errado perde uma carta. Quem prova troca a carta por outra do baralho.',
 		when: (m) => (m.phase === 'challenge' || m.phase === 'block_challenge') && m.me.can.includes('challenge')
+	},
+	{
+		id: 'notes',
+		anchor: 'notes',
+		title: 'Anote seus palpites',
+		text: 'Toque nas cartas de um rival para anotar quem você acha que ele tem. Só você vê, e não é obrigatório.',
+		when: (m, me) => m.phase !== 'over' && !m.me.out && !!m.pending?.claim && m.pending.actor !== me
 	},
 	{
 		id: 'timer',
@@ -98,8 +105,8 @@ export const tips: Tip[] = [
 	{
 		id: 'lose',
 		anchor: 'hand',
-		title: 'Um castelo cai',
-		text: 'Escolha qual castelo entregar. O personagem dele fica à vista de todos, então pense no que quer esconder.',
+		title: 'Perder uma carta',
+		text: 'Escolha qual carta entregar. Ela fica aberta para todos, então pense no que quer esconder.',
 		when: (m) => m.me.can.includes('lose')
 	},
 	{
@@ -112,15 +119,15 @@ export const tips: Tip[] = [
 	{
 		id: 'fallen',
 		anchor: 'seats',
-		title: 'Castelos caídos',
-		text: 'Os personagens dos castelos que caíram ficam abertos. Conte quantos de cada já saíram para pegar blefes.',
+		title: 'Cartas abertas',
+		text: 'As cartas perdidas ficam abertas. Conte quantos de cada já saíram para pegar blefes.',
 		when: (m) => m.players.some((p) => p.fallen.length > 0) && !m.me.out
 	},
 	{
 		id: 'out',
 		anchor: 'seats',
 		title: 'Você caiu',
-		text: 'Seus castelos caíram, mas dá para acompanhar o resto da partida daqui.',
+		text: 'Você perdeu suas cartas, mas dá para acompanhar o resto da partida daqui.',
 		when: (m) => m.me.out && m.phase !== 'over'
 	}
 ];

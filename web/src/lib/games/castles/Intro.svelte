@@ -3,17 +3,17 @@
 	// the ? button.
 	import { fade, fly } from 'svelte/transition';
 	import { ms } from '$lib/feel.svelte';
-	import Castle from './art/Castle.svelte';
+	import CardBack from './art/CardBack.svelte';
 	import RoleArt from './art/RoleArt.svelte';
 	import type { Options, Role } from './types';
 
 	let { options, onclose }: { options: Options; onclose: () => void } = $props();
 
-	const steps = $derived<{ title: string; text: string; art: 'castle' | Role }[]>([
+	const steps = $derived<{ title: string; text: string; art: 'card' | Role }[]>([
 		{
-			title: 'Dois castelos',
-			text: 'Cada lorde governa 2 castelos, cada um guardado por um personagem secreto. Perdeu os dois, está fora. O último lorde de pé vence.',
-			art: 'castle'
+			title: 'Duas cartas',
+			text: 'Cada lorde tem 2 cartas viradas para baixo, cada uma com um personagem secreto. Perdeu as duas, está fora. O último lorde com cartas vence.',
+			art: 'card'
 		},
 		{
 			title: 'Ações e blefe',
@@ -22,14 +22,14 @@
 		},
 		{
 			title: 'Duvidar e bloquear',
-			text: 'Depois de cada ação, qualquer um pode duvidar. Quem estiver errado perde um castelo. Algumas ações também podem ser bloqueadas por outro personagem.',
+			text: 'Depois de cada ação, qualquer um pode duvidar. Quem estiver errado perde uma carta. Algumas ações também podem ser bloqueadas por outro personagem.',
 			art: 'guardian'
 		},
 		{
 			title: 'O Cerco',
 			text: options.siege_guess
-				? 'Com 7 moedas, faça um Cerco: diga qual personagem guarda um castelo do alvo. Acertou, aquele castelo cai. Errou, perdeu as moedas.'
-				: 'Com 7 moedas, faça um Cerco: ninguém pode impedir, e o alvo escolhe qual castelo cai.',
+				? 'Com 7 moedas, faça um Cerco: diga qual personagem o alvo tem. Acertou, ele perde aquela carta. Errou, perdeu as moedas.'
+				: 'Com 7 moedas, faça um Cerco: ninguém pode impedir, e o alvo escolhe qual carta perde.',
 			art: 'mercenary'
 		}
 	]);
@@ -42,8 +42,8 @@
 		{#key i}
 			<div class="step" in:fly={{ x: 30, duration: ms(220) }}>
 				<span class="art">
-					{#if steps[i].art === 'castle'}
-						<Castle size={72} />
+					{#if steps[i].art === 'card'}
+						<CardBack size={72} />
 					{:else}
 						<RoleArt role={steps[i].art as Role} size={72} />
 					{/if}

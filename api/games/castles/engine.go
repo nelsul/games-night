@@ -332,7 +332,7 @@ func (s *State) Allowed(p, kind string) error {
 	case s.Phase != PhaseTurn:
 		return ruleErr("Espere a jogada da mesa terminar.")
 	case !s.Alive(p):
-		return ruleErr("Seus castelos já caíram. Agora é só assistir.")
+		return ruleErr("Você já perdeu suas cartas. Agora é só assistir.")
 	case p != s.Current():
 		return ruleErr("Não é a sua vez.")
 	case !slices.Contains(Kinds, kind):
@@ -353,13 +353,13 @@ func (s *State) declare(p string, a Action, now time.Time) error {
 	}
 	if targeted(a.Type) {
 		if a.Target == p || !s.Alive(a.Target) {
-			return ruleErr("Escolha outro lorde que ainda tem castelo.")
+			return ruleErr("Escolha outro lorde que ainda tem cartas.")
 		}
 	} else if a.Target != "" {
 		return ruleErr("Essa ação não tem alvo.")
 	}
 	if a.Type == Siege && s.Options.SiegeGuess && !validRole(a.Guess) {
-		return ruleErr("Diga qual personagem você acha que guarda um castelo do alvo.")
+		return ruleErr("Diga qual personagem você acha que o alvo tem.")
 	}
 
 	s.Pending = &Pending{Actor: p, Kind: a.Type, Target: a.Target, Claim: claimOf[a.Type], Passed: map[string]bool{}}
@@ -678,11 +678,11 @@ func (s *State) reveal(p string, i int, reason string) {
 
 func (s *State) lose(p string, id int, now time.Time) error {
 	if s.Phase != PhaseLose || len(s.Losses) == 0 || s.Losses[0].Player != p {
-		return ruleErr("Você não precisa entregar um castelo agora.")
+		return ruleErr("Você não precisa entregar uma carta agora.")
 	}
 	i := slices.IndexFunc(s.Hands[p], func(c Card) bool { return c.ID == id && !c.Lost })
 	if i < 0 {
-		return ruleErr("Escolha um dos seus castelos de pé.")
+		return ruleErr("Escolha uma das suas cartas escondidas.")
 	}
 	reason := s.Losses[0].Reason
 	s.Losses = s.Losses[1:]
