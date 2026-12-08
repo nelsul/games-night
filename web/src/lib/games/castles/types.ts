@@ -92,8 +92,8 @@ export const roleInfo: Record<Role, { name: string; action: string; block?: stri
 	},
 	mercenary: {
 		name: 'Mercenário',
-		action: 'Emboscada: paga 3, um castelo cai',
-		text: 'Por 3 moedas, ataca um lorde de surpresa: um castelo dele cai, se ninguém impedir.',
+		action: 'Emboscada: paga 3, o alvo perde uma carta',
+		text: 'Por 3 moedas, ataca um lorde de surpresa: ele perde uma carta, se ninguém impedir.',
 		color: '#b8433a'
 	},
 	knight: {
@@ -124,7 +124,7 @@ export const kindInfo: Record<Kind, { name: string; short: string; claim?: Role;
 	aid: { name: 'Dízimo do Povo', short: '+2', text: 'Pega 2 moedas. Quem afirmar ser Barão pode bloquear.' },
 	tax: { name: 'Tributo', short: '+3', claim: 'baron', text: 'Afirma ser Barão e pega 3 moedas.' },
 	steal: { name: 'Saque', short: '+2', claim: 'knight', target: true, text: 'Afirma ser Cavaleiro e toma 2 moedas de alguém.' },
-	ambush: { name: 'Emboscada', short: '-3', claim: 'mercenary', cost: 3, target: true, text: 'Afirma ser Mercenário: paga 3 e um castelo do alvo cai.' },
+	ambush: { name: 'Emboscada', short: '-3', claim: 'mercenary', cost: 3, target: true, text: 'Afirma ser Mercenário: paga 3 e o alvo perde uma carta.' },
 	exchange: { name: 'Diplomacia', short: 'troca', claim: 'herald', text: 'Afirma ser Arauto: compra 2 cartas e devolve 2.' },
 	siege: { name: 'Cerco', short: '-7', cost: 7, target: true, text: 'Paga 7. Ninguém pode impedir.' }
 };

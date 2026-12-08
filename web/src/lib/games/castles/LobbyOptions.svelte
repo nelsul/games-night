@@ -26,7 +26,7 @@
 		{
 			key: 'siege_guess',
 			name: 'Cerco com palpite',
-			text: 'Quem faz o Cerco nomeia um personagem. Só derruba o castelo se o alvo tiver esse personagem; se errar, perde as 7 moedas.'
+			text: 'Quem faz o Cerco nomeia um personagem. Só tira a carta se o alvo tiver esse personagem; se errar, perde as 7 moedas.'
 		},
 		{ key: 'forced_siege', name: 'Cerco obrigatório com 10 moedas', text: 'Quem junta 10 moedas ou mais só pode fazer o Cerco.' },
 		{ key: 'tips', name: 'Dicas para iniciantes', text: 'Balões explicam cada momento da partida na primeira vez que ele acontece.' }
