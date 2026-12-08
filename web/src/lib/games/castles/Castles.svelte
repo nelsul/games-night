@@ -13,12 +13,13 @@
 	import NoteCard from './NoteCard.svelte';
 	import RoleArt from './art/RoleArt.svelte';
 	import RoleCard from './art/RoleCard.svelte';
+	import ActionIcon from './art/ActionIcon.svelte';
 	import Intro from './Intro.svelte';
 	import Reference from './Reference.svelte';
 	import Tip from './Tip.svelte';
 	import { applyEvents, loadNotes, saveNotes, type Notes } from './notes';
 	import { markSeen, seenTips, setTipsOff, tips, tipsOff, type Tip as TipT } from './tips';
-	import { kindInfo, kinds, roleInfo, roles, type Card, type GameEvent, type Kind, type MatchView, type Role } from './types';
+	import { blocksOf, kindInfo, kinds, roleInfo, roles, type Card, type GameEvent, type Kind, type MatchView, type Role } from './types';
 
 	let {
 		room,
@@ -216,6 +217,18 @@
 		sound('tap');
 	}
 	const standing = $derived(match.me.hand.filter((c) => !c.lost));
+
+	// Tapping one of my cards turns it over to show what that character does and blocks.
+	let flipped = $state<number[]>([]);
+	function flip(id: number) {
+		flipped = flipped.includes(id) ? flipped.filter((x) => x !== id) : [...flipped, id];
+		sound('tap');
+	}
+	// Owing a card: turn them all face up, so the tap picks the one to lose.
+	$effect(() => {
+		if (can.has('lose')) flipped = [];
+	});
+	const actsOf = (r: Role) => kinds.filter((k) => kindInfo[k].claim === r);
 
 	// ---- Reactions ----
 	const pd = $derived(match.pending);
@@ -493,11 +506,41 @@
 				<div class="cards">
 					{#each match.me.hand as c (c.id)}
 						{@const losing = can.has('lose') && !c.lost}
-						<button class="card" class:lost={c.lost} class:losing disabled={!losing || busy} onclick={() => act({ type: 'lose', card: c.id })}>
+						{@const over = flipped.includes(c.id)}
+						<button
+							class="card"
+							class:lost={c.lost}
+							class:losing
+							disabled={busy && losing}
+							onclick={() => (losing ? act({ type: 'lose', card: c.id }) : flip(c.id))}
+							aria-pressed={losing ? undefined : over}
+							aria-label={losing ? `Perder ${roleName(c.role)}` : `${roleName(c.role)}: ${over ? 'mostrando as ações' : 'toque para ver as ações'}`}
+						>
 							{#if c.lost}<span class="ribbon">perdida</span>{/if}
-							<RoleCard role={c.role} size={92} dim={c.lost} />
-							<span>{roleName(c.role)}</span>
-							<span class="small muted">{c.lost ? 'à vista de todos' : (roleInfo[c.role].action.split(':')[0] ?? '')}</span>
+							<span class="flip" class:over style="--flip: {ms(500)}ms">
+								<span class="face front">
+									<RoleCard role={c.role} size={92} dim={c.lost} />
+									<span>{roleName(c.role)}</span>
+									<span class="small muted">{c.lost ? 'à vista de todos' : 'toque para virar'}</span>
+								</span>
+								<span class="face back" aria-hidden={!over}>
+									<span class="back-title">{roleName(c.role)}</span>
+									<span class="back-label">Pode fazer</span>
+									{#each actsOf(c.role) as k (k)}
+										<span class="back-row" class:now={myTurn && can.has(k)}>
+											<ActionIcon kind={k} size={18} />{kindInfo[k].name} <b>{kindInfo[k].short}</b>
+										</span>
+									{:else}
+										<span class="back-row none">nenhuma ação própria</span>
+									{/each}
+									{#if blocksOf[c.role].length}
+										<span class="back-label">Pode bloquear</span>
+										{#each blocksOf[c.role] as k (k)}
+											<span class="back-row"><ActionIcon kind={k} size={18} />{kindInfo[k].name}</span>
+										{/each}
+									{/if}
+								</span>
+							</span>
 						</button>
 					{/each}
 				</div>
@@ -511,12 +554,16 @@
 
 		<!-- Actions -->
 		{#if !match.me.out}
+			<div class="sec-head">
+				<span>Ações disponíveis</span>
+				<span class="small muted">{myTurn ? 'escolha uma' : `na vez de ${name(match.turn)}`}</span>
+			</div>
 			<section class="actions" data-tip="actions" aria-label="Ações">
 				{#each kinds as k (k)}
 					{@const info = kindInfo[k]}
 					<button class="act" class:claim={!!info.claim} data-tip="act-{k}" disabled={!myTurn || !can.has(k) || busy} onclick={() => choose(k)}>
+						<span class="atop"><span class="aicon"><ActionIcon kind={k} size={20} /></span><span class="ashort">{info.short}</span></span>
 						<span class="aname">{info.name}</span>
-						<span class="ashort">{info.short}</span>
 						{#if info.claim}<span class="aclaim">{roleName(info.claim)}</span>{:else}<span class="aclaim free">qualquer um</span>{/if}
 					</button>
 				{/each}
@@ -732,12 +779,21 @@
 		overflow-x: auto;
 		scrollbar-width: none;
 	}
+	/* Seats share the row evenly; when they reach their widest, the auto margins keep them
+	   centered, and when there are too many they scroll from the first one. */
+	.seats li:first-child {
+		margin-left: auto;
+	}
+	.seats li:last-child {
+		margin-right: auto;
+	}
 	.seats li {
+		flex: 1 0 80px;
+		max-width: 112px;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		gap: 4px;
-		min-width: 88px;
 		padding: 4px 4px 6px;
 		border-radius: 10px;
 		border: 1px solid rgba(244, 230, 196, 0.12);
@@ -775,7 +831,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: 36px;
+		width: 34px;
 		height: 48px;
 		padding: 0;
 		border: none;
@@ -964,6 +1020,75 @@
 		opacity: 1;
 		cursor: default;
 	}
+	.card:not(.lost):not(:disabled) {
+		cursor: pointer;
+	}
+	.card {
+		perspective: 700px;
+	}
+	.flip {
+		position: relative;
+		display: grid;
+		width: 100%;
+		transform-style: preserve-3d;
+		transition: transform var(--flip, 500ms) ease;
+	}
+	.flip.over {
+		transform: rotateY(180deg);
+	}
+	.face {
+		grid-area: 1 / 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 2px;
+		backface-visibility: hidden;
+		-webkit-backface-visibility: hidden;
+		min-width: 0;
+	}
+	.face > span {
+		max-width: 100%;
+		text-align: center;
+		font-size: 12px;
+	}
+	/* The back fits in the front's height, so turning a card never moves the page. */
+	.back {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+		transform: rotateY(180deg);
+		justify-content: center;
+		gap: 2px;
+		padding: 0 6px;
+	}
+	.back-title {
+		font-size: 14px !important;
+		color: var(--gold);
+	}
+	.back-label {
+		font-size: 10px !important;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--muted-c);
+		margin-top: 4px;
+	}
+	.back-row {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		font-weight: 700;
+	}
+	.back-row b {
+		color: var(--gold);
+	}
+	.back-row.now {
+		color: var(--gold);
+	}
+	.back-row.none {
+		font-weight: 400;
+		color: var(--muted-c);
+	}
+
 	.card > span:not(.ribbon) {
 		max-width: 100%;
 		text-align: center;
@@ -999,12 +1124,23 @@
 		color: #ffb3a8;
 		font-weight: 700;
 	}
+	.sec-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		font-weight: 700;
+		margin-top: 2px;
+	}
+	/* Three to a row, the last row centered. */
 	.actions {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
 		gap: 6px;
 	}
 	.act {
+		flex: 0 0 calc((100% - 12px) / 3);
+		min-width: 0;
 		min-height: 64px;
 		border-radius: 10px;
 		border: 1px solid rgba(244, 230, 196, 0.25);
@@ -1030,6 +1166,17 @@
 		font-weight: 800;
 		font-size: 13px;
 		text-align: center;
+	}
+	.atop {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+	}
+	.aicon {
+		color: var(--gold);
+	}
+	.act:not(.claim) .aicon {
+		color: var(--parch);
 	}
 	.ashort {
 		font-size: 15px;

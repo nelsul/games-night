@@ -22,7 +22,7 @@ export const tips: Tip[] = [
 		id: 'castles',
 		anchor: 'hand',
 		title: 'Suas cartas',
-		text: 'Você tem 2 cartas, cada uma com um personagem que só você vê. Perdeu as duas? Está fora.',
+		text: 'Você tem 2 cartas, cada uma com um personagem que só você vê. Toque numa carta para virá-la e ver o que ela faz. Perdeu as duas? Está fora.',
 		when: (m) => m.phase !== 'over' && !m.me.out
 	},
 	{

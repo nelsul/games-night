@@ -119,6 +119,15 @@ export const roleInfo: Record<Role, { name: string; action: string; block?: stri
 	}
 };
 
+/** The actions each character can block (the server's blockersOf, turned around). */
+export const blocksOf: Record<Role, Kind[]> = {
+	baron: ['aid'],
+	mercenary: [],
+	knight: ['steal'],
+	herald: ['steal'],
+	guardian: ['ambush']
+};
+
 export const kindInfo: Record<Kind, { name: string; short: string; claim?: Role; cost?: number; target?: boolean; text: string }> = {
 	income: { name: 'Colheita', short: '+1', text: 'Pega 1 moeda. Ninguém pode impedir.' },
 	aid: { name: 'Dízimo do Povo', short: '+2', text: 'Pega 2 moedas. Quem afirmar ser Barão pode bloquear.' },
