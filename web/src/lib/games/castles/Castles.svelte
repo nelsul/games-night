@@ -12,6 +12,7 @@
 	import CardBack from './art/CardBack.svelte';
 	import NoteCard from './NoteCard.svelte';
 	import RoleArt from './art/RoleArt.svelte';
+	import RoleCard from './art/RoleCard.svelte';
 	import Intro from './Intro.svelte';
 	import Reference from './Reference.svelte';
 	import Tip from './Tip.svelte';
@@ -404,7 +405,7 @@
 						{/if}
 					{/each}
 					{#each p.fallen as r, i (i)}
-						<span class="mini open" title="{roleName(r)}, à vista"><RoleArt role={r} size={26} dim /></span>
+						<span class="mini" title="{roleName(r)}, à vista"><RoleCard role={r} size={44} dim /></span>
 					{/each}
 				</span>
 			</li>
@@ -428,7 +429,7 @@
 						<Avatar user={people[id] ?? fallbackUser(id)} size={32} radius={16} />
 						<span class="rname">{Name(id)}</span>
 						<span class="rcards">
-							{#each handOf(id) as c (c.id)}<RoleArt role={c.role} size={26} dim={c.lost} />{/each}
+							{#each handOf(id) as c (c.id)}<RoleCard role={c.role} size={36} dim={c.lost} />{/each}
 						</span>
 					</li>
 				{/each}
@@ -482,7 +483,7 @@
 				<div class="cards">
 					{#each [...standing, ...match.me.drawn] as c (c.id)}
 						<button class="card" class:sel={keep.includes(c.id)} onclick={() => toggleKeep(c.id)} aria-pressed={keep.includes(c.id)}>
-							<RoleArt role={c.role} size={52} />
+							<RoleCard role={c.role} size={92} />
 							<span>{roleName(c.role)}</span>
 						</button>
 					{/each}
@@ -494,7 +495,7 @@
 						{@const losing = can.has('lose') && !c.lost}
 						<button class="card" class:lost={c.lost} class:losing disabled={!losing || busy} onclick={() => act({ type: 'lose', card: c.id })}>
 							{#if c.lost}<span class="ribbon">perdida</span>{/if}
-							<RoleArt role={c.role} size={52} dim={c.lost} />
+							<RoleCard role={c.role} size={92} dim={c.lost} />
 							<span>{roleName(c.role)}</span>
 							<span class="small muted">{c.lost ? 'à vista de todos' : (roleInfo[c.role].action.split(':')[0] ?? '')}</span>
 						</button>
@@ -590,7 +591,7 @@
 				{/each}
 				{#each notingSeat.fallen as r, i (i)}
 					<span class="note-pick open">
-						<RoleArt role={r} size={44} dim />
+						<RoleCard role={r} size={78} dim />
 						<span class="small muted">perdida</span>
 					</span>
 				{/each}
@@ -783,10 +784,6 @@
 	}
 	button.mini {
 		cursor: pointer;
-	}
-	.mini.open {
-		border: 1.5px dashed #5a4630;
-		box-sizing: border-box;
 	}
 	.who {
 		font-size: 12px;
