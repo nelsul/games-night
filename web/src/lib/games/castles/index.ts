@@ -23,13 +23,13 @@ export const info: GameInfo = {
 	players: '3–7 jogadores',
 	minutes: '~15 min',
 	synopsis:
-		'Cada lorde governa dois castelos, guardados por personagens secretos. Junte ouro, diga que tem o Barão ou o Mercenário mesmo sem ter, e duvide de quem parece estar blefando. Para derrubar um castelo com o Cerco, não basta ouro: é preciso adivinhar quem o guarda. O último lorde de pé vence.',
+		'Cada lorde tem duas cartas, com personagens secretos. Junte ouro, diga que tem o Barão ou o Mercenário mesmo sem ter, e duvide de quem parece estar blefando. Para tirar uma carta com o Cerco, não basta ouro: é preciso adivinhar o personagem. O último lorde com cartas vence.',
 	howTo: [
-		'Cada lorde começa com 2 castelos (cartas viradas para baixo) e algumas moedas. Perdeu os dois castelos, está fora.',
+		'Cada lorde começa com 2 cartas viradas para baixo e algumas moedas. Perdeu as duas cartas, está fora.',
 		'Na sua vez, escolha uma ação. Colheita (+1) e Dízimo do Povo (+2) servem para qualquer um; Tributo, Saque, Emboscada e Diplomacia dizem que você tem um certo personagem.',
-		'Você pode afirmar qualquer personagem, mesmo sem tê-lo. Qualquer um pode duvidar: se era blefe, um castelo seu cai; se era verdade, cai um castelo de quem duvidou.',
+		'Você pode afirmar qualquer personagem, mesmo sem tê-lo. Qualquer um pode duvidar: se era blefe, você perde uma carta; se era verdade, quem duvidou perde uma.',
 		'Algumas ações podem ser bloqueadas por outro personagem, e o bloqueio também pode ser contestado.',
-		'Com 7 moedas, faça um Cerco: diga qual personagem guarda um castelo do alvo. Acertou, aquele castelo cai. Errou, perdeu as moedas. Com 10 moedas o Cerco é obrigatório.',
+		'Com 7 moedas, faça um Cerco: diga qual personagem o alvo tem. Acertou, ele perde aquela carta. Errou, perdeu as moedas. Com 10 moedas o Cerco é obrigatório.',
 		'O host escolhe as regras no lobby: Cerco com palpite, moedas iniciais, tempo para reagir e dicas para iniciantes.'
 	],
 	roles: [

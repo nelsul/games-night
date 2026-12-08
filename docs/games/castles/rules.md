@@ -4,7 +4,7 @@ A medieval bluffing game for 3 to 7 people, each on their own phone. It belongs 
 
 ## The table
 
-- Each lord rules **2 castles**: cards dealt face down, each guarded by a character only its owner sees. When a castle falls its card turns face up for everyone. A lord with no castles left is out; the last lord standing wins.
+- Each lord holds **2 cards** dealt face down, each a character only its owner sees. A lost card turns face up for everyone. A lord with no cards left is out; the last lord with a card wins.
 - The deck holds the 5 characters, **3 copies each** (15 cards) for 3 to 5 lords and **4 copies each** (20 cards) for 6 or 7, so the Herald always has 2 cards to draw.
 - Everyone starts with 2 coins (the host can pick 1 to 3). The treasury never runs out.
 
@@ -13,7 +13,7 @@ A medieval bluffing game for 3 to 7 people, each on their own phone. It belongs 
 | Character | Action | Blocks |
 |---|---|---|
 | **Barão** (Baron) | *Tributo*: +3 coins | the *Dízimo do Povo* |
-| **Mercenário** (Mercenary) | *Emboscada*: pay 3, the target loses a castle | — |
+| **Mercenário** (Mercenary) | *Emboscada*: pay 3, the target loses a card | — |
 | **Cavaleiro** (Knight) | *Saque*: take up to 2 coins from the target | the *Saque* |
 | **Arauto** (Herald) | *Diplomacia*: draw 2 cards, keep as many as you had standing, return the rest | the *Saque* |
 | **Guardiã** (Guardian) | — | the *Emboscada* |
@@ -34,19 +34,19 @@ Actions anyone may take, claiming no character:
 
 Each window closes as soon as everyone who may react passes, or when its timer (host option: 10, 20 or 30 seconds, or no limit) runs out; any phone asks the server to close it then. When two people doubt at once, the first to reach the server counts.
 
-**Doubting.** If the claimer really has the character, they show it, shuffle it back into the deck and draw a new card; the doubter loses a castle. If not, the claimer loses a castle and their action (or block) fails. A lord with two castles picks which one falls; with one, it falls at once.
+**Doubting.** If the claimer really has the character, they show it, shuffle it back into the deck and draw a new card; the doubter loses a card. If not, the claimer loses a card and their action (or block) fails. A lord with two cards picks which one to lose; with one, it goes at once.
 
-**Coins.** The Ambush's 3 coins are spent even if it is blocked or doubted. A target who loses a doubt against a real Mercenary may still block, and may lose both castles that turn.
+**Coins.** The Ambush's 3 coins are spent even if it is blocked or doubted. A target who loses a doubt against a real Mercenary may still block, and may lose both cards that turn.
 
 ## The Siege (Cerco)
 
 The rule this game adds, on by default:
 
 - The attacker pays 7, picks a target and **names a character**.
-- If the target has a standing castle guarded by that character, that castle falls (that one, not the target's pick).
+- If the target has that character face down, they lose that card (that one, not the target's pick).
 - If not, the Siege fails: the coins are gone, and everyone sees the wrong guess.
 
-With the option off, the Siege is the classic one: the target picks which castle falls.
+With the option off, the Siege is the classic one: the target picks which card to lose.
 
 ## Host options
 
@@ -61,14 +61,15 @@ With the option off, the Siege is the classic one: the target picks which castle
 ## Beginner help
 
 - **Walkthrough**: four short steps the first time a phone joins a match, again from the `?` button.
-- **Floating tips**: a balloon pointing at the part of the screen that matters the first time each moment comes up (your turn, you can be ambushed, someone claimed a character, a castle must fall, the Siege unlocks, and so on). Each shows once per phone; a player can turn them off, and the host can turn them off for the table.
+- **Floating tips**: a balloon pointing at the part of the screen that matters the first time each moment comes up (your turn, you can be ambushed, someone claimed a character, a card must be lost, the Siege unlocks, and so on). Each shows once per phone; a player can turn them off, and the host can turn them off for the table.
+- **Guess notes**: tapping a rival's face-down card spins it and lets a player note which character they think it is (a `?` until they do; never required). Notes stay on that phone: the server never sees them. When a card is lost, the note that matches it goes; when one is proved and shuffled back, its note is cleared. In the Siege, the guess grid marks the characters the player noted for the target.
 - **Reference**: the `?` button lists every character with its action and block, and the rules in force.
 
 ## Mechanics considered
 
 | Mechanic | In? | Why |
 |---|---|---|
-| Two hidden influence cards | Yes | The core of the game (castles) |
+| Two hidden influence cards | Yes | The core of the game |
 | Income +1, unblockable | Yes | The safe action (Colheita) |
 | Foreign aid +2, blocked by the tax character | Yes | A block without a target (Dízimo do Povo) |
 | Coup at 7, forced at 10 | Changed | The Siege needs a right guess |
