@@ -3,7 +3,7 @@
 	// may take, and the rules the host picked for this match.
 	import { fade, fly } from 'svelte/transition';
 	import { ms } from '$lib/feel.svelte';
-	import RoleArt from './art/RoleArt.svelte';
+	import RoleCard from './art/RoleCard.svelte';
 	import { kindInfo, roleInfo, roles, type Options } from './types';
 
 	let {
@@ -24,7 +24,7 @@
 		<ul class="roles">
 			{#each roles as r (r)}
 				<li>
-					<RoleArt role={r} size={44} />
+					<RoleCard role={r} size={70} />
 					<span>
 						<strong>{roleInfo[r].name}</strong>
 						<span class="line">{roleInfo[r].action}</span>
