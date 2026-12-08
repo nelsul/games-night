@@ -1,6 +1,6 @@
 <script lang="ts">
-	import RoleArt from './RoleArt.svelte';
+	import RoleCard from './RoleCard.svelte';
 	let { size = 64 }: { size?: number } = $props();
 </script>
 
-<RoleArt role="mercenary" {size} />
+<RoleCard role="mercenary" {size} />

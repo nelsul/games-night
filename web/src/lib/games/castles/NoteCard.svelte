@@ -4,7 +4,7 @@
 	// card spins whenever spin changes (a tap, a new guess).
 	import { cubicOut } from 'svelte/easing';
 	import { ms } from '$lib/feel.svelte';
-	import RoleArt from './art/RoleArt.svelte';
+	import RoleCard from './art/RoleCard.svelte';
 	import type { Role } from './types';
 
 	let { role = null, height = 50, spin = 0 }: { role?: Role | null; height?: number; spin?: number } = $props();
@@ -19,13 +19,13 @@
 </script>
 
 {#key `${spin}:${role}`}
-	<span class="note" class:set={!!role} style="width: {Math.round(height * 0.72)}px; height: {height}px" in:turn={{ duration: ms(450) }}>
-		{#if role}
-			<RoleArt {role} size={Math.round(height * 0.62)} />
-		{:else}
+	{#if role}
+		<span class="guessed" in:turn={{ duration: ms(450) }}><RoleCard {role} size={height} /></span>
+	{:else}
+		<span class="note" style="width: {Math.round(height * (100 / 140))}px; height: {height}px" in:turn={{ duration: ms(450) }}>
 			<span class="q" style="font-size: {Math.round(height * 0.5)}px">?</span>
-		{/if}
-	</span>
+		</span>
+	{/if}
 {/key}
 
 <style>
@@ -39,10 +39,20 @@
 		box-sizing: border-box;
 		backface-visibility: visible;
 	}
-	.note.set {
-		border-style: solid;
-		border-color: rgba(240, 201, 106, 0.8);
-		background: linear-gradient(#5a3a22, #3a2414);
+	/* A guess, not a fact: the card a little faded, with a pencil-like dashed edge. */
+	.guessed {
+		position: relative;
+		display: block;
+		line-height: 0;
+		opacity: 0.88;
+	}
+	.guessed::after {
+		content: '';
+		position: absolute;
+		inset: -2px;
+		border: 1.5px dashed rgba(240, 201, 106, 0.9);
+		border-radius: 6px;
+		pointer-events: none;
 	}
 	.q {
 		font-weight: 800;

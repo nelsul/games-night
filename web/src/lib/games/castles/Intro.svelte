@@ -4,7 +4,7 @@
 	import { fade, fly } from 'svelte/transition';
 	import { ms } from '$lib/feel.svelte';
 	import CardBack from './art/CardBack.svelte';
-	import RoleArt from './art/RoleArt.svelte';
+	import RoleCard from './art/RoleCard.svelte';
 	import type { Options, Role } from './types';
 
 	let { options, onclose }: { options: Options; onclose: () => void } = $props();
@@ -45,7 +45,7 @@
 					{#if steps[i].art === 'card'}
 						<CardBack size={72} />
 					{:else}
-						<RoleArt role={steps[i].art as Role} size={72} />
+						<RoleCard role={steps[i].art as Role} size={110} />
 					{/if}
 				</span>
 				<h2 id="ct-intro-title">{steps[i].title}</h2>
