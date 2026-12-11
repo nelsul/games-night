@@ -72,6 +72,22 @@ What every game gets for free:
 - **Finding games:** a carousel of every game on the home page, rooms to continue, and a page per game with its synopsis, characters, rules, screenshots and creators.
 - **Feedback:** a button inside every room and a page to send feedback, bug reports or game ideas, with your name or anonymously. Admins read them at `/admin/feedbacks`.
 - **Notifications:** friend requests and room invites arrive live.
+- **Amigo oculto:** a Secret Santa for friends, outside the games. Create a group with the exchange date and a suggested value, invite friends, write a wish list and draw: each person only sees whom they drew. On the exchange day, everyone sends photos and videos of the gifts from the page into a shared album in [Albums](https://github.com/nelsul/albums).
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/amigo-oculto/antes-do-sorteio.jpg" alt="Amigo oculto before the draw: date, suggested value, note, members and their wish lists" width="180"></td>
+    <td><img src="docs/screenshots/amigo-oculto/quem-voce-tirou.jpg" alt="After the draw: whom you drew and their wish list, shown only to you" width="180"></td>
+    <td><img src="docs/screenshots/amigo-oculto/dia-da-troca.jpg" alt="The exchange day: take photos and record videos into the group's album" width="180"></td>
+    <td><img src="docs/screenshots/amigo-oculto/lista.jpg" alt="Your Secret Santa groups and creating a new one" width="180"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Antes do sorteio</b><br>Members and wish lists</td>
+    <td align="center"><b>Quem você tirou</b><br>Only you see it</td>
+    <td align="center"><b>Dia da troca</b><br>Photos and videos to Albums</td>
+    <td align="center"><b>Seus grupos</b><br>Create and follow them</td>
+  </tr>
+</table>
 
 ## Stack
 
