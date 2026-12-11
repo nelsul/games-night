@@ -26,7 +26,8 @@ import (
 
 // Albums is what Games Night asks the Albums app. Tests use a fake.
 type Albums interface {
-	// CreateAlbum makes an album of one day; the person behind token owns it.
+	// CreateAlbum makes a Christmas album (kind christmas) of one day; the person behind
+	// token owns it.
 	CreateAlbum(ctx context.Context, token, title, day string) (albumID string, err error)
 	// UpdateAlbum gives the album a new title and day (the owner only).
 	UpdateAlbum(ctx context.Context, token, albumID, title, day string) error
@@ -207,11 +208,14 @@ func albumStatus(err error) int {
 // it. For its owner, who can't leave, that means it was deleted.
 func albumMissing(err error) bool { return albumStatus(err) == http.StatusNotFound }
 
+// albumsKind is the kind of album the exchange gets at Albums: a Christmas one, with its own look.
+const albumsKind = "christmas"
+
 func (c *albumsClient) CreateAlbum(ctx context.Context, token, title, day string) (string, error) {
 	var out struct {
 		ID string `json:"id"`
 	}
-	in := map[string]any{"kind": "other", "title": title, "starts_on": day, "ends_on": day}
+	in := map[string]any{"kind": albumsKind, "title": title, "starts_on": day, "ends_on": day}
 	if err := c.do(ctx, http.MethodPost, "/api/albums", token, in, nil, "", &out); err != nil {
 		return "", err
 	}

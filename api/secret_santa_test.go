@@ -1517,7 +1517,7 @@ func TestAlbumsClient(t *testing.T) {
 	}
 	var sent map[string]any
 	_ = json.Unmarshal([]byte(last().body), &sent)
-	if sent["kind"] != "other" || sent["title"] != "Família" || sent["starts_on"] != "2026-12-24" || sent["ends_on"] != "2026-12-24" || len(sent) != 4 {
+	if sent["kind"] != "christmas" || sent["title"] != "Família" || sent["starts_on"] != "2026-12-24" || sent["ends_on"] != "2026-12-24" || len(sent) != 4 {
 		t.Errorf("create body: %s", last().body)
 	}
 	if l := last(); l.auth != "Bearer "+tok || l.origin != "" || l.ctype != "application/json" {
