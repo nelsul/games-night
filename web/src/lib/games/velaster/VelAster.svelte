@@ -763,6 +763,10 @@
 	.mundo li {
 		justify-content: space-between;
 	}
+	/* The hub's feedback button floats on the right edge: keep the values clear of it. */
+	.mundo {
+		padding-right: 48px;
+	}
 	.motivo {
 		margin: 4px 0 0;
 		font-size: 13px;
