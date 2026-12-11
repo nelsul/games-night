@@ -1,6 +1,7 @@
 -- Secret Santa (amigo oculto): a group of friends draws names to swap gifts on an exchange
--- date. Each member gives a gift to exactly one other member (giftee_id); only the giver ever
--- sees it. The photos and videos of the exchange live in an album of the Albums app.
+-- date. Each member gives a gift to exactly one other member (giftee_id); only the giver sees
+-- it until the organizer reveals the pairs, one by one, on the exchange day. The photos and
+-- videos of the exchange live in an album of the Albums app.
 CREATE TABLE secret_santas (
     id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     name          text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
@@ -10,8 +11,15 @@ CREATE TABLE secret_santas (
     organizer_id  uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     drawn_at      timestamptz,   -- NULL until the draw
     album_id      uuid,          -- the album at Albums, created by the first draw
+    -- How far the reveal went on the exchange day: 0 not started, 2k+1 the turn of the k-th
+    -- giver of the circle (from the organizer), 2k+2 their pair shown, 2 × members all shown.
+    reveal_step   int NOT NULL DEFAULT 0 CHECK (reveal_step >= 0),
+    -- The furthest step the reveal ever reached: it only grows (only the draw and undoing it
+    -- reset it), so a pair once shown stays shown, whatever the organizer does next.
+    reveal_max    int NOT NULL DEFAULT 0,
     created_at    timestamptz NOT NULL DEFAULT now(),
-    updated_at    timestamptz NOT NULL DEFAULT now()
+    updated_at    timestamptz NOT NULL DEFAULT now(),
+    CHECK (reveal_max >= reveal_step)
 );
 
 CREATE TABLE secret_santa_members (

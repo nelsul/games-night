@@ -36,7 +36,8 @@
 		| 'edit'
 		| 'eye'
 		| 'eyeoff'
-		| 'calendar';
+		| 'calendar'
+		| 'arrow';
 	let { name, size = 24, label }: { name: Name; size?: number; label?: string } = $props();
 </script>
 
@@ -89,5 +90,6 @@
 	{:else if name === 'eye'}<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
 	{:else if name === 'eyeoff'}<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2" />
 	{:else if name === 'calendar'}<rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" />
+	{:else if name === 'arrow'}<path d="M4 12h15M13 6l6 6-6 6" />
 	{/if}
 </svg>

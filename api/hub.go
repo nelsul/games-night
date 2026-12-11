@@ -89,6 +89,26 @@ func (h *Hub) Send(roomID string, msg any) {
 	}
 }
 
+// SendTo queues a message for one person's connections under key only.
+func (h *Hub) SendTo(key, userID string, msg any) {
+	b, err := json.Marshal(msg)
+	if err != nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.rooms[key] {
+		if c.userID != userID {
+			continue
+		}
+		select {
+		case c.send <- b:
+		default:
+			c.kick(closeSlow)
+		}
+	}
+}
+
 // SendEach sends every client in the room its own message, built once per person by
 // build (games show each player only what they may see).
 func (h *Hub) SendEach(roomID string, build func(userID string) any) {
