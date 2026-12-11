@@ -15,6 +15,9 @@ services:
       # Login, profiles and friends: the account service, on the shared "nelsul" network.
       ACCOUNTS_INTERNAL_URL: http://accounts:8081
       ACCOUNTS_TOKEN: ${ACCOUNTS_TOKEN}
+      # Photos of a Secret Santa exchange: the Albums app, on the same "nelsul" network. Games
+      # Night calls it as the person (their own session), so no secret is needed.
+      ALBUMS_URL: http://albums:8080
     networks:
       default:
       nelsul:

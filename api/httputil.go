@@ -16,6 +16,7 @@ type ctxKey int
 const (
 	userKey ctxKey = iota + 1
 	accountKey
+	tokenKey
 )
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -48,6 +49,13 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 func currentUser(ctx context.Context) string {
 	id, _ := ctx.Value(userKey).(string)
 	return id
+}
+
+// sessionToken is the person's account session (the nelsul_session cookie), for calling
+// other nelsul.com apps as them (albums.go). Never log or send it anywhere else.
+func sessionToken(ctx context.Context) string {
+	t, _ := ctx.Value(tokenKey).(string)
+	return t
 }
 
 func isNoRows(err error) bool { return errors.Is(err, pgx.ErrNoRows) }

@@ -256,6 +256,7 @@ func (a *App) requireUser(next http.Handler) http.Handler {
 		}
 		ctx := context.WithValue(r.Context(), userKey, userID)
 		ctx = context.WithValue(ctx, accountKey, acc.ID)
+		ctx = context.WithValue(ctx, tokenKey, c.Value)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
