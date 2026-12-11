@@ -24,6 +24,10 @@ async function request<T>(method: string, path: string, body?: unknown, base = '
 	const init: RequestInit = { method, credentials: base ? 'include' : 'same-origin', headers: {} };
 	if (body instanceof FormData) {
 		init.body = body;
+	} else if (body instanceof Blob) {
+		// Raw bytes (an image preview): sent as they are, with the blob's own type.
+		init.body = body;
+		(init.headers as Record<string, string>)['Content-Type'] = body.type || 'application/octet-stream';
 	} else if (body !== undefined) {
 		init.body = JSON.stringify(body);
 		(init.headers as Record<string, string>)['Content-Type'] = 'application/json';
@@ -94,6 +98,8 @@ export interface Inbox {
 	/** Friend requests waiting for you, from the account service. */
 	requests: number;
 	invites: Invite[];
+	/** Pending Secret Santa invites (GET /api/inbox's secret_santa_invites). */
+	santaInvites: SecretSantaInvite[];
 }
 
 export interface InvitableFriend extends PublicUser {
@@ -175,4 +181,103 @@ export interface ChatMessage {
 	user: PublicUser;
 	body: string;
 	created_at: string;
+}
+
+// ---- Secret Santa (amigo oculto) ----
+
+export interface SecretSantaSummary {
+	id: string;
+	name: string;
+	/** YYYY-MM-DD */
+	exchange_on: string;
+	/** Suggested value in whole reais. */
+	budget: number | null;
+	organizer: PublicUser;
+	is_organizer: boolean;
+	members: number;
+	drawn: boolean;
+	/** Days from today (America/Sao_Paulo) to the exchange; 0 on the day, negative after it. */
+	days_left: number;
+	exchange_open: boolean;
+}
+
+export interface SecretSantaMember extends PublicUser {
+	is_organizer: boolean;
+	wishlist: string;
+}
+
+export type SantaPhotos = 'off' | 'soon' | 'open';
+
+export interface SecretSanta {
+	id: string;
+	name: string;
+	exchange_on: string;
+	budget: number | null;
+	note: string;
+	organizer: PublicUser;
+	is_organizer: boolean;
+	/** 'invited': a pending invite, not in yet (a preview without wish lists). */
+	state: 'member' | 'invited';
+	/** With state 'invited'. */
+	invite_id?: string;
+	drawn: boolean;
+	drawn_at: string | null;
+	/** YYYY-MM-DD in America/Sao_Paulo, from the server. */
+	today: string;
+	days_left: number;
+	exchange_open: boolean;
+	/** Sorted by name. */
+	members: SecretSantaMember[];
+	my_wishlist: string;
+	/** Whom I drew, only for me and only after the draw. */
+	giftee: SecretSantaMember | null;
+	photos: SantaPhotos;
+	max_members: number;
+}
+
+export interface SecretSantaInvite {
+	id: string;
+	secret_santa_id: string;
+	name: string;
+	exchange_on: string;
+	from: PublicUser;
+	members: number;
+	created_at: string;
+}
+
+export interface SantaFriend extends PublicUser {
+	state: 'member' | 'invited' | 'none';
+}
+
+/** A photo or video of the exchange, from the group's album at Albums. */
+export interface SantaMedia {
+	id: string;
+	kind: 'photo' | 'video';
+	status: string;
+	processing: string;
+	created_at: string;
+	width: number | null;
+	height: number | null;
+	duration_s: number | null;
+	/** A tiny JPEG as a data: URI, to blur while the rest loads. */
+	placeholder: string;
+	thumb_url: string;
+	preview_url: string;
+	display_url: string;
+	poster_url: string;
+	video_url: string;
+	url: string;
+	uploader: { name: string; handle: string; avatar_url: string };
+	can_delete: boolean;
+}
+
+export interface SantaMediaPage {
+	items: SantaMedia[];
+	next: string | null;
+}
+
+export interface SantaUploadStart {
+	media: { id: string; kind: 'photo' | 'video'; status: string };
+	part_size: number;
+	part_count: number;
 }

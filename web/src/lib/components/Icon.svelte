@@ -29,7 +29,14 @@
 		| 'bulb'
 		| 'mask'
 		| 'inbox'
-		| 'next';
+		| 'next'
+		| 'gift'
+		| 'image'
+		| 'video'
+		| 'edit'
+		| 'eye'
+		| 'eyeoff'
+		| 'calendar';
 	let { name, size = 24, label }: { name: Name; size?: number; label?: string } = $props();
 </script>
 
@@ -75,5 +82,12 @@
 	{:else if name === 'inbox'}<path d="M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5" />
 	{:else if name === 'next'}<path d="M9 18l6-6-6-6" />
 	{:else if name === 'door'}<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18M14 12h.01" />
+	{:else if name === 'gift'}<rect x="3" y="8" width="18" height="4" rx="1" /><path d="M5 12v9h14v-9M12 8v13M12 8C10.5 4.5 7 3.5 7 5.6 7 7.2 9.5 8 12 8zM12 8c1.5-3.5 5-4.5 5-2.4C17 7.2 14.5 8 12 8z" />
+	{:else if name === 'image'}<rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 9" />
+	{:else if name === 'video'}<rect x="3" y="6" width="13" height="12" rx="2" /><path d="M16 10l5-3v10l-5-3z" />
+	{:else if name === 'edit'}<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />
+	{:else if name === 'eye'}<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
+	{:else if name === 'eyeoff'}<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+	{:else if name === 'calendar'}<rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" />
 	{/if}
 </svg>
