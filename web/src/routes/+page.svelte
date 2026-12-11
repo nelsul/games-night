@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { api, ApiError, type RoomSummary } from '$lib/api';
+	import { api, ApiError, type RoomSummary, type SecretSantaSummary } from '$lib/api';
 	import { createRoom, gameList } from '$lib/games';
 	import { session } from '$lib/session.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
@@ -11,6 +11,7 @@
 	import { inbox, refreshInbox } from '$lib/inbox.svelte';
 	import { goto } from '$app/navigation';
 	import { reducedMotion } from '$lib/feel.svelte';
+	import { nextGroup, numericDay, people, statusLine } from '$lib/secret-santa';
 
 	// The billboard is a carousel of every game. It starts on a different game each day,
 	// moves on by itself every few seconds, and stops moving once someone swipes it.
@@ -61,12 +62,35 @@
 	let error = $state('');
 	let creating = $state('');
 
+	// Secret Santa: the next exchange's status on its card.
+	let santas = $state<SecretSantaSummary[]>([]);
+	const upcoming = $derived(nextGroup(santas));
+	const loadSantas = async () => {
+		santas = await api.get<SecretSantaSummary[]>('/secret-santas').catch(() => santas);
+	};
+
 	onMount(async () => {
+		loadSantas();
 		rooms = await api.get<RoomSummary[]>('/rooms').catch(() => []);
+	});
+
+	// A draw or a new member pokes the inbox: the card's status may have changed.
+	let seenVersion = inbox.version;
+	$effect(() => {
+		const v = inbox.version;
+		if (v !== seenVersion) {
+			seenVersion = v;
+			untrack(loadSantas);
+		}
 	});
 
 	async function decline(id: string) {
 		await api.post(`/invites/${id}/decline`).catch(() => {});
+		await refreshInbox();
+	}
+
+	async function declineSanta(id: string) {
+		await api.post(`/secret-santa-invites/${id}/decline`).catch(() => {});
 		await refreshInbox();
 	}
 
@@ -92,7 +116,7 @@
 		{/if}
 	</header>
 
-	{#if inbox.invites.length}
+	{#if inbox.invites.length || inbox.santaInvites.length}
 		<section class="invites" aria-label="Convites">
 			{#each inbox.invites as inv (inv.id)}
 				<div class="invite">
@@ -106,6 +130,25 @@
 							<Icon name="close" size={18} />
 						</button>
 						<button class="btn btn-primary small" onclick={() => goto(`/sala/${inv.code}`)}>Entrar</button>
+					</span>
+				</div>
+			{/each}
+			{#each inbox.santaInvites as inv (inv.id)}
+				<div class="invite">
+					<Avatar user={inv.from} size={44} />
+					<span class="invite-text">
+						<strong>{inv.from.name} te chamou para o amigo oculto {inv.name}</strong>
+						<span class="muted">Troca em {numericDay(inv.exchange_on)} · {people(inv.members)}</span>
+					</span>
+					<span class="invite-actions">
+						<button
+							class="btn btn-ghost small"
+							onclick={() => declineSanta(inv.id)}
+							aria-label="Recusar convite de {inv.from.name} para o amigo oculto {inv.name}"
+						>
+							<Icon name="close" size={18} />
+						</button>
+						<button class="btn btn-primary small" onclick={() => goto(`/amigo-oculto/${inv.secret_santa_id}`)}>Ver</button>
 					</span>
 				</div>
 			{/each}
@@ -154,6 +197,19 @@
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
 		</section>
 	{/if}
+
+	<a class="santa" href="/amigo-oculto">
+		<span class="santa-icon" aria-hidden="true"><Icon name="gift" size={24} /></span>
+		<span class="santa-text">
+			<strong>Amigo oculto</strong>
+			{#if upcoming}
+				<span class="muted">{upcoming.name} · {statusLine(upcoming)}</span>
+			{:else}
+				<span class="muted">Sorteie com os amigos e guarde as fotos da troca</span>
+			{/if}
+		</span>
+		<Icon name="next" size={18} />
+	</a>
 
 	{#if rooms.length}
 		<section class="row">
@@ -242,7 +298,7 @@
 		gap: 6px;
 	}
 	.small {
-		height: 40px;
+		height: 44px;
 		padding: 0 12px;
 		font-size: 14px;
 		min-width: 44px;
@@ -402,6 +458,45 @@
 		padding: 8px;
 		font-size: 12px;
 		color: #d6d6d6;
+	}
+	.santa {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 12px 14px;
+		min-height: 64px;
+		border-radius: 12px;
+		background: linear-gradient(100deg, #2a0f12, var(--surface) 70%);
+		border-left: 3px solid var(--brand);
+		color: #fff;
+		text-decoration: none;
+	}
+	.santa-icon {
+		width: 44px;
+		height: 44px;
+		flex-shrink: 0;
+		border-radius: 50%;
+		background: rgba(229, 56, 59, 0.18);
+		color: var(--brand);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.santa-text {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		font-size: 13px;
+	}
+	.santa-text strong {
+		font-size: 15px;
+	}
+	.santa-text .muted {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.talk {
 		display: flex;

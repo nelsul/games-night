@@ -6,12 +6,14 @@
 	import Avatar from './Avatar.svelte';
 
 	const path = $derived(page.url.pathname);
+	// Room invites and Secret Santa invites both wait on the home page.
+	const invites = $derived(inbox.invites.length + inbox.santaInvites.length);
 </script>
 
 <nav aria-label="Navegação">
 	<a href="/" aria-current={path === '/' ? 'page' : undefined}>
-		<span class="ico"><Icon name="home" />{#if inbox.invites.length}<span class="dot" aria-hidden="true"></span>{/if}</span>
-		Início{#if inbox.invites.length}<span class="sr-only">, {inbox.invites.length} convites</span>{/if}
+		<span class="ico"><Icon name="home" />{#if invites}<span class="dot" aria-hidden="true"></span>{/if}</span>
+		Início{#if invites}<span class="sr-only">, {invites} {invites === 1 ? 'convite' : 'convites'}</span>{/if}
 	</a>
 	<a href="/salas" aria-current={path === '/salas' ? 'page' : undefined}>
 		<Icon name="rooms" />Salas

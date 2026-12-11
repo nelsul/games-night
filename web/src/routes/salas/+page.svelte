@@ -36,6 +36,15 @@
 			{/each}
 		</ul>
 	{/if}
+
+	<a class="santa" href="/amigo-oculto">
+		<span class="santa-icon" aria-hidden="true"><Icon name="gift" size={22} /></span>
+		<span class="text">
+			<strong>Amigo oculto</strong>
+			<span class="muted">Seus grupos, o sorteio e as fotos da troca</span>
+		</span>
+		<Icon name="next" size={18} />
+	</a>
 </main>
 
 <style>
@@ -79,6 +88,31 @@
 		background: #1b0b0e;
 		border-radius: 4px;
 		padding: 6px 0 2px;
+	}
+	.santa {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 12px;
+		border-radius: var(--radius);
+		background: var(--surface);
+		text-decoration: none;
+		min-height: 64px;
+	}
+	.santa .text {
+		flex: 1;
+		min-width: 0;
+	}
+	.santa-icon {
+		width: 74px;
+		height: 40px;
+		flex-shrink: 0;
+		border-radius: 4px;
+		background: #1b0b0e;
+		color: var(--brand);
+		display: flex;
+		align-items: center;
+		justify-content: center;
 	}
 	.text {
 		display: flex;
