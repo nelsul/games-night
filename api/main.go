@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -39,6 +40,8 @@ type Config struct {
 	// Where the account service reaches Games Night (friend events), on the Docker network only.
 	InternalAddr string
 	Repo         string // owner/name on GitHub, for the contributors list
+	// The Albums app's API (albums.go), for the photos of a Secret Santa exchange. Empty: no photos.
+	AlbumsURL string
 }
 
 func env(key, def string) string {
@@ -59,6 +62,7 @@ func loadConfig() (Config, error) {
 		AccountsToken: os.Getenv("ACCOUNTS_TOKEN"),
 		InternalAddr:  env("INTERNAL_ADDR", ":8081"),
 		Repo:          env("GITHUB_REPO", "nelsul/games-night"),
+		AlbumsURL:     os.Getenv("ALBUMS_URL"),
 	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is required")
@@ -78,7 +82,14 @@ type App struct {
 	bots          *botRunner
 	contributors  *contributorsCache
 	feedbackLimit feedbackLimiter
-	log           *slog.Logger
+	// albums is nil when ALBUMS_URL is empty: Secret Santa groups then have no photos.
+	albums     Albums
+	albumsIDs  albumsUsers
+	santaDraws santaDraws
+	santaHeals santaHeals
+	// background is work that goes on after the answer (sending album invites again).
+	background sync.WaitGroup
+	log        *slog.Logger
 }
 
 func main() {
@@ -120,6 +131,11 @@ func run(log *slog.Logger) error {
 	}
 
 	app := &App{cfg: cfg, db: db, accounts: newAccountsClient(cfg.AccountsURL, cfg.AccountsToken), hub: NewHub(), bots: newBotRunner(), contributors: &contributorsCache{}, log: log}
+	if cfg.AlbumsURL != "" {
+		app.albums = newAlbumsClient(cfg.AlbumsURL)
+	} else {
+		log.Info("ALBUMS_URL not set: Secret Santa groups have no photos")
+	}
 	srv := &http.Server{Addr: cfg.Addr, Handler: app.routes(), ReadHeaderTimeout: 10 * time.Second}
 	internal := &http.Server{Addr: cfg.InternalAddr, Handler: app.internalRoutes(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
@@ -245,6 +261,27 @@ func (a *App) routes() http.Handler {
 				r.Post("/feedback/{id}/done", a.handleFinishFeedback)
 				r.Delete("/feedback/{id}", a.handleDeleteFeedback)
 			})
+			r.Get("/secret-santas", a.handleListSantas)
+			r.Post("/secret-santas", a.handleCreateSanta)
+			r.Get("/secret-santas/{id}", a.handleGetSanta)
+			r.Patch("/secret-santas/{id}", a.handleUpdateSanta)
+			r.Delete("/secret-santas/{id}", a.handleDeleteSanta)
+			r.Post("/secret-santas/{id}/join", a.handleJoinSanta)
+			r.Post("/secret-santas/{id}/leave", a.handleLeaveSanta)
+			r.Delete("/secret-santas/{id}/members/{userId}", a.handleRemoveSantaMember)
+			r.Put("/secret-santas/{id}/wishlist", a.handleSantaWishlist)
+			r.Get("/secret-santas/{id}/friends", a.handleSantaFriends)
+			r.Post("/secret-santas/{id}/invites", a.handleInviteToSanta)
+			r.Post("/secret-santas/{id}/draw", a.handleDrawSanta)
+			r.Delete("/secret-santas/{id}/draw", a.handleUndoSantaDraw)
+			r.Get("/secret-santas/{id}/media", a.handleSantaMedia)
+			r.Post("/secret-santas/{id}/media", a.handleStartSantaUpload)
+			r.Post("/secret-santas/{id}/media/{mediaId}/parts", a.handleSantaPartURLs)
+			r.Put("/secret-santas/{id}/media/{mediaId}/preview", a.handleSantaPreview)
+			r.Post("/secret-santas/{id}/media/{mediaId}/complete", a.handleCompleteSantaUpload)
+			r.Delete("/secret-santas/{id}/media/{mediaId}", a.handleDeleteSantaMedia)
+			r.Post("/secret-santa-invites/{id}/decline", a.handleDeclineSantaInvite)
+
 			r.Get("/rooms", a.handleListRooms)
 			r.Post("/rooms", a.handleCreateRoom)
 			r.Get("/rooms/{code}", a.handleGetRoom)
