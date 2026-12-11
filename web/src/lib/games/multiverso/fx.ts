@@ -1,4 +1,4 @@
-// Little visual effects for Multiverso Clash: bursts of sparks, a streak from an attacker to
+// Little visual effects for CardVerse: bursts of sparks, a streak from an attacker to
 // its target, a ring where a creature lands, and confetti. They are plain elements that
 // animate themselves and remove themselves, so the table never has to know about them.
 // Nothing here runs when the person asked for less motion.

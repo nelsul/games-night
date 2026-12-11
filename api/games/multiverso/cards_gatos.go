@@ -29,9 +29,8 @@ func addGatos() {
 		}})
 
 	add(&CardDef{ID: "patrulheiro", Name: "Patrulheiro da Órbita", Collection: "gatos", Kind: KindCreature, Cost: 2, Atk: 2, Hp: 4, Keywords: []string{KwProtector},
-		Flavor:    "Protege o setor inteiro. Só não pede para ele sair do sol.",
-		QuickText: "Sem habilidade especial.",
-		Text:      "Escudo: os inimigos precisam atacar esta criatura antes de qualquer outra coisa."})
+		Flavor: "Protege o setor inteiro. Só não pede para ele sair do sol.",
+		Text:   "Escudo: os inimigos precisam atacar esta criatura antes de qualquer outra coisa."})
 
 	add(&CardDef{ID: "piloto_sardinha", Name: "Piloto de Sardinha", Collection: "gatos", Kind: KindCreature, Cost: 2, Atk: 3, Hp: 3, Keywords: []string{KwAgile, KwDraw},
 		Flavor:    "A lata é apertada. O ego não cabe, mas ele leva mesmo assim.",
@@ -45,9 +44,9 @@ func addGatos() {
 			return false
 		}})
 
-	add(&CardDef{ID: "engenheiro", Name: "Engenheiro de Dobra Felino", Collection: "gatos", Kind: KindCreature, Cost: 3, Atk: 2, Hp: 4, PlusOne: true,
+	add(&CardDef{ID: "engenheiro", Name: "Engenheiro de Dobra Felino", Collection: "gatos", Kind: KindCreature, Cost: 3, Atk: 2, Hp: 4, PlusOne: true, Keywords: []string{KwProtector},
 		Flavor: "Conserta o motor com uma chave inglesa e destrói o novelo com a outra.",
-		Text:   "Soma +1 em todo dado que você rolar (máximo 6). Dá para desligar."})
+		Text:   "Escudo: os inimigos precisam atacá-lo primeiro. Soma +1 em todo dado que você rolar (máximo 6). Dá para desligar."})
 
 	add(&CardDef{ID: "gatastronauta", Name: "Gatastronauta de Gravidade Zero", Collection: "gatos", Kind: KindCreature, Cost: 3, Atk: 3, Hp: 2, Keywords: []string{KwAgile, KwDraw},
 		Flavor:    "Desvia de asteroides com a mesma cara de tédio de quem desvia do aspirador.",
@@ -59,9 +58,9 @@ func addGatos() {
 			}
 		}})
 
-	add(&CardDef{ID: "torre", Name: "Torre de Lançamento Antigravidade", Collection: "gatos", Kind: KindCreature, Cost: 3, Atk: 0, Hp: 4, CantAttack: true,
+	add(&CardDef{ID: "torre", Name: "Torre de Lançamento Antigravidade", Collection: "gatos", Kind: KindCreature, Cost: 3, Atk: 0, Hp: 4, CantAttack: true, Keywords: []string{KwProtector},
 		Flavor: "Ninguém sabe onde fica o botão. Todo gato já apertou.",
-		Text:   "Não ataca. No fim do seu turno, dá +1/+1 para um gato aleatório seu (ela mesma não conta).",
+		Text:   "Escudo: os inimigos precisam atacá-la primeiro. Não ataca. No fim do seu turno, dá +1/+1 para um gato aleatório seu (ela mesma não conta).",
 		OnEnd: func(g *game, p int, c *Creature) {
 			var gatos []*Creature
 			for _, t := range g.s.Players[p].Field {
