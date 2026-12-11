@@ -40,9 +40,10 @@ def log(msg):
     with lock:
         with open(LOG, 'a') as f: f.write(f"{datetime.datetime.now():%H:%M:%S} {msg}\n")
 
-# The price table gives ~26 neurons per 512 tile, but the real daily cut-off came at ~1.6x our estimate (2026-12-06),
-# so every estimate is scaled up to stay under the free 10,000.
-FACTOR = 1.65
+# The price table gives ~26 neurons per 512 tile, but the real daily cut-off came at ~1.6x our estimate on
+# 2026-12-06 and at ~2.2x on 2026-12-11, a day of mostly expression edits (the reference image costs more than
+# listed), so every estimate is scaled up to stay under the free 10,000.
+FACTOR = 2.2
 def cost(w, h, ref):
     c = math.ceil(w / 512) * math.ceil(h / 512) * 26.05
     if ref: c += 5.37  # every reference here is 512x512

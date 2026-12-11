@@ -45,8 +45,14 @@ def kmeans(px, k, it=12):
         cs = [(a[0] / a[3], a[1] / a[3], a[2] / a[3]) if a[3] else cs[j] for j, a in enumerate(acc)]
     return [tuple(round(v) for v in c) for c in cs]
 
+def chroma(ref):
+    """The model drew a flat saturated backdrop (green), as asked, rather than a gray one."""
+    return max(ref) - min(ref) > 80
+
 def bg_mask(w, h, rows, tol=34):
-    """Flood fill from the borders over pixels close to the border's main colour."""
+    """Flood fill from the borders over pixels close to the border's main colour. With a saturated
+    backdrop, large patches of it that the figure encloses (between a ponytail and the neck, say)
+    are background too. Returns the mask and the backdrop colour."""
     edge = [rows[0][x] for x in range(w)] + [rows[h - 1][x] for x in range(w)] + [rows[y][0] for y in range(h)] + [rows[y][w - 1] for y in range(h)]
     edge.sort(key=lambda c: c[0] + c[1] + c[2]); ref = edge[len(edge) // 2]
     t2 = tol * tol; mask = [[False] * w for _ in range(h)]
@@ -55,7 +61,48 @@ def bg_mask(w, h, rows, tol=34):
         x, y = stack.pop()
         if 0 <= x < w and 0 <= y < h and not mask[y][x] and d2(rows[y][x], ref) < t2:
             mask[y][x] = True; stack += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
-    return mask
+    if chroma(ref):
+        seen = [[False] * w for _ in range(h)]
+        for sy in range(h):
+            for sx in range(w):
+                if mask[sy][sx] or seen[sy][sx] or d2(rows[sy][sx], ref) >= t2: continue
+                comp, stack = [], [(sx, sy)]; seen[sy][sx] = True
+                while stack:
+                    x, y = stack.pop(); comp.append((x, y))
+                    for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                        if 0 <= nx < w and 0 <= ny < h and not seen[ny][nx] and not mask[ny][nx] and d2(rows[ny][nx], ref) < t2:
+                            seen[ny][nx] = True; stack.append((nx, ny))
+                if len(comp) >= w * h // 1500:  # a real hole, not a green detail
+                    for x, y in comp: mask[y][x] = True
+    return mask, ref
+
+# Expressions that bring colours the neutral face doesn't have (Elara's glowing eyes and runes).
+NOVAS_CORES = {'desperta'}
+
+def extra(estado, w, h, rows, mask, pal, ref, far=45, n=3):
+    """Up to n colours of this expression that the character's palette can't show (never the
+    backdrop's own tint, which lingers on the silhouette's edge)."""
+    if estado not in NOVAS_CORES: return []
+    fg = [rows[y][x] for y in range(0, h, 2) for x in range(0, w, 2) if not mask[y][x]]
+    out = [c for c in fg if min(d2(c, q) for q in pal) > far * far and not (chroma(ref) and d2(c, ref) < 150 * 150)]
+    if len(out) < max(n, len(fg) // 300): return []
+    return kmeans(random.Random(2).sample(out, min(3000, len(out))), n)
+
+def defringe(img, ref, tol=75):
+    """Drops cells on the silhouette's edge whose colour is still close to a saturated backdrop:
+    the anti-aliased fringe the snap would otherwise keep as stray green pixels."""
+    if not chroma(ref): return img
+    h, w = len(img), len(img[0]); t2 = tol * tol
+    for _ in range(2):
+        out = [list(r) for r in img]
+        for y in range(h):
+            for x in range(w):
+                c = img[y][x]
+                if c and d2(c, ref) < t2 and any(not (0 <= x + dx < w and 0 <= y + dy < h) or img[y + dy][x + dx] is None
+                                                  for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    out[y][x] = None
+        img = out
+    return img
 
 def snap(rows, box, gw, gh, pal, mask=None):
     x0, y0, x1, y1 = box; cw = (x1 - x0) / gw; ch = (y1 - y0) / gh
@@ -118,7 +165,7 @@ def main():
         base = os.path.join(RAW, 'retratos', f"{p['id']}.jpg")
         if not os.path.exists(base): report['faltando'].append(p['id']); continue
         w, h, rows = load(base)
-        mask = bg_mask(w, h, rows)
+        mask, ref = bg_mask(w, h, rows)
         fg = [rows[y][x] for y in range(0, h, 2) for x in range(0, w, 2) if not mask[y][x]]
         pal = kmeans(random.Random(1).sample(fg, min(9000, len(fg))), 24)
         box = (0, 0, w, round(w / 1.2))
@@ -126,9 +173,9 @@ def main():
         for e in ['neutro'] + p['estados']:
             src = base if e == 'neutro' else os.path.join(RAW, 'retratos', f"{p['id']}_{e}.jpg")
             if not os.path.exists(src): report['faltando'].append(f"{p['id']}_{e}"); continue
-            if src != base: w, h, rows = load(src); m = bg_mask(w, h, rows)
-            else: m = mask
-            img = outline(snap(rows, box, 96, 80, pal, m))
+            if src != base: w, h, rows = load(src); m, r = bg_mask(w, h, rows)
+            else: m, r = mask, ref
+            img = outline(defringe(snap(rows, box, 96, 80, pal + extra(e, w, h, rows, m, pal, r), m), r))
             name = p['id'] if e == 'neutro' else f"{p['id']}_{e}"
             save(os.path.join(OUT, 'retratos', f'{name}.png'), img)
             report['retratos'].append(name); line.append(img)

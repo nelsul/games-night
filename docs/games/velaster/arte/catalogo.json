@@ -299,7 +299,7 @@
       "estados": [
         "bravo"
       ],
-      "desc": "a burly bandit chief with a black eyepatch, wild dark beard, fur-lined leather armor and an iron earring"
+      "desc": "a stocky road-bandit leader with a black eye patch over one eye, a thick dark beard, a fur-collared brown leather vest and a small iron earring, a confident smirk"
     },
     {
       "id": "fera",
@@ -641,7 +641,7 @@
     {
       "id": "sala_conselho",
       "nome": "Sala do conselho",
-      "desc": "a council chamber with a round stone table, three high-backed chairs with orange, teal and plum cushions, a stained-glass window"
+      "desc": "an empty council chamber seen from the front: a round stone table in the center with exactly three tall wooden chairs around it, one chair on the left with an orange cushion, one chair in the middle behind the table with a teal cushion, one chair on the right with a plum cushion, a tall stained-glass window on the back wall"
     }
   ],
   "cenas": [
@@ -658,7 +658,7 @@
     {
       "id": "cg_juramento",
       "nome": "O juramento das casas",
-      "desc": "a cutscene illustration: exactly three academy students, one in an orange coat, one in a teal coat, one in a plum coat, standing in a circle in a grand hall and crossing their three swords together above them, seen from the side, full bodies, no hoods"
+      "desc": "a cutscene illustration: three young academy students seen from the side in a grand stone hall, full bodies, short hair, hoods down, one in an orange coat, one in a teal coat, one in a plum coat; all three raise a sword high and the three blades cross together at a single point above their heads, three swords in total"
     },
     {
       "id": "cg_arauto",
@@ -713,7 +713,7 @@
     {
       "id": "cg_coroa_final",
       "nome": "A Coroa destruída",
-      "desc": "a cutscene illustration: a broken golden crown shattering into light above an altar while young heroes shield their eyes"
+      "desc": "a cutscene illustration: a golden crown above a stone altar cracking apart into glowing golden fragments, shards of light flying outward, while three young heroes in academy coats shield their eyes from the burst of light"
     }
   ]
 }
