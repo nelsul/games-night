@@ -188,7 +188,13 @@
       "voz": {
         "tom": 1.0,
         "tipo": "m"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
     },
     {
       "id": "aluna_brasa",
@@ -238,7 +244,13 @@
       "voz": {
         "tom": 1.08,
         "tipo": "f"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
     },
     {
       "id": "aluno_mare",
@@ -288,7 +300,13 @@
       "voz": {
         "tom": 0.96,
         "tipo": "m"
-      }
+      },
+      "estados": [
+        "sorriso",
+        "bravo",
+        "triste",
+        "surpreso"
+      ]
     },
     {
       "id": "aluna_espinho",
@@ -924,9 +942,7 @@
         "tom": 0.78,
         "tipo": "m"
       },
-      "estados": [
-        "bravo"
-      ]
+      "estados": []
     },
     "bandido": {
       "nome": "Bandido",

@@ -13,11 +13,13 @@ Pixel art in the style of 32-bit handheld tactics RPGs. Every picture the game s
 1. Add a portrait, a state, a place or a cutscene to `catalogo.json`.
 2. Run `python3 -I ferramentas/gerar.py`. It generates what's missing with FLUX.2 klein 4B on Cloudflare Workers AI and skips what exists.
    - Credentials: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` in the repo's `.env`, which git ignores.
-   - The free tier is 10,000 neurons a day and resets at 00:00 UTC. A portrait is about 26 neurons on the price table, an expression about 31 and a place about 52. Real use came out at about 1.6 times that, so the script plans with that margin.
+   - The free tier is 10,000 neurons a day and resets at 00:00 UTC. A portrait is about 26 neurons on the price table, an expression about 31 and a place about 52. Real use came out at 1.6 to 2.2 times that (expression edits cost the most), so the script plans with a 2.2 margin: about 95 pictures a day.
    - The script stops by itself when the day's quota runs out. On the Workers Free plan going over only fails, it never charges.
-   - The game master can also use Workers AI for text, from the same daily quota.
+   - The game master can also use Workers AI for text, from the same daily quota: don't play with the model on a day you need the quota for art.
+   - To redo a picture, move its file out of `raw/` and run the script again.
 3. Run `python3 -I ferramentas/encaixar.py`. It snaps everything to a real pixel grid and remakes the review sheets.
-   - Each character has one 24-color palette shared by all its expressions, so colors don't jump when the face changes.
+   - Each character has one 24-color palette shared by all its expressions, so colors don't jump when the face changes. Expressions in `NOVAS_CORES` (Elara's awakening) may add up to 3 colors of their own.
+   - The backdrop is removed by flood fill from the borders. With the green backdrop, patches of it the figure encloses and the green fringe on the silhouette's edge go too.
    - Places use 32 colors.
    - Day places listed in `NIGHT` also get a night version, color-graded in code.
 4. Some art is drawn entirely in code, with no quota:
@@ -26,6 +28,8 @@ Pixel art in the style of 32-bit handheld tactics RPGs. Every picture the game s
    - stand-ins for portraits, places and cutscenes the AI hasn't made yet: `ferramentas/provisorios.py` and `ferramentas/motor_cenario.py`.
 
    Stand-ins use the final file names. Once the AI makes a file, the code never overwrites it again; the review folder keeps the list of what is still a stand-in.
+
+   On 2026-12-11 every picture the campaign uses is AI art. The bandit chief's angry face is left out of the game: the model kept dropping his eye patch. It is still in the catalog, so the next run makes it again; add `bravo` back to his faces in `campanha.json` once it looks right.
 
 ## The content filter
 
