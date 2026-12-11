@@ -233,6 +233,37 @@ export interface SecretSanta {
 	giftee: SecretSantaMember | null;
 	photos: SantaPhotos;
 	max_members: number;
+	/** The live reveal: only for members, once drawn and from the exchange day on. */
+	reveal: SantaReveal | null;
+}
+
+/** One pair shown in the reveal: who gave to whom. */
+export interface SantaPair {
+	giver: PublicUser;
+	giftee: PublicUser;
+}
+
+/**
+ * The reveal (revelação): the organizer shows the pairs one at a time, following the draw's
+ * circle from the organizer. With n members, step 0 is not started, an odd step 2k+1 is the turn
+ * of the k-th giver (who gives hints), the even step 2k+2 shows whom they drew, and 2n is done.
+ */
+export interface SantaReveal {
+	/** 0 … 2 * total. */
+	step: number;
+	/** How many members (and pairs). */
+	total: number;
+	/** step === 2 * total: everyone sees who drew whom. */
+	done: boolean;
+	/** The organizer may go one step back (after a mis-tap): once, and never from the end. */
+	can_back: boolean;
+	/** The pair at this step: null at step 0 and when done. The giftee only on revealed (even) steps. */
+	current: { giver: PublicUser; giftee: PublicUser | null } | null;
+	/**
+	 * The pairs revealed so far, in the circle's order (all of them when done). A step back
+	 * only moves `current`: a pair once shown stays here.
+	 */
+	revealed: SantaPair[];
 }
 
 export interface SecretSantaInvite {

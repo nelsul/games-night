@@ -873,7 +873,7 @@ func TestSantaPrivacy(t *testing.T) {
 	st.do("POST", path+"/draw", "ana", "", 200)
 
 	ctx := context.Background()
-	viewKeys := []string{"budget", "days_left", "drawn", "drawn_at", "exchange_on", "exchange_open", "giftee", "id", "is_organizer", "max_members", "members", "my_wishlist", "name", "note", "organizer", "photos", "state", "today"}
+	viewKeys := santaViewKeys
 	memberKeys := []string{"avatar_url", "handle", "id", "is_organizer", "name", "wishlist"}
 	var firstOrder []string
 	for _, h := range members {
@@ -885,6 +885,9 @@ func TestSantaPrivacy(t *testing.T) {
 		_ = json.Unmarshal([]byte(body), &v)
 		if got := sortedKeys(v); !slices.Equal(got, viewKeys) {
 			t.Fatalf("%s's view has keys %v", h, got)
+		}
+		if v["reveal"] != nil {
+			t.Fatalf("%s sees a reveal before the exchange day: %v", h, v["reveal"])
 		}
 		var mine string
 		if err := st.app.db.QueryRow(ctx, `SELECT giftee_id::text FROM secret_santa_members WHERE secret_santa_id = $1 AND user_id = $2`, g.ID, st.ids[h]).Scan(&mine); err != nil {
@@ -954,6 +957,9 @@ func TestSantaPrivacy(t *testing.T) {
 		}
 	}
 }
+
+// santaViewKeys is every field of a SecretSanta, as the browser gets it.
+var santaViewKeys = []string{"budget", "days_left", "drawn", "drawn_at", "exchange_on", "exchange_open", "giftee", "id", "is_organizer", "max_members", "members", "my_wishlist", "name", "note", "organizer", "photos", "reveal", "state", "today"}
 
 func sortedKeys(m map[string]any) []string {
 	keys := make([]string, 0, len(m))

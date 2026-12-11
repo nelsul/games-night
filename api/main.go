@@ -274,6 +274,8 @@ func (a *App) routes() http.Handler {
 			r.Post("/secret-santas/{id}/invites", a.handleInviteToSanta)
 			r.Post("/secret-santas/{id}/draw", a.handleDrawSanta)
 			r.Delete("/secret-santas/{id}/draw", a.handleUndoSantaDraw)
+			r.Post("/secret-santas/{id}/reveal", a.handleSantaReveal)
+			r.Get("/secret-santas/{id}/ws", a.handleSantaSocket)
 			r.Get("/secret-santas/{id}/media", a.handleSantaMedia)
 			r.Post("/secret-santas/{id}/media", a.handleStartSantaUpload)
 			r.Post("/secret-santas/{id}/media/{mediaId}/parts", a.handleSantaPartURLs)

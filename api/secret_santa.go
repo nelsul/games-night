@@ -26,7 +26,10 @@ import (
 // its own, not a game and not a room.
 //
 // The pairs are the secret: a member's giftee_id is only ever read for that member, never
-// listed, counted, ordered by or logged, not even for the organizer or after the exchange.
+// listed, counted, ordered by or logged, not even for the organizer. The one exception is the
+// reveal, on the exchange day: the organizer shows the pairs one by one, following the draw's
+// circle from the organizer, and only the pairs shown so far ever leave the server. A pair
+// shown once is shown to every member from then on: the organizer can't peek alone.
 //
 // The photos and videos of the exchange go to an album at Albums (albums.go), made by the
 // draw, owned by the organizer and shared with the members only.
@@ -50,10 +53,13 @@ const (
 const santaToday = `(now() AT TIME ZONE 'America/Sao_Paulo')::date`
 
 const (
-	santaNotFound   = "Não encontramos esse amigo oculto."
-	santaDrawnMsg   = "O sorteio já foi feito."
-	santaFullMsg    = "Esse amigo oculto já tem 50 pessoas."
-	santaOnlyOrgMsg = "Só quem organiza pode fazer isso."
+	santaNotFound    = "Não encontramos esse amigo oculto."
+	santaDrawnMsg    = "O sorteio já foi feito."
+	santaFullMsg     = "Esse amigo oculto já tem 50 pessoas."
+	santaOnlyOrgMsg  = "Só quem organiza pode fazer isso."
+	santaRevealSoon  = "A revelação começa no dia da troca."
+	santaRevealMoved = "A revelação já mudou. Veja a tela de novo."
+	santaRevealDate  = "A revelação já começou: a troca não pode ir para depois de hoje."
 )
 
 type SecretSantaSummary struct {
@@ -94,8 +100,34 @@ type SecretSanta struct {
 	Members      []SecretSantaMember `json:"members"` // by name, never in draw order
 	MyWishlist   string              `json:"my_wishlist"`
 	Giftee       *SecretSantaMember  `json:"giftee"` // whom I drew: only mine, only after the draw
+	Reveal       *SantaReveal        `json:"reveal"` // members only, drawn and on the exchange day
 	Photos       string              `json:"photos"` // off, soon or open
 	MaxMembers   int                 `json:"max_members"`
+}
+
+// SantaReveal is the reveal (revelação) as far as the organizer took it: only the pairs
+// shown so far. With chain c (c[0] the organizer, c[k+1] whom c[k] drew) and n members, step
+// 2k+1 is c[k]'s turn to give hints, step 2k+2 shows that c[k] drew c[k+1], and step 2n is the
+// end, with every pair shown. Going back a step (after a mis-tap) only moves the card on
+// screen: Revealed keeps every pair the reveal ever reached.
+type SantaReveal struct {
+	Step     int                 `json:"step"`  // 0 … 2*total
+	Total    int                 `json:"total"` // members
+	Done     bool                `json:"done"`
+	CanBack  bool                `json:"can_back"` // the organizer may go one step back
+	Current  *SantaRevealCurrent `json:"current"`  // nil at step 0 and when done
+	Revealed []SantaPair         `json:"revealed"` // shown so far, in the circle's order
+}
+
+// SantaRevealCurrent is the step on screen: whose turn it is, and on a shown step whom they drew.
+type SantaRevealCurrent struct {
+	Giver  PublicUser  `json:"giver"`
+	Giftee *PublicUser `json:"giftee"`
+}
+
+type SantaPair struct {
+	Giver  PublicUser `json:"giver"`
+	Giftee PublicUser `json:"giftee"`
 }
 
 type SecretSantaInvite struct {
@@ -156,6 +188,8 @@ type santaRow struct {
 	OrganizerID string
 	DrawnAt     *time.Time
 	AlbumID     *string
+	RevealStep  int
+	RevealMax   int // the furthest step the reveal reached: it never goes down
 	Today       string
 	DaysLeft    int // exchange_on - today
 	Member      bool
@@ -168,7 +202,7 @@ func (s santaRow) open() bool { return s.DaysLeft <= 0 }
 // loadSanta reads a group and where me stands in it. With lock, the group row stays locked
 // until q (a transaction) ends.
 func (a *App) loadSanta(ctx context.Context, q games.Querier, id, me string, lock bool) (santaRow, error) {
-	sql := `SELECT s.id, s.name, to_char(s.exchange_on, 'YYYY-MM-DD'), s.budget, s.note, s.organizer_id, s.drawn_at, s.album_id::text,
+	sql := `SELECT s.id, s.name, to_char(s.exchange_on, 'YYYY-MM-DD'), s.budget, s.note, s.organizer_id, s.drawn_at, s.album_id::text, s.reveal_step, s.reveal_max,
 			to_char(t.today, 'YYYY-MM-DD'), s.exchange_on - t.today, m.user_id IS NOT NULL, coalesce(m.album_joined, false),
 			(SELECT i.id::text FROM secret_santa_invites i WHERE i.secret_santa_id = s.id AND i.to_id = $2 AND i.status = 'pending' LIMIT 1)
 		FROM secret_santas s
@@ -179,7 +213,7 @@ func (a *App) loadSanta(ctx context.Context, q games.Querier, id, me string, loc
 		sql += ` FOR UPDATE OF s`
 	}
 	var s santaRow
-	err := q.QueryRow(ctx, sql, id, me).Scan(&s.ID, &s.Name, &s.ExchangeOn, &s.Budget, &s.Note, &s.OrganizerID, &s.DrawnAt, &s.AlbumID,
+	err := q.QueryRow(ctx, sql, id, me).Scan(&s.ID, &s.Name, &s.ExchangeOn, &s.Budget, &s.Note, &s.OrganizerID, &s.DrawnAt, &s.AlbumID, &s.RevealStep, &s.RevealMax,
 		&s.Today, &s.DaysLeft, &s.Member, &s.AlbumJoined, &s.InviteID)
 	return s, err
 }
@@ -240,8 +274,8 @@ func (a *App) santaPhotos(s santaRow) string {
 	}
 }
 
-// santaView is the group as me sees it. Members get the wish lists and their own giftee;
-// someone only invited gets neither.
+// santaView is the group as me sees it. Members get the wish lists, their own giftee and, on
+// the exchange day, the reveal; someone only invited gets none of these.
 func (a *App) santaView(ctx context.Context, s santaRow, me string) (SecretSanta, error) {
 	v := SecretSanta{
 		ID: s.ID, Name: s.Name, ExchangeOn: s.ExchangeOn, Budget: s.Budget, Note: s.Note,
@@ -293,7 +327,7 @@ func (a *App) santaView(ctx context.Context, s santaRow, me string) (SecretSanta
 		v.Organizer = a.publicUser(ctx, s.OrganizerID, name, handle, avatar)
 	}
 	if s.Member && s.DrawnAt != nil {
-		// The one place a giftee is read: the requester's own row.
+		// My own giftee, read from my own row (the reveal reads the others, below).
 		var giftee *string
 		if err := a.db.QueryRow(ctx, `SELECT giftee_id::text FROM secret_santa_members WHERE secret_santa_id = $1 AND user_id = $2`, s.ID, me).Scan(&giftee); err != nil {
 			return v, err
@@ -305,7 +339,94 @@ func (a *App) santaView(ctx context.Context, s santaRow, me string) (SecretSanta
 			}
 		}
 	}
+	if s.Member && s.DrawnAt != nil && s.open() {
+		chain, step, furthest, ok, err := a.santaChain(ctx, s)
+		if err != nil {
+			return v, err
+		}
+		if ok {
+			people := make(map[string]PublicUser, len(v.Members))
+			for _, m := range v.Members {
+				people[m.ID] = m.PublicUser
+			}
+			v.Reveal = santaRevealView(chain, step, furthest, people)
+		}
+	}
 	return v, nil
+}
+
+// santaChain reads, for the reveal, the draw's circle from the organizer (chain[0] is the
+// organizer and chain[k+1] whom chain[k] drew), the step on screen and the furthest step the
+// reveal reached, all in one snapshot, so a step never meets the pairs of another draw. ok is
+// false when there is nothing to reveal: the group isn't drawn and on its exchange day any
+// more, or the pairs aren't one circle. The pairs are read here only to show those the
+// organizer revealed already: never log or send the chain itself.
+func (a *App) santaChain(ctx context.Context, s santaRow) (chain []string, step, furthest int, ok bool, err error) {
+	rows, err := a.db.Query(ctx, `
+		SELECT m.user_id::text, coalesce(m.giftee_id::text, ''), s.reveal_step, s.reveal_max
+		FROM secret_santa_members m JOIN secret_santas s ON s.id = m.secret_santa_id
+		WHERE s.id = $1 AND s.drawn_at IS NOT NULL AND s.exchange_on <= `+santaToday, s.ID)
+	if err != nil {
+		return nil, 0, 0, false, err
+	}
+	giftees := map[string]string{}
+	var giver, giftee string
+	if _, err := pgx.ForEachRow(rows, []any{&giver, &giftee, &step, &furthest}, func() error {
+		giftees[giver] = giftee
+		return nil
+	}); err != nil {
+		return nil, 0, 0, false, err
+	}
+	if len(giftees) == 0 {
+		return nil, 0, 0, false, nil
+	}
+	if chain, ok = santaCircle(s.OrganizerID, giftees); !ok {
+		// Only if someone's user was deleted after the draw. Never log the pairs.
+		a.log.Warn("secret santa reveal: the pairs are not one circle", "secret_santa", s.ID)
+	}
+	return chain, step, furthest, ok, nil
+}
+
+// santaCircle follows giftees (giver → giftee) from start. ok says the pairs are one circle
+// through every giver, back to start, as the draw makes them.
+func santaCircle(start string, giftees map[string]string) (chain []string, ok bool) {
+	chain = make([]string, 0, len(giftees))
+	seen := make(map[string]bool, len(giftees))
+	at := start
+	for !seen[at] {
+		next, in := giftees[at]
+		if !in {
+			return nil, false
+		}
+		seen[at] = true
+		chain = append(chain, at)
+		at = next
+	}
+	if at != start || len(chain) != len(giftees) {
+		return nil, false
+	}
+	return chain, true
+}
+
+// santaRevealView is the reveal at step, with only the pairs shown so far: those up to
+// furthest, the furthest step it reached (see SantaReveal).
+func santaRevealView(chain []string, step, furthest int, people map[string]PublicUser) *SantaReveal {
+	n := len(chain)
+	step = max(0, min(step, 2*n))
+	furthest = max(step, min(furthest, 2*n))
+	r := &SantaReveal{Step: step, Total: n, Done: step == 2*n, CanBack: santaCanBack(step, furthest, n), Revealed: []SantaPair{}}
+	for k := range furthest / 2 {
+		r.Revealed = append(r.Revealed, SantaPair{Giver: people[chain[k]], Giftee: people[chain[(k+1)%n]]})
+	}
+	if step > 0 && !r.Done {
+		k := (step - 1) / 2
+		r.Current = &SantaRevealCurrent{Giver: people[chain[k]]}
+		if step%2 == 0 {
+			g := people[chain[(k+1)%n]]
+			r.Current.Giftee = &g
+		}
+	}
+	return r
 }
 
 // writeSanta answers with the group as the current person sees it now.
@@ -341,8 +462,31 @@ func santaPeople(ctx context.Context, q interface {
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
-// notifySanta refreshes the inbox and home of everyone in a group and everyone invited to it.
+// santaChannel is the hub key of a group's own socket: its open pages, members only.
+func santaChannel(id string) string { return "santa:" + id }
+
+// santaPoke tells an open group page to refetch the group.
+var santaPoke = map[string]string{"type": "santa"}
+
+// pokeSanta makes every open page of a group refetch it.
+func (a *App) pokeSanta(id string) { a.hub.Send(santaChannel(id), santaPoke) }
+
+// handleSantaSocket keeps a member's group page live: it refetches the group on each poke,
+// so the reveal moves on everyone's phone at once.
+func (a *App) handleSantaSocket(w http.ResponseWriter, r *http.Request) {
+	s, ok := a.memberSanta(w, r)
+	if !ok {
+		return
+	}
+	key, me := santaChannel(s.ID), currentUser(r.Context())
+	// A page that (re)connects refetches, catching up on what it missed meanwhile.
+	a.serveSocket(w, r, key, func() { a.hub.SendTo(key, me, santaPoke) })
+}
+
+// notifySanta refreshes the group's open pages, and the inbox and home of everyone in the
+// group and everyone invited to it.
 func (a *App) notifySanta(ctx context.Context, id string) {
+	a.pokeSanta(id)
 	people, err := santaPeople(ctx, a.db, id)
 	if err != nil {
 		a.log.Error("secret santa people", "err", err)
@@ -576,9 +720,31 @@ func (a *App) handleUpdateSanta(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if _, err := a.db.Exec(ctx, `UPDATE secret_santas SET name = $2, exchange_on = $3, budget = $4, note = $5, updated_at = now() WHERE id = $1`,
-		s.ID, name, day, budget, note); err != nil {
+	status, msg := 0, ""
+	err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
+		locked, err := a.loadSanta(ctx, tx, s.ID, currentUser(ctx), true)
+		if err != nil {
+			return err
+		}
+		if locked.RevealMax > 0 && day > locked.Today {
+			// The reveal would be hidden again, and with it the pairs everyone saw: the
+			// organizer could show them to themself and wipe the trace.
+			status, msg = 409, santaRevealDate
+			return nil
+		}
+		_, err = tx.Exec(ctx, `UPDATE secret_santas SET name = $2, exchange_on = $3, budget = $4, note = $5, updated_at = now() WHERE id = $1`,
+			s.ID, name, day, budget, note)
+		return err
+	})
+	if isNoRows(err) {
+		writeError(w, 404, santaNotFound)
+		return
+	} else if err != nil {
 		a.serverError(w, r, err)
+		return
+	}
+	if status != 0 {
+		writeError(w, status, msg)
 		return
 	}
 	if a.albums != nil && s.AlbumID != nil && (name != s.Name || day != s.ExchangeOn) {
@@ -616,6 +782,7 @@ func (a *App) handleDeleteSanta(w http.ResponseWriter, r *http.Request) {
 		a.serverError(w, r, err)
 		return
 	}
+	a.pokeSanta(s.ID)
 	for _, uid := range people {
 		a.notifyUser(uid)
 	}
@@ -750,6 +917,7 @@ func (a *App) handleLeaveSanta(w http.ResponseWriter, r *http.Request) {
 	if a.albums != nil && s.AlbumID != nil {
 		a.santaLeaveAlbum(r.Context(), s)
 	}
+	a.hub.Kick(santaChannel(s.ID), me)
 	a.notifySanta(r.Context(), s.ID)
 	a.notifyUser(me)
 	writeJSON(w, 200, map[string]bool{"ok": true})
@@ -803,6 +971,7 @@ func (a *App) handleRemoveSantaMember(w http.ResponseWriter, r *http.Request) {
 			a.log.Warn("albums remove", "secret_santa", s.ID, "err", err)
 		}
 	}
+	a.hub.Kick(santaChannel(s.ID), who)
 	a.notifySanta(r.Context(), s.ID)
 	a.notifyUser(who)
 	w.WriteHeader(204)
@@ -1113,7 +1282,7 @@ func (a *App) handleDrawSanta(w http.ResponseWriter, r *http.Request) {
 			WHERE m.secret_santa_id = $1 AND m.user_id = c.giver`, s.ID, givers, giftees); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE secret_santas SET drawn_at = now(), updated_at = now() WHERE id = $1`, s.ID)
+		_, err = tx.Exec(ctx, `UPDATE secret_santas SET drawn_at = now(), reveal_step = 0, reveal_max = 0, updated_at = now() WHERE id = $1`, s.ID)
 		return err
 	})
 	if err != nil {
@@ -1276,7 +1445,7 @@ func (a *App) handleUndoSantaDraw(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.Exec(ctx, `UPDATE secret_santa_members SET giftee_id = NULL WHERE secret_santa_id = $1`, s.ID); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE secret_santas SET drawn_at = NULL, updated_at = now() WHERE id = $1`, s.ID)
+		_, err = tx.Exec(ctx, `UPDATE secret_santas SET drawn_at = NULL, reveal_step = 0, reveal_max = 0, updated_at = now() WHERE id = $1`, s.ID)
 		return err
 	})
 	if isNoRows(err) {
@@ -1291,6 +1460,75 @@ func (a *App) handleUndoSantaDraw(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.notifySanta(ctx, s.ID)
+	a.writeSanta(w, r, 200, s.ID)
+}
+
+// santaCanBack says the reveal at step may go one step back, after a mis-tap: only from the
+// furthest step it reached (so once, and never hiding a pair anyone saw), and never from the end.
+func santaCanBack(step, furthest, n int) bool {
+	return step > 0 && step == furthest && step < 2*n
+}
+
+// handleSantaReveal: the organizer moves the reveal on the exchange day. "from" is the step the
+// page shows and "to" the next step (start, reveal, next), the one before (back, see
+// santaCanBack) or the end (reveal everything). Anything else means the page is behind, a
+// double tap or another phone say: it is refused, never skipping a step or going the wrong way.
+func (a *App) handleSantaReveal(w http.ResponseWriter, r *http.Request) {
+	s, ok := a.organizerSanta(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		From *int `json:"from"`
+		To   *int `json:"to"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	if in.From == nil || in.To == nil {
+		writeError(w, 400, "Requisição inválida.")
+		return
+	}
+	from, to := *in.From, *in.To
+	ctx := r.Context()
+	status, msg := 0, ""
+	err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
+		locked, err := a.loadSanta(ctx, tx, s.ID, currentUser(ctx), true)
+		if err != nil {
+			return err
+		}
+		if locked.DrawnAt == nil || !locked.open() {
+			status, msg = 409, santaRevealSoon
+			return nil
+		}
+		// Nobody joins or leaves after the draw, so the count is the circle's length.
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM secret_santa_members WHERE secret_santa_id = $1`, s.ID).Scan(&n); err != nil {
+			return err
+		}
+		step, end := locked.RevealStep, 2*n
+		forward := to > step && (to == step+1 || to == end)
+		back := to == step-1 && santaCanBack(step, locked.RevealMax, n)
+		if from != step || to < 0 || to > end || (!forward && !back) {
+			status, msg = 409, santaRevealMoved
+			return nil
+		}
+		_, err = tx.Exec(ctx, `UPDATE secret_santas SET reveal_step = $2, reveal_max = greatest(reveal_max, $2) WHERE id = $1`, s.ID, to)
+		return err
+	})
+	if isNoRows(err) {
+		writeError(w, 404, santaNotFound)
+		return
+	} else if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	if status != 0 {
+		writeError(w, status, msg)
+		return
+	}
+	// Only the open pages: nothing in anyone's inbox or home changes.
+	a.pokeSanta(s.ID)
 	a.writeSanta(w, r, 200, s.ID)
 }
 

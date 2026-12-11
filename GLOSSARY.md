@@ -39,8 +39,9 @@ A hub feature, not a game: friends draw names to swap gifts (`/amigo-oculto`, ta
 - **Suggested value** (*valor sugerido*): an optional price for the gifts, in whole reais.
 - **Wish list** (*lista de desejos*): a short text each member writes (ideas, sizes). Every member sees every wish list.
 - **Draw** (*sorteio*): the organizer's button, with at least 3 members. It arranges everyone in one shuffled circle, each giving to the next, so nobody draws themselves. After it nobody joins or leaves; the organizer can **undo** it (*desfazer*) until the exchange date.
-- **Giftee** (*quem você tirou*, `giftee_id`): the member someone gives a gift to. Only the giver ever sees it, never the organizer, and the app never reveals the pairs.
-- **Exchange album**: the album at [Albums](https://github.com/nelsul/albums) where members send photos and videos of the exchange. The draw creates it (owned by the organizer) and invites every member; only members see it.
+- **Giftee** (*quem você tirou*, `giftee_id`): the member someone gives a gift to. Only the giver sees it, not even the organizer, until the organizer reveals the pairs on the exchange day.
+- **Reveal** (*revelação*, `reveal_step`): the organizer's live, step-by-step showing of the pairs on the exchange day, following the draw's circle from the organizer. In each person's **turn** (*vez*) they give hints about whom they drew while the others guess, then the organizer shows the pair and the person revealed goes next. Everyone in the group follows it live on their own phone. A pair once shown stays shown to every member (`reveal_max`, the furthest step reached, never goes down), so the organizer can't see the pairs alone: they can only go back one step after a mis-tap (never from the end, and the pair stays in the list), and once the reveal has started the exchange date can't move past today. When it ends everyone sees who drew whom (*quem tirou quem*), for good. Undoing the draw, or drawing again, starts it over.
+- **Exchange album**: the album at [Albums](https://github.com/nelsul/albums) where members send photos and videos of the exchange, a Christmas album (kind `christmas`, with its own look there). The draw creates it (owned by the organizer) and invites every member; only members see it.
 
 ## Backdoor
 

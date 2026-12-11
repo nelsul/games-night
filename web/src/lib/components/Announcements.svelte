@@ -7,7 +7,7 @@
 	import { backOut } from 'svelte/easing';
 	import { ms } from '$lib/feel.svelte';
 	import { MIN_HOLD, type Announcement, type Announcer } from '$lib/announcer.svelte';
-	import type { RoomPlayer } from '$lib/api';
+	import type { PublicUser } from '$lib/api';
 	import Avatar from './Avatar.svelte';
 
 	let {
@@ -16,7 +16,8 @@
 		art
 	}: {
 		announcer: Announcer;
-		people: Record<string, RoomPlayer>;
+		/** Whose faces can be shown, by user id: a room's players, or anyone else (a Secret Santa group). */
+		people: Record<string, PublicUser & { is_bot?: boolean }>;
 		/** Draws an announcement's `art` above its title. */
 		art?: Snippet<[Announcement]>;
 	} = $props();

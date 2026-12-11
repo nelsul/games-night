@@ -8,9 +8,11 @@
 	import { inbox, refreshInbox } from '$lib/inbox.svelte';
 	import { countdown, longDay, money, people } from '$lib/secret-santa';
 	import { session } from '$lib/session.svelte';
+	import { liveSocket } from '$lib/socket';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import SantaPhotos from '$lib/components/SantaPhotos.svelte';
+	import SantaReveal from '$lib/components/SantaReveal.svelte';
 	import SecretSantaForm, { type SantaFormValues } from '$lib/components/SecretSantaForm.svelte';
 
 	const id = $derived(page.params.id ?? '');
@@ -31,12 +33,25 @@
 	// navigation would flash "not found".
 	let gone = false;
 
+	// Loads (pokes, coming back to the tab) and actions can overlap. Only an answer to a newer
+	// request replaces the group, so an old one arriving late never takes the reveal a step back.
+	let issued = 0;
+	let applied = 0;
+
+	/** The group as an action answered it: newer than any load still on its way. */
+	function took(g: SecretSanta) {
+		applied = ++issued;
+		group = g;
+	}
+
 	async function load() {
 		if (gone) return;
 		const want = id;
+		const seq = ++issued;
 		try {
 			const g = await api.get<SecretSanta>(`/secret-santas/${want}`);
-			if (want !== id || gone) return;
+			if (want !== id || gone || seq < applied) return;
+			applied = seq;
 			if (group && group.drawn !== g.drawn) revealed = false;
 			group = g;
 			loadError = '';
@@ -44,7 +59,7 @@
 			if (wish === wishSaved) wish = g.my_wishlist;
 			wishSaved = g.my_wishlist;
 		} catch (err) {
-			if (want !== id || gone) return;
+			if (want !== id || gone || seq < applied) return;
 			if (!group || (err instanceof ApiError && err.status === 404)) {
 				group = null;
 				loadError = err instanceof ApiError ? err.message : 'Não deu para abrir esse amigo oculto.';
@@ -76,6 +91,25 @@
 		}
 	});
 
+	// The group's own socket, while I'm in it and the page is open: every change pokes it (the
+	// reveal above all, so every phone follows the organizer at once). Connecting, the first time
+	// or after a drop, reloads too, since pokes sent while it was down are lost.
+	$effect(() => {
+		if (!isMember) return;
+		const path = `/api/secret-santas/${id}/ws`;
+		const socket = untrack(() =>
+			liveSocket(path, {
+				onMessage: (msg) => {
+					if (msg.type === 'santa') load();
+				},
+				onStatus: (connected) => {
+					if (connected) load();
+				}
+			})
+		);
+		return () => socket.close();
+	});
+
 	onMount(() => {
 		const onVisible = () => {
 			if (!document.hidden) load();
@@ -97,8 +131,9 @@
 		answerError = '';
 		answering = true;
 		try {
-			group = await api.post<SecretSanta>(`${base}/join`);
-			wish = wishSaved = group.my_wishlist;
+			const g = await api.post<SecretSanta>(`${base}/join`);
+			took(g);
+			wish = wishSaved = g.my_wishlist;
 			haptic('success');
 			refreshInbox();
 		} catch (err) {
@@ -225,7 +260,7 @@
 		if (v.exchange_on !== group.exchange_on) patch.exchange_on = v.exchange_on;
 		if (v.budget !== group.budget) patch.budget = v.budget;
 		if (v.note !== group.note) patch.note = v.note;
-		if (Object.keys(patch).length) group = await api.patch<SecretSanta>(base, patch);
+		if (Object.keys(patch).length) took(await api.patch<SecretSanta>(base, patch));
 		editing = false;
 	}
 
@@ -267,12 +302,12 @@
 	function askDraw() {
 		ask({
 			title: 'Sortear agora?',
-			text: 'Depois do sorteio ninguém entra nem sai. Cada pessoa vai ver só quem tirou.',
+			text: 'Depois do sorteio ninguém entra nem sai. Cada pessoa vai ver só quem tirou, até a revelação no dia da troca.',
 			action: 'Sortear',
 			busy: 'Sorteando…',
 			safe: true,
 			run: async () => {
-				group = await api.post<SecretSanta>(`${base}/draw`);
+				took(await api.post<SecretSanta>(`${base}/draw`));
 				revealed = false;
 				haptic('success');
 				sound('deploy');
@@ -287,7 +322,7 @@
 			action: 'Desfazer sorteio',
 			busy: 'Desfazendo…',
 			run: async () => {
-				group = await api.del<SecretSanta>(`${base}/draw`);
+				took(await api.del<SecretSanta>(`${base}/draw`));
 				revealed = false;
 			}
 		});
@@ -392,7 +427,21 @@
 				</div>
 			</section>
 		{:else}
+			{#if group.reveal}
+				<SantaReveal
+					groupId={group.id}
+					reveal={group.reveal}
+					{isOrganizer}
+					{me}
+					members={group.members}
+					onupdate={took}
+					onstale={load}
+				/>
+			{/if}
+
 			{#if drawn}
+				<!-- Once every pair is revealed, "Quem tirou quem" already says it: no cover to keep. -->
+				{#if !group.reveal?.done}
 				<section class="giftee" aria-labelledby="giftee-title">
 					<h2 id="giftee-title" class="row-title">Você tirou</h2>
 					{#if !group.giftee}
@@ -424,10 +473,11 @@
 						</div>
 					{/if}
 				</section>
+				{/if}
 			{:else if isOrganizer}
 				<section class="card" aria-labelledby="draw-title">
 					<h2 id="draw-title">Sorteio</h2>
-					<p class="muted">Quando todo mundo entrar, sorteie. Cada pessoa vai ver só quem tirou.</p>
+					<p class="muted">Quando todo mundo entrar, sorteie. Cada pessoa vai ver só quem tirou, até a revelação no dia da troca.</p>
 					<button
 						class="btn btn-primary btn-block"
 						onclick={askDraw}
