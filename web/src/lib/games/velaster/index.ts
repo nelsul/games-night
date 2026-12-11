@@ -45,11 +45,13 @@ const game: GameModule = {
 	KeyArt,
 	Match,
 	screenshots: [
-		{ src: '/games/velaster/screens/criacao.jpg', caption: 'Cada pessoa cria seu personagem: casa, classe e retrato' },
-		{ src: '/games/velaster/screens/dialogo.jpg', caption: 'O mestre conta a história, com os rostos e as vozes do elenco' },
+		{ src: '/games/velaster/screens/criacao.jpg', caption: 'Cada pessoa cria seu personagem: casa, classe, visual, o que o move e quem já conhecia' },
+		{ src: '/games/velaster/screens/dialogo.jpg', caption: 'O mestre conta a história, com os rostos e as vozes do elenco; acima, as ameaças avançam' },
 		{ src: '/games/velaster/screens/acao.jpg', caption: 'A cada rodada, escreva o que você faz e escolha o atributo testado' },
 		{ src: '/games/velaster/screens/dados.jpg', caption: 'O servidor rola 2d6 + atributo' },
-		{ src: '/games/velaster/screens/diario.jpg', caption: 'O diário guarda a história da campanha' }
+		{ src: '/games/velaster/screens/rumo.jpg', caption: 'Nas encruzilhadas, o grupo vota para onde a história vai' },
+		{ src: '/games/velaster/screens/final.jpg', caption: 'O final junta o destino da Coroa, dos reinos e de cada um' },
+		{ src: '/games/velaster/screens/diario.jpg', caption: 'O diário guarda o mundo e a história da campanha' }
 	]
 };
 
