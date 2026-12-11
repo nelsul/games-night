@@ -28,6 +28,20 @@ Terms used in code, issues and PRs. The site shows the Portuguese word in parent
 - **Feedback** (*feedback*): a message someone sends from the site, of one of three kinds: **feedback**, **bug** or **game idea** (*ideia de jogo*). Sent with the person's name or **anonymously** (*anônimo*); anonymous feedback stores no user at all. Only admins read it.
 - **Admin**: a person with `users.is_admin`. For now admins can only see feedback, mark it **done** (*concluído*) or delete it. The first admin is @nelsul (migration `007_feedback.sql`).
 
+## Secret Santa
+
+A hub feature, not a game: friends draw names to swap gifts (`/amigo-oculto`, tables `secret_santa*`).
+
+- **Secret Santa** (*amigo oculto*): a group of members who swap gifts on the **exchange date**. In code, one group is a `secret_santa`.
+- **Organizer** (*quem organiza*): the person who created it. Runs the draw, edits the details, removes members and can delete it. Can't leave.
+- **Member** (*participante*): someone in the group. Members invite their own friends; an **invite** (*convite*) shows up in the invitee's inbox until they join or decline.
+- **Exchange date** (*dia da troca*): the day the gifts are given, a date in Brasília time (`America/Sao_Paulo`). The exchange is **open** from that day on.
+- **Suggested value** (*valor sugerido*): an optional price for the gifts, in whole reais.
+- **Wish list** (*lista de desejos*): a short text each member writes (ideas, sizes). Every member sees every wish list.
+- **Draw** (*sorteio*): the organizer's button, with at least 3 members. It arranges everyone in one shuffled circle, each giving to the next, so nobody draws themselves. After it nobody joins or leaves; the organizer can **undo** it (*desfazer*) until the exchange date.
+- **Giftee** (*quem você tirou*, `giftee_id`): the member someone gives a gift to. Only the giver ever sees it, never the organizer, and the app never reveals the pairs.
+- **Exchange album**: the album at [Albums](https://github.com/nelsul/albums) where members send photos and videos of the exchange. The draw creates it (owned by the organizer) and invites every member; only members see it.
+
 ## Backdoor
 
 - **Cudia**: the made-up software company the players work for. **Samgung**: its made-up client.

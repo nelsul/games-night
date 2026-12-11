@@ -81,6 +81,7 @@ cd web && npm install && npm run dev              # site on http://localhost:517
 - **Several people:** sign in as other test people in private windows (or other browsers) and join the same room by its code.
 - **One login for every app:** on localhost cookies ignore the port, so if Cotinha is running too (it uses the same `accounts.dev.yml`), logging in on one logs you in on the other, as in production.
 - **Changes to login, profiles or friends** belong in the accounts repo. To run it from source instead of the container, see its README.
+- **Amigo oculto photos** go to a local [Albums](https://github.com/nelsul/albums) API. Without one the photos part is simply off and everything else works. To try it, clone nelsul/albums and, in it, run `docker compose -f docker-compose.dev.yml up -d --build` (its Postgres, a local S3 and the media worker) and `./dev.sh` (API on :8096); then start Games Night with `ALBUMS_URL=http://127.0.0.1:8096 ./dev.sh`. Both apps use the same local account service.
 - The ports differ from Cotinha's, so both projects can run side by side.
 
 ## How the code is organized
