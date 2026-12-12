@@ -1,16 +1,27 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { replaceState } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { money, openCotinha, type CotinhaView } from '$lib/cotinha';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import CotinhaMark from '$lib/components/CotinhaMark.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 
-	// The app's Cotinha tab: the person's Cotinha at a glance (balance, payments to confirm, who
-	// owes whom, open cotinhas). Every tap opens that page of the full Cotinha over the app.
+	// The Cotinha tab: the person's Cotinha at a glance (balance, payments to confirm, who owes
+	// whom, open cotinhas). Every tap opens that page of the full Cotinha (over the app, or in a
+	// new tab on the web).
 	let view = $state<CotinhaView | null>(null);
 	let error = $state('');
 	let loading = false;
+
+	// A push from Cotinha opens /cotinha?abrir=/pagamento/<id>: that page of the full Cotinha, once.
+	function pushedPage(): string | null {
+		const p = page.url.searchParams.get('abrir');
+		if (!p || !/^\/(?:[A-Za-z0-9_-][A-Za-z0-9/_-]{0,119})?$/.test(p)) return null;
+		replaceState('/cotinha', page.state);
+		return p;
+	}
 
 	async function load() {
 		if (loading) return;
@@ -18,6 +29,8 @@
 		try {
 			view = await api.get<CotinhaView>('/cotinha');
 			error = '';
+			const pushed = pushedPage();
+			if (pushed) open(pushed);
 		} catch (e) {
 			error = (e as Error).message || 'Não deu para abrir o Cotinha agora.';
 		} finally {

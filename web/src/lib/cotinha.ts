@@ -1,5 +1,6 @@
-// The app's Cotinha tab (GET /api/cotinha): a short view of the person's Cotinha, the
-// bill-splitting app that shares Games Night's login. The full Cotinha opens over the app.
+// The Cotinha tab (GET /api/cotinha): a short view of the person's Cotinha, the
+// bill-splitting app that shares Games Night's login. The full Cotinha opens over the app, or in
+// a new tab on the web.
 import { openExternal } from './native';
 
 export interface CotinhaView {
@@ -45,7 +46,7 @@ export function money(cents: number): string {
 	return brl.format(cents / 100);
 }
 
-/** A page of the full Cotinha (like /pagar/<id>), over the app. */
+/** A page of the full Cotinha (like /pagar/<id>): over the app, or in a new tab. */
 export function openCotinha(view: CotinhaView, path = '/'): Promise<void> {
 	return openExternal(view.url + path);
 }

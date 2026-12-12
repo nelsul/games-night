@@ -126,9 +126,9 @@ Widgets count the days to `exchangeOn` in the phone's calendar ("Faltam 12 dias"
   </tr>
 </table>
 
-## The Cotinha tab (app only)
+## The Cotinha tab
 
-The app's tab bar has a fifth tab, **Cotinha** ([nelsul/cotinha](https://github.com/nelsul/cotinha), the bill-splitting app that shares the nelsul.com login). It is the site's own page, `/cotinha`, shown in the tab bar only inside the app:
+The tab bar has a fifth tab, **Cotinha** ([nelsul/cotinha](https://github.com/nelsul/cotinha), the bill-splitting app that shares the nelsul.com login): the site's own page, `/cotinha`, on the web and in the apps. On the web its links open Cotinha in a new tab; in the apps:
 
 - The page calls `GET /api/cotinha`. The hub asks Cotinha's API as the person (their session cookie, on the shared Docker network: `COTINHA_URL=http://cotinha:8080`) and keeps only what the tab shows: the balance, up to 3 payments to confirm, 6 people and 4 open cotinhas.
 - Every tap opens that page of the full Cotinha (`COTINHA_PUBLIC_URL`, https://cotinha.nelsul.com by default) over the app with `@capacitor/browser`: Safari's sheet on iOS, a Custom Tab on Android. That browser has Safari's or Chrome's own login, so someone who uses Cotinha there is already in; the tab reloads when the sheet closes.
