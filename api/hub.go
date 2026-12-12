@@ -17,6 +17,11 @@ import (
 type Hub struct {
 	mu    sync.Mutex
 	rooms map[string]map[*client]struct{}
+	// left is when each person's last connection under a key closed. With started (when the
+	// server did), it tells how long someone has been away, for the apps' pushes (notify.go).
+	left    map[string]map[string]time.Time
+	started time.Time
+	now     func() time.Time // tests use a fake clock
 }
 
 type client struct {
@@ -40,7 +45,9 @@ func (c *client) kick(code websocket.StatusCode) {
 	})
 }
 
-func NewHub() *Hub { return &Hub{rooms: map[string]map[*client]struct{}{}} }
+func NewHub() *Hub {
+	return &Hub{rooms: map[string]map[*client]struct{}{}, left: map[string]map[string]time.Time{}, started: time.Now(), now: time.Now}
+}
 
 func (h *Hub) add(roomID string, c *client) {
 	h.mu.Lock()
@@ -58,6 +65,29 @@ func (h *Hub) remove(roomID string, c *client) {
 	if len(h.rooms[roomID]) == 0 {
 		delete(h.rooms, roomID)
 	}
+	for o := range h.rooms[roomID] {
+		if o.userID == c.userID {
+			return // still connected from another tab
+		}
+	}
+	now := h.now()
+	if h.left[roomID] == nil {
+		h.left[roomID] = map[string]time.Time{}
+	}
+	h.left[roomID][c.userID] = now
+	// Anyone gone for a minute counts as away since the start anyway: forget them.
+	if len(h.left) > 1000 {
+		for key, people := range h.left {
+			for uid, t := range people {
+				if now.Sub(t) > time.Minute {
+					delete(people, uid)
+				}
+			}
+			if len(people) == 0 {
+				delete(h.left, key)
+			}
+		}
+	}
 }
 
 // Online returns who has at least one open connection to the room.
@@ -69,6 +99,24 @@ func (h *Hub) Online(roomID string) map[string]bool {
 		out[c.userID] = true
 	}
 	return out
+}
+
+// Away is how long userID has had no open connection under key: 0 while one is open.
+// Someone not seen since the server started counts as away since then, so phones that
+// reconnect after a restart aren't pushed meanwhile.
+func (h *Hub) Away(key, userID string) time.Duration {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.rooms[key] {
+		if c.userID == userID {
+			return 0
+		}
+	}
+	since := h.started
+	if t, ok := h.left[key][userID]; ok && t.After(since) {
+		since = t
+	}
+	return h.now().Sub(since)
 }
 
 // Send queues a message for everyone in the room. A client too slow to keep up

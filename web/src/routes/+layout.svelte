@@ -9,8 +9,22 @@
 	import { onMount, untrack } from 'svelte';
 	import { tapFeedback } from '$lib/feel.svelte';
 	import { arrive, nextPath, rememberBounce } from '$lib/invite-links';
+	import { isApp } from '$lib/native';
 
 	let { children } = $props();
+
+	// The app's own wiring (deep links, push, widgets, the back button), loaded only in the app.
+	const shell = isApp() ? import('$lib/app-shell').catch(() => null) : null;
+	onMount(() => {
+		shell?.then((m) => m?.startApp());
+	});
+
+	// Signed in and past the login and welcome screens: the app sets up widgets and push.
+	$effect(() => {
+		const id = session.me?.onboarded ? session.me.id : null;
+		const path = page.url.pathname;
+		if (shell && id && path !== '/entrar' && path !== '/bem-vindo') shell.then((m) => m?.appSignedIn(id));
+	});
 
 	const publicPaths = ['/entrar'];
 	// Invite links show who invited you to what before you have an account.

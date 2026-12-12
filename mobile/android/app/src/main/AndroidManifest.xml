@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 13+: pushes and the live match. Asked by the web, or by the first startMatch. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The live match as a Live Update (Android 16): on the lock screen and as a status bar chip. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+
+    <application
+        android:name=".GamesNightApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <!-- FCM pushes that name no channel, and their icon (Firebase only runs when google-services.json was built in). -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="convites" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notification" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/gn_red" />
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Invites, rooms and Secret Santa links open in the app (verified by the site's /.well-known/assetlinks.json).
+                 The App plugin hands them to the web as appUrlOpen. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="gamesnight.nelsul.com" />
+                <data android:pathPrefix="/convite/" />
+                <data android:pathPrefix="/sala/" />
+                <data android:pathPrefix="/amigo-oculto/" />
+            </intent-filter>
+
+            <!-- Widgets and the live match: gamesnight://sala/WJT2 is the path /sala/WJT2. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="gamesnight" />
+            </intent-filter>
+
+        </activity>
+
+        <receiver android:name=".SantaWidget" android:exported="false" android:label="@string/widget_santa_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_santa_info" />
+        </receiver>
+
+        <receiver android:name=".MatchWidget" android:exported="false" android:label="@string/widget_match_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_match_info" />
+        </receiver>
+
+        <!-- Midnight (an alarm set by Widgets) and clock changes: the widgets' days left move with the date. -->
+        <receiver android:name=".WidgetClock" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver android:name=".LiveMatch$Dismissed" android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+    </application>
+</manifest>

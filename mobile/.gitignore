@@ -1,0 +1,4 @@
+node_modules/
+# Written by capacitor.config.ts on every sync: the site address for the offline page.
+www/server.js
+.DS_Store

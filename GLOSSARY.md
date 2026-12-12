@@ -10,6 +10,16 @@ Terms used in code, issues and PRs. The site shows the Portuguese word in parent
 - **Invite link** (*link de convite*, `/convite/<token>`): what a member shares outside the site to bring anyone into a room or a Secret Santa group, friends or not, with an account or not. Each member has one per room or group (`invite_links`). Opening it shows, without logging in, who invited you to what; someone without an account goes through sign-up and lands straight in the room or group. A room link points at the room, not its code (codes are reused): while a match is on or the room is full the invite page **waits** and checks again, and it ends when the room closes. A group link works until the draw, only while whoever shared it is still in the group, and never brings back someone the organizer removed (a new invite does). A signed-in person taps to join; only a sign-up started from the invite on the same phone, by the same e-mail, joins by itself.
 - **Next page**: where someone goes after signing in: `?next=`, and also kept on the phone so closing the browser to read the login code loses nothing. Only places someone is headed are kept: the invite they chose to sign up from (a day) or a room address (an hour), the newest winning over the other. They also win over a tab page the site was merely reopened on (`/`, `/salas`…), never over a deeper `?next=`. The e-mail a code went to is kept for the code's 10 minutes.
 
+## Apps
+
+- **App** (*app*): Games Night for iOS and Android (`mobile/`), a native shell that opens the site itself. The site checks whether it runs inside the app (`isApp()`) and only then uses the native side.
+- **Push** (*notificação*): a message to a phone that isn't looking. A phone registers its **device** token (`devices`); a token belongs to whoever registered it last. Invites, friend requests, the Secret Santa draw and a match starting go through a queue (`push_queue`), so a restart loses none.
+- **Your turn** (*sua vez*): the push someone gets when a match waits on them and they've had no socket open on the room for 20 seconds. One per turn (`push_turns`).
+- **Glance** (`games.Glancer`): a game's lock-screen summary of a match: title, status, who the table waits on, a few rows, progress and a timer. Only what the whole table may see. Games without one show "Partida em andamento".
+- **Live view**: the match on the lock screen. On iOS a **Live Activity** (Dynamic Island too) that the server updates by push (`live_activities`); on Android a **live notification**, updated while the app runs.
+- **Widgets**: "Amigo oculto" (days left to the next exchange) and "Partida" (your match, and whether it's your turn), fed by `GET /api/me/widget`.
+- **Graphics** (*gráficos*): the profile setting *automático*, *leves* or *caprichados*. A game may offer a richer version (Banco Manaux's 3D board) when it is *caprichados*, or *automático* in the app or on a desktop with WebGL2.
+
 ## Secret Santa
 
 A hub feature, not a game: friends draw names to swap gifts (`/amigo-oculto`, tables `secret_santa*`).

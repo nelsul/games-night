@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The site's palette (web/src/app.css): dark only, red accent. -->
+<resources>
+	<color name="gn_bg">#FF141414</color>
+	<color name="gn_red">#FFE5383B</color>
+	<color name="gn_text">#FFFFFFFF</color>
+	<color name="gn_text_2">#B3FFFFFF</color>
+</resources>

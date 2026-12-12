@@ -1134,12 +1134,16 @@ func (a *App) handleInviteToSanta(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 409, santaFullMsg)
 		return
 	}
-	if _, err := a.db.Exec(ctx, `INSERT INTO secret_santa_invites (secret_santa_id, from_id, to_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
-		s.ID, me, in.UserID); err != nil {
+	tag, err := a.db.Exec(ctx, `INSERT INTO secret_santa_invites (secret_santa_id, from_id, to_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+		s.ID, me, in.UserID)
+	if err != nil {
 		a.serverError(w, r, err)
 		return
 	}
 	a.notifyUser(in.UserID)
+	if tag.RowsAffected() > 0 { // a second tap on "convidar" doesn't push again
+		a.pushSantaInvite(ctx, s, me, in.UserID)
+	}
 	writeJSON(w, 200, map[string]string{"state": "invited"})
 }
 
@@ -1332,6 +1336,7 @@ func (a *App) handleDrawSanta(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.notifySanta(ctx, s.ID)
+	a.pushSantaDrawn(ctx, s, currentUser(ctx))
 	a.writeSanta(w, r, 200, s.ID)
 }
 

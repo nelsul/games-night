@@ -1,7 +1,8 @@
 // Pending friend requests (account service), room invites and Secret Santa invites (Games
 // Night), kept fresh by the person's own socket: the account service tells Games Night about
-// new requests.
+// new requests. In the app, the home-screen widgets follow along.
 import { accounts, api, type FriendRequest, type Inbox, type Invite, type SecretSantaInvite } from './api';
+import { refreshWidget } from './native';
 import { liveSocket, type LiveSocket } from './socket';
 
 // version goes up on every refresh, so pages can reload what the inbox doesn't carry (like the friends list).
@@ -19,6 +20,7 @@ export async function refreshInbox(): Promise<void> {
 		inbox.invites = fresh.invites;
 		inbox.santaInvites = fresh.secret_santa_invites ?? [];
 		inbox.version++;
+		refreshWidget();
 	} catch {
 		/* keep what we had */
 	}

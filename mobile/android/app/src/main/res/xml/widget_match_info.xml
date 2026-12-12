@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen, and the lock screen where the phone allows widgets there. The app redraws it on each setWidgetData,
+     and WidgetClock at midnight so the days left change with the date. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+	android:description="@string/widget_match_description"
+	android:initialLayout="@layout/widget_match"
+	android:initialKeyguardLayout="@layout/widget_match"
+	android:previewLayout="@layout/widget_match"
+	android:minWidth="110dp"
+	android:minHeight="110dp"
+	android:minResizeWidth="110dp"
+	android:minResizeHeight="110dp"
+	android:targetCellWidth="2"
+	android:targetCellHeight="2"
+	android:resizeMode="horizontal|vertical"
+	android:updatePeriodMillis="21600000"
+	android:widgetCategory="home_screen|keyguard" />

@@ -1,19 +1,27 @@
-// Game feel: haptics, sound effects and motion settings, shared by the hub and games.
+// Game feel: haptics, sound effects, motion and graphics settings, shared by the hub and games.
 //
-// Haptics: Android browsers have navigator.vibrate. iPhone Safari doesn't, but since
+// Haptics: in the app (see $lib/native) the phone's own haptic engine plays them, for any
+// event. In browsers, Android has navigator.vibrate. iPhone Safari doesn't, but since
 // iOS 18 toggling a <input type="checkbox" switch> gives a light haptic tick, and only
 // inside a tap; events that arrive on their own (a websocket message) can't vibrate there.
 // Sounds are synthesized with Web Audio, so there are no files to download.
 
+import { isApp, nativeHaptic, type HapticKind } from './native';
+
 const KEY = 'gn-feel';
 
-export const feel = $state({ sound: true, haptics: true });
+/** How rich games may draw: 'auto' lets the device decide (see richGraphics). */
+export type Graphics = 'auto' | 'leve' | 'caprichado';
+const graphicsChoices: Graphics[] = ['auto', 'leve', 'caprichado'];
+
+export const feel = $state({ sound: true, haptics: true, graphics: 'auto' as Graphics });
 
 try {
 	Object.assign(feel, JSON.parse(localStorage.getItem(KEY) ?? '{}'));
 } catch {
 	/* private mode or bad JSON: keep the defaults */
 }
+if (!graphicsChoices.includes(feel.graphics)) feel.graphics = 'auto';
 
 export function saveFeel() {
 	try {
@@ -32,12 +40,15 @@ export const ms = (n: number) => (reducedMotion ? 0 : n);
 
 // ---- Haptics ----
 
-type Haptic = 'tap' | 'select' | 'success' | 'warning';
+// thud: something heavy lands (a piece, a big loss); coin: money changes hands.
+type Haptic = HapticKind;
 const patterns: Record<Haptic, number | number[]> = {
 	tap: 8,
 	select: 14,
 	success: [12, 60, 18],
-	warning: [30, 50, 30, 50, 40]
+	warning: [30, 50, 30, 50, 40],
+	thud: 40,
+	coin: [6, 40, 10]
 };
 
 let iosSwitch: HTMLLabelElement | null = null;
@@ -59,12 +70,46 @@ function iosTick() {
 
 export function haptic(kind: Haptic = 'tap') {
 	if (!feel.haptics) return;
+	if (nativeHaptic(kind)) return;
 	if (typeof navigator.vibrate === 'function') {
 		navigator.vibrate(patterns[kind]);
 	} else {
 		iosTick();
-		if (kind === 'success' || kind === 'warning') setTimeout(iosTick, 90);
+		if (kind === 'success' || kind === 'warning' || kind === 'coin') setTimeout(iosTick, 90);
 	}
+}
+
+// ---- Graphics ----
+
+let webgl2: boolean | undefined;
+
+function hasWebGL2(): boolean {
+	if (webgl2 === undefined) {
+		try {
+			const gl = document.createElement('canvas').getContext('webgl2');
+			webgl2 = !!gl;
+			gl?.getExtension('WEBGL_lose_context')?.loseContext(); // only asked, not kept
+		} catch {
+			webgl2 = false;
+		}
+	}
+	return webgl2;
+}
+
+/** A computer with a mouse or trackpad (as opposed to a phone or tablet in a browser). */
+function desktop(): boolean {
+	return typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+}
+
+/**
+ * Whether games should draw their richer look (3D, WebGL) instead of the light one. Chosen on
+ * the profile page; 'auto' means rich in the app and on computers, where WebGL2 is there, and
+ * light in phone browsers, which pay for it in battery and heat.
+ */
+export function richGraphics(): boolean {
+	if (feel.graphics === 'caprichado') return true;
+	if (feel.graphics === 'leve') return false;
+	return (isApp() || desktop()) && hasWebGL2();
 }
 
 // ---- Sounds ----

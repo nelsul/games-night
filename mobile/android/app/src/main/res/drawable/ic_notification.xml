@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon: the GN alone, white (Android tints it). Favicon units, cropped to the letters. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+	android:width="24dp"
+	android:height="24dp"
+	android:viewportWidth="400"
+	android:viewportHeight="400">
+	<group android:translateX="-62" android:translateY="-56">
+		<path
+			android:pathData="M240,190 V170 Q240,142 212,142 H152 Q124,142 124,170 V342 Q124,370 152,370 H212 Q240,370 240,342 V266 H198"
+			android:strokeColor="#FFFFFFFF"
+			android:strokeWidth="50"
+			android:strokeLineJoin="round" />
+		<path android:fillColor="#FFFFFFFF" android:pathData="M292,118h50v276h-50z" />
+		<path android:fillColor="#FFFFFFFF" android:pathData="M374,118h50v276h-50z" />
+		<path android:fillColor="#FFFFFFFF" android:pathData="M292,118L342,118L424,394L374,394z" />
+	</group>
+</vector>
