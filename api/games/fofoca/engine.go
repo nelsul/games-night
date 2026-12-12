@@ -5,8 +5,9 @@
 // others open windows they think belong to their group. Open all of yours first and
 // your group wins; open the síndico's and your group loses on the spot.
 //
-// The engine is pure: Setup deals a match, Apply validates and applies one action and
-// ViewFor builds what one player may see. Every rule is tested in engine_test.go.
+// The engine is pure: Setup deals a match, Apply validates and applies one action,
+// ViewFor builds what one player may see and OutcomeOf (results.go) sums up a finished
+// match. Every rule is tested in engine_test.go and results_test.go.
 package fofoca
 
 import (
@@ -75,6 +76,9 @@ type Clue struct {
 	Left int `json:"left"`
 	// Opened counts the windows opened for this clue.
 	Opened int `json:"opened"`
+	// Hits counts the group's own neighbors found for this clue (public: open windows
+	// show who lived there).
+	Hits int `json:"hits"`
 }
 
 // Event is one line of the building's story.
@@ -296,6 +300,9 @@ func (s *State) open(p string, team, i int) error {
 	w.OpenBy = p
 	s.Clue.Opened++
 	s.Clue.Left--
+	if w.Owner == TeamOwner(team) {
+		s.Clue.Hits++
+	}
 	s.Clues[len(s.Clues)-1] = *s.Clue
 	s.log(Event{Type: "open", Team: team, Player: p, Word: w.Word, Owner: w.Owner})
 
