@@ -155,6 +155,7 @@ func (a *App) roomViewFor(ctx context.Context, roomID, userID string) (RoomView,
 // broadcastRoom sends everyone connected to the room its current state, each with
 // their own view of the match.
 func (a *App) broadcastRoom(roomID string) {
+	a.roomChanged(roomID) // the apps' turns and Live Activities follow every change
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	v, err := a.roomView(ctx, roomID)
@@ -465,6 +466,8 @@ func (a *App) handleLeaveRoom(w http.ResponseWriter, r *http.Request) {
 	a.hub.Kick(rr.ID, uid)
 	if next != nil {
 		go a.broadcastRoom(rr.ID)
+	} else {
+		a.roomChanged(rr.ID) // closed: its Live Activities end
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }

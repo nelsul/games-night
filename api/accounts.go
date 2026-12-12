@@ -377,6 +377,9 @@ func (a *App) handleAccountEvent(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "bad event")
 		return
 	}
+	if ev.Type == "friend_request" {
+		a.pushFriendRequest(r.Context(), ev.From, ev.To)
+	}
 	rows, err := a.db.Query(r.Context(), `SELECT id FROM users WHERE account_id::text = ANY($1)`, []string{ev.From, ev.To})
 	if err != nil {
 		a.serverError(w, r, err)

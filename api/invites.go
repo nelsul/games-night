@@ -141,11 +141,15 @@ func (a *App) handleInviteToRoom(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]string{"state": "in_room"})
 		return
 	}
-	if _, err := a.db.Exec(ctx, `INSERT INTO room_invites (room_id, from_id, to_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, rr.ID, me, in.UserID); err != nil {
+	tag, err := a.db.Exec(ctx, `INSERT INTO room_invites (room_id, from_id, to_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, rr.ID, me, in.UserID)
+	if err != nil {
 		a.serverError(w, r, err)
 		return
 	}
 	a.notifyUser(in.UserID)
+	if tag.RowsAffected() > 0 { // a second tap on "convidar" doesn't push again
+		a.pushRoomInvite(ctx, rr, me, in.UserID)
+	}
 	writeJSON(w, 200, map[string]string{"state": "invited"})
 }
 

@@ -80,6 +80,38 @@ type BotPacer interface {
 	BotStepPaced(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (acted bool, pause time.Duration, err error)
 }
 
+// Glancer is optional. A game that implements it tells the hub, after every change, who
+// must act now and what a lock screen may show about the match. The hub uses it for the
+// apps' "sua vez" pushes, their Live Activity (iOS) or live notification (Android), and
+// widgets. A lock screen can be seen by anyone at the table, so everything in a Glance must
+// be public to the whole table: never a role, a hand, a secret word or a vote.
+type Glancer interface {
+	// Glance sums up the room's current match; nil when there is none.
+	Glance(ctx context.Context, q Querier, roomID string) (*Glance, error)
+}
+
+// Glance is a lock-screen summary of a match, in short pt-BR text.
+type Glance struct {
+	Title  string // e.g. "Rodada 7 de 20"
+	Status string // e.g. "Vez de Ana"
+	// Waiting maps each player the table is waiting on to the push text they get when
+	// they aren't looking, e.g. "Sua vez no Banco Manaux!". Everyone else isn't waited on.
+	Waiting map[string]string
+	// Shared rows show to everyone; Rows[userID] add public facts about that player (their
+	// cash in Banco Manaux, say). A person sees at most 4 rows, shared ones first.
+	Shared []Row
+	Rows   map[string][]Row
+	// Progress of the match from 0 to 1, and when the current timer ends (zero: no timer).
+	Progress float64
+	EndsAt   time.Time
+}
+
+// Row is one label and value on a lock screen, like "Seu saldo" and "R$ 1,2 mi".
+type Row struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
 // MaxBotPause caps the pause a BotPacer may ask for, so one bad number can't freeze a room.
 const MaxBotPause = 15 * time.Second
 

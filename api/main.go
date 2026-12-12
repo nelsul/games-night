@@ -42,6 +42,13 @@ type Config struct {
 	Repo         string // owner/name on GitHub, for the contributors list
 	// The Albums app's API (albums.go), for the photos of a Secret Santa exchange. Empty: no photos.
 	AlbumsURL string
+	// The phone apps (apps.go, push.go). Each part is off while its settings are empty.
+	AppleTeamID       string   // universal links (apple-app-site-association)
+	AndroidCertSHA256 []string // app links (assetlinks.json): the signing certificates' fingerprints
+	APNsKey           string   // iOS pushes: the .p8 key's PEM text, its id and the team
+	APNsKeyID         string
+	APNsTeamID        string
+	FCMServiceAccount string // Android pushes: the Firebase service account JSON
 }
 
 func env(key, def string) string {
@@ -63,6 +70,13 @@ func loadConfig() (Config, error) {
 		InternalAddr:  env("INTERNAL_ADDR", ":8081"),
 		Repo:          env("GITHUB_REPO", "nelsul/games-night"),
 		AlbumsURL:     os.Getenv("ALBUMS_URL"),
+
+		AppleTeamID:       strings.TrimSpace(os.Getenv("APPLE_TEAM_ID")),
+		AndroidCertSHA256: certList(os.Getenv("ANDROID_CERT_SHA256")),
+		APNsKey:           os.Getenv("APNS_KEY"),
+		APNsKeyID:         strings.TrimSpace(os.Getenv("APNS_KEY_ID")),
+		APNsTeamID:        strings.TrimSpace(os.Getenv("APNS_TEAM_ID")),
+		FCMServiceAccount: os.Getenv("FCM_SERVICE_ACCOUNT"),
 	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is required")
@@ -87,6 +101,10 @@ type App struct {
 	albumsIDs  albumsUsers
 	santaDraws santaDraws
 	santaHeals santaHeals
+	// push sends the phone apps' notifications (notify.go); nil when APNs and FCM are both off.
+	push *pushes
+	// engines, when set, finds games instead of the registry (tests: games with a Glancer).
+	engines func(id string) (games.Engine, bool)
 	// background is work that goes on after the answer (sending album invites again).
 	background sync.WaitGroup
 	log        *slog.Logger
@@ -136,6 +154,7 @@ func run(log *slog.Logger) error {
 	} else {
 		log.Info("ALBUMS_URL not set: Secret Santa groups have no photos")
 	}
+	app.push = newPushesFromConfig(cfg, log)
 	srv := &http.Server{Addr: cfg.Addr, Handler: app.routes(), ReadHeaderTimeout: 10 * time.Second}
 	internal := &http.Server{Addr: cfg.InternalAddr, Handler: app.internalRoutes(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
@@ -147,6 +166,7 @@ func run(log *slog.Logger) error {
 	}()
 	app.settleAllRooms(ctx)
 	app.wakeAllBots(ctx)
+	app.startPushes(ctx)
 	go func() {
 		log.Info("internal API listening", "addr", cfg.InternalAddr)
 		if err := internal.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -237,6 +257,10 @@ func (a *App) routes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RealIP, middleware.Recoverer)
 
+	// The apps' link files, ahead of the web app's catch-all below.
+	r.Get("/.well-known/apple-app-site-association", a.handleAppleAppSite)
+	r.Get("/.well-known/assetlinks.json", a.handleAssetLinks)
+
 	r.Route("/api", func(r chi.Router) {
 		r.Use(middleware.Logger)
 		r.Get("/health", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]string{"ok": "true"}) })
@@ -251,6 +275,9 @@ func (a *App) routes() http.Handler {
 			r.Get("/me", a.handleMe)
 			r.Post("/me/sync", a.handleSyncMe)
 			r.Get("/me/ws", a.handleUserSocket)
+			r.Get("/me/widget", a.handleWidget)
+			r.Post("/me/devices", a.handleAddDevice)
+			r.Delete("/me/devices/{token}", a.handleRemoveDevice)
 			r.Get("/inbox", a.handleInbox)
 			r.Get("/users/{id}", a.handleGetUser)
 
@@ -305,6 +332,9 @@ func (a *App) routes() http.Handler {
 			r.Delete("/rooms/{code}/bots", a.handleRemoveBots)
 			r.Get("/rooms/{code}/messages", a.handleListMessages)
 			r.Post("/rooms/{code}/messages", a.handleSendMessage)
+			r.Get("/rooms/{code}/glance", a.handleGlance)
+			r.Post("/rooms/{code}/activity", a.handleAddActivity)
+			r.Delete("/rooms/{code}/activity", a.handleRemoveActivity)
 		})
 		r.NotFound(func(w http.ResponseWriter, r *http.Request) { writeError(w, 404, "Não encontrado.") })
 	})
