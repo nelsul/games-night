@@ -98,7 +98,7 @@
 		error = '';
 		creating = id;
 		try {
-			await createRoom(id);
+			if (!(await createRoom(id))) creating = '';
 		} catch (err) {
 			error = err instanceof ApiError ? err.message : 'Algo deu errado.';
 			creating = '';
@@ -151,6 +151,20 @@
 						<button class="btn btn-primary small" onclick={() => goto(`/amigo-oculto/${inv.secret_santa_id}`)}>Ver</button>
 					</span>
 				</div>
+			{/each}
+		</section>
+	{/if}
+
+	{#if rooms.length}
+		<!-- One room at a time: the one you're in, to go back to or leave. Several only for people
+		     who joined them before the rule. -->
+		<section class="row" aria-labelledby="your-room">
+			<h2 class="row-title" id="your-room">{rooms.length > 1 ? 'Suas salas' : 'Sua sala'}</h2>
+			{#if rooms.length > 1}
+				<p class="muted note">Agora é uma sala por vez. Saia das que você não vai usar.</p>
+			{/if}
+			{#each rooms as room (room.code)}
+				<RoomCard {room} onleft={(code) => (rooms = rooms.filter((r) => r.code !== code))} />
 			{/each}
 		</section>
 	{/if}
@@ -210,17 +224,6 @@
 		</span>
 		<Icon name="next" size={18} />
 	</a>
-
-	{#if rooms.length}
-		<section class="row">
-			<h2 class="row-title">Continue jogando</h2>
-			<div class="scroller">
-				{#each rooms as room (room.code)}
-					<RoomCard {room} />
-				{/each}
-			</div>
-		</section>
-	{/if}
 
 	<section class="row">
 		<h2 class="row-title">Jogos</h2>
@@ -400,6 +403,11 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
+	}
+	.note {
+		margin: 0;
+		font-size: 13px;
+		line-height: 1.4;
 	}
 	.scroller {
 		display: flex;

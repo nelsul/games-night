@@ -3,7 +3,9 @@
 export class ApiError extends Error {
 	constructor(
 		public status: number,
-		message: string
+		message: string,
+		/** The whole answer, for errors that carry more than a message (a room conflict's `current`). */
+		public data: Record<string, unknown> = {}
 	) {
 		super(message);
 	}
@@ -47,7 +49,7 @@ async function request<T>(method: string, path: string, body?: unknown, base = '
 			const here = location.pathname + location.search;
 			location.href = location.pathname === '/' || location.pathname === '/bem-vindo' ? '/entrar' : `/entrar?next=${encodeURIComponent(here)}`;
 		}
-		throw new ApiError(res.status, data.error ?? 'Algo deu errado.');
+		throw new ApiError(res.status, data.error ?? 'Algo deu errado.', data);
 	}
 	return data as T;
 }
@@ -198,6 +200,18 @@ export interface RoomSummary {
 	updated_at: string;
 }
 
+/**
+ * The room someone is already in (one room at a time): sent with a 409 when they try to create
+ * or join another, and with an invite link's preview.
+ */
+export interface CurrentRoom {
+	code: string;
+	game: Game;
+	status: RoomStatus;
+	/** Switching takes them out of it: false while its match is being played. */
+	can_leave: boolean;
+}
+
 /** GET /api/links/{token}: what an invite link shows, logged in or not. */
 export interface InvitePreview {
 	kind: 'room' | 'santa';
@@ -218,6 +232,8 @@ export interface InvitePreview {
 		organizer: string;
 		members: number;
 	};
+	/** For a room link: the other room a signed-in visitor is in, which accepting leaves. */
+	current?: CurrentRoom;
 }
 
 export interface ChatMessage {

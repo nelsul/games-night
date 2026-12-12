@@ -20,7 +20,7 @@
 		error = '';
 		creating = true;
 		try {
-			await createRoom(game.id);
+			if (!(await createRoom(game.id))) creating = false;
 		} catch (err) {
 			error = err instanceof ApiError ? err.message : 'Algo deu errado.';
 			creating = false;

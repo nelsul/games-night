@@ -1,7 +1,10 @@
 <script lang="ts">
+	// The room you're in (one at a time; several only for people who joined them before the
+	// rule), entering another by code, and the way to Amigo oculto.
 	import { onMount } from 'svelte';
 	import { api, type RoomSummary } from '$lib/api';
 	import Icon from '$lib/components/Icon.svelte';
+	import RoomCard from '$lib/components/RoomCard.svelte';
 
 	let rooms = $state<RoomSummary[] | null>(null);
 	onMount(async () => {
@@ -12,30 +15,20 @@
 <svelte:head><title>Salas · Games Night</title></svelte:head>
 
 <main class="page rooms">
-	<h1>Suas salas</h1>
-	<a class="btn btn-primary btn-block" href="/codigo"><Icon name="plus" size={18} />Entrar com código</a>
+	<h1>{rooms && rooms.length > 1 ? 'Suas salas' : 'Sua sala'}</h1>
 	{#if rooms === null}
 		<p class="muted">Carregando…</p>
 	{:else if rooms.length === 0}
 		<p class="muted">Você não está em nenhuma sala. Crie uma no início ou entre com o código de um amigo.</p>
 	{:else}
-		<ul>
-			{#each rooms as room (room.code)}
-				<li>
-					<a href="/sala/{room.code}">
-						<span class="code">{room.code}</span>
-						<span class="text">
-							<strong>{room.game.name}</strong>
-							<span class="muted"
-								>{room.status === 'playing' ? 'Em partida' : 'No lobby'} · {room.players}
-								{room.players === 1 ? 'pessoa' : 'pessoas'}{room.is_host ? ' · você é host' : ''}</span
-							>
-						</span>
-					</a>
-				</li>
-			{/each}
-		</ul>
+		{#if rooms.length > 1}
+			<p class="muted">Agora é uma sala por vez. Saia das que você não vai usar.</p>
+		{/if}
+		{#each rooms as room (room.code)}
+			<RoomCard {room} onleft={(code) => (rooms = (rooms ?? []).filter((r) => r.code !== code))} />
+		{/each}
 	{/if}
+	<a class="btn btn-block {rooms?.length ? 'btn-ghost' : 'btn-primary'}" href="/codigo"><Icon name="plus" size={18} />Entrar com código</a>
 
 	<a class="santa" href="/amigo-oculto">
 		<span class="santa-icon" aria-hidden="true"><Icon name="gift" size={22} /></span>
@@ -60,34 +53,6 @@
 	p {
 		margin: 0;
 		line-height: 1.45;
-	}
-	ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-	li a {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		padding: 12px;
-		border-radius: var(--radius);
-		background: var(--surface);
-		text-decoration: none;
-		min-height: 64px;
-	}
-	.code {
-		font-family: var(--display);
-		font-size: 26px;
-		letter-spacing: 3px;
-		width: 74px;
-		text-align: center;
-		background: #1b0b0e;
-		border-radius: 4px;
-		padding: 6px 0 2px;
 	}
 	.santa {
 		display: flex;

@@ -4,6 +4,7 @@
 import type { Component } from 'svelte';
 import { goto } from '$app/navigation';
 import { api, type Room } from './api';
+import { enterRoom } from './rooms.svelte';
 
 export interface Role {
 	name: string;
@@ -83,7 +84,13 @@ export const games: Record<string, GameModule> = Object.fromEntries(Object.value
 /** Every game, in name order. */
 export const gameList: GameModule[] = Object.values(games).sort((a, b) => a.info.name.localeCompare(b.info.name));
 
-export async function createRoom(game: string): Promise<void> {
-	const room = await api.post<Room>('/rooms', { game });
+/**
+ * Creates a room for game and opens it. Someone already in a room is asked first (one room at a
+ * time); false when they kept their room.
+ */
+export async function createRoom(game: string): Promise<boolean> {
+	const room = await enterRoom((switching) => api.post<Room>('/rooms', { game, switch: switching }), { creating: true });
+	if (!room) return false;
 	await goto(`/sala/${room.code}`);
+	return true;
 }

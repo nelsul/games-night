@@ -4,13 +4,15 @@
 	// sign-up started on this phone from this invite, by the same e-mail, joins by itself (it's
 	// kept on the phone, so closing the browser in the middle doesn't lose it); anyone else
 	// signed in taps to join. While a match is on or the room is full, the page checks again
-	// every few seconds.
+	// every few seconds. Someone already in another room is told so (one room at a time): their
+	// tap leaves it on the way in, and joining by itself never does without asking.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onDestroy, untrack } from 'svelte';
 	import { api, ApiError, type InvitePreview } from '$lib/api';
 	import { session } from '$lib/session.svelte';
 	import { forgetNext, rememberInvite, rememberedNext, signedUpFrom } from '$lib/invite-links';
+	import { enterRoom } from '$lib/rooms.svelte';
 	import { games } from '$lib/games';
 	import { longDay, money, people } from '$lib/secret-santa';
 	import Avatar from '$lib/components/Avatar.svelte';
@@ -30,6 +32,8 @@
 	const mod = $derived(preview?.room ? games[preview.room.game.id] : undefined);
 	const first = $derived(preview?.inviter.name.split(' ')[0] ?? '');
 	const isRoom = $derived(preview?.kind === 'room');
+	// The other room a signed-in visitor is in, which joining this one leaves.
+	const current = $derived(preview?.current);
 
 	async function load(quiet = false) {
 		const want = token;
@@ -57,7 +61,7 @@
 		} else {
 			stopWaiting();
 			// Back from signing up from this invite, or already in: straight in.
-			if (signedIn && (p.member || mine) && !busy) await accept();
+			if (signedIn && (p.member || mine) && !busy) await accept(false);
 		}
 	}
 
@@ -91,13 +95,19 @@
 		stopWaiting();
 	});
 
-	async function accept() {
+	// switching: they agreed to leave their room (the button said so). Otherwise, if they turn out
+	// to be in one, RoomSwitchSheet asks.
+	async function accept(switching: boolean) {
 		const want = token;
 		error = '';
 		busy = true;
 		try {
-			const r = await api.post<{ path: string }>(`/links/${want}/accept`);
+			const r = await enterRoom((sw) => api.post<{ path: string }>(`/links/${want}/accept`, { switch: sw }), { switching });
 			if (want !== token) return; // another invite opened meanwhile
+			if (!r) {
+				busy = false; // kept their room
+				return;
+			}
 			if (rememberedNext()?.split(/[?#]/)[0] === here) forgetNext();
 			stopWaiting();
 			await goto(r.path, { replaceState: true });
@@ -194,12 +204,25 @@
 					</button>
 				{/if}
 				<a class="btn btn-ghost btn-block" href="/">Ir para o início</a>
+			{:else if signedIn && current && !current.can_leave}
+				<p class="closed" role="status">
+					A partida na sua sala, a {current.code} ({current.game.name}), está rolando. Volte para ela ou peça para o host
+					encerrar antes de entrar nesta.
+				</p>
+				<a class="btn btn-primary btn-block" href="/sala/{current.code}"><Icon name="play" size={18} />Voltar para a sala {current.code}</a>
 			{:else if signedIn}
+				{#if current}
+					<p class="muted small">
+						Você está na sala <strong class="code">{current.code}</strong> ({current.game.name}). É uma sala por vez: entrando nesta,
+						você sai de lá.
+					</p>
+				{/if}
 				{#if error}<p class="error" role="alert">{error}</p>{/if}
-				<button class="btn btn-primary btn-block" onclick={accept} disabled={busy}>
-					{#if isRoom}<Icon name="play" size={18} />{busy ? 'Entrando…' : 'Entrar na sala'}
+				<button class="btn btn-primary btn-block" onclick={() => accept(!!current)} disabled={busy}>
+					{#if isRoom}<Icon name="play" size={18} />{busy ? 'Entrando…' : current ? `Sair da ${current.code} e entrar` : 'Entrar na sala'}
 					{:else}<Icon name="gift" size={18} />{busy ? 'Entrando…' : 'Participar'}{/if}
 				</button>
+				{#if current}<a class="btn btn-ghost btn-block" href="/sala/{current.code}">Voltar para a sala {current.code}</a>{/if}
 			{:else}
 				<button class="btn btn-primary btn-block" onclick={signUp}>
 					{isRoom ? 'Criar conta e entrar na sala' : 'Criar conta e participar'}

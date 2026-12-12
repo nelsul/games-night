@@ -5,6 +5,7 @@
 	import QRCode from 'qrcode';
 	import { api, ApiError, type ChatMessage, type InvitableFriend, type Room } from '$lib/api';
 	import RoomChat from '$lib/components/RoomChat.svelte';
+	import LeaveRoomSheet from '$lib/components/LeaveRoomSheet.svelte';
 	import FeedbackButton from '$lib/components/FeedbackButton.svelte';
 	import PlayerCard from '$lib/components/PlayerCard.svelte';
 	import { flip } from 'svelte/animate';
@@ -18,11 +19,15 @@
 	import { inviteURL } from '$lib/invite-links';
 	import { liveMatch, type LiveMatch } from '$lib/live-match';
 	import { shareSheet } from '$lib/native';
+	import { enterRoom, leaveRoom } from '$lib/rooms.svelte';
 
 	const code = $derived((page.params.code ?? '').toUpperCase());
 
 	let room = $state<Room | null>(null);
 	let error = $state('');
+	// Kept their other room when asked to switch (one room at a time); tries counts asking again.
+	let declined = $state(false);
+	let tries = $state(0);
 	let connected = $state(true);
 	let showQR = $state(false);
 	let qr = $state('');
@@ -55,6 +60,11 @@
 
 	$effect(() => {
 		if (room) live?.room(room, me);
+	});
+
+	// The match started while "Sair da sala?" was open: it can't be left now.
+	$effect(() => {
+		if (match) leaving = null;
 	});
 
 	// A chime when someone (or a bot) arrives in the lobby.
@@ -164,6 +174,7 @@
 	// view is let go as when leaving the page (it stays while that match runs).
 	$effect(() => {
 		const c = code;
+		void tries;
 		let done = false;
 		let s: RoomSocket | null = null;
 		const l = liveMatch();
@@ -171,6 +182,8 @@
 			live = l;
 			room = null;
 			error = '';
+			declined = false;
+			leaving = null;
 			connected = true;
 			showQR = showInvite = copied = chatOpen = false;
 			qr = inviteToken = inviteError = botsError = startError = leaveError = '';
@@ -179,9 +192,14 @@
 			unread = 0;
 			toast = cardFor = null;
 			clearTimeout(toastTimer);
-			api.post<Room>(`/rooms/${c}/join`).then(
+			// Someone in another room is asked first whether to leave it (RoomSwitchSheet).
+			enterRoom((switching) => api.post<Room>(`/rooms/${c}/join`, { switch: switching })).then(
 				(joined) => {
 					if (done) return;
+					if (!joined) {
+						declined = true;
+						return;
+					}
 					room = joined;
 					s = socket = connectRoom(c, {
 						onRoom: (r) => {
@@ -260,24 +278,32 @@
 	}
 
 	let leaveError = $state('');
+	// The "Sair da sala?" sheet, for the room (and its lock-screen view) it was opened in.
+	let leaving = $state.raw<{ code: string; live: LiveMatch | null } | null>(null);
 
+	// Out of the room: its lock-screen view ends, and home (unless another room opened meanwhile).
+	async function afterLeft(c: string, l: LiveMatch | null) {
+		l?.left();
+		if (c !== code) return;
+		socket?.close();
+		socket = null;
+		await goto('/', { replaceState: true });
+	}
+
+	// A game's own "Sair da sala" (its end screen) leaves at once; the lobby's asks first.
 	async function leave() {
 		leaveError = '';
 		const c = code;
 		const l = live;
 		try {
-			await api.post(`/rooms/${c}/leave`);
+			await leaveRoom(c);
 		} catch (err) {
 			// Stay in the room and say why (for example, mid-match).
 			if (c === code) leaveError = err instanceof ApiError ? err.message : 'Não deu para sair da sala. Tente de novo.';
 			setTimeout(() => (leaveError = ''), 5000);
 			return;
 		}
-		l?.left();
-		if (c !== code) return; // another room opened meanwhile: stay there
-		socket?.close();
-		socket = null;
-		await goto('/', { replaceState: true });
+		await afterLeft(c, l);
 	}
 </script>
 
@@ -299,7 +325,6 @@
 				<button class="icon-btn chat-btn" onclick={openChat} aria-label={unread ? `Chat, ${unread} novas` : 'Chat'}>
 					<Icon name="chat" size={22} />{#if unread}<span class="badge" aria-hidden="true">{unread}</span>{/if}
 				</button>
-				<button class="icon-btn" onclick={leave} aria-label="Sair da sala"><Icon name="door" size={22} /></button>
 			</span>
 		{:else}
 			<span class="icon-btn" aria-hidden="true"></span>
@@ -310,6 +335,12 @@
 		<div class="problem">
 			<p>{error}</p>
 			<a class="btn btn-primary" href="/codigo">Tentar outro código</a>
+		</div>
+	{:else if declined}
+		<div class="problem">
+			<p>Você continua na sua sala. É uma sala por vez.</p>
+			<button class="btn btn-primary" onclick={() => tries++}>Entrar na sala {code}</button>
+			<a class="btn btn-ghost" href="/">Ir para o início</a>
 		</div>
 	{:else if !room}
 		<p class="muted center">Entrando na sala…</p>
@@ -403,6 +434,9 @@
 					<Icon name="play" size={18} />{starting ? 'Distribuindo crachás…' : 'Começar partida'}
 				</button>
 			{/if}
+			<button class="btn btn-danger-ghost btn-block" onclick={() => (leaving = { code, live })}>
+				<Icon name="door" size={18} />Sair da sala
+			</button>
 		</div>
 	{/if}
 </main>
@@ -452,6 +486,22 @@
 			<button class="btn btn-primary btn-block" onclick={() => (showQR = false)}>Fechar</button>
 		</div>
 	</div>
+{/if}
+
+{#if leaving && room}
+	{@const out = leaving}
+	<LeaveRoomSheet
+		code={out.code}
+		game={room.game.name}
+		status={room.status}
+		{isHost}
+		alone={!room.players.some((p) => p.id !== me && !p.is_bot)}
+		onleft={() => {
+			leaving = null;
+			return afterLeft(out.code, out.live);
+		}}
+		onclose={() => (leaving = null)}
+	/>
 {/if}
 
 {#if leaveError}
