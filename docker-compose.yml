@@ -18,6 +18,8 @@ services:
       # Photos of a Secret Santa exchange: the Albums app, on the same "nelsul" network. Games
       # Night calls it as the person (their own session), so no secret is needed.
       ALBUMS_URL: http://albums:8080
+      # The app's Cotinha tab: Cotinha's API on the same network, called as the person.
+      COTINHA_URL: http://cotinha:8080
       # The phone apps, all optional (each part is off while its settings are empty): the files
       # that open the site's links in the apps, and pushes through APNs (iOS) and FCM (Android).
       APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}

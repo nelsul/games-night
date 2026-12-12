@@ -42,6 +42,9 @@ type Config struct {
 	Repo         string // owner/name on GitHub, for the contributors list
 	// The Albums app's API (albums.go), for the photos of a Secret Santa exchange. Empty: no photos.
 	AlbumsURL string
+	// Cotinha's API (cotinha.go), for the app's Cotinha tab, and its address for links. Empty: no tab.
+	CotinhaURL       string
+	CotinhaPublicURL string
 	// The phone apps (apps.go, push.go). Each part is off while its settings are empty.
 	AppleTeamID       string   // universal links (apple-app-site-association)
 	AndroidCertSHA256 []string // app links (assetlinks.json): the signing certificates' fingerprints
@@ -70,6 +73,9 @@ func loadConfig() (Config, error) {
 		InternalAddr:  env("INTERNAL_ADDR", ":8081"),
 		Repo:          env("GITHUB_REPO", "nelsul/games-night"),
 		AlbumsURL:     os.Getenv("ALBUMS_URL"),
+		CotinhaURL:    os.Getenv("COTINHA_URL"),
+		// The tab's links open the real Cotinha.
+		CotinhaPublicURL: strings.TrimRight(env("COTINHA_PUBLIC_URL", "https://cotinha.nelsul.com"), "/"),
 
 		AppleTeamID:       strings.TrimSpace(os.Getenv("APPLE_TEAM_ID")),
 		AndroidCertSHA256: certList(os.Getenv("ANDROID_CERT_SHA256")),
@@ -97,7 +103,9 @@ type App struct {
 	contributors  *contributorsCache
 	feedbackLimit feedbackLimiter
 	// albums is nil when ALBUMS_URL is empty: Secret Santa groups then have no photos.
-	albums     Albums
+	albums Albums
+	// cotinha is nil when COTINHA_URL is empty: the app's Cotinha tab says it's unavailable.
+	cotinha    Cotinha
 	albumsIDs  albumsUsers
 	santaDraws santaDraws
 	santaHeals santaHeals
@@ -153,6 +161,11 @@ func run(log *slog.Logger) error {
 		app.albums = newAlbumsClient(cfg.AlbumsURL)
 	} else {
 		log.Info("ALBUMS_URL not set: Secret Santa groups have no photos")
+	}
+	if cfg.CotinhaURL != "" {
+		app.cotinha = newCotinhaClient(cfg.CotinhaURL)
+	} else {
+		log.Info("COTINHA_URL not set: the app has no Cotinha tab")
 	}
 	app.push = newPushesFromConfig(cfg, log)
 	srv := &http.Server{Addr: cfg.Addr, Handler: app.routes(), ReadHeaderTimeout: 10 * time.Second}
@@ -278,6 +291,7 @@ func (a *App) routes() http.Handler {
 			r.Post("/me/sync", a.handleSyncMe)
 			r.Get("/me/ws", a.handleUserSocket)
 			r.Get("/me/widget", a.handleWidget)
+			r.Get("/cotinha", a.handleCotinha)
 			r.Post("/me/devices", a.handleAddDevice)
 			r.Delete("/me/devices/{token}", a.handleRemoveDevice)
 			r.Get("/inbox", a.handleInbox)
