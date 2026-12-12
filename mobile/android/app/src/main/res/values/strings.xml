@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Games Night</string>
+    <string name="title_activity_main">Games Night</string>
+    <string name="package_name">com.nelsul.gamesnight</string>
+    <string name="custom_url_scheme">com.nelsul.gamesnight</string>
+    <string name="widget_santa_label">Amigo oculto</string>
+    <string name="widget_santa_description">Quantos dias faltam para a troca do seu próximo amigo oculto</string>
+    <string name="widget_match_label">Partida</string>
+    <string name="widget_match_description">A sua partida em andamento e se é a sua vez</string>
+    <!-- Sample content for the widget picker's previews (the app redraws real data over it). -->
+    <string name="widget_santa_sample_label">Amigo oculto</string>
+    <string name="widget_santa_sample_title">Natal da turma</string>
+    <string name="widget_santa_sample_countdown">Faltam 12 dias</string>
+    <string name="widget_santa_sample_note">24 de dez. · Sorteio feito</string>
+    <string name="widget_match_sample_label">Partida · WJT2</string>
+    <string name="widget_match_sample_title">Banco Manaux</string>
+    <string name="widget_match_sample_line">Rodada 7 de 20 · Vez de Ana</string>
+    <string name="widget_match_sample_chip">Sua vez</string>
+    <string name="widget_match_sample_note">2 novidades</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widgets' card: the site's surface color with a faint red glow at the top, in the launcher's own corner radius. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+	<corners android:radius="@dimen/widget_radius" />
+	<gradient android:angle="270" android:startColor="#FF2A1617" android:centerColor="#FF1F1F1F" android:endColor="#FF1A1A1A" />
+</shape>
