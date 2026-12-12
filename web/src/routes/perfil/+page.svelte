@@ -6,7 +6,14 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import PhotoPicker from '$lib/components/PhotoPicker.svelte';
 	import HandleField from '$lib/components/HandleField.svelte';
-	import { feel, haptic, saveFeel, sound } from '$lib/feel.svelte';
+	import { feel, haptic, saveFeel, sound, type Graphics } from '$lib/feel.svelte';
+	import { isApp } from '$lib/native';
+
+	const graphicsOptions: { value: Graphics; label: string }[] = [
+		{ value: 'auto', label: 'Automático' },
+		{ value: 'leve', label: 'Leves' },
+		{ value: 'caprichado', label: 'Caprichados' }
+	];
 
 	let name = $state(session.me?.name ?? '');
 	let handle = $state(session.me?.handle ?? '');
@@ -44,6 +51,9 @@
 	}
 
 	async function logout() {
+		// In the app, first (while the session still works): no more pushes to this phone, and
+		// the widgets and the lock screen forget this person.
+		if (isApp()) await (await import('$lib/app-shell').catch(() => null))?.appSignOut();
 		// Logs out of every nelsul.com app.
 		await api.post('/session/forget').catch(() => {});
 		await accounts.post('/auth/logout').catch(() => {});
@@ -100,6 +110,28 @@
 				}}
 			/>
 		</label>
+		<div class="pref graphics" role="radiogroup" aria-labelledby="graphics-title" aria-describedby="graphics-hint">
+			<span>
+				<strong id="graphics-title">Gráficos</strong>
+				<span class="muted" id="graphics-hint">Caprichados são mais bonitos e gastam mais bateria. No automático, cada aparelho usa o que roda bem nele.</span>
+			</span>
+			<div class="choices">
+				{#each graphicsOptions as o (o.value)}
+					<label class:on={feel.graphics === o.value}>
+						<input
+							type="radio"
+							name="graphics"
+							value={o.value}
+							bind:group={feel.graphics}
+							onchange={() => {
+								saveFeel();
+								haptic('select');
+							}}
+						/>{o.label}
+					</label>
+				{/each}
+			</div>
+		</div>
 	</section>
 
 	<nav class="links" aria-label="Mais">
@@ -165,7 +197,7 @@
 	.pref strong {
 		font-size: 15px;
 	}
-	.pref input {
+	.pref input[type='checkbox'] {
 		appearance: none;
 		width: 52px;
 		height: 32px;
@@ -176,7 +208,7 @@
 		flex-shrink: 0;
 		transition: background-color 0.15s;
 	}
-	.pref input::after {
+	.pref input[type='checkbox']::after {
 		content: '';
 		position: absolute;
 		top: 3px;
@@ -187,11 +219,57 @@
 		background: #fff;
 		transition: transform 0.15s;
 	}
-	.pref input:checked {
+	.pref input[type='checkbox']:checked {
 		background: var(--brand);
 	}
-	.pref input:checked::after {
+	.pref input[type='checkbox']:checked::after {
 		transform: translateX(20px);
+	}
+	.graphics {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 10px;
+		padding: 10px 0 12px;
+		border-top: 1px solid var(--line);
+		cursor: default;
+	}
+	.choices {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 4px;
+		padding: 4px;
+		border-radius: 12px;
+		background: var(--bg);
+	}
+	.choices label {
+		position: relative;
+		min-height: 44px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border-radius: 9px;
+		font-size: 14px;
+		color: var(--muted);
+		cursor: pointer;
+		transition:
+			background-color 0.15s,
+			color 0.15s;
+	}
+	.choices label.on {
+		background: var(--line-strong);
+		color: #fff;
+		font-weight: 600;
+	}
+	.choices label:has(input:focus-visible) {
+		outline: 2px solid var(--brand);
+		outline-offset: 1px;
+	}
+	.choices input {
+		position: absolute;
+		opacity: 0;
+		width: 1px;
+		height: 1px;
+		pointer-events: none;
 	}
 	.links {
 		display: flex;

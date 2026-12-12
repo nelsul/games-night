@@ -7,7 +7,7 @@
 	// every few seconds.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { api, ApiError, type InvitePreview } from '$lib/api';
 	import { session } from '$lib/session.svelte';
 	import { forgetNext, rememberInvite, rememberedNext, signedUpFrom } from '$lib/invite-links';
@@ -32,20 +32,21 @@
 	const isRoom = $derived(preview?.kind === 'room');
 
 	async function load(quiet = false) {
+		const want = token;
 		if (!quiet) {
 			loadError = null;
 			loading = true;
 		}
 		let p: InvitePreview;
 		try {
-			p = await api.get<InvitePreview>(`/links/${token}`);
+			p = await api.get<InvitePreview>(`/links/${want}`);
 		} catch (err) {
-			if (!quiet && !destroyed) loadError = err instanceof ApiError ? err : new ApiError(0, 'Algo deu errado.');
+			if (!quiet && !destroyed && want === token) loadError = err instanceof ApiError ? err : new ApiError(0, 'Algo deu errado.');
 			return;
 		} finally {
-			if (!quiet) loading = false;
+			if (!quiet && want === token) loading = false;
 		}
-		if (destroyed) return; // left the page meanwhile
+		if (destroyed || want !== token) return; // left the page, or another invite opened, meanwhile
 		preview = p;
 		const mine = signedUpFrom(here, session.me?.email);
 		if (p.closed && p.waiting) {
@@ -60,7 +61,17 @@
 		}
 	}
 
-	onMount(() => load());
+	// Each invite, the first one and any other the URL changes to in place (a link that opened the app).
+	$effect(() => {
+		void token;
+		untrack(() => {
+			stopWaiting();
+			preview = null;
+			error = '';
+			busy = false;
+			load();
+		});
+	});
 
 	// A match being played or a full room: look again until it opens.
 	let timer: ReturnType<typeof setInterval> | undefined;
@@ -81,14 +92,17 @@
 	});
 
 	async function accept() {
+		const want = token;
 		error = '';
 		busy = true;
 		try {
-			const r = await api.post<{ path: string }>(`/links/${token}/accept`);
+			const r = await api.post<{ path: string }>(`/links/${want}/accept`);
+			if (want !== token) return; // another invite opened meanwhile
 			if (rememberedNext()?.split(/[?#]/)[0] === here) forgetNext();
 			stopWaiting();
 			await goto(r.path, { replaceState: true });
 		} catch (err) {
+			if (want !== token) return;
 			error = err instanceof ApiError ? err.message : 'Algo deu errado.';
 			busy = false;
 			// Someone took the last seat or the match started meanwhile: back to waiting.

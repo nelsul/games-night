@@ -7,6 +7,7 @@
 	import { haptic, sound } from '$lib/feel.svelte';
 	import { inbox, refreshInbox } from '$lib/inbox.svelte';
 	import { inviteURL } from '$lib/invite-links';
+	import { shareSheet } from '$lib/native';
 	import { countdown, longDay, money, people, santaTitle } from '$lib/secret-santa';
 	import { session } from '$lib/session.svelte';
 	import { liveSocket } from '$lib/socket';
@@ -268,14 +269,8 @@
 		if (!group || !inviteToken) return;
 		const url = inviteURL(inviteToken);
 		const data = { title: 'Amigo oculto', text: `Bora participar do ${santaTitle(group.name)}?`, url };
-		if (navigator.share) {
-			try {
-				await navigator.share(data);
-				return;
-			} catch (err) {
-				if ((err as DOMException)?.name === 'AbortError') return; // closed the share sheet
-			}
-		}
+		const shared = await shareSheet(data);
+		if (shared === 'shared' || shared === 'cancelled') return; // done, or closed the share sheet
 		try {
 			await navigator.clipboard.writeText(url);
 			copied = true;

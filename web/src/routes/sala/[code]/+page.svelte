@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { onDestroy, onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import QRCode from 'qrcode';
 	import { api, ApiError, type ChatMessage, type InvitableFriend, type Room } from '$lib/api';
 	import RoomChat from '$lib/components/RoomChat.svelte';
@@ -16,6 +16,8 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import { games } from '$lib/games';
 	import { inviteURL } from '$lib/invite-links';
+	import { liveMatch, type LiveMatch } from '$lib/live-match';
+	import { shareSheet } from '$lib/native';
 
 	const code = $derived((page.params.code ?? '').toUpperCase());
 
@@ -29,6 +31,8 @@
 	let friends = $state<InvitableFriend[] | null>(null);
 	let inviteError = $state('');
 	let socket: RoomSocket | null = null;
+	// In the app, the match on the lock screen while it runs.
+	let live: LiveMatch | null = null;
 
 	const me = $derived(session.me?.id ?? '');
 	const isHost = $derived(room?.host_id === me);
@@ -49,6 +53,10 @@
 		inMatch = now;
 	});
 
+	$effect(() => {
+		if (room) live?.room(room, me);
+	});
+
 	// A chime when someone (or a bot) arrives in the lobby.
 	let seenPlayers = -1;
 	$effect(() => {
@@ -60,11 +68,16 @@
 	let botsBusy = $state(false);
 	let botsError = $state('');
 
+	// An answer for the room shown before (the URL changed meanwhile) is dropped.
+	function took(r: Room) {
+		if (r.code === code) room = r;
+	}
+
 	async function addBots(count: number) {
 		botsError = '';
 		botsBusy = true;
 		try {
-			room = await api.post<Room>(`/rooms/${code}/bots`, { count });
+			took(await api.post<Room>(`/rooms/${code}/bots`, { count }));
 		} catch (err) {
 			botsError = err instanceof ApiError ? err.message : 'Algo deu errado.';
 		} finally {
@@ -76,7 +89,7 @@
 		botsError = '';
 		botsBusy = true;
 		try {
-			room = await api.del<Room>(`/rooms/${code}/bots${id ? `?id=${id}` : ''}`);
+			took(await api.del<Room>(`/rooms/${code}/bots${id ? `?id=${id}` : ''}`));
 		} catch (err) {
 			botsError = err instanceof ApiError ? err.message : 'Algo deu errado.';
 		} finally {
@@ -91,7 +104,7 @@
 		startError = '';
 		starting = true;
 		try {
-			room = await api.post<Room>(`/rooms/${code}/start`);
+			took(await api.post<Room>(`/rooms/${code}/start`));
 		} catch (err) {
 			startError = err instanceof ApiError ? err.message : 'Algo deu errado.';
 		} finally {
@@ -120,7 +133,9 @@
 	}
 
 	async function loadChat() {
-		addMessages(await api.get<ChatMessage[]>(`/rooms/${code}/messages`).catch(() => []));
+		const c = code;
+		const list = await api.get<ChatMessage[]>(`/rooms/${c}/messages`).catch(() => []);
+		if (c === code) addMessages(list);
 	}
 
 	function onChat(m: ChatMessage) {
@@ -144,28 +159,59 @@
 		toast = null;
 	}
 
-	onMount(async () => {
-		try {
-			room = await api.post<Room>(`/rooms/${code}/join`);
-		} catch (err) {
-			error = err instanceof ApiError ? err.message : 'Algo deu errado.';
-			return;
-		}
-		socket = connectRoom(code, {
-			onRoom: (r) => {
-				room = r;
-				// Someone else removed us (we left on another device): go home.
-				if (!r.players.some((p) => p.id === me)) goto('/', { replaceState: true });
-			},
-			onChat,
-			onStatus: (c) => {
-				connected = c;
-				if (c) loadChat();
-			}
+	// Joins the room and follows it. Another room (the URL changed in place: a link, notification
+	// or widget that opened the app) starts over: the old socket closes, and the old lock-screen
+	// view is let go as when leaving the page (it stays while that match runs).
+	$effect(() => {
+		const c = code;
+		let done = false;
+		let s: RoomSocket | null = null;
+		const l = liveMatch();
+		untrack(() => {
+			live = l;
+			room = null;
+			error = '';
+			connected = true;
+			showQR = showInvite = copied = chatOpen = false;
+			qr = inviteToken = inviteError = botsError = startError = leaveError = '';
+			friends = null;
+			messages = [];
+			unread = 0;
+			toast = cardFor = null;
+			clearTimeout(toastTimer);
+			api.post<Room>(`/rooms/${c}/join`).then(
+				(joined) => {
+					if (done) return;
+					room = joined;
+					s = socket = connectRoom(c, {
+						onRoom: (r) => {
+							if (done) return;
+							room = r;
+							// Someone else removed us (we left on another device): go home.
+							if (!r.players.some((p) => p.id === me)) goto('/', { replaceState: true });
+						},
+						onChat: (m) => {
+							if (!done) onChat(m);
+						},
+						onStatus: (on) => {
+							if (done) return; // the old socket closing must not show "Reconectando…" here
+							connected = on;
+							if (on) loadChat();
+						}
+					});
+				},
+				(err) => {
+					if (!done) error = err instanceof ApiError ? err.message : 'Algo deu errado.';
+				}
+			);
 		});
+		return () => {
+			done = true;
+			s?.close();
+			if (socket === s) socket = null;
+			l.stop();
+		};
 	});
-
-	onDestroy(() => socket?.close());
 
 	async function openQR() {
 		qr = await QRCode.toDataURL(link, { margin: 1, width: 560, color: { dark: '#141414', light: '#ffffff' } });
@@ -176,13 +222,17 @@
 		showInvite = true;
 		inviteError = '';
 		// Fetched now so the share sheet opens right on the tap (iOS refuses it after a wait).
+		const c = code;
 		if (!inviteToken) {
 			api
-				.post<{ token: string }>(`/rooms/${code}/link`)
-				.then((l) => (inviteToken = l.token))
+				.post<{ token: string }>(`/rooms/${c}/link`)
+				.then((l) => {
+					if (c === code) inviteToken = l.token;
+				})
 				.catch(() => {});
 		}
-		friends = await api.get<InvitableFriend[]>(`/rooms/${code}/friends`).catch(() => []);
+		const list = await api.get<InvitableFriend[]>(`/rooms/${c}/friends`).catch(() => []);
+		if (c === code) friends = list;
 	}
 
 	async function inviteFriend(f: InvitableFriend) {
@@ -198,14 +248,8 @@
 	async function shareLink() {
 		const url = inviteToken ? inviteURL(inviteToken) : link;
 		const data = { title: 'Games Night', text: `Bora jogar ${room?.game.name ?? ''} no Games Night? Sala ${code}`, url };
-		if (navigator.share) {
-			try {
-				await navigator.share(data);
-				return;
-			} catch {
-				/* cancelled: fall back to copying */
-			}
-		}
+		// Cancelled or unavailable: fall back to copying.
+		if ((await shareSheet(data)) === 'shared') return;
 		try {
 			await navigator.clipboard.writeText(url);
 			copied = true;
@@ -219,14 +263,18 @@
 
 	async function leave() {
 		leaveError = '';
+		const c = code;
+		const l = live;
 		try {
-			await api.post(`/rooms/${code}/leave`);
+			await api.post(`/rooms/${c}/leave`);
 		} catch (err) {
 			// Stay in the room and say why (for example, mid-match).
-			leaveError = err instanceof ApiError ? err.message : 'Não deu para sair da sala. Tente de novo.';
+			if (c === code) leaveError = err instanceof ApiError ? err.message : 'Não deu para sair da sala. Tente de novo.';
 			setTimeout(() => (leaveError = ''), 5000);
 			return;
 		}
+		l?.left();
+		if (c !== code) return; // another room opened meanwhile: stay there
 		socket?.close();
 		socket = null;
 		await goto('/', { replaceState: true });
@@ -237,7 +285,7 @@
 
 {#if room && match}
 	{#if game}
-		<game.Match {room} {match} {me} {isHost} onroom={(r) => (room = r)} onchat={openChat} onleave={leave} {unread} onplayer={(id) => (cardFor = id)} />
+		<game.Match {room} {match} {me} {isHost} onroom={took} onchat={openChat} onleave={leave} {unread} onplayer={(id) => (cardFor = id)} />
 	{:else}
 		<main class="page"><p class="muted center">Esse jogo não está disponível nesta versão do site. Atualize a página.</p></main>
 	{/if}
@@ -327,7 +375,7 @@
 		{/if}
 
 		{#if game?.LobbyOptions}
-			<game.LobbyOptions {room} {isHost} onchange={(r) => (room = r)} />
+			<game.LobbyOptions {room} {isHost} onchange={took} />
 		{/if}
 
 		<div class="bottom">

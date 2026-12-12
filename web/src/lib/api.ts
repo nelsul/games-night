@@ -60,6 +60,26 @@ export const api = {
 	del: <T>(path: string) => request<T>('DELETE', path)
 };
 
+/**
+ * A call the app makes on its own (push tokens, widgets, the lock screen): it never throws and
+ * never sends anyone to the login page, since a 401 there only means there's nothing to do.
+ * Status 0 when offline; data null when the answer has no body (204).
+ */
+export async function background<T>(method: string, path: string, body?: unknown): Promise<{ status: number; data: T | null }> {
+	try {
+		const res = await fetch('/api' + path, {
+			method,
+			credentials: 'same-origin',
+			headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+			body: body === undefined ? undefined : JSON.stringify(body)
+		});
+		const data = res.status === 204 ? null : ((await res.json().catch(() => null)) as T | null);
+		return { status: res.status, data };
+	} catch {
+		return { status: 0, data: null };
+	}
+}
+
 /** Calls to the account service, with the shared session cookie. */
 export const accounts = {
 	get: <T>(path: string) => request<T>('GET', path, undefined, accountsURL()),
