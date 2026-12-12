@@ -70,61 +70,67 @@ func (*Game) Outcome(ctx context.Context, q games.Querier, roomID string) (*game
 	return MatchOutcome(&s), nil
 }
 
-// MatchOutcome is how a finished match ended, nil while it is going. Places follow the
-// ranking (worth, then cash; exact ties share a place), then the bankrupt, whoever went
-// out last first. Scores are worth in reais (0 for the bankrupt).
+// MatchOutcome is how a finished match ended, nil while it is going. It agrees with the
+// end screen: the winner it names places first and is the only one who wins, the other
+// survivors follow in Ranking order (worth, then cash, then seat), then the bankrupt,
+// whoever went out last first. A match the host ended early ("Terminar agora") isn't
+// ranked: nobody places or wins, so a host can't hand out wins, or the achievements for
+// winning, by ending the match right after it starts. Scores are worth in reais (0 for
+// the bankrupt).
 func MatchOutcome(s *State) *games.Outcome {
 	if s.Phase != PhaseOver {
 		return nil
 	}
-	o := &games.Outcome{Ranked: true, Earned: map[string][]string{}}
+	reason := s.endReason()
+	o := &games.Outcome{Ranked: reason != "host", Earned: map[string][]string{}}
 	places := s.places()
 	for _, p := range s.Players {
 		score := int64(s.Worth(p.ID))
-		won := places[p.ID] == 1
-		o.Results = append(o.Results, games.Result{UserID: p.ID, Place: places[p.ID], Won: won, Score: &score})
+		place, won := 0, false
+		if o.Ranked {
+			place, won = places[p.ID], p.ID == s.Winner
+		}
+		o.Results = append(o.Results, games.Result{UserID: p.ID, Place: place, Won: won, Score: &score})
 		if earned := s.earned(p.ID, won); len(earned) > 0 {
 			o.Earned[p.ID] = earned
 		}
 	}
-	o.Summary = s.summary(places)
+	o.Summary = s.summary(reason)
 	return o
 }
 
-// places is each player's place: 1 plus how many players finished strictly ahead.
+// places is each player's place. The winner the end screen names is 1 (finish picked
+// them as Ranking()[0]), then the other survivors in Ranking order, one place each: seat
+// order breaks exact ties, as it did for the winner. The bankrupt come after them,
+// whoever went out later first; bankruptcies from before OutSeq was kept (0) all came
+// before the recorded ones, and share a place.
 func (s *State) places() map[string]int {
+	order := s.Ranking()
+	if i := slices.Index(order, s.Winner); i > 0 {
+		order = slices.Insert(slices.Delete(order, i, i+1), 0, s.Winner)
+	}
 	places := map[string]int{}
-	for i := range s.Players {
-		place := 1
-		for j := range s.Players {
-			if s.ahead(&s.Players[j], &s.Players[i]) {
+	for i, id := range order {
+		places[id] = i + 1
+	}
+	for _, p := range s.Players {
+		if !p.Out {
+			continue
+		}
+		place := len(order) + 1
+		for _, q := range s.Players {
+			if q.Out && q.OutSeq > p.OutSeq {
 				place++
 			}
 		}
-		places[s.Players[i].ID] = place
+		places[p.ID] = place
 	}
 	return places
 }
 
-// ahead reports whether a finished strictly ahead of b. Survivors go by worth, then cash
-// (the winner is picked the same way, so they always place first); the bankrupt come
-// after them, whoever went out later first. Bankruptcies from before OutSeq was kept
-// (0) all came before the recorded ones, and share a place.
-func (s *State) ahead(a, b *Player) bool {
-	switch {
-	case a.Out != b.Out:
-		return !a.Out
-	case a.Out:
-		return a.OutSeq > b.OutSeq
-	}
-	if wa, wb := s.Worth(a.ID), s.Worth(b.ID); wa != wb {
-		return wa > wb
-	}
-	return a.Cash > b.Cash
-}
-
 // earned is which achievements player id earned in this finished match, in the order
-// of the list.
+// of the list. won is whether they won it, as the Outcome says: only the winner, and
+// nobody when the host ended it, so the achievements for winning follow the same rule.
 func (s *State) earned(id string, won bool) []string {
 	p := s.player(id)
 	alive := !p.Out
@@ -214,32 +220,24 @@ func (s *State) endReason() string {
 
 // summary is one public line for the match history. The game doesn't know people's
 // names, so it tells the story without them.
-func (s *State) summary(places map[string]int) string {
-	winners, out, best := 0, 0, 0
+func (s *State) summary(reason string) string {
+	out := 0
 	for _, p := range s.Players {
-		if places[p.ID] == 1 {
-			winners++
-			best = s.Worth(p.ID)
-		}
 		if p.Out {
 			out++
 		}
 	}
-	top := "vitória"
-	if winners > 1 {
-		top = "empate no 1º lugar"
-	}
-	top += " com " + roughReais(best) + " de patrimônio"
-	switch s.endReason() {
+	lead := roughReais(s.Worth(s.Winner)) + " de patrimônio"
+	switch reason {
 	case "last":
 		if out == 1 {
 			return fmt.Sprintf("Último de pé: o outro jogador faliu na rodada %d", s.Round)
 		}
 		return fmt.Sprintf("Último de pé: os outros %d jogadores faliram até a rodada %d", out, s.Round)
 	case "host":
-		return fmt.Sprintf("O host encerrou na rodada %d de %d: %s", s.Round, s.MaxRounds, top)
+		return fmt.Sprintf("O host encerrou na rodada %d de %d, fora do ranking: líder com %s", s.Round, s.MaxRounds, lead)
 	}
-	return fmt.Sprintf("Fim das %d rodadas: %s", s.MaxRounds, top)
+	return fmt.Sprintf("Fim das %d rodadas: vitória com %s", s.MaxRounds, lead)
 }
 
 // roughReais writes an amount in few characters, like the web's money(): R$ 3,21 mi,

@@ -82,7 +82,9 @@ The ranking is by worth: cash + spaces at price (half if mortgaged) + constructi
 
 ## Results
 
-When a match ends the hub records it (`api/games/manaux/results.go`): survivors place by worth, then cash, and only an exact tie on both shares a place; the bankrupt come after them, whoever went out later first. Each player's score is their worth in reais (0 for the bankrupt). The history line tells how it ended without names, like "Fim das 20 rodadas: vitória com R$ 3,2 mi de patrimônio" or "Último de pé: os outros 3 jogadores faliram até a rodada 14".
+When a match ends the hub records it (`api/games/manaux/results.go`) as the end screen shows it: the winner places first and is the only one who wins, then the other survivors by worth, then cash, then seat (an exact tie doesn't share a place); the bankrupt come after them, whoever went out later first. Each player's score is their worth in reais (0 for the bankrupt). The history line tells how it ended without names, like "Fim das 20 rodadas: vitória com R$ 3,2 mi de patrimônio" or "Último de pé: os outros 3 jogadores faliram até a rodada 14".
+
+A match the host ends with "Terminar agora" doesn't count for the ranking: nobody places or wins it, so the achievements for winning (Quebrou a Banca, Magnata do Amazonas, Virada no Igarapé) aren't earned either; the others still are. Its history line says so, like "O host encerrou na rodada 6 de 20, fora do ranking: líder com R$ 2,4 mi de patrimônio".
 
 ## Conquistas
 
