@@ -71,7 +71,7 @@ What every game gets for free:
 - **Playing:** the server runs the match and sends each person only what they may see; reconnecting after the phone locks picks up where it left off. Room chat works in the lobby and during matches.
 - **Finding games:** a carousel of every game on the home page, rooms to continue, and a page per game with its synopsis, characters, rules, screenshots and creators.
 - **Feedback:** a button inside every room and a page to send feedback, bug reports or game ideas, with your name or anonymously. Admins read them at `/admin/feedbacks`.
-- **Notifications:** friend requests and room invites arrive live.
+- **Notifications:** friend requests and room invites arrive live, and as push notifications in the apps.
 - **Amigo oculto:** a Secret Santa for friends, outside the games. Create a group with the exchange date and a suggested value, invite friends, write a wish list and draw: each person only sees whom they drew. On the exchange day the organizer runs the reveal, live on everyone's phone: one at a time, each person gives hints about whom they drew while the others guess, then the pair shows up and the person revealed goes next, until everyone knows who drew whom. Everyone also sends photos and videos of the gifts from the page into a shared Christmas album in [Albums](https://github.com/nelsul/albums).
 
 <table>
@@ -106,12 +106,40 @@ What every game gets for free:
   </tr>
 </table>
 
+## Apps
+
+Games Night also comes as an iOS and an Android app (`mobile/`). The app is a native shell around the site itself, so every deploy reaches it at once and friends adding games never need an app release. On top of the site it adds what a browser can't do:
+
+- **Haptics:** every vibration the games ask for is a real one on iPhones too, including the ones that come over the socket: your turn, an offer, the dice landing.
+- **Push:** room and Secret Santa invites, friend requests, the draw, a match starting, and "sua vez" when it's your turn and you haven't been looking for 20 seconds. Never more than one per turn.
+- **Lock screen:** a running match shows on the lock screen and the Dynamic Island as an iOS Live Activity, which the server keeps up to date while the phone sleeps, or as a live notification on Android. Widgets show the next Secret Santa and your match.
+- **Links:** invite, room and Secret Santa links open in the app.
+- **Graphics:** games can offer a richer version where the device can take it. Banco Manaux's board is WebGL 3D in the app and on desktops; a setting on the profile page picks *leves* or *caprichados*.
+
+Lock screens can be seen by anyone at the table, so nothing private ever goes there: no giftee, role, hand or vote. How to build and run them: [mobile/README.md](mobile/README.md).
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/app/ios-tela-bloqueada.jpg" alt="iPhone lock screen: a Banco Manaux Live Activity with round, turn and cash, and the Games Night widgets" width="180"></td>
+    <td><img src="docs/screenshots/app/ios-tabuleiro-3d.jpg" alt="Banco Manaux's 3D board in the iOS app" width="180"></td>
+    <td><img src="docs/screenshots/app/android-ao-vivo.jpg" alt="Android: the match as a live notification" width="180"></td>
+    <td><img src="docs/screenshots/app/android-widgets.jpg" alt="Android home screen widgets: Amigo oculto and the match, with Sua vez in the status bar" width="180"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Tela bloqueada</b><br>Live Activity and widgets</td>
+    <td align="center"><b>Tabuleiro 3D</b><br>Banco Manaux, caprichado</td>
+    <td align="center"><b>Partida ao vivo</b><br>Android live notification</td>
+    <td align="center"><b>Widgets</b><br>Android home screen</td>
+  </tr>
+</table>
+
 ## Stack
 
 | Part | Stack |
 |---|---|
 | `api/` | Go (chi, pgx, coder/websocket). JSON API under `/api`, one WebSocket per room, and it serves the built web app |
 | `web/` | SvelteKit 2 static SPA, Svelte 5 runes, TypeScript |
+| `mobile/` | Capacitor 9 apps that open the site: Swift (WidgetKit, ActivityKit) and Kotlin for haptics, push, widgets and the lock screen |
 | Database | PostgreSQL 17. Hub migrations in `api/migrations/`, each game's in its own schema; applied when the API starts |
 | People | [accounts.nelsul.com](https://github.com/nelsul/accounts): one login, profile and friends list for every nelsul.com app |
 | Hosting | Docker Compose on a VPS behind nginx; every merge into `main` deploys |
