@@ -125,6 +125,7 @@ func (*Game) BotStepPaced(ctx context.Context, tx pgx.Tx, roomID string, bots []
 	} else if err != nil {
 		return false, 0, err
 	}
+	m.state.noteBots(bots)
 	rng := newRng()
 	order := slices.Clone(bots)
 	rng.Shuffle(len(order), func(i, j int) { order[i], order[j] = order[j], order[i] })
@@ -181,6 +182,15 @@ func (m *match) save(ctx context.Context, tx pgx.Tx, userID string, a Action) er
 }
 
 func (*Game) View(ctx context.Context, q games.Querier, roomID, userID string) (any, error) {
+	s, err := current(ctx, q, roomID)
+	if s == nil || err != nil {
+		return nil, err
+	}
+	return ViewFor(s, userID), nil
+}
+
+// current reads the room's match without locking it; nil when there is none.
+func current(ctx context.Context, q games.Querier, roomID string) (*State, error) {
 	var state []byte
 	err := q.QueryRow(ctx, `SELECT state FROM manaux.matches WHERE room_id = $1 AND closed_at IS NULL`, roomID).Scan(&state)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -193,7 +203,17 @@ func (*Game) View(ctx context.Context, q games.Querier, roomID, userID string) (
 		return nil, err
 	}
 	s.upgrade()
-	return ViewFor(&s, userID), nil
+	return &s, nil
+}
+
+// noteBots remembers which players are bots; it is saved with the bot's next move.
+func (s *State) noteBots(bots []string) {
+	for _, id := range bots {
+		if s.player(id) != nil && !slices.Contains(s.Bots, id) {
+			s.Bots = append(s.Bots, id)
+		}
+	}
+	slices.Sort(s.Bots)
 }
 
 func (*Game) Over(ctx context.Context, q games.Querier, roomID string) (bool, error) {
