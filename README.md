@@ -6,15 +6,15 @@ Live at **https://gamesnight.nelsul.com**. Mobile first (Safari and Chrome), dar
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/inicio.jpg" alt="Início: the games carousel and rooms to continue" width="180"></td>
+    <td><img src="docs/screenshots/inicio.jpg" alt="Início: your room to go back to or leave, the games carousel and the five tabs" width="180"></td>
     <td><img src="docs/screenshots/sala.jpg" alt="A room's lobby: who's in and online, the code, bots and the game's options" width="180"></td>
-    <td><img src="docs/screenshots/jogo.jpg" alt="A game's page: synopsis, creator, characters and rules" width="180"></td>
+    <td><img src="docs/screenshots/jogo.jpg" alt="A game's page: synopsis, creator, and tabs for characters, rules, screenshots, ranking and achievements" width="180"></td>
     <td><img src="docs/screenshots/chat.jpg" alt="The room chat with emojis" width="180"></td>
   </tr>
   <tr>
-    <td align="center"><b>Início</b><br>Every game, and rooms to continue</td>
+    <td align="center"><b>Início</b><br>Your room and every game</td>
     <td align="center"><b>Sala</b><br>Code, QR, invites, bots and options</td>
-    <td align="center"><b>Página do jogo</b><br>Synopsis, creators, characters, rules</td>
+    <td align="center"><b>Página do jogo</b><br>Rules, ranking and achievements</td>
     <td align="center"><b>Chat</b><br>In the lobby and during matches</td>
   </tr>
 </table>
@@ -88,9 +88,20 @@ What every game gets for free, plus a few things outside the games. Sign-in and 
 - **Finding games:** a carousel of every game on the home page, your room to go back to (or leave), and a page per game with its synopsis, characters, rules, screenshots, creators, achievements and ranking.
 - **Feedback:** a button inside every room and a page to send feedback, bug reports or game ideas, with your name or anonymously. Admins read them at `/admin/feedbacks`.
 
+<table>
+  <tr>
+    <td><img src="docs/screenshots/hub/sair-da-sala.jpg" alt="A room's lobby with a labeled Sair da sala button under Começar partida" width="180"></td>
+    <td><img src="docs/screenshots/hub/trocar-de-sala.jpg" alt="Opening another room while in one: Você está na sala 6U67 (Banco Manaux). Sair dela e entrar nesta? with Sair e entrar, Voltar para a sala and Cancelar" width="180"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Sair da sala</b><br>A labeled button in the lobby</td>
+    <td align="center"><b>Trocar de sala</b><br>One room at a time asks first</td>
+  </tr>
+</table>
+
 ### Friends, invites and notifications
 
-Friends are found by their @. Friend requests and room invites arrive live, and as push notifications in the [apps](#apps).
+Friends are found by their @. Friend requests and room invites arrive live, and as push notifications in the [iOS app](#apps) (Android's wait on Firebase).
 
 **Invite links:** anyone in a room or a Secret Santa group can share a link (WhatsApp, e-mail…) that works for people without an account too. It shows who invited them to what, takes them through sign-up, with an @ made from their name, and straight into the room or group, even if they close the browser to read the login code.
 
@@ -114,7 +125,7 @@ Friends are found by their @. Friend requests and room invites arrive live, and 
 Every match that ends is kept, with each player's result as the game tells it.
 
 - **Match history:** the home page shows your last matches: the game, when, how it went for you, who played and achievements earned. A match the host stopped early shows as *encerrada antes do fim*.
-- **Rankings:** a game with winners and losers gets a ranking on its page (most wins, then win rate), of everyone or just you and your friends. Bots, cooperative games and matches stopped early don't count.
+- **Rankings:** a game with winners and losers gets a ranking on its page once it has had a ranked match (most wins, then win rate), of everyone or just you and your friends. Bots, cooperative games and matches stopped early don't count.
 - **Achievements:** earned when a match ends: general ones (*Geral*, like a first match or a match of every game) and each game's (a first match, a first win and ten matches of it, plus the game's own). A toast tells you when you unlock one; each game's page and *Conquistas* (from your profile) list them.
 
 <table>
@@ -122,13 +133,21 @@ Every match that ends is kept, with each player's result as the game tells it.
     <td><img src="docs/screenshots/hub/ultimas-partidas.jpg" alt="Últimas partidas on the home page: Crazy Capybaras, Venceu, +4 conquistas; Backdoor, Seu time perdeu" width="180"></td>
     <td><img src="docs/screenshots/hub/ranking.jpg" alt="A game's Ranking tab: Todos or Amigos, the first place with a medal and Você" width="180"></td>
     <td><img src="docs/screenshots/hub/conquistas.jpg" alt="A game's Conquistas tab: unlocked ones in gold with their date, locked ones with how to earn them" width="180"></td>
-    <td><img src="docs/screenshots/hub/sair-da-sala.jpg" alt="A room's lobby with a labeled Sair da sala button under Começar partida" width="180"></td>
+    <td><img src="docs/screenshots/hub/conquista-desbloqueada.jpg" alt="The unlock toast on the home page: 3 conquistas desbloqueadas! Primeira rodada, Estreia (Crazy Capybaras), Petisco da Onça (Crazy Capybaras)" width="180"></td>
   </tr>
   <tr>
     <td align="center"><b>Últimas partidas</b><br>On the home page</td>
     <td align="center"><b>Ranking</b><br>Everyone or friends</td>
     <td align="center"><b>Conquistas</b><br>Per game and general</td>
-    <td align="center"><b>Sair da sala</b><br>One room at a time</td>
+    <td align="center"><b>Desbloqueada!</b><br>A toast when you earn one</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/hub/perfil-conquistas.jpg" alt="The profile's Conquistas card: progress, Ver todas and the latest unlocks with their game and date, above the Gráficos setting" width="180"></td>
+    <td><img src="docs/screenshots/hub/todas-conquistas.jpg" alt="All achievements: overall progress, then Geral with unlocked ones in gold and locked ones with how to earn them" width="180"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Perfil</b><br>Latest unlocks</td>
+    <td align="center"><b>Todas as conquistas</b><br>General, then each game</td>
   </tr>
 </table>
 
@@ -138,10 +157,10 @@ A Secret Santa for friends, outside the games. Create a group with the exchange 
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/amigo-oculto/antes-do-sorteio.jpg" alt="Amigo oculto before the draw: date, suggested value, note, members and their wish lists" width="180"></td>
+    <td><img src="docs/screenshots/amigo-oculto/antes-do-sorteio.jpg" alt="Amigo oculto before the draw: date and countdown, suggested value, note, the Sorteio card and members with their wish lists" width="180"></td>
     <td><img src="docs/screenshots/amigo-oculto/quem-voce-tirou.jpg" alt="After the draw: whom you drew and their wish list, shown only to you" width="180"></td>
     <td><img src="docs/screenshots/amigo-oculto/revelacao.jpg" alt="The live reveal on the exchange day: Ana tirou Carla!" width="180"></td>
-    <td><img src="docs/screenshots/amigo-oculto/dia-da-troca.jpg" alt="The exchange day: take photos and record videos into the group's album" width="180"></td>
+    <td><img src="docs/screenshots/amigo-oculto/dia-da-troca.jpg" alt="The exchange day for a member: the Revelação card, the Você tirou cover, and the exchange's photos and videos, also in Albums" width="180"></td>
   </tr>
   <tr>
     <td align="center"><b>Antes do sorteio</b><br>Members and wish lists</td>
@@ -155,18 +174,29 @@ A Secret Santa for friends, outside the games. Create a group with the exchange 
 
 A tab, on the site and in the apps, for [Cotinha](https://github.com/nelsul/cotinha), the bill-splitting app that shares the login: the balance, payments to confirm, who owes whom and the open cotinhas, in Games Night's look with Cotinha's logo and lime. Every tap opens that page of the full Cotinha: in a new tab on the web, over the app in the apps. In the apps, Cotinha's notifications arrive as pushes too.
 
-<img src="docs/screenshots/app/ios-cotinha.jpg" alt="The Cotinha tab in the iOS app: Cotinha's logo, the balance, a payment to confirm, people and open cotinhas" width="180">
+<table>
+  <tr>
+    <td><img src="docs/screenshots/hub/cotinha.jpg" alt="The Cotinha tab on the site: Cotinha's logo, the balance, a payment to confirm, people and open cotinhas" width="180"></td>
+    <td><img src="docs/screenshots/app/ios-cotinha.jpg" alt="The Cotinha tab in the iOS app: Cotinha's logo, the balance, a payment to confirm, people and open cotinhas" width="180"></td>
+    <td><img src="docs/screenshots/app/ios-push-cotinha.jpg" alt="iPhone lock screen: a Cotinha notification, Pagamento para conferir, Davi diz que te pagou R$ 30,00. Toque para conferir." width="180"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>No site</b><br>The middle of five tabs</td>
+    <td align="center"><b>No app</b><br>Cotinha opens over it</td>
+    <td align="center"><b>Notificação</b><br>Cotinha's news on the phone</td>
+  </tr>
+</table>
 
 ## Apps
 
-Games Night also comes as an iOS and an Android app (`mobile/`), for iOS 26 and Android 16 on: older phones use the site, which does everything the app does. The app is a native shell around the site itself, so every deploy reaches it at once and friends adding games never need an app release. On top of the site it adds what a browser can't do:
+Games Night also comes as an iOS and an Android app (`mobile/`), for iOS 26 and Android 16 on: older phones use the site, which does everything the app does. The iOS app is in TestFlight for invited testers (0.1.0, December 2026); neither app is in the App Store or Google Play yet. The app is a native shell around the site itself, so every deploy reaches it at once and friends adding games never need an app release. On top of the site it adds what a browser can't do:
 
 - **Haptics:** every vibration the games ask for is a real one on iPhones too, including the ones that come over the socket: your turn, an offer, the dice landing.
-- **Push:** room and Secret Santa invites, friend requests, the draw, a match starting, and "sua vez" when it's your turn and you haven't been looking for 20 seconds (never more than one per turn). [Cotinha](#cotinha)'s too: a new cotinha with you, a payment to confirm, yours confirmed or refused.
+- **Push:** room and Secret Santa invites, friend requests, the draw, a match starting, and "sua vez" when it's your turn and you haven't been looking for 20 seconds (never more than one per turn). [Cotinha](#cotinha)'s too: a new cotinha with you, a payment to confirm, yours confirmed or refused. On iPhones they're on; on Android they start once Firebase is set up ([mobile/android/README.md › Push](mobile/android/README.md#push-firebase)).
 - **Lock screen:** a running match shows on the lock screen and the Dynamic Island as an iOS Live Activity, which the server keeps up to date while the phone sleeps (and on the Apple Watch and in CarPlay), or as a live notification on Android. On an iPhone it starts by itself when the host starts the match, even with the app closed. Widgets show the next Secret Santa and your match, also on tinted and clear home screens.
 - **Shortcuts:** "Minha partida", "Entrar com código" and "Amigo oculto" from Siri, Spotlight and the Action button, a "Minha partida" control for Control Center and the lock screen (iOS), and long-press shortcuts on the Android icon.
-- **Links:** invite, room and Secret Santa links open in the app.
-- **Graphics:** games can offer a richer version where the device can take it. Banco Manaux's board is WebGL 3D in the app and on desktops; a setting on the profile page picks *leves* or *caprichados*.
+- **Links:** taps on notifications, widgets and shortcuts open the right page in the app (`gamesnight://` links). Invite, room and Secret Santa links (`https://`) will open it too once the Apple team ID and the Android signing certificate are set ([mobile/README.md › Still to do](mobile/README.md#still-to-do-only-the-owner)); until then they open the site.
+- **Graphics:** games can offer a richer version where the device can take it. Banco Manaux's board is WebGL 3D in the app and on desktops; a setting on the profile page picks *automático* (the default: rich in the app and on computers with WebGL2), *leves* or *caprichados*.
 
 Lock screens can be seen by anyone at the table, so nothing private ever goes there: no giftee, role, hand or vote. How to build and run them: [mobile/README.md](mobile/README.md).
 
@@ -183,7 +213,21 @@ Lock screens can be seen by anyone at the table, so nothing private ever goes th
     <td align="center"><b>Partida ao vivo</b><br>Android live notification</td>
     <td align="center"><b>Widgets</b><br>Android home screen</td>
   </tr>
+  <tr>
+    <td><img src="docs/screenshots/app/ios-push-sua-vez.jpg" alt="iPhone lock screen: the Sua vez no Banco Manaux notification under the match's Live Activity (Rodada 4 de 12, SUA VEZ) and the Games Night widgets" width="180"></td>
+    <td><img src="docs/screenshots/app/ios-widgets.jpg" alt="iPhone home screen: the Partida widget (room, an invite, Banco Manaux, SUA VEZ!), the Amigo oculto widget (Faltam 12 dias) and the GN icon, with the match in the Dynamic Island" width="180"></td>
+    <td><img src="docs/screenshots/app/ios-fim-de-jogo.jpg" alt="iPhone lock screen: the Live Activity's final state, FIM DE JOGO, Boto venceu!, with the winner's worth, my cash and place" width="180"></td>
+    <td><img src="docs/screenshots/app/android-atalhos.jpg" alt="Android launcher: long-pressing the GN icon shows Entrar com código, Amigo oculto, Partida: Banco Manaux and Natal da Família" width="180"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Sua vez</b><br>A push on the lock screen</td>
+    <td align="center"><b>Widgets</b><br>iPhone home screen</td>
+    <td align="center"><b>Fim de jogo</b><br>Stays 15 minutes</td>
+    <td align="center"><b>Atalhos</b><br>Android icon long-press</td>
+  </tr>
 </table>
+
+<img src="docs/screenshots/app/ios-ilha-dinamica.jpg" alt="The match in the Dynamic Island: compact (GN, Sua vez) and expanded by a long press (Banco Manaux, SUA VEZ, Rodada 4 de 12, Vez do Boto, leader, river, cash and place)" width="372">
 
 ## Stack
 
@@ -194,7 +238,7 @@ Lock screens can be seen by anyone at the table, so nothing private ever goes th
 | `mobile/` | Capacitor 9 apps that open the site: Swift (WidgetKit, ActivityKit) and Kotlin for haptics, push, widgets and the lock screen |
 | Database | PostgreSQL 17. Hub migrations in `api/migrations/`, each game's in its own schema; applied when the API starts |
 | People | [accounts.nelsul.com](https://github.com/nelsul/accounts): one login, profile and friends list for every nelsul.com app |
-| Hosting | Docker Compose on a VPS behind nginx; every merge into `main` deploys |
+| Hosting | Docker Compose on a VPS behind nginx; every merge into `main` that touches `api/`, `web/`, the `Dockerfile`, `docker-compose.yml` or the workflows deploys |
 
 ## How it's organized
 

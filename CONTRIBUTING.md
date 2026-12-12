@@ -4,7 +4,7 @@ Thanks for helping build Games Night! 🎲
 
 ## Workflow
 
-`main` is protected: nobody pushes to it directly. Every change goes through a pull request, **Nelson reviews and approves every pull request**, and **merging into `main` deploys to https://gamesnight.nelsul.com automatically**. Nothing merges by itself.
+`main` is protected: nobody pushes to it directly. Every change goes through a pull request, **Nelson reviews and approves every pull request**, and **merging into `main` deploys to https://gamesnight.nelsul.com automatically** when it touches the API, the site, the `Dockerfile`, `docker-compose.yml` or the workflows. Nothing merges by itself.
 
 **Each pull request is either a hub change or a change to exactly one game, never both** ([Two kinds of pull requests](#two-kinds-of-pull-requests)). Split work that touches both.
 
@@ -29,7 +29,7 @@ Every pull request is exactly one of these. The **`scope`** check works it out f
 
 | Kind | Title starts with | May change |
 |---|---|---|
-| **Hub** | `hub: ` | anything outside the games' folders: rooms, lobby, profiles, friends, chat, the site shell, the apps, CI, docs |
+| **Hub** | `hub: ` | anything outside the games' folders: rooms, lobby, profiles, friends, chat, history, rankings and achievements, Amigo oculto, the Cotinha tab, the site shell, the apps, CI, docs |
 | **One game** | `<game id>: ` (e.g. `backdoor: `) | only that game's folders (next section) |
 
 A game pull request may not touch the hub or any other game, and a hub pull request may not touch a game. If a change really has to cross that line (for example, changing the interface every game implements), say so in the PR: Nelson can allow it with the `hub+games` label.

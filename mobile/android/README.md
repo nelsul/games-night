@@ -51,9 +51,12 @@ apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 
 ## Push (Firebase)
 
+Not set up yet: Android pushes are off in production (iOS pushes are on).
+
 1. Create a Firebase project and add the Android app `com.nelsul.gamesnight`.
 2. Put its `google-services.json` in `mobile/android/app/` (git-ignored).
 3. The Google services plugin applies itself when that file exists (`app/build.gradle`), and `info().push` turns true.
+4. On the server: the project's service account JSON (Firebase console › Project settings › Service accounts › Generate new private key) as the `FCM_SERVICE_ACCOUNT` secret in the repo's "production" environment, then deploy. Without it the server sends no Android pushes (`api/push.go`).
 
 Without the file, Firebase never starts:
 
@@ -66,6 +69,7 @@ Channels, by the ids the server's FCM messages name:
 |---|---|---|---|
 | `jogo` | Partidas | high | Your turn, a match starting |
 | `convites` | Convites e amigo oculto | default | Invites; also FCM's default channel |
+| `cotinha` | Cotinha | default | Cotinha's news: a cotinha with you, a payment to confirm, yours confirmed or refused |
 | `partida-ao-vivo` | Partida ao vivo | low | The live match |
 
 The small icon is `drawable/ic_notification`, the GN in one color.

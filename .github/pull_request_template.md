@@ -5,7 +5,7 @@ Title: start with "hub: " for a hub change, or "<game id>: " for a change to one
 
 ## Type
 
-- [ ] **Hub** (rooms, lobby, profiles, friends, chat, site shell, CI, docs)
+- [ ] **Hub** (rooms, lobby, profiles, friends, chat, history and achievements, Amigo oculto, Cotinha tab, site shell, apps, CI, docs)
 - [ ] **One game**: `<game id>` (only files in that game's folders)
 
 ## What
@@ -19,3 +19,4 @@ Title: start with "hub: " for a hub change, or "<game id>: " for a change to one
 - [ ] `go test ./...` and `npm run check` pass
 - [ ] Migrations are new files only (none edited)
 - [ ] A new game lists its creators (GitHub usernames) in `info.creators`
+- [ ] A new game implements `Resulter` (and its own achievements through `Achiever`), with nothing secret in an `Outcome`
