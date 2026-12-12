@@ -229,10 +229,17 @@ export class Music {
 		this.keepAwake ??= silentLoop();
 		this.keepAwake.play().catch(() => {});
 	}
+	// In the background the music pauses and the page stops saying it plays media, so a locked
+	// phone doesn't show a paused "Now Playing" card for the site.
 	private visibility = () => {
 		if (!this.ac) return;
-		if (document.hidden) this.ac.suspend().catch(() => {});
-		else if (this.wanted) this.ac.resume().catch(() => {});
+		if (document.hidden) {
+			this.ac.suspend().catch(() => {});
+			this.loud(false);
+		} else if (this.wanted) {
+			this.loud(true);
+			this.ac.resume().catch(() => {});
+		}
 	};
 
 	private init(): boolean {

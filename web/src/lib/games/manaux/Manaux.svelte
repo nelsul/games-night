@@ -5,7 +5,7 @@
 	import { tick, untrack } from 'svelte';
 	import { fade, fly, scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
-	import { feel, haptic, ms, reducedMotion, saveFeel, sound } from '$lib/feel.svelte';
+	import { feel, haptic, ms, reducedMotion, richGraphics, saveFeel, sound } from '$lib/feel.svelte';
 	import { api, ApiError, type Room, type RoomPlayer } from '$lib/api';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -176,7 +176,55 @@
 	let embargoPick = $state(false);
 	let confirmBankrupt = $state(false);
 	let follow = $state(true);
-	let board = $state<ReturnType<typeof Board>>();
+
+	// ---- the board ----
+	// With rich graphics (the profile's setting, $lib/feel), the 3D board: three.js in its
+	// own chunk, loaded only here and only then. The CSS board stays the light version, and
+	// takes over when WebGL is missing or lost or the frames stay slow; on 'auto' this
+	// device remembers that and keeps the light board, until a match is opened with
+	// another setting.
+	type BoardApi = { overview(): void; turn(): void; tilt(): void; focus(i: number, zoom?: number): void; coins?(from: string, to: string): void };
+	const FLAT_KEY = 'manaux:board';
+	let Board3D = $state<typeof import('./board3d/Board3D.svelte').default | null>(null);
+	let flat = $state(false);
+	const flatHere = () => {
+		try {
+			return localStorage.getItem(FLAT_KEY) === 'leve';
+		} catch {
+			return false;
+		}
+	};
+	// A setting picked by hand starts over: back on 'auto' later, this device tries 3D again.
+	$effect(() => {
+		if (feel.graphics === 'auto') return;
+		try {
+			localStorage.removeItem(FLAT_KEY);
+		} catch {
+			// private mode: nothing was kept
+		}
+	});
+	const wants3d = $derived(!flat && richGraphics() && !(feel.graphics === 'auto' && flatHere()));
+	const rich = $derived(wants3d && !!Board3D);
+	$effect(() => {
+		if (!wants3d || Board3D) return;
+		// A slow network: after a while, the light board for this match.
+		const late = setTimeout(() => (flat = !Board3D), 6000);
+		import('./board3d/Board3D.svelte')
+			.then((m) => (Board3D = m.default))
+			.catch(() => (flat = true))
+			.finally(() => clearTimeout(late));
+	});
+	function boardFailed(why: 'webgl' | 'lost' | 'slow') {
+		if (why !== 'lost' && feel.graphics === 'auto') {
+			try {
+				localStorage.setItem(FLAT_KEY, 'leve');
+			} catch {
+				// private mode: light for this match only
+			}
+		}
+		flat = true;
+	}
+	let board = $state<BoardApi>();
 	let strip = $state<HTMLDivElement>();
 	// Only when the turn changes (match is a new object on every update).
 	const turnId = $derived(match.turn);
@@ -430,6 +478,7 @@
 				look(id, spotOf(id));
 				// The dice tumble over the board, wherever the camera is, and rest a moment.
 				rollFx = { seq: e.seq, dice: e.dice ?? [] };
+				if (id === me) rollFeel(e.dice ?? []);
 				await wait(PACE.roll);
 				rollFx = null;
 				return;
@@ -460,6 +509,7 @@
 				react(e);
 				at[id] = e.space;
 				if (!late) look(id, e.space);
+				if (!late && id === me) haptic('warning');
 				return;
 			case 'turn':
 				react(e);
@@ -467,7 +517,57 @@
 				return;
 			default:
 				react(e);
+				if (!late) feelMoney(e);
 		}
+	}
+
+	// ---- what I feel (haptics) and the coins of a rent ----
+	// My dice: a tap as they leave my hand, a thud as each one lands, a cheer for a double.
+	// The 3D board says when each die lands; the CSS dice land on a fixed beat.
+	let myDice: number[] = [];
+	let myRollUntil = 0;
+	function rollFeel(d: number[]) {
+		haptic('tap');
+		myDice = d;
+		myRollUntil = performance.now() + PACE.roll;
+		if (!rich || reducedMotion) for (const k of [0, 1]) setTimeout(() => dieLanded(k), 560 + k * 90);
+	}
+	function dieLanded(k: number) {
+		if (performance.now() > myRollUntil) return;
+		haptic('thud');
+		if (k === 1 && myDice[0] === myDice[1]) setTimeout(() => haptic('success'), 160);
+	}
+	function feelMoney(e: GameEvent) {
+		if (e.type === 'buy' && e.player === me) haptic('success');
+		if (e.type !== 'pay' || !e.text?.startsWith('Aluguel') || !e.player || !e.to || e.to === 'bank') return;
+		if (e.player === me) {
+			haptic('warning');
+			coins(me, e.to);
+		} else if (e.to === me) {
+			haptic('success');
+			coins(e.player, me);
+		}
+	}
+	// Coins fly from who pays to who gets the rent: between the pawns on the 3D board,
+	// between their chips at the top otherwise. They never hold up the news.
+	let flying = $state<{ id: number; x0: number; y0: number; x1: number; y1: number; d: number }[]>([]);
+	let coinId = 0;
+	function coins(from: string, to: string) {
+		if (reducedMotion) return;
+		if (rich && board?.coins) return board.coins(from, to);
+		const chip = (id: string) => strip?.querySelector<HTMLElement>(`[data-player="${id}"]`)?.getBoundingClientRect();
+		const [a, b] = [chip(from), chip(to)];
+		if (!a || !b) return;
+		const batch = [0, 1, 2, 3, 4].map((n) => ({
+			id: ++coinId,
+			x0: a.left + a.width / 2 - 7 + (n - 2) * 3,
+			y0: a.top + a.height / 2 - 7,
+			x1: b.left + b.width / 2 - 7,
+			y1: b.top + b.height / 2 - 7,
+			d: n * 70
+		}));
+		flying = [...flying, ...batch];
+		setTimeout(() => (flying = flying.filter((c) => !batch.includes(c))), 1100);
 	}
 
 	const riverText = (cheia: boolean) =>
@@ -777,8 +877,18 @@
 		{/each}
 	</div>
 
+	{#each flying as c (c.id)}
+		<i class="coin-fly" style="--x0:{c.x0}px;--y0:{c.y0}px;--x1:{c.x1}px;--y1:{c.y1}px;--d:{c.d}ms" aria-hidden="true"></i>
+	{/each}
+
 	<div class="arena">
-		<Board bind:this={board} {match} {people} {colors} {selected} {at} {dice} onselect={openSpace} />
+		{#if rich && Board3D}
+			<Board3D bind:this={board} {match} {people} {colors} {selected} {at} {dice} onselect={openSpace} ondie={dieLanded} onfail={boardFailed} />
+		{:else if wants3d}
+			<div class="board-wait" aria-hidden="true"></div>
+		{:else}
+			<Board bind:this={board} {match} {people} {colors} {selected} {at} {dice} onselect={openSpace} />
+		{/if}
 
 		<!-- status of the match and the latest news, over the board -->
 		<div class="hud-top">
@@ -813,7 +923,7 @@
 		{#if rollFx}
 			{#key rollFx.seq}
 				{@const [a, b] = rollFx.dice}
-				<div class="rollfx" aria-hidden="true" out:fade={{ duration: ms(250) }}>
+				<div class="rollfx" class:rich aria-hidden="true" out:fade={{ duration: ms(250) }}>
 					<span class="pair">
 						{#each rollFx.dice as v, k (k)}<span class="d2" style="background-image:{pipBg(v)};--k:{k}"></span>{/each}
 					</span>
@@ -2291,6 +2401,56 @@
 		line-height: 1.35;
 		color: #e6e0d4;
 		text-align: center;
+	}
+	/* The 3D board's dice are real and land on the map, past the pawn: only the total
+	   shows, low on the stage (the board's near edge), once they land. */
+	.rollfx.rich {
+		top: 72%;
+	}
+	.rollfx.rich .pair {
+		display: none;
+	}
+	.rollfx.rich .sum {
+		animation-delay: 0.95s;
+	}
+	/* While the 3D board loads (it is quick, and cached after the first time). */
+	.board-wait {
+		position: absolute;
+		inset: 0;
+		background: radial-gradient(120% 80% at 50% 45%, #13211d 0%, #0b1311 70%);
+	}
+	/* Coins of a rent, from the chip of who pays to the chip of who gets it. */
+	.coin-fly {
+		position: absolute;
+		z-index: 6;
+		left: 0;
+		top: 0;
+		width: 14px;
+		height: 14px;
+		border-radius: 50%;
+		background: radial-gradient(circle at 35% 35%, #ffe58a, #f2c230 55%, #b8860b);
+		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+		pointer-events: none;
+		animation: coin-fly 0.75s cubic-bezier(0.3, 0.6, 0.4, 1) var(--d) both;
+	}
+	@keyframes coin-fly {
+		0% {
+			transform: translate(var(--x0), var(--y0)) scale(0.5);
+			opacity: 0;
+		}
+		15% {
+			opacity: 1;
+		}
+		50% {
+			transform: translate(calc((var(--x0) + var(--x1)) / 2), calc((var(--y0) + var(--y1)) / 2 + 46px)) scale(1.1);
+		}
+		85% {
+			opacity: 1;
+		}
+		100% {
+			transform: translate(var(--x1), var(--y1)) scale(0.7);
+			opacity: 0;
+		}
 	}
 	/* The dice of the last roll tumble over the board, wherever the camera is. */
 	.rollfx {
