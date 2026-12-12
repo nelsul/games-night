@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -31,7 +32,8 @@ import (
 // whose table went home.
 //
 // People who joined several rooms before this rule stay in them until they leave each one:
-// nothing is migrated, only new memberships are checked.
+// nothing is migrated, only new memberships are checked. Their 409 names every one of them,
+// since switching leaves them all.
 
 // staleMatch is how long a match goes without a move before anyone in it may leave (SQL).
 const staleMatch = `interval '1 hour'`
@@ -54,18 +56,38 @@ type CurrentRoom struct {
 type roomConflict struct {
 	Error   string      `json:"error"`
 	Current CurrentRoom `json:"current"`
+	// Others are the rest of the rooms they are in, only for people who joined several before
+	// the one-room rule: switching leaves every one of them.
+	Others []CurrentRoom `json:"others,omitempty"`
 }
 
-func newConflict(c CurrentRoom) *roomConflict {
-	room := "sala " + c.Code
-	if c.Game.Name != "" {
-		room += " (" + c.Game.Name + ")"
+// newConflict names the rooms someone is in (one at least), the one that matters most first:
+// a match being played, or else the newest.
+func newConflict(held []heldRoom) *roomConflict {
+	c := &roomConflict{Current: held[0].CurrentRoom}
+	for _, h := range held[1:] {
+		c.Others = append(c.Others, h.CurrentRoom)
 	}
-	msg := "Você já está na " + room + ". Saia dela para entrar em outra."
-	if !c.CanLeave {
-		msg = "A partida na " + room + " está rolando. Volte para ela ou peça para o host encerrar antes de entrar em outra sala."
+	name := func(r CurrentRoom) string {
+		if r.Game.Name == "" {
+			return r.Code
+		}
+		return r.Code + " (" + r.Game.Name + ")"
 	}
-	return &roomConflict{Error: msg, Current: c}
+	switch {
+	case !c.Current.CanLeave:
+		c.Error = "A partida na sala " + name(c.Current) + " está rolando. Volte para ela ou peça para o host encerrar antes de entrar em outra sala."
+	case len(held) == 1:
+		c.Error = "Você já está na sala " + name(c.Current) + ". Saia dela para entrar em outra."
+	default:
+		names := make([]string, len(held))
+		for i, h := range held {
+			names[i] = name(h.CurrentRoom)
+		}
+		c.Error = "Você já está nas salas " + strings.Join(names[:len(names)-1], ", ") + " e " + names[len(names)-1] +
+			". Saia delas para entrar em outra."
+	}
+	return c
 }
 
 type heldRoom struct {
@@ -159,17 +181,19 @@ func (a *App) clearWay(ctx context.Context, tx pgx.Tx, uid, except string, switc
 		return nil, nil, err
 	}
 	if !switching {
-		return newConflict(held[0].CurrentRoom), nil, nil
+		return newConflict(held), nil, nil
 	}
 	var left []leftRoom
-	for _, h := range held {
+	for i, h := range held {
 		l, err := a.leaveRoom(ctx, tx, h.id, uid)
 		if err != nil {
 			return nil, nil, err
 		}
 		if l.refused {
+			// Nothing is left after all (tx rolls back): that room first, then the rest.
 			h.CanLeave = false
-			return newConflict(h.CurrentRoom), nil, nil
+			rest := append([]heldRoom{h}, held[:i]...)
+			return newConflict(append(rest, held[i+1:]...)), nil, nil
 		}
 		left = append(left, l)
 	}

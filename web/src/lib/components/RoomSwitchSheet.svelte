@@ -1,15 +1,18 @@
 <script lang="ts">
 	// One room at a time: asked when someone already in a room creates or joins another
-	// (enterRoom in lib/rooms.svelte.ts). Lives once, in the root layout.
+	// (enterRoom in lib/rooms.svelte.ts). Lives once, in the root layout. Someone in several rooms
+	// from before the rule hears that switching leaves all of them, by code.
 	import { fly } from 'svelte/transition';
 	import { dialog } from '$lib/dialog';
 	import { ms } from '$lib/feel.svelte';
-	import { backToCurrentRoom, keepCurrentRoom, roomSwitch, switchRooms } from '$lib/rooms.svelte';
+	import { backToCurrentRoom, codeList, keepCurrentRoom, roomSwitch, staleWarning, switchRooms } from '$lib/rooms.svelte';
 	import Icon from './Icon.svelte';
 </script>
 
 {#if roomSwitch.current}
 	{@const c = roomSwitch.current}
+	{@const all = [c, ...roomSwitch.others]}
+	{@const warning = staleWarning(all)}
 	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && keepCurrentRoom()}>
 		<div
 			class="sheet-card"
@@ -20,17 +23,25 @@
 			use:dialog={keepCurrentRoom}
 			in:fly={{ y: 40, duration: ms(220) }}
 		>
-			<h2 id="switch-title">Você está na sala {c.code} ({c.game.name}).</h2>
+			<h2 id="switch-title">
+				{#if all.length > 1}Você está em {all.length} salas: {codeList(all)}.{:else}Você está na sala {c.code} ({c.game.name}).{/if}
+			</h2>
 			{#if c.can_leave}
-				<p id="switch-text">{roomSwitch.creating ? 'Sair dela e criar uma sala nova?' : 'Sair dela e entrar nesta?'}</p>
-				{#if c.status === 'playing'}
-					<p class="muted">Ninguém joga lá há mais de 1 hora: sair encerra aquela partida para todos.</p>
+				<p id="switch-text">
+					{all.length > 1 ? 'Sair de todas' : 'Sair dela'} e {roomSwitch.creating ? 'criar uma sala nova' : 'entrar nesta'}?
+				</p>
+				{#if warning}
+					<p class="muted">{warning}</p>
+				{:else if all.length > 1}
+					<p class="muted">Agora é uma sala por vez. Dá para voltar para cada uma com o código enquanto ela estiver aberta.</p>
 				{:else}
 					<p class="muted">É uma sala por vez. Dá para voltar para a {c.code} com o código enquanto ela estiver aberta.</p>
 				{/if}
 				{#if roomSwitch.error}<p class="error" role="alert">{roomSwitch.error}</p>{/if}
 				<button class="btn btn-danger btn-block" onclick={switchRooms} disabled={roomSwitch.busy}>
-					<Icon name="door" size={18} />{roomSwitch.busy ? 'Trocando de sala…' : roomSwitch.creating ? 'Sair e criar' : 'Sair e entrar'}
+					<Icon name="door" size={18} />{roomSwitch.busy
+						? 'Trocando de sala…'
+						: `${all.length > 1 ? 'Sair de todas' : 'Sair'} e ${roomSwitch.creating ? 'criar' : 'entrar'}`}
 				</button>
 				<button class="btn btn-ghost btn-block" onclick={backToCurrentRoom} disabled={roomSwitch.busy}>Voltar para a sala {c.code}</button>
 			{:else}

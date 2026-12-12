@@ -61,8 +61,10 @@ type InvitePreview struct {
 	Room    *InviteRoom  `json:"room,omitempty"`
 	Santa   *InviteSanta `json:"santa,omitempty"`
 	// Current is the other room a signed-in viewer is in, for a room link they're not in yet:
-	// accepting takes them out of it (one room at a time), so the page asks first.
-	Current *CurrentRoom `json:"current,omitempty"`
+	// accepting takes them out of it (one room at a time), so the page asks first. Others are
+	// the rest, for people in several rooms from before the rule: accepting leaves them all.
+	Current *CurrentRoom  `json:"current,omitempty"`
+	Others  []CurrentRoom `json:"others,omitempty"`
 }
 
 type InviteRoom struct {
@@ -227,7 +229,8 @@ func (a *App) handleInvitePreview(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if len(held) > 0 {
-				out.Current = &held[0].CurrentRoom
+				c := newConflict(held)
+				out.Current, out.Others = &c.Current, c.Others
 			}
 		}
 		writeJSON(w, 200, out)

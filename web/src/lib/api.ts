@@ -234,6 +234,8 @@ export interface InvitePreview {
 	};
 	/** For a room link: the other room a signed-in visitor is in, which accepting leaves. */
 	current?: CurrentRoom;
+	/** The rest of their rooms, for someone in several from before the rule: accepting leaves them all. */
+	others?: CurrentRoom[];
 }
 
 export interface ChatMessage {

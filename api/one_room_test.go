@@ -12,18 +12,22 @@ import (
 )
 
 // conflict checks a call is refused with the one-room 409: {"error", "current"}, naming the
-// room the person is in.
+// room the person is in, and "others" only for someone in several rooms from before the rule.
 func (st *santaTest) conflict(method, path, handle, body, code, status string, canLeave bool) roomConflict {
 	st.t.Helper()
 	got, out := st.call(method, path, handle, body)
 	var keys map[string]json.RawMessage
 	_ = json.Unmarshal([]byte(out), &keys)
-	if got != 409 || len(keys) != 2 || keys["error"] == nil || keys["current"] == nil {
+	others := 0
+	if keys["others"] != nil {
+		others = 1
+	}
+	if got != 409 || len(keys) != 2+others || keys["error"] == nil || keys["current"] == nil {
 		st.t.Fatalf("%s %s as %s: %d %s, want a 409 conflict", method, path, handle, got, out)
 	}
 	c := decodeAs[roomConflict](st.t, out)
 	if c.Current.Code != code || c.Current.Status != status || c.Current.CanLeave != canLeave || c.Current.Game.ID == "" ||
-		!strings.Contains(c.Error, "sala "+code+" ("+c.Current.Game.Name+")") {
+		(others == 1) != (len(c.Others) > 0) || !strings.Contains(c.Error, code+" ("+c.Current.Game.Name+")") {
 		st.t.Fatalf("%s %s as %s: %s, want room %s %s can_leave=%v", method, path, handle, out, code, status, canLeave)
 	}
 	return c
@@ -63,7 +67,7 @@ func TestOneRoomAtATime(t *testing.T) {
 
 	// Creating or joining another room is refused, naming the room you're in.
 	c := pt.conflict("POST", "/api/rooms", "ana", `{"game":"capybaras"}`, a.Code, "lobby", true)
-	if c.Error != "Você já está na sala "+a.Code+" (Backdoor). Saia dela para entrar em outra." || c.Current.Game.Name != "Backdoor" {
+	if c.Error != "Você já está na sala "+a.Code+" (Backdoor). Saia dela para entrar em outra." || c.Current.Game.Name != "Backdoor" || c.Others != nil {
 		t.Fatalf("conflict %+v", c)
 	}
 	pt.conflict("POST", "/api/rooms/"+b.Code+"/join", "ana", "", a.Code, "lobby", true)
@@ -276,8 +280,18 @@ func TestInviteLinkOneRoom(t *testing.T) {
 	st.create("bia", "Família", 20)
 }
 
+// codes lists the rooms' codes, sorted.
+func codes(rooms []CurrentRoom) []string {
+	out := []string{}
+	for _, r := range rooms {
+		out = append(out, r.Code)
+	}
+	slices.Sort(out)
+	return out
+}
+
 // People who were in several rooms before the rule keep them, can open and leave each, and
-// switching takes them out of all of them, or none.
+// switching takes them out of all of them, or none. Being told no names every one of them.
 func TestRoomsFromBeforeTheRule(t *testing.T) {
 	st := newSantaTest(t, false)
 	a := st.room("ana")
@@ -295,18 +309,45 @@ func TestRoomsFromBeforeTheRule(t *testing.T) {
 		st.do("POST", "/api/rooms/"+r.Code+"/join", "ana", "", 200)
 	}
 
-	// The match comes first: switching is refused, and leaves nothing behind.
+	// The match comes first: switching is refused, and leaves nothing behind. The 409 (and an
+	// invite link's preview) names the other rooms too.
 	d := st.room("duda")
-	st.conflict("POST", "/api/rooms/"+d.Code+"/join", "ana", `{"switch":true}`, m.Code, "playing", false)
+	want := []string{a.Code, b.Code}
+	slices.Sort(want)
+	for _, body := range []string{"", `{"switch":true}`} {
+		c := st.conflict("POST", "/api/rooms/"+d.Code+"/join", "ana", body, m.Code, "playing", false)
+		if !slices.Equal(codes(c.Others), want) || !c.Others[0].CanLeave || c.Others[0].Status != "lobby" {
+			t.Fatalf("others %+v, want %v", c.Others, want)
+		}
+	}
 	if got := len(decodeAs[[]RoomSummary](t, st.do("GET", "/api/rooms", "ana", "", 200))); got != 3 {
 		t.Fatalf("ana is in %d rooms after a refused switch, want 3", got)
 	}
+	if p := st.preview(st.link("/api/rooms/"+d.Code, "duda"), "ana"); p.Current == nil || p.Current.Code != m.Code || !slices.Equal(codes(p.Others), want) {
+		t.Fatalf("ana's preview %+v %+v", p.Current, p.Others)
+	}
+
+	// A refused switch names the room that can't be left first, whatever order they come in.
+	st.exec(`UPDATE rooms SET updated_at = now() + interval '1 minute' WHERE code = $1`, a.Code)
+	st.exec(`UPDATE rooms SET status = 'lobby' WHERE code = $1`, m.Code)
+	st.exec(`UPDATE rooms SET status = 'playing' WHERE code = $1`, b.Code)
+	c := st.conflict("POST", "/api/rooms/"+d.Code+"/join", "ana", `{"switch":true}`, b.Code, "playing", false)
+	if !slices.Equal(codes(c.Others), codes([]CurrentRoom{{Code: a.Code}, {Code: m.Code}})) {
+		t.Fatalf("others %+v", c.Others)
+	}
+	st.exec(`UPDATE rooms SET status = 'lobby' WHERE code = $1`, b.Code)
+	st.exec(`UPDATE rooms SET status = 'playing' WHERE code = $1`, m.Code)
 
 	// Leaving each one works.
 	st.exec(`UPDATE rooms SET status = 'finished' WHERE code = $1`, m.Code)
 	st.do("POST", "/api/rooms/"+b.Code+"/leave", "ana", "", 200)
 	if got := st.players(b.Code); strings.Join(got, ",") != "bia" {
 		t.Fatalf("room B %v", got)
+	}
+	c = st.conflict("POST", "/api/rooms/"+d.Code+"/join", "ana", "", a.Code, "lobby", true)
+	if len(c.Others) != 1 || c.Others[0].Code != m.Code || c.Others[0].Status != "finished" ||
+		c.Error != "Você já está nas salas "+a.Code+" (Backdoor) e "+m.Code+" (Backdoor). Saia delas para entrar em outra." {
+		t.Fatalf("conflict %+v", c)
 	}
 
 	// Switching leaves all that are left.
