@@ -118,8 +118,11 @@ func (a *App) handleStartMatch(w http.ResponseWriter, r *http.Request) {
 		if err := asGame(ctx, tx, e, func() error { return e.Start(ctx, tx, rr.ID, players, options, time.Now()) }); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE rooms SET status = 'playing', updated_at = now() WHERE id = $1`, rr.ID)
-		return err
+		if _, err := tx.Exec(ctx, `UPDATE rooms SET status = 'playing', updated_at = now() WHERE id = $1`, rr.ID); err != nil {
+			return err
+		}
+		// The history keeps who sat down: membership is gone once people leave.
+		return recordMatchStart(ctx, tx, rr.ID, e.Info().ID, players)
 	})
 	if err != nil {
 		a.gameError(w, r, err)
@@ -181,6 +184,11 @@ func (a *App) handleStopMatch(w http.ResponseWriter, r *http.Request) {
 		if err := asGame(ctx, tx, e, func() error { return e.Stop(ctx, tx, rr.ID) }); err != nil {
 			return err
 		}
+		// Ended early: in the history as stopped, never in a ranking. (A finished match is
+		// already recorded.)
+		if err := recordMatchStopped(ctx, tx, rr.ID); err != nil {
+			return err
+		}
 		_, err := tx.Exec(ctx, `UPDATE rooms SET status = 'lobby', updated_at = now() WHERE id = $1`, rr.ID)
 		return err
 	})
@@ -194,7 +202,9 @@ func (a *App) handleStopMatch(w http.ResponseWriter, r *http.Request) {
 // markIfOver moves the room to "finished" once its match has ended, so people may leave,
 // and says whether it has. moved says a player or a bot just made a move: that is activity in
 // the room (updated_at), which tells a match being played from an abandoned one (staleMatch).
-// Only checking (moved false) changes updated_at only along with the status.
+// Only checking (moved false) changes updated_at only along with the status. The one time the
+// room goes from playing to finished, it also records how the match ended (history, ranking,
+// achievements).
 func markIfOver(ctx context.Context, tx pgx.Tx, e games.Engine, roomID string, moved bool) (bool, error) {
 	var over bool
 	if err := asGame(ctx, tx, e, func() error {
@@ -204,13 +214,22 @@ func markIfOver(ctx context.Context, tx pgx.Tx, e games.Engine, roomID string, m
 	}); err != nil {
 		return false, err
 	}
-	status := "playing"
-	if over {
-		status = "finished"
+	if !over {
+		if moved {
+			_, err := tx.Exec(ctx, `UPDATE rooms SET updated_at = now() WHERE id = $1`, roomID)
+			return false, err
+		}
+		return false, nil
 	}
-	_, err := tx.Exec(ctx, `UPDATE rooms SET status = $2,
-		updated_at = CASE WHEN $3::bool OR status <> $2 THEN now() ELSE updated_at END WHERE id = $1`, roomID, status, moved)
-	return over, err
+	// Over keeps answering true on every later call: only the change from playing records it.
+	tag, err := tx.Exec(ctx, `UPDATE rooms SET status = 'finished', updated_at = now() WHERE id = $1 AND status = 'playing'`, roomID)
+	if err != nil {
+		return true, err
+	}
+	if tag.RowsAffected() == 1 {
+		return true, recordMatchEnd(ctx, tx, e, roomID)
+	}
+	return true, nil
 }
 
 // settleRoom brings a playing room's status in line with its match (finished once the

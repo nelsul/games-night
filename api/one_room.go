@@ -248,6 +248,10 @@ func (a *App) leaveRoom(ctx context.Context, tx pgx.Tx, roomID, uid string) (lef
 					return l, err
 				}
 			}
+			// In the history as stopped, never in a ranking.
+			if err := recordMatchStopped(ctx, tx, roomID); err != nil {
+				return l, err
+			}
 			if _, err := tx.Exec(ctx, `UPDATE rooms SET status = 'lobby', updated_at = now() WHERE id = $1`, roomID); err != nil {
 				return l, err
 			}
