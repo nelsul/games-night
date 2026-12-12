@@ -25,6 +25,8 @@ export interface Clue {
 	/** Windows the group may still open for this clue. */
 	left: number;
 	opened: number;
+	/** The group's own neighbors found for this clue. */
+	hits: number;
 }
 
 export interface GameEvent {
