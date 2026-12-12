@@ -6,11 +6,14 @@ Thanks for helping build Games Night! 🎲
 
 `main` is protected: nobody pushes to it directly. Every change goes through a pull request, **Nelson reviews and approves every pull request**, and **merging into `main` deploys to https://gamesnight.nelsul.com automatically**. Nothing merges by itself.
 
+**Each pull request is either a hub change or a change to exactly one game, never both** ([Two kinds of pull requests](#two-kinds-of-pull-requests)). Split work that touches both.
+
 1. Create a branch from `main`: `git switch -c <game-or-hub>/short-name`. Fork the repo first if you don't have write access.
 2. Make your change and run it locally (see [Run it locally](#run-it-locally)).
 3. Run the checks for what you touched:
    - API: `gofmt -l .` (must print nothing), `go vet ./...` and `go test ./...` in `api/`. The database isolation tests run when `TEST_DATABASE_URL` points at a Postgres where you may create databases, for example the dev one: `TEST_DATABASE_URL=postgres://gamesnight:gamesnight@127.0.0.1:5435/gamesnight go test ./...`
    - website: `npm run check` and `npm run build` in `web/`
+   - apps: the tests in [mobile/README.md](mobile/README.md) (CI doesn't build the apps)
 4. Open a pull request with a short description in English, following the template. Add screenshots for anything visual, at phone size (about 390 px wide).
 5. CI runs two required checks: **`check`** (format, vet, tests, builds) and **`scope`** (below). Nelson reviews; once approved and green, he merges, and the Deploy workflow ships it. Watch it in the Actions tab.
 
@@ -26,7 +29,7 @@ Every pull request is exactly one of these. The **`scope`** check works it out f
 
 | Kind | Title starts with | May change |
 |---|---|---|
-| **Hub** | `hub: ` | anything outside the games' folders: rooms, lobby, profiles, friends, chat, the site shell, CI, docs |
+| **Hub** | `hub: ` | anything outside the games' folders: rooms, lobby, profiles, friends, chat, the site shell, the apps, CI, docs |
 | **One game** | `<game id>: ` (e.g. `backdoor: `) | only that game's folders (next section) |
 
 A game pull request may not touch the hub or any other game, and a hub pull request may not touch a game. If a change really has to cross that line (for example, changing the interface every game implements), say so in the PR: Nelson can allow it with the `hub+games` label.
@@ -58,9 +61,38 @@ The hub finds the game by itself (Go `init()` registration and Vite's `import.me
 
 **How a game's data stays isolated.** The hub creates a Postgres role `game_<id>` that owns schema `<id>` and nothing else, runs the game's migrations as that role, and switches to it around every call into the game. The role can only point foreign keys at `public.rooms(id)` and `public.users(id)`. It can't read the hub's tables (not even emails) or touch another game's schema: the database refuses, whatever the code does. `api/isolation_test.go` proves it in CI.
 
-**What a game gets from the hub:** the room and its players (with names, photos, online status and bots), the host, lobby options stored as JSON (validated by the game), live updates (every player gets their own view of the match from `View`), the room chat, and bots (implement `games.BotPlayer`, and `games.BotPacer` when a move takes a while to show).
+**What a game gets from the hub:** the room and its players (with names, photos, online status and bots), the host, lobby options stored as JSON (validated by the game), live updates (every player gets their own view of the match from `View`), the room chat, match history and achievements, and whatever the optional interfaces below add.
 
-**Rules for games:** the server decides everything and `View` only sends each player what they may see; original names, art and text (familiar mechanics are fine, copied names, characters or art aren't); Portuguese for everything people see; mobile first.
+### Optional interfaces
+
+`games.Engine` is all a game needs. On top of it, a game can implement any of these interfaces from `api/games/games.go`; the hub checks for each one and calls it as the game's own role, like every other call. Implementing one belongs in the game's own pull request; adding or changing an interface is a hub change.
+
+| Interface | What the hub does with it |
+|---|---|
+| `Glancer` (`Glance`) | After every change: the apps' lock screen (iOS Live Activity, Android live notification), the "Partida" widget, and a "sua vez" push to each player in `Waiting` who isn't looking. Without it the lock screen says "Partida em andamento". |
+| `Resulter` (`Outcome`) | When a match ends: each player's result in the match history and, for a `Ranked` match, the game's ranking. It also hands out the game's own achievements. |
+| `Achiever` (`Achievements`) | Lists the game's own achievements on its page and in *Conquistas*, next to the ones every game gets from the hub (first match, first win, veteran). |
+| `BotPlayer` (`BotStep`) | The host can fill seats with bots; the hub calls `BotStep` with a pause until no bot has anything to do. |
+| `BotPacer` (`BotStepPaced`) | For moves that take a while to show (dice, a pawn walking): the hub waits the pause it returns, at most `MaxBotPause`, before the next bot moves. |
+
+- **Glances and Outcomes are public to the whole table.** Anyone at the table can see a lock screen, and everyone who played sees the history. A Glance holds only what everyone sees during the match, and an Outcome only what the end screen shows everyone: never a hand, a secret word or a vote. Roles may be named in an Outcome only because a finished match reveals them anyway.
+- **Outcome** runs once per match, inside the transaction where the hub first sees `Over` report true, while the match is still the room's open one. Return nil when there is no finished match. Fill in:
+  - `Ranked`: true only for competitive games, where a match has winners and losers. Cooperative games (Escala) report false and `Place` 0 for everyone: their matches show in the history, with no ranking.
+  - `Results`: one per player, bots included, in seat order, with `Place` (1 for the winners, who share it, then 2, 3…), `Won` (first place, or on the winning team), and `Team` ("Devs", "Time Azul") and `Score` (money, points) when the game has them.
+  - `Summary`: one short pt-BR line for the history, like "Os hackers venceram com 3 rollbacks".
+  - `Earned`: by user id, the ids of the game's own achievements each player earned in this match. Unknown ids and bots are ignored; earning one again is fine.
+- **Achievements** have a kebab-case `ID`, unique in the game, and a pt-BR `Name` and `Description` (how to earn it). The id is stored for everyone who earns it, so it is **stable**: never rename or reuse one. `estreia`, `primeira-vitoria` and `veterano` are the hub's.
+- **Glance** is short pt-BR text: a `Title` ("Rodada 7 de 20"), a `Status` ("Vez de Ana"), `Waiting` (each player the table waits on, with their push text), up to 4 rows (`Shared`, then that player's `Rows`), `Progress` and a timer's `EndsAt`.
+
+### Checklist for a new game
+
+- [ ] Everything is in the game's own folders, and `info.creators` names who made it.
+- [ ] The server decides everything, and `View` only sends each player what they may see.
+- [ ] **Results:** it implements `Resulter`, with `Ranked` only if a match has winners and losers, and a pt-BR `Summary`.
+- [ ] **Achievements:** a few of its own through `Achiever`, with stable ids, earned through `Outcome.Earned`.
+- [ ] **Nothing secret in an `Outcome`** (or a `Glance`): only what the end screen shows everyone.
+- [ ] Bots if people can be replaced (`BotPlayer`, plus `BotPacer` for slow moves), and a `Glance` if the table takes turns.
+- [ ] Original names, art and text (familiar mechanics are fine, copied names, characters or art aren't), Portuguese for everything people see, and mobile first.
 
 ## Run it locally
 
@@ -82,11 +114,13 @@ cd web && npm install && npm run dev              # site on http://localhost:517
 - **One login for every app:** on localhost cookies ignore the port, so if Cotinha is running too (it uses the same `accounts.dev.yml`), logging in on one logs you in on the other, as in production.
 - **Changes to login, profiles or friends** belong in the accounts repo. To run it from source instead of the container, see its README.
 - **Amigo oculto photos** go to a local [Albums](https://github.com/nelsul/albums) API. Without one the photos part is simply off and everything else works. To try it, clone nelsul/albums and, in it, run `docker compose -f docker-compose.dev.yml up -d --build` (its Postgres, a local S3 and the media worker) and `./dev.sh` (API on :8096); then start Games Night with `ALBUMS_URL=http://127.0.0.1:8096 ./dev.sh`. Both apps use the same local account service.
+- **The Cotinha tab** asks a local [Cotinha](https://github.com/nelsul/cotinha) API, as the signed-in person. Without one the tab says Cotinha isn't available and everything else works. To try it, clone nelsul/cotinha and, in it, run `docker compose -f docker-compose.dev.yml up -d` and `./dev.sh` (API on :8080); then start Games Night with `COTINHA_URL=http://127.0.0.1:8080 ./dev.sh`. The tab's links open the real Cotinha unless you also set `COTINHA_PUBLIC_URL=http://localhost:5173`, Cotinha's local site.
+- **The phone apps** wrap the site, so most work never needs them. To build and run them on a simulator or emulator, follow [mobile/README.md](mobile/README.md): sync with `GN_APP_URL=http://localhost:5175` to open your local site, and sync again without it before committing, so the committed Android project doesn't allow plain HTTP.
 - The ports differ from Cotinha's, so both projects can run side by side.
 
 ## How the code is organized
 
-- **The hub** (`api/*.go`, `web/src/routes/`, `web/src/lib/` outside `games/<id>/`) owns people, rooms, the lobby, chat, bots and live updates. It never names a specific game.
+- **The hub** (`api/*.go`, `web/src/routes/`, `web/src/lib/` outside `games/<id>/`, `mobile/`) owns people, rooms (one at a time per person), the lobby, chat, bots, live updates, match history, rankings and achievements, Amigo oculto, the Cotinha tab and the apps. It never names a specific game.
 - **Games** plug in as described in [Adding a game](#adding-a-game).
 - **Live updates:** each room has a WebSocket (`/api/rooms/{code}/ws`). The server always sends a full snapshot of the room, never a diff, so a phone that wakes up or reconnects is up to date at once.
 - **Secrets stay on the server.** When games have hidden information (like who the hackers are), the server only ever sends each player what that player may see.
@@ -103,6 +137,7 @@ cd web && npm install && npm run dev              # site on http://localhost:517
 ## Never commit secrets 🔒
 
 - `.env` files are git-ignored. Keep it that way. `.env.example` only has placeholders.
+- So are the apps' local files: `mobile/ios/Config/Local.xcconfig` (your Apple team), and in `mobile/android/` `local.properties`, `keystore.properties` with its keystore, and `google-services.json`.
 - No real API keys, passwords, tokens, server addresses or anyone's email address in code, tests, screenshots, issues or PRs. Test people use `@example.test`.
 - Production secrets live only in GitHub (environment `production`, used by `main` only) and on the server.
 - If you leaked something by accident, tell Nelson right away. The key has to be rotated; deleting the commit isn't enough.
