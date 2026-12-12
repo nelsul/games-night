@@ -23,6 +23,12 @@ func (e *RuleError) UserMessage() string { return e.Msg }
 
 func init() { games.Register(New()) }
 
+// Escala tells the hub how a match ended and has achievements of its own.
+var (
+	_ games.Resulter = (*Game)(nil)
+	_ games.Achiever = (*Game)(nil)
+)
+
 // Game plugs Escala into the hub and keeps matches in the escala schema.
 type Game struct{}
 
@@ -164,7 +170,8 @@ func (m *match) save(ctx context.Context, tx pgx.Tx, userID string, a Action) er
 	return err
 }
 
-func (*Game) View(ctx context.Context, q games.Querier, roomID, userID string) (any, error) {
+// current reads the room's open match without locking it; nil when there is none.
+func current(ctx context.Context, q games.Querier, roomID string) (*State, error) {
 	var state []byte
 	err := q.QueryRow(ctx, `SELECT state FROM escala.matches WHERE room_id = $1 AND closed_at IS NULL`, roomID).Scan(&state)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -176,8 +183,28 @@ func (*Game) View(ctx context.Context, q games.Querier, roomID, userID string) (
 	if err := json.Unmarshal(state, &s); err != nil {
 		return nil, err
 	}
-	return ViewFor(&s, userID), nil
+	return &s, nil
 }
+
+func (*Game) View(ctx context.Context, q games.Querier, roomID, userID string) (any, error) {
+	s, err := current(ctx, q, roomID)
+	if s == nil || err != nil {
+		return nil, err
+	}
+	return ViewFor(s, userID), nil
+}
+
+// Outcome is how the room's open match ended; nil when there is none or it isn't over.
+func (*Game) Outcome(ctx context.Context, q games.Querier, roomID string) (*games.Outcome, error) {
+	s, err := current(ctx, q, roomID)
+	if s == nil || err != nil {
+		return nil, err
+	}
+	return s.Outcome(), nil
+}
+
+// Achievements are Escala's own; see achievements in results.go.
+func (*Game) Achievements() []games.Achievement { return slices.Clone(achievements) }
 
 func (*Game) Over(ctx context.Context, q games.Querier, roomID string) (bool, error) {
 	var over bool
