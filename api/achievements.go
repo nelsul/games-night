@@ -14,8 +14,8 @@ import (
 //   - geral/<id>: the hub's, about playing Games Night at all (first match, ten matches, every
 //     game, a night owl's match...);
 //   - <game>/estreia, <game>/primeira-vitoria, <game>/veterano: the hub's, for every game (the
-//     win one only for games that have had a ranked match, so cooperative games don't show a
-//     win nobody can get);
+//     win one only for games that have had a ranked match, and only from ranked wins, so a
+//     cooperative game's team success never earns a win the game doesn't list);
 //   - <game>/<id>: the game's own (games.Achiever), earned through its Outcome.
 // Bots never earn any. Keys are stored: never rename one.
 
@@ -123,7 +123,7 @@ func awardAchievements(ctx context.Context, tx pgx.Tx, e games.Engine, matchID s
 		var played, wins, playedGame, winsGame, gamesPlayed, hosted, mates, streak int
 		if err := tx.QueryRow(ctx, `
 			SELECT count(*), count(*) FILTER (WHERE mp.won), count(*) FILTER (WHERE m.game = $2),
-				count(*) FILTER (WHERE m.game = $2 AND mp.won), count(DISTINCT m.game), count(*) FILTER (WHERE m.host_id = $1),
+				count(*) FILTER (WHERE m.game = $2 AND mp.won AND m.ranked), count(DISTINCT m.game), count(*) FILTER (WHERE m.host_id = $1),
 				(SELECT count(DISTINCT o.user_id) FROM match_players me JOIN matches mm ON mm.id = me.match_id AND mm.status = 'finished'
 					JOIN match_players o ON o.match_id = me.match_id AND o.user_id <> me.user_id AND NOT o.is_bot WHERE me.user_id = $1),
 				(SELECT count(*) FROM (SELECT x.won FROM match_players x JOIN matches xm ON xm.id = x.match_id

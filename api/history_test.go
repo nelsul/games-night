@@ -174,6 +174,19 @@ func TestMatchHistoryRankingAchievements(t *testing.T) {
 		t.Fatal("items must be a list")
 	}
 
+	// A cooperative "win" (Escala's team success) is no win of the game's own: its first-win
+	// achievement comes from ranked matches only.
+	coop := &resultGame{fakeGame: fakeGame{id: "escala"}}
+	st.exec(`UPDATE rooms SET status = 'playing' WHERE id = $1`, roomID)
+	inTx(func(tx pgx.Tx) error { return recordMatchStart(ctx, tx, roomID, "escala", []string{ana, bia}) })
+	coop.over = true
+	coop.out = &games.Outcome{Ranked: false, Results: []games.Result{{UserID: ana, Won: true}, {UserID: bia, Won: true}}}
+	inTx(func(tx pgx.Tx) error { _, err := markIfOver(ctx, tx, coop, roomID, true); return err })
+	if n := st.count(`SELECT count(*) FROM achievements WHERE user_id = $1 AND key = 'escala/primeira-vitoria'`, bia); n != 0 {
+		t.Fatal("a cooperative match gave a game win")
+	}
+	has(bia, "escala/estreia")
+
 	// A room that was already playing before history existed: its end makes the match from
 	// the room's players.
 	room2 := st.room("caio")

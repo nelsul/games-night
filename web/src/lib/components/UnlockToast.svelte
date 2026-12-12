@@ -21,12 +21,28 @@
 	// Gone before the answer came (the person moved on): they weren't told, so nothing is marked.
 	let alive = true;
 
+	// Shown only to someone looking: a hidden page (the app in the background, another tab) waits
+	// until it is visible again, or nobody would ever see the toast that marked them as told.
+	function visible(): Promise<void> {
+		if (document.visibilityState === 'visible') return Promise.resolve();
+		return new Promise((resolve) => {
+			const on = () => {
+				if (document.visibilityState !== 'visible') return;
+				document.removeEventListener('visibilitychange', on);
+				resolve();
+			};
+			document.addEventListener('visibilitychange', on);
+		});
+	}
+
 	async function look() {
 		if (looking) return;
 		looking = true;
 		try {
+			await visible();
+			if (!alive) return;
 			const fresh = await unseenAchievements();
-			if (!fresh.length || !alive) return;
+			if (!fresh.length || !alive || document.visibilityState !== 'visible') return;
 			const shown = new Set(items.map((a) => a.key));
 			items = [...items, ...fresh.filter((a) => !shown.has(a.key))];
 			haptic('success');
