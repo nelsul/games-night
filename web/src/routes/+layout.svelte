@@ -7,6 +7,7 @@
 	import TabBar from '$lib/components/TabBar.svelte';
 	import ForcedDarkNotice from '$lib/components/ForcedDarkNotice.svelte';
 	import RoomSwitchSheet from '$lib/components/RoomSwitchSheet.svelte';
+	import RoomNote from '$lib/components/RoomNote.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { tapFeedback } from '$lib/feel.svelte';
 	import { arrive, nextPath, rememberBounce } from '$lib/invite-links';
@@ -101,4 +102,5 @@
 		<TabBar />
 	{/if}
 	<RoomSwitchSheet />
+	<RoomNote />
 {/if}

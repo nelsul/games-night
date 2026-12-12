@@ -19,7 +19,7 @@
 	import { inviteURL } from '$lib/invite-links';
 	import { liveMatch, type LiveMatch } from '$lib/live-match';
 	import { shareSheet } from '$lib/native';
-	import { enterRoom, leaveRoom } from '$lib/rooms.svelte';
+	import { backInRoom, enterRoom, leaveRoom, leftFromHere, showRoomNote } from '$lib/rooms.svelte';
 
 	const code = $derived((page.params.code ?? '').toUpperCase());
 
@@ -178,6 +178,30 @@
 		let done = false;
 		let s: RoomSocket | null = null;
 		const l = liveMatch();
+		// Out of the room, not by this page's "Sair da sala": I left on another device, or switched
+		// rooms there. Home, told once why.
+		let out = false;
+		const leftElsewhere = () => {
+			if (done || out || leftFromHere(c)) return;
+			out = true;
+			showRoomNote(`Você saiu da sala ${c} em outro aparelho.`);
+			void afterLeft(c, l);
+		};
+		// The server closed the socket because I left (it does so before telling anyone), or won't
+		// let it reconnect: the room says whether I'm still in it. Still in after being closed for
+		// leaving means I came back meanwhile: join and connect again.
+		const stillIn = async (left: boolean) => {
+			let r: Room | null = null;
+			try {
+				r = await api.get<Room>(`/rooms/${c}`);
+			} catch (err) {
+				// A 404: the room closed, so I'm out. Anything else (offline): the socket keeps trying.
+				if (!(err instanceof ApiError && err.status === 404)) return;
+			}
+			if (done) return;
+			if (!r?.players.some((p) => p.id === me)) leftElsewhere();
+			else if (left) tries++;
+		};
 		untrack(() => {
 			live = l;
 			room = null;
@@ -200,13 +224,13 @@
 						declined = true;
 						return;
 					}
+					backInRoom(c);
 					room = joined;
 					s = socket = connectRoom(c, {
 						onRoom: (r) => {
 							if (done) return;
 							room = r;
-							// Someone else removed us (we left on another device): go home.
-							if (!r.players.some((p) => p.id === me)) goto('/', { replaceState: true });
+							if (!r.players.some((p) => p.id === me)) leftElsewhere();
 						},
 						onChat: (m) => {
 							if (!done) onChat(m);
@@ -215,6 +239,9 @@
 							if (done) return; // the old socket closing must not show "Reconectando…" here
 							connected = on;
 							if (on) loadChat();
+						},
+						onLost: (left) => {
+							if (!done) void stillIn(left);
 						}
 					});
 				},

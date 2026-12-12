@@ -1,7 +1,9 @@
 // One room at a time: someone already in a room who creates or joins another is asked first
 // (RoomSwitchSheet, in the root layout). "Sair e entrar" leaves that room on the way in; the
 // server refuses while its match is being played (unless nobody has moved for an hour). The
-// question belongs to the page that asked: going to another page drops it.
+// question belongs to the page that asked: going to another page drops it. Leaving a room
+// (here, or by switching on another device) closes the leaver's sockets on it: the room page
+// tells its own leave from one elsewhere (leftFromHere), and says so on the way home (RoomNote).
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { api, ApiError, type CurrentRoom, type RoomStatus } from './api';
@@ -176,7 +178,37 @@ export function roomStatusLabel(status: RoomStatus): string {
 	}
 }
 
+// Rooms this tab left, or is leaving, with leaveRoom. The server closes the leaver's sockets on
+// the room before it answers, so the room page must tell its own leave from one on another device.
+const leftHere = new Set<string>();
+
+/** Whether this tab left the room (or is leaving it) itself, since it last went in. */
+export function leftFromHere(code: string): boolean {
+	return leftHere.has(code);
+}
+
+/** In the room (again) on this tab: a later leave is someone else's doing until leaveRoom. */
+export function backInRoom(code: string): void {
+	leftHere.delete(code);
+}
+
 /** Leaves a room; throws the server's reason (a match being played) as an ApiError. */
 export async function leaveRoom(code: string): Promise<void> {
-	await api.post(`/rooms/${code}/leave`);
+	leftHere.add(code);
+	try {
+		await api.post(`/rooms/${code}/leave`);
+	} catch (err) {
+		leftHere.delete(code);
+		throw err;
+	}
+}
+
+/** A short note over any page (RoomNote, in the root layout), gone after a few seconds. */
+export const roomNote = $state({ text: '' });
+let noteTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function showRoomNote(text: string): void {
+	roomNote.text = text;
+	clearTimeout(noteTimer);
+	noteTimer = setTimeout(() => (roomNote.text = ''), 5000);
 }

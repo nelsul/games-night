@@ -38,7 +38,16 @@ export function pauseSockets(): void {
 
 export function liveSocket(
 	path: string,
-	handlers: { onMessage: (msg: { type: string; [k: string]: unknown }) => void; onStatus?: (connected: boolean) => void }
+	handlers: {
+		onMessage: (msg: { type: string; [k: string]: unknown }) => void;
+		onStatus?: (connected: boolean) => void;
+		/**
+		 * The server closed the socket because I left (left true: it doesn't reconnect), or a
+		 * connection closed before it opened (left false: it keeps trying). A refused connection
+		 * (403, 404) looks like no network to a WebSocket, so the page asks the API which it was.
+		 */
+		onLost?: (left: boolean) => void;
+	}
 ): LiveSocket {
 	let ws: WebSocket | null = null;
 	let closed = false;
@@ -53,7 +62,9 @@ export function liveSocket(
 		const sock = new WebSocket(`${proto}//${location.host}${path}`);
 		ws = sock;
 		openedAt = Date.now();
+		let opened = false;
 		sock.onopen = () => {
+			opened = true;
 			retry = 0;
 			handlers.onStatus?.(true);
 		};
@@ -68,7 +79,9 @@ export function liveSocket(
 			if (ws !== sock) return; // replaced by a reconnect
 			handlers.onStatus?.(false);
 			ws = null;
-			if (closed || paused || ev.code === LEFT) return;
+			if (closed || paused) return;
+			if (ev.code === LEFT) return handlers.onLost?.(true);
+			if (!opened) handlers.onLost?.(false);
 			const delay = Math.min(10_000, 500 * 2 ** retry++);
 			timer = setTimeout(connect, delay);
 		};
