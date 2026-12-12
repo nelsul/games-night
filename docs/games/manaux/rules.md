@@ -1,6 +1,6 @@
 # Banco Manaux
 
-A property trading game for 2 to 6 people, each on their own phone, set in Manaus. Same genre as the classic property games (a 40-space board, groups of streets, houses and hotels), with its own city, its own river and rules that give players who fall behind a way back in. The board is 3D: plain CSS 3D by default, so it works in Safari and Chrome on phones, and a richer WebGL board when the graphics setting asks for it (see [board3d.md](board3d.md)). Drag to move, pinch to zoom, two fingers to turn.
+A property trading game for 2 to 6 people, each on their own phone, set in Manaus. Same genre as the classic property games (a 40-space board, groups of streets, houses and hotels), with its own city, its own river and rules that give players who fall behind a way back in. The board is 3D: plain CSS 3D in phone browsers, so it works in Safari and Chrome, and a richer WebGL board in the app and on computers with WebGL2, or wherever the graphics setting is *caprichados* (see [board3d.md](board3d.md)). Drag to move, pinch to zoom, two fingers to turn.
 
 Every amount is in real reais (the board is written in thousands, `K`, in `api/games/manaux/board.go`): a neighborhood costs R$ 60 mil to R$ 400 mil. The numbers below live in `api/games/manaux/board.go`; the text people read is in `web/src/lib/games/manaux/rules.ts`.
 
@@ -27,7 +27,7 @@ Every amount is in real reais (the board is written in thousands, `K`, in `api/g
 1. Roll two dice and move. Doubles roll again after the space is resolved; the third double in a row goes to the Djalma Batista.
 2. Passing (or landing on) the start pays R$ 200 mil, or R$ 300 mil to someone in the bottom half of the ranking.
 3. The space:
-   - unowned: buy at its price, or send it to auction;
+   - unowned: buy at its price, or leave it with the bank (nobody buys it now, and whoever lands there next gets the same choice);
    - someone else's: pay the rent (mortgaged spaces charge nothing; the last player pays the leader half, the "aluguel social", and the log says so);
    - a card space: draw a card (see below);
    - the others as described above.
@@ -38,7 +38,7 @@ Every amount is in real reais (the board is written in thousands, `K`, in `api/g
 - **Tigrinho:** once per turn, bet from R$ 10 mil up to 10% of your worth (in steps of R$ 10 mil) on three dice that don't move your pawn. Whenever you win the bet comes back too: three 6s pay +10× the bet, three alike +5×, two alike +70%; all different lose the bet to the bank (not the pot, so the house really wins). A bet wins something 44% of the time and loses about 10% on average. Without the cap, betting all your cash in the last rounds while behind won 46% of 3-player matches (a bot wins 33%); with it, about 40%: a comeback gamble, not a sure strategy.
 - **Cofrinho CDB:** deposit from R$ 10 mil before rolling. It grows 2% at the start of each of your turns (a saver who never buys anything won about two thirds of 3–4 player matches at 5% and 42% at 3%, against 33% for a bot; at 2% about 22%). Every deposit locks the whole cofrinho, money already inside included, until the start of your second turn after it. Unlocked, withdraw all or part of it on your turn (before or after rolling, or to pay a debt). Locked, it only opens to pay a debt, and the bank keeps 10% as a fee (bots open it before selling buildings). It counts in your worth and goes to your creditor if you go bankrupt.
 
-**Auctions:** everyone bids (minimum R$ 10 mil, each bid at least R$ 10 mil more); a pass is final. The last bidder standing pays and takes the space; with no bid it stays with the bank. Whoever is winning can't trade away the money of the bid, and a bid sent against an outdated high bid is refused.
+**Leaving it with the bank:** there are no auctions. A space the player who lands on it doesn't buy stays with the bank, for sale to whoever lands there next.
 
 **Rent of a neighborhood:** the deed has a rent per level (terreno, puxadinho, casa, sobrado, prédio). With the whole group and no construction, the terreno rent doubles.
 
@@ -48,12 +48,13 @@ Every amount is in real reais (the board is written in thousands, `K`, in `api/g
 
 **Djalma Batista:** pay R$ 50 mil before rolling, use a Habeas corpus, or try for doubles (3 tries; after the third miss, pay R$ 50 mil and move). Prisoners still collect rent.
 
-## The river
+## The river and the IPCA
 
 Rounds 1–3 are cheia, 4–6 vazante, and so on. The "Chuva das três da tarde" card flips it.
 
 - **Cheia:** riverside neighborhoods (Educandos, Centro, Compensa, São Raimundo, Tarumã, Ponta Negra) charge half; boats charge double.
 - **Vazante:** riverside charges double; boats charge half. The Aeroporto doesn't change.
+- **IPCA de Manaus:** every 4 rounds (at the start of rounds 5, 9, 13…), rents, the cards' money and the Lei de Informática go up 25% over what they already were (`InflationEvery`, `InflationStep` in `board.go`). Prices, constructions, the start money and the bail don't change, so rent weighs more as the match goes on.
 
 ## Cards
 
@@ -65,14 +66,14 @@ Rounds 1–3 are cheia, 4–6 vazante, and so on. The "Chuva das três da tarde"
 
 ## Coming back
 
-The ranking is by worth: cash + spaces at price (half if mortgaged) + constructions at cost. The **bottom half** is whoever has at least half of all players (rounded up) strictly richer: only the last with 2 or 3 players, the last two with 4 or 5, the last three with 6. Ties don't count, so nobody is behind at the start.
+The ranking is by worth: cash + cofrinho + spaces at price (half if mortgaged) + constructions at cost. The **bottom half** is whoever has at least half of all players (rounded up) strictly richer: only the last with 2 or 3 players, the last two with 4 or 5, the last three with 6. Ties don't count, so nobody is behind at the start.
 
 - R$ 300 mil instead of R$ 200 mil at the start.
 - On a card space, see two cards and keep one (the other goes to the bottom).
 - The Hackathon pays more to whoever is behind, the Incubadora to whoever has no complete group yet; the Mutirão moves R$ 20 mil from everyone to the player with the least cash.
 - **Aluguel social:** the last player (alone in last place) pays half rent on a space of the leader (alone in first place).
 - The IPTU takes 10% of everything, so it weighs on the rich; the Auditoria and the Reforma da rua charge per complete group and per construction level.
-- Strategy: cheap auctions, embargoing the leader's best group, and trades that close a group.
+- Strategy: a space nobody bought stays for sale, so you can come back for it with more money; embargo the leader's best group; and trade to close a group.
 
 ## Debt, bankruptcy and the end
 
@@ -103,4 +104,4 @@ Banco Manaux's own achievements, on top of the hub's (first match, first win, ve
 
 ## Bots
 
-Bots keep a cash cushion, buy what they can afford, build on full groups, bid once, to 80–100% of the price, pay their way out of jail when they can, use kept cards (the embargo against the leader), and only accept trades clearly good for them.
+Bots play for groups: they stretch to buy a space that completes one of their groups or blocks someone else's, propose trades that complete their groups (paying, or completing the other side's too), build while keeping a cushion against the rents out there, pay their way out of jail unless staying in pays off late in the match, use kept cards (the embargo against the leader), use the cofrinho and now and then the Tigrinho, and accept a trade when it is worth more to them than it costs.
