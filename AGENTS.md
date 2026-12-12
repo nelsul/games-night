@@ -12,6 +12,7 @@ Seven games so far, each with its own id: `backdoor` (Backdoor), `manaux` (Banco
 |---|---|---|
 | `api/` | JSON API under `/api`, one WebSocket per room, and it serves the built web app | Go, chi, pgx, coder/websocket, PostgreSQL 17 |
 | `web/` | The site people use | SvelteKit 2 (static SPA), Svelte 5 runes, TypeScript |
+| `mobile/` | iOS and Android apps: a native shell around the live site (iOS 26 / Android 16 and later) | Capacitor 9, Swift, Kotlin |
 | `.github/workflows/` | `ci.yml` (`check`) and `deploy.yml` | GitHub Actions, deploy over SSH to Docker on a VPS |
 
 Key ideas:
@@ -20,10 +21,13 @@ Key ideas:
 - **The server is authoritative.** Phones send actions; the server validates them and decides outcomes.
 - **Hidden information never leaves the server.** Each player only receives their own view of the game state. Never send another player's secret role "to hide it in the UI".
 - **Every live message is a full snapshot**, so reconnecting (Safari drops sockets when the screen locks) needs no replay. Data that never changes in a match (a board, a deck) can ship with the web code instead.
-- **Bots:** a game that implements `games.BotPlayer` lets the host fill seats with bots; the hub runs them. If a move takes a while to show (dice, a pawn walking), also implement `games.BotPacer` so the next bot waits for it.
+- **Optional game interfaces** (`api/games/games.go`) let the hub do more with a game: `Glancer` (the apps' lock screen, widgets and "sua vez" pushes), `Resulter` (`Outcome`: each player's result for the match history and, only when `Ranked`, the ranking; cooperative Escala isn't ranked), `Achiever` (the game's own achievements: stable ids, earned through `Outcome.Earned`), `BotPlayer` (bots) and `BotPacer` (bots whose moves take a while to show). **A Glance and an Outcome are public to the whole table**: never a role still hidden, a hand, a secret word or a vote. Each game implements them in its own game PR. Details: CONTRIBUTING.md → Optional interfaces. The hub keeps the history, rankings and achievements (`api/history.go`, `api/achievements.go`).
+- **One room per person** (`api/one_room.go`; bots exempt). Creating or joining a room while in another gets a 409 naming the current room, unless the request says `{"switch": true}`, which leaves the old room in the same transaction. A match being played can't be left until the host ends it, unless nobody has moved in it for an hour.
 - **Creators:** each game's `info.creators` (in `web/src/lib/games/<id>/index.ts`) lists the GitHub usernames of who made it. CI fails if it's missing or names an account that doesn't exist.
 - **People come from the account service** ([nelsul/accounts](https://github.com/nelsul/accounts), accounts.nelsul.com), shared by every nelsul.com app: login, name, @, photo and friends live there. The site calls it from the browser (`accounts` in `web/src/lib/api.ts`); the API asks it who a session belongs to (`api/accounts.go`) and keeps a local `users` row per account (`account_id`, a copy of name, @ and photo) for its own tables. Games Night sends no email.
 - **Amigo oculto** (Secret Santa, `/amigo-oculto`, `api/secret_santa.go`) is a hub feature, not a game. Its photos and videos go to an album in the **Albums** app ([nelsul/albums](https://github.com/nelsul/albums), contract in its `api/API.md`): the API calls Albums (`ALBUMS_URL`, `api/albums.go`) as the person, with their own session token, the way the Albums phone apps do, and the browser uploads the files straight to Albums' storage with its signed URLs. Without `ALBUMS_URL` the photos part is off. In production the browser's uploads only work because the Albums R2 bucket has a CORS rule allowing `PUT` from https://gamesnight.nelsul.com and exposing `ETag`. The draw's pairs never leave the server until the organizer reveals them, one by one, on the exchange day: before that each person only gets whom they drew, and the reveal only ever sends the pairs shown so far. The album at Albums is of kind `christmas`. Open group pages follow changes live over the group's own WebSocket (`/api/secret-santas/{id}/ws`, members only), which only sends refetch pokes.
+- **The Cotinha tab** (`/cotinha`, `api/cotinha.go`) shows a short view of the person's [Cotinha](https://github.com/nelsul/cotinha). The API asks Cotinha (`COTINHA_URL`) as the person, passing their own session as the cookie Cotinha reads; that session is never logged, stored or sent anywhere else. Without `COTINHA_URL` the tab says Cotinha is unavailable. Cotinha sends its notifications to `POST /internal/cotinha/push` on the internal address, and the hub pushes them to the person's phones.
+- **The apps** ([mobile/README.md](mobile/README.md)) load the site itself, so every deploy reaches them; the site calls the native side only when `isApp()` (`web/src/lib/native.ts`). A sync with `GN_APP_URL` bakes a dev URL into the build and lets the Android project allow plain HTTP: **sync again without `GN_APP_URL` before committing**.
 
 Use the terms in [GLOSSARY.md](GLOSSARY.md) (room, host, lobby, match, squad, sprint…) in code, issues and PRs. Game rules live in each game's code and, for some games, in `docs/games/<id>/`.
 
@@ -31,7 +35,7 @@ Use the terms in [GLOSSARY.md](GLOSSARY.md) (room, host, lobby, match, squad, sp
 
 ### Secrets and privacy (most important)
 
-- **Never commit or print secrets**: `.env`, R2 keys, SMTP credentials, the database password, server addresses, SSH keys. The repo is **public**.
+- **Never commit or print secrets**: `.env`, R2 keys, SMTP credentials, the database password, server addresses, SSH keys, and the apps' git-ignored local files (`Local.xcconfig`, `keystore.properties` and its keystore, `local.properties`, `google-services.json`). The repo is **public**.
 - Never put real people's email addresses in code, tests, screenshots, commits, issues or PRs. Test people use `@example.test`.
 - Before every push, check the diff and new files for anything secret-looking.
 
