@@ -117,6 +117,21 @@ Every match that ends is kept, with each player's result as the game tells it.
 - **Rankings:** a game with winners and losers gets a ranking on its page (most wins, then win rate), of everyone or just you and your friends. Bots, cooperative games and matches stopped early don't count.
 - **Achievements:** earned when a match ends: general ones (*Geral*, like a first match or a match of every game) and each game's (a first match, a first win and ten matches of it, plus the game's own). A toast tells you when you unlock one; each game's page and *Conquistas* (from your profile) list them.
 
+<table>
+  <tr>
+    <td><img src="docs/screenshots/hub/ultimas-partidas.jpg" alt="Últimas partidas on the home page: Crazy Capybaras, Venceu, +4 conquistas; Backdoor, Seu time perdeu" width="180"></td>
+    <td><img src="docs/screenshots/hub/ranking.jpg" alt="A game's Ranking tab: Todos or Amigos, the first place with a medal and Você" width="180"></td>
+    <td><img src="docs/screenshots/hub/conquistas.jpg" alt="A game's Conquistas tab: unlocked ones in gold with their date, locked ones with how to earn them" width="180"></td>
+    <td><img src="docs/screenshots/hub/sair-da-sala.jpg" alt="A room's lobby with a labeled Sair da sala button under Começar partida" width="180"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Últimas partidas</b><br>On the home page</td>
+    <td align="center"><b>Ranking</b><br>Everyone or friends</td>
+    <td align="center"><b>Conquistas</b><br>Per game and general</td>
+    <td align="center"><b>Sair da sala</b><br>One room at a time</td>
+  </tr>
+</table>
+
 ### Amigo oculto
 
 A Secret Santa for friends, outside the games. Create a group with the exchange date and a suggested value, invite friends, write a wish list and draw: each person only sees whom they drew. On the exchange day the organizer runs the reveal, live on everyone's phone: one at a time, each person gives hints about whom they drew while the others guess, then the pair shows up and the person revealed goes next, until everyone knows who drew whom. Everyone also sends photos and videos of the gifts from the page into a shared Christmas album in [Albums](https://github.com/nelsul/albums).
