@@ -55,6 +55,23 @@ There are two collections, **Gatos Espaciais** and **Cães do Velho Oeste**, wit
 
 Some creatures have a dice ability that is used on its own (the engineer, the poodle). It can be switched off with a button under the table when it would hurt.
 
+## Results
+
+When a match ends the game tells the hub each player's place: the winners are 1st; in a free-for-all the others place by how long they lasted (people knocked out by the same play share a place), and in 2 against 2 the pairs ("Dupla 1" sits in the first and third seats, "Dupla 2" in the second and fourth) place together. If nobody is left standing it is a draw, and the last ones knocked out share 1st place without a win.
+
+## Conquistas
+
+The game's own achievements (the hub adds the ones every game has, like the first win):
+
+- **Saúde de ferro**: Vença com a vida cheia, como no começo da partida (ou mais).
+- **Por um fio de bigode**: Vença com exatamente 1 PV.
+- **Vitória de carona**: Seja eliminado e vença mesmo assim, com a sua dupla.
+- **Como cão e gato**: Vença em dupla com alguém da outra coleção.
+- **A lenda vive**: Vença com um lendário seu em campo.
+- **Deck autoral**: Vença com um deck que você fez no draft.
+- **Seis lendário**: Tire um 6 quando o seu lendário entrar em campo.
+- **Caçador de cabeças**: Elimine 2 adversários na mesma partida.
+
 ## Still to come
 
 Painted art for both collections (stand-in drawings are used until then), and more collections.

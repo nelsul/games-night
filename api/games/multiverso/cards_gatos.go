@@ -10,6 +10,9 @@ func (g *game) special(p int, c *Creature, id string) {
 		uid = c.UID
 	}
 	g.logc("special", p, 6, Cards[id].Name+" tirou um seis!", uid, 0, id)
+	if Cards[id].Legendary {
+		g.s.Players[p].LegendSixes++
+	}
 }
 
 func addGatos() {

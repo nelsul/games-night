@@ -145,6 +145,13 @@ type Player struct {
 	Mat      string   `json:"mat,omitempty"` // the playmat this person chose for their side
 	// Custom is the deck this person built; empty means the ready-made one.
 	Custom []string `json:"custom,omitempty"`
+	// Out is when the player was knocked out, for the final places: everybody knocked out by
+	// the same action shares a number, and later actions get bigger ones. 0 while still in.
+	Out int `json:"out,omitempty"`
+	// Kills is how many opponents this player knocked out, and LegendSixes how many sixes they
+	// rolled for the entrance of a legendary of theirs. Both are only for the achievements.
+	Kills       int `json:"kills,omitempty"`
+	LegendSixes int `json:"legend_sixes,omitempty"`
 }
 
 // Event is something that happened, so phones can show it (and the dice that were rolled).
@@ -184,6 +191,8 @@ type State struct {
 	Teams   bool     `json:"teams,omitempty"`
 	Quick   bool     `json:"quick,omitempty"`
 	Winners []string `json:"winners,omitempty"`
+	// Outs counts the actions that knocked somebody out (see Player.Out).
+	Outs int `json:"outs,omitempty"`
 }
 
 // turnSeconds is how long a turn lasts.
@@ -242,6 +251,8 @@ type game struct {
 	cause string
 	// aimPlayer is the opponent the action being played is aimed at, plus one.
 	aimPlayer int
+	// out is the Player.Out of whoever this action knocks out; zero until it knocks somebody out.
+	out int
 }
 
 // causedBy says which card is resolving; the returned function puts the old one back.
@@ -800,6 +811,14 @@ func (g *game) eliminate(p, src int) {
 	}
 	pl.Alive = false
 	pl.Hp = 0
+	if g.out == 0 {
+		s.Outs++
+		g.out = s.Outs
+	}
+	pl.Out = g.out
+	if src >= 0 && src != p && !s.allied(src, p) {
+		s.Players[src].Kills++
+	}
 	pl.Discard = append(pl.Discard, pl.Hand...)
 	pl.Hand = nil
 	for _, c := range pl.Field {
