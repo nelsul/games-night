@@ -67,9 +67,9 @@ Every game except Fofoca can fill empty seats with bots. Full rules are on each 
 What every game gets for free:
 
 - **Sign-in and people:** a login code by email (no passwords), a name, a unique @handle (suggested from the name) and a photo, and friends found by @. These come from [accounts.nelsul.com](https://github.com/nelsul/accounts), shared by every nelsul.com app.
-- **Rooms:** create one for a game; friends join by invite, invite link, code or QR code. The lobby shows who is in and who is online, live over a WebSocket. Hosts set the game's options and can fill seats with bots.
+- **Rooms:** create one for a game; friends join by invite, invite link, code or QR code. The lobby shows who is in and who is online, live over a WebSocket. Hosts set the game's options and can fill seats with bots. A person is in one room at a time (bots in any number): creating or joining another asks first, and "Sair e entrar" leaves the old room on the way. A match being played can't be left until the host ends it, unless nobody has played in it for an hour: leaving it then ends that match for everyone, so nobody stays stuck in a match whose table went home.
 - **Playing:** the server runs the match and sends each person only what they may see; reconnecting after the phone locks picks up where it left off. Room chat works in the lobby and during matches.
-- **Finding games:** a carousel of every game on the home page, rooms to continue, and a page per game with its synopsis, characters, rules, screenshots and creators.
+- **Finding games:** a carousel of every game on the home page, your room to go back to (or leave), and a page per game with its synopsis, characters, rules, screenshots and creators.
 - **Feedback:** a button inside every room and a page to send feedback, bug reports or game ideas, with your name or anonymously. Admins read them at `/admin/feedbacks`.
 - **Notifications:** friend requests and room invites arrive live, and as push notifications in the apps.
 - **Cotinha:** a tab for [Cotinha](https://github.com/nelsul/cotinha), the bill-splitting app that shares the login: the balance, payments to confirm, who owes whom and the open cotinhas, in Games Night's look with Cotinha's logo and lime. Every tap opens that page of the full Cotinha.
