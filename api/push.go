@@ -106,6 +106,7 @@ func activityStale(s MatchState, now time.Time) time.Time {
 const (
 	channelMatch   = "jogo"
 	channelInvites = "convites"
+	channelCotinha = "cotinha"
 )
 
 // errGoneDevice: the phone no longer takes pushes for this token (app removed, token

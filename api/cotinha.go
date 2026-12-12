@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
 )
 
-// The app's Cotinha tab. Cotinha (cotinha.nelsul.com, github.com/nelsul/cotinha) splits bills
+// The Cotinha tab. Cotinha (cotinha.nelsul.com, github.com/nelsul/cotinha) splits bills
 // between friends and shares Games Night's login, so the hub asks Cotinha's own API as the
 // person making the request, with their account session as the cookie Cotinha reads, and keeps
 // only what the tab shows: the totals, payments waiting for the person's OK, the people with
@@ -232,7 +234,60 @@ func brl(cents int64) string {
 	return fmt.Sprintf("%sR$ %s,%02d", sign, whole, cents%100)
 }
 
-// handleCotinha is GET /api/cotinha: the app's Cotinha tab. 404 when the hub isn't set up to
+// Cotinha's pushes. Cotinha keeps its own notifications (a cotinha with you, a payment to
+// confirm, yours confirmed or refused, a debt offset) and sends each to the hub, which pushes it
+// to the person's phones like its own; a tap opens the Cotinha tab, which opens that page of
+// the full Cotinha. Cotinha writes the text (pt-BR); friend requests are left out, since the
+// account service already tells the hub about those.
+
+// cotinhaOpenRe is a page of the full Cotinha a push may open: a path, no host or scheme.
+var cotinhaOpenRe = regexp.MustCompile(`^/(?:[A-Za-z0-9_-][A-Za-z0-9/_-]{0,119})?$`)
+
+// handleCotinhaPush is POST /internal/cotinha/push {to, title, body, open, collapse}: push a
+// Cotinha notification to the account to (an account id), if it uses Games Night.
+func (a *App) handleCotinhaPush(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		To       string `json:"to"`
+		Title    string `json:"title"`
+		Body     string `json:"body"`
+		Open     string `json:"open"`     // the full Cotinha's page, like /pagamento/<id>; "" for its start page
+		Collapse string `json:"collapse"` // a later push with the same one replaces this one
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+		writeError(w, 400, "bad push")
+		return
+	}
+	in.Title, in.Body = strings.TrimSpace(in.Title), strings.TrimSpace(in.Body)
+	if !uuidRe.MatchString(in.To) || in.Body == "" || (in.Open != "" && !cotinhaOpenRe.MatchString(in.Open)) || len(in.Collapse) > 64 {
+		writeError(w, 400, "bad push")
+		return
+	}
+	if in.Title == "" {
+		in.Title = "Cotinha"
+	}
+	var user string
+	err := a.db.QueryRow(r.Context(), `SELECT id::text FROM users WHERE account_id::text = $1`, in.To).Scan(&user)
+	if isNoRows(err) {
+		writeJSON(w, 200, map[string]bool{"ok": true}) // never opened Games Night: no phone here
+		return
+	} else if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	path := "/cotinha"
+	if in.Open != "" {
+		path += "?abrir=" + url.QueryEscape(in.Open)
+	}
+	collapse := ""
+	if in.Collapse != "" {
+		collapse = "cotinha-" + in.Collapse
+	}
+	a.queuePush(r.Context(), []string{user}, queuedPush{Title: in.Title, Body: in.Body, Path: path,
+		Thread: "cotinha", Collapse: collapse, Channel: channelCotinha, TTL: ttlInvite})
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// handleCotinha is GET /api/cotinha: the Cotinha tab. 404 when the hub isn't set up to
 // reach Cotinha; 502 when Cotinha doesn't answer.
 func (a *App) handleCotinha(w http.ResponseWriter, r *http.Request) {
 	if a.cotinha == nil {

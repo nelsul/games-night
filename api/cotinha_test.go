@@ -125,3 +125,48 @@ func TestCotinhaNotes(t *testing.T) {
 		t.Error("empty lists must be [] in JSON, not null")
 	}
 }
+
+func TestCotinhaPush(t *testing.T) {
+	pt := newPushTest(t)
+	pt.device("ana", tokAna, "ios")
+	pt.app.cfg.AccountsToken = "internal-test-token"
+	internal := pt.app.internalRoutes()
+	push := func(token, body string) int {
+		t.Helper()
+		req := httptest.NewRequest("POST", "/internal/cotinha/push", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		internal.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	ana := pt.accounts.people["ana"].ID
+
+	// Only with the shared internal token.
+	if code := push("wrong", `{"to":"`+ana+`","body":"x"}`); code != 401 {
+		t.Fatalf("wrong token: %d", code)
+	}
+	// A page of the full Cotinha only: a path, never another site.
+	for _, bad := range []string{`{"to":"` + ana + `","body":"x","open":"https://evil.example.test"}`, `{"to":"` + ana + `","body":"x","open":"//evil"}`,
+		`{"to":"not-an-id","body":"x"}`, `{"to":"` + ana + `","body":""}`} {
+		if code := push("internal-test-token", bad); code != 400 {
+			t.Fatalf("%s: %d", bad, code)
+		}
+	}
+	if code := push("internal-test-token", `{"to":"`+ana+`","title":"Cotinha","body":"Davi diz que te pagou R$ 30,00. Confira.","open":"/pagamento/b5f7","collapse":"payment-b5f7"}`); code != 200 {
+		t.Fatalf("push: %d", code)
+	}
+	// Someone who never opened Games Night: fine, nothing to do.
+	if code := push("internal-test-token", `{"to":"00000000-0000-4000-8000-0000000000ff","body":"x"}`); code != 200 {
+		t.Fatalf("stranger: %d", code)
+	}
+	pt.step()
+	got := pt.pusher.alertsTo(tokAna)
+	if len(got) != 1 {
+		t.Fatalf("pushes %+v", got)
+	}
+	m := got[0]
+	if m.Title != "Cotinha" || m.Body != "Davi diz que te pagou R$ 30,00. Confira." || m.Path != "/cotinha?abrir=%2Fpagamento%2Fb5f7" ||
+		m.Channel != "cotinha" || m.Thread != "cotinha" || m.Collapse != "cotinha-payment-b5f7" {
+		t.Fatalf("push %+v", m)
+	}
+}

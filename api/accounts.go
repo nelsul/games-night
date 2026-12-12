@@ -349,6 +349,8 @@ func (a *App) internalRoutes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer, a.requireAccountsToken)
 	r.Post("/internal/accounts/events", a.handleAccountEvent)
+	// Cotinha, on the same network and with the same token, asks for its pushes (cotinha.go).
+	r.Post("/internal/cotinha/push", a.handleCotinhaPush)
 	r.Get("/internal/accounts/can-unfriend", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true})
 	})

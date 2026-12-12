@@ -42,7 +42,7 @@ type Config struct {
 	Repo         string // owner/name on GitHub, for the contributors list
 	// The Albums app's API (albums.go), for the photos of a Secret Santa exchange. Empty: no photos.
 	AlbumsURL string
-	// Cotinha's API (cotinha.go), for the app's Cotinha tab, and its address for links. Empty: no tab.
+	// Cotinha's API (cotinha.go), for the Cotinha tab, and its address for links. Empty: no tab.
 	CotinhaURL       string
 	CotinhaPublicURL string
 	// The phone apps (apps.go, push.go). Each part is off while its settings are empty.
@@ -104,7 +104,7 @@ type App struct {
 	feedbackLimit feedbackLimiter
 	// albums is nil when ALBUMS_URL is empty: Secret Santa groups then have no photos.
 	albums Albums
-	// cotinha is nil when COTINHA_URL is empty: the app's Cotinha tab says it's unavailable.
+	// cotinha is nil when COTINHA_URL is empty: the Cotinha tab says it's unavailable.
 	cotinha    Cotinha
 	albumsIDs  albumsUsers
 	santaDraws santaDraws
@@ -165,7 +165,7 @@ func run(log *slog.Logger) error {
 	if cfg.CotinhaURL != "" {
 		app.cotinha = newCotinhaClient(cfg.CotinhaURL)
 	} else {
-		log.Info("COTINHA_URL not set: the app has no Cotinha tab")
+		log.Info("COTINHA_URL not set: the Cotinha tab says it is unavailable")
 	}
 	app.push = newPushesFromConfig(cfg, log)
 	srv := &http.Server{Addr: cfg.Addr, Handler: app.routes(), ReadHeaderTimeout: 10 * time.Second}
