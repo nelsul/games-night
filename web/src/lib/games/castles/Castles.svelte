@@ -416,6 +416,12 @@
 					<span class="coins"><span class="coin" aria-hidden="true"></span>{p.coins}</span>
 				</button>
 				<span class="keep" data-tip={p.id === firstRival ? 'notes' : undefined}>
+					{#if match.phase === 'over' && match.hands}
+						<!-- The match is over: every hand is shown, the cards that fell dimmed. -->
+						{#each handOf(p.id) as c (c.id)}
+							<span class="mini" title={roleName(c.role)}><RoleCard role={c.role} size={44} dim={c.lost} /></span>
+						{/each}
+					{:else}
 					{#each Array(p.standing) as _, i (i)}
 						{#if notable}
 							<button
@@ -432,6 +438,7 @@
 					{#each p.fallen as r, i (i)}
 						<span class="mini" title="{roleName(r)}, à vista"><RoleCard role={r} size={44} dim /></span>
 					{/each}
+					{/if}
 				</span>
 			</li>
 		{/each}
@@ -439,8 +446,23 @@
 
 	{#if match.phase === 'over'}
 		<section class="over" in:fly={{ y: 20, duration: ms(400) }}>
-			<CardBack size={72} />
+			{#if match.winner}
+				<div class="champion">
+					<span class="crown" aria-hidden="true"><ActionIcon kind="tax" size={30} /></span>
+					<span class="champ-av"><Avatar user={people[match.winner] ?? fallbackUser(match.winner)} size={72} radius={36} /></span>
+				</div>
+			{/if}
 			<h1>{match.winner === me ? 'Você venceu!' : `${Name(match.winner)} venceu!`}</h1>
+			{#if match.winner && handOf(match.winner).length}
+				<div class="champ-cards" aria-label="Cartas de {name(match.winner)}">
+					{#each handOf(match.winner) as c (c.id)}
+						<span class="champ-card" class:lost={c.lost}>
+							<RoleCard role={c.role} size={64} dim={c.lost} />
+							<span class="small">{roleName(c.role)}{c.lost ? ', perdida' : ''}</span>
+						</span>
+					{/each}
+				</div>
+			{/if}
 			{#if isHost}
 				<button class="btn gold" onclick={stop}>Jogar de novo</button>
 			{:else}
@@ -638,7 +660,7 @@
 	<div class="veil" role="dialog" aria-modal="true" aria-labelledby="ct-pick-title" transition:fade={{ duration: ms(150) }}>
 		<button class="close-area" aria-label="Cancelar" onclick={() => (choosing = null)}></button>
 		<div class="sheet" in:fly={{ y: 60, duration: ms(240) }}>
-			<h2 id="ct-pick-title">{kindInfo[choosing].name}</h2>
+			<h2 id="ct-pick-title" class="pick-title"><ActionIcon kind={choosing} size={24} />{kindInfo[choosing].name}</h2>
 			<p class="muted small">{kindInfo[choosing].text}</p>
 			<p class="label">Contra quem?</p>
 			<div class="targets">
@@ -646,7 +668,10 @@
 					<button class="tgt" class:sel={target === p.id} onclick={() => ((target = p.id), sound('tap'))} aria-pressed={target === p.id}>
 						<Avatar user={people[p.id] ?? fallbackUser(p.id)} size={32} radius={16} />
 						<span class="tname">{name(p.id)}</span>
-						<span class="small">{p.standing} {p.standing === 1 ? 'carta' : 'cartas'} · {p.coins} moedas</span>
+						<span class="tinfo small">
+							{p.standing} {p.standing === 1 ? 'carta' : 'cartas'} · {p.coins} {p.coins === 1 ? 'moeda' : 'moedas'}
+							{#if choosing === 'steal' && p.coins < 2}<span class="twarn">{p.coins ? 'só rende 1' : 'nada para saquear'}</span>{/if}
+						</span>
 					</button>
 				{/each}
 			</div>
@@ -1325,6 +1350,39 @@
 		gap: 12px;
 		padding-top: 12px;
 	}
+	.champion {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+	.crown {
+		color: var(--gold);
+		margin-bottom: -2px;
+	}
+	.champ-av {
+		display: block;
+		border-radius: 50%;
+		box-shadow:
+			0 0 0 3px var(--gold),
+			0 0 24px rgba(240, 201, 106, 0.35);
+	}
+	.champ-cards {
+		display: flex;
+		gap: 12px;
+		margin-top: -4px;
+	}
+	.champ-card {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+		color: var(--parch);
+		font-weight: 700;
+	}
+	.champ-card.lost {
+		color: var(--muted-c);
+		font-weight: 400;
+	}
 	.over h1 {
 		margin: 0;
 		text-align: center;
@@ -1455,6 +1513,21 @@
 	.tname {
 		flex: 1;
 		font-weight: 700;
+	}
+	.tinfo {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		text-align: right;
+	}
+	.twarn {
+		color: #ffb3a8;
+		font-weight: 700;
+	}
+	.pick-title {
+		display: flex;
+		align-items: center;
+		gap: 8px;
 	}
 	.tgt.sel,
 	.guess.sel {
