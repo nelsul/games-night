@@ -112,6 +112,62 @@ type Row struct {
 	Value string `json:"value"`
 }
 
+// Resulter is optional. A game that implements it tells the hub how a match ended: each
+// player's result (for match history and, in competitive games, the ranking), a public
+// summary, and the game's own achievements each player earned. The hub calls it once per
+// match, as the game, in the transaction where it first sees Over report true; the match is
+// still the room's open one then (Stop and the next Start haven't closed it yet). Everything
+// in an Outcome is public to the whole table: roles may be named only because a finished
+// match reveals them anyway.
+type Resulter interface {
+	// Outcome is the room's open match's ending; nil when there is no finished match.
+	Outcome(ctx context.Context, q Querier, roomID string) (*Outcome, error)
+}
+
+// Outcome is how a finished match ended.
+type Outcome struct {
+	// Ranked: the match had winners and losers, so it counts for the game's ranking.
+	// Cooperative games report Ranked false and Place 0 for everyone.
+	Ranked bool
+	// Results has one entry per player, bots included, in seat order.
+	Results []Result
+	// Summary is one short pt-BR line for the history, like "Os hackers venceram com 3
+	// rollbacks" or "O time acertou 4 de 5".
+	Summary string
+	// Earned is, by user id, the ids of the game's own achievements (Achiever) each player
+	// earned in this match. Unknown ids and bots are ignored; earning one again is fine.
+	Earned map[string][]string
+}
+
+// Result is one player's outcome.
+type Result struct {
+	UserID string
+	// Place is 1 for the winners (who share it), then 2, 3...; 0 when the game doesn't place
+	// players (cooperative).
+	Place int
+	// Won: first place, or on the winning team.
+	Won bool
+	// Team is the side the player was on, when the game has sides ("Devs", "Time Azul").
+	Team string
+	// Score is the game's own score for the player, when it has one (money, points).
+	Score *int64
+}
+
+// Achiever is optional: a game with achievements of its own. Players earn them through
+// Outcome.Earned; the hub keeps who has which and shows them, next to the ones every game
+// gets from the hub (first match, first win, veteran).
+type Achiever interface {
+	Achievements() []Achievement
+}
+
+// Achievement is one of a game's achievements. Its ID is stored for every player who earns
+// it: never rename or reuse one.
+type Achievement struct {
+	ID          string // kebab-case, unique in the game
+	Name        string // pt-BR, short
+	Description string // pt-BR: how to earn it
+}
+
 // MaxBotPause caps the pause a BotPacer may ask for, so one bad number can't freeze a room.
 const MaxBotPause = 15 * time.Second
 
