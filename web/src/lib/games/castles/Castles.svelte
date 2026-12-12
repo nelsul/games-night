@@ -552,31 +552,28 @@
 							disabled={busy && losing}
 							onclick={() => (losing ? act({ type: 'lose', card: c.id }) : flip(c.id))}
 							aria-pressed={losing ? undefined : over}
-							aria-label={losing ? `Perder ${roleName(c.role)}` : `${roleName(c.role)}: ${over ? 'mostrando as ações' : 'toque para ver as ações'}`}
+							aria-label={losing ? `Perder ${roleName(c.role)}` : over ? 'Carta escondida: toque para mostrar' : `${roleName(c.role)}: toque para esconder`}
 						>
 							{#if c.lost}<span class="ribbon">perdida</span>{/if}
 							<span class="flip" class:over style="--flip: {ms(500)}ms">
-								<span class="face front">
-									<RoleCard role={c.role} size={92} dim={c.lost} />
-									<span>{roleName(c.role)}</span>
-									<span class="small muted">{c.lost ? 'à vista de todos' : 'toque para virar'}</span>
-								</span>
-								<span class="face back" aria-hidden={!over}>
-									<span class="back-title">{roleName(c.role)}</span>
-									<span class="back-label">Pode fazer</span>
-									{#each actsOf(c.role) as k (k)}
-										<span class="back-row" class:now={myTurn && can.has(k)}>
-											<ActionIcon kind={k} size={18} />{kindInfo[k].name} <b>{kindInfo[k].short}</b>
-										</span>
-									{:else}
-										<span class="back-row none">nenhuma ação própria</span>
-									{/each}
-									{#if blocksOf[c.role].length}
-										<span class="back-label">Pode bloquear</span>
-										{#each blocksOf[c.role] as k (k)}
-											<span class="back-row"><ActionIcon kind={k} size={18} />{kindInfo[k].name}</span>
+								<span class="face front" aria-hidden={over}>
+									<RoleCard role={c.role} size={84} dim={c.lost} />
+									<span class="front-name">{roleName(c.role)}</span>
+									<span class="acts-list">
+										{#each actsOf(c.role) as k (k)}
+											<span class="act-row" class:now={myTurn && can.has(k)}>
+												<ActionIcon kind={k} size={16} />{kindInfo[k].name} <b>{kindInfo[k].short}</b>
+											</span>
 										{/each}
-									{/if}
+										{#each blocksOf[c.role] as k (k)}
+											<span class="act-row block"><ActionIcon kind={k} size={16} />Bloqueia {kindInfo[k].name}</span>
+										{/each}
+									</span>
+								</span>
+								<!-- Turned over, the card hides who it is from anyone peeking at the phone. -->
+								<span class="face back" aria-hidden={!over}>
+									<span class="q">?</span>
+									<span class="small muted">toque para mostrar</span>
 								</span>
 							</span>
 						</button>
@@ -1129,37 +1126,46 @@
 	/* The back fits in the front's height, so turning a card never moves the page. */
 	.back {
 		position: absolute;
-		inset: 0;
-		overflow: hidden;
+		inset: 0 4px;
 		transform: rotateY(180deg);
 		justify-content: center;
+		gap: 6px;
+		border-radius: 8px;
+		border: 1.5px dashed rgba(240, 201, 106, 0.55);
+		background: linear-gradient(#4a2620, #2e1712);
+	}
+	.q {
+		font-size: 56px !important;
+		font-weight: 800;
+		line-height: 1;
+		color: rgba(240, 201, 106, 0.8);
+		font-family: Georgia, 'Times New Roman', serif;
+	}
+	.front-name {
+		font-size: 13px !important;
+	}
+	.acts-list {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
 		gap: 2px;
-		padding: 0 6px;
+		margin-top: 2px;
 	}
-	.back-title {
-		font-size: 14px !important;
-		color: var(--gold);
-	}
-	.back-label {
-		font-size: 10px !important;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--muted-c);
-		margin-top: 4px;
-	}
-	.back-row {
+	.act-row {
 		display: inline-flex;
 		align-items: center;
-		gap: 5px;
+		gap: 4px;
+		font-size: 11px;
 		font-weight: 700;
+		text-align: left;
 	}
-	.back-row b {
+	.act-row b {
 		color: var(--gold);
 	}
-	.back-row.now {
+	.act-row.now {
 		color: var(--gold);
 	}
-	.back-row.none {
+	.act-row.block {
 		font-weight: 400;
 		color: var(--muted-c);
 	}
