@@ -230,6 +230,18 @@
 	});
 	const actsOf = (r: Role) => kinds.filter((k) => kindInfo[k].claim === r);
 
+	// Which characters I really hold, so the actions and blocks can say "truth" or "bluff".
+	const held = $derived(new Set(standing.map((c) => c.role)));
+	// Why an action I can't take now is off, in a few words (the server's Allowed rules).
+	function offReason(k: Kind): string {
+		if (!myTurn || can.has(k)) return '';
+		const coins = mine?.coins ?? 0;
+		const cost = kindInfo[k].cost ?? 0;
+		if (coins < cost) return `faltam ${cost - coins}`;
+		if (k !== 'siege' && match.options.forced_siege && coins >= 10) return 'só o Cerco';
+		return '';
+	}
+
 	// ---- Reactions ----
 	const pd = $derived(match.pending);
 	const blocks = $derived(match.me.can.filter((c) => c.startsWith('block:')).map((c) => c.slice(6) as Role));
@@ -449,11 +461,13 @@
 			</ol>
 		</section>
 	{:else}
-		<!-- What's happening now -->
+		<!-- What's happening now. On a turn, the actions' own header says whose turn it is,
+		     and the actions come before the hand so they are in reach on a short phone. -->
+		{#if match.phase === 'turn'}
+			{@render actionsBlock()}
+		{:else}
 		<section class="now" data-tip="react" aria-live="polite">
-			{#if match.phase === 'turn'}
-				<p class="headline">{myTurn ? 'Sua vez.' : `Vez de ${name(match.turn)}.`}</p>
-			{:else if match.phase === 'lose'}
+			{#if match.phase === 'lose'}
 				<p class="headline">
 					{match.loser === me ? 'Escolha qual das suas cartas perder.' : `${Name(match.loser)} escolhe qual carta perder.`}
 				</p>
@@ -475,6 +489,7 @@
 						{#each blocks as r (r)}
 							<button class="btn block" disabled={busy} onclick={() => act({ type: 'block', claim: r })}>
 								<RoleArt role={r} size={22} />Bloquear como {roleName(r)}
+								<span class="tag" class:truth={held.has(r)}>{held.has(r) ? 'você tem' : 'blefe'}</span>
 							</button>
 						{/each}
 						<button class="btn ghost" disabled={busy} onclick={() => act({ type: 'pass' })}>Deixar passar</button>
@@ -484,6 +499,7 @@
 				{/if}
 			{/if}
 		</section>
+		{/if}
 
 		<!-- My cards -->
 		<section class="mine" data-tip="hand" aria-label="Suas cartas">
@@ -552,22 +568,8 @@
 			{/if}
 		</section>
 
-		<!-- Actions -->
-		{#if !match.me.out}
-			<div class="sec-head">
-				<span>Ações disponíveis</span>
-				<span class="small muted">{myTurn ? 'escolha uma' : `na vez de ${name(match.turn)}`}</span>
-			</div>
-			<section class="actions" data-tip="actions" aria-label="Ações">
-				{#each kinds as k (k)}
-					{@const info = kindInfo[k]}
-					<button class="act" class:claim={!!info.claim} data-tip="act-{k}" disabled={!myTurn || !can.has(k) || busy} onclick={() => choose(k)}>
-						<span class="atop"><span class="aicon"><ActionIcon kind={k} size={20} /></span><span class="ashort">{info.short}</span></span>
-						<span class="aname">{info.name}</span>
-						{#if info.claim}<span class="aclaim">{roleName(info.claim)}</span>{:else}<span class="aclaim free">qualquer um</span>{/if}
-					</button>
-				{/each}
-			</section>
+		{#if match.phase !== 'turn'}
+			{@render actionsBlock()}
 		{/if}
 
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -583,6 +585,49 @@
 		{/if}
 	{/if}
 </div>
+
+{#snippet actionsBlock()}
+	{#if match.phase === 'turn'}
+		<div class="sec-head turn-head" class:mine-turn={myTurn} aria-live="polite">
+			<p class="headline">{myTurn ? 'Sua vez.' : `Vez de ${name(match.turn)}.`}</p>
+			{#if !match.me.out}<span class="small muted">{myTurn ? 'escolha uma ação' : 'espere a sua'}</span>{/if}
+		</div>
+	{:else if !match.me.out}
+		<div class="sec-head">
+			<span>Ações disponíveis</span>
+			<span class="small muted">na vez de {name(match.turn)}</span>
+		</div>
+	{/if}
+	{#if !match.me.out}
+		<section class="actions" data-tip="actions" aria-label="Ações">
+			{#each kinds as k (k)}
+				{@const info = kindInfo[k]}
+				{@const why = offReason(k)}
+				{@const truth = !!info.claim && held.has(info.claim)}
+				<button
+					class="act"
+					class:claim={!!info.claim}
+					data-tip="act-{k}"
+					disabled={!myTurn || !can.has(k) || busy}
+					onclick={() => choose(k)}
+					aria-label="{info.name}, {info.short}{info.claim ? `, ${roleName(info.claim)}: ${truth ? 'você tem' : 'blefe'}` : ''}{why ? `, ${why}` : ''}"
+				>
+					<span class="atop"><span class="aicon"><ActionIcon kind={k} size={20} /></span><span class="ashort">{info.short}</span></span>
+					<span class="aname">{info.name}</span>
+					{#if why}
+						<span class="aclaim why">{why}</span>
+					{:else if info.claim}
+						<span class="aclaim" class:truth>
+							{#if truth}<svg class="tick" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.6 2.5L10 3.5" /></svg>{/if}{roleName(info.claim)}
+						</span>
+					{:else}
+						<span class="aclaim free">qualquer um</span>
+					{/if}
+				</button>
+			{/each}
+		</section>
+	{/if}
+{/snippet}
 
 {#if choosing}
 	<div class="veil" role="dialog" aria-modal="true" aria-labelledby="ct-pick-title" transition:fade={{ duration: ms(150) }}>
@@ -1131,6 +1176,22 @@
 		font-weight: 700;
 		margin-top: 2px;
 	}
+	/* On a turn the header carries whose turn it is; on mine it lights up like a seat. */
+	.turn-head {
+		align-items: center;
+		margin: 0;
+		padding: 10px 12px;
+		border-radius: 12px;
+		border: 1px solid rgba(244, 230, 196, 0.15);
+		background: rgba(0, 0, 0, 0.3);
+	}
+	.turn-head.mine-turn {
+		border-color: var(--gold);
+		box-shadow: 0 0 0 1px var(--gold) inset;
+	}
+	.turn-head:not(.mine-turn) .headline {
+		color: var(--parch);
+	}
 	/* Three to a row, the last row centered. */
 	.actions {
 		display: flex;
@@ -1184,8 +1245,43 @@
 		color: var(--gold);
 	}
 	.aclaim {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
 		font-size: 11px;
 		color: var(--muted-c);
+	}
+	/* I hold this character: the claim is the truth. */
+	.aclaim.truth {
+		color: var(--gold);
+		font-weight: 700;
+	}
+	.aclaim.why {
+		color: #ffb3a8;
+	}
+	.tick {
+		width: 11px;
+		height: 11px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.tag {
+		margin-left: auto;
+		font-size: 11px;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		padding: 2px 6px;
+		border-radius: 999px;
+		background: rgba(0, 0, 0, 0.3);
+		color: #f4e6c4;
+	}
+	.tag.truth {
+		background: var(--gold);
+		color: #2a1d10;
 	}
 	.story {
 		display: flex;
