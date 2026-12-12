@@ -66,8 +66,8 @@ Every game except Fofoca can fill empty seats with bots. Full rules are on each 
 
 What every game gets for free:
 
-- **Sign-in and people:** a login code by email (no passwords), a name, a unique @handle and a photo, and friends found by @. These come from [accounts.nelsul.com](https://github.com/nelsul/accounts), shared by every nelsul.com app.
-- **Rooms:** create one for a game; friends join by invite, code, link or QR code. The lobby shows who is in and who is online, live over a WebSocket. Hosts set the game's options and can fill seats with bots.
+- **Sign-in and people:** a login code by email (no passwords), a name, a unique @handle (suggested from the name) and a photo, and friends found by @. These come from [accounts.nelsul.com](https://github.com/nelsul/accounts), shared by every nelsul.com app.
+- **Rooms:** create one for a game; friends join by invite, invite link, code or QR code. The lobby shows who is in and who is online, live over a WebSocket. Hosts set the game's options and can fill seats with bots.
 - **Playing:** the server runs the match and sends each person only what they may see; reconnecting after the phone locks picks up where it left off. Room chat works in the lobby and during matches.
 - **Finding games:** a carousel of every game on the home page, rooms to continue, and a page per game with its synopsis, characters, rules, screenshots and creators.
 - **Feedback:** a button inside every room and a page to send feedback, bug reports or game ideas, with your name or anonymously. Admins read them at `/admin/feedbacks`.
@@ -86,6 +86,23 @@ What every game gets for free:
     <td align="center"><b>Quem você tirou</b><br>Only you see it</td>
     <td align="center"><b>Revelação</b><br>Live, led by the organizer</td>
     <td align="center"><b>Dia da troca</b><br>Photos and videos to Albums</td>
+  </tr>
+</table>
+
+**Invite links:** anyone in a room or a Secret Santa group can share a link (WhatsApp, e-mail…) that works for people without an account too. It shows who invited them to what, takes them through sign-up, with an @ made from their name, and straight into the room or group, even if they close the browser to read the login code.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/convite/sala.jpg" alt="A room invite: Ana te chamou para jogar Backdoor, with the room code and a button to create an account" width="180"></td>
+    <td><img src="docs/screenshots/convite/criar-conta.jpg" alt="Creating an account, with a reminder of who sent the invite" width="180"></td>
+    <td><img src="docs/screenshots/convite/bem-vindo.jpg" alt="The welcome page filling the @ from the name" width="180"></td>
+    <td><img src="docs/screenshots/convite/amigo-oculto.jpg" alt="A Secret Santa invite: name, exchange date, suggested value and organizer" width="180"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Convite</b><br>Who invited you to what</td>
+    <td align="center"><b>Criar conta</b><br>Just an e-mail and a code</td>
+    <td align="center"><b>Bem-vindo</b><br>The @ comes from the name</td>
+    <td align="center"><b>Amigo oculto</b><br>Join before the draw</td>
   </tr>
 </table>
 

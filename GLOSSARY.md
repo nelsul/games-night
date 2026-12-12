@@ -4,29 +4,11 @@ Terms used in code, issues and PRs. The site shows the Portuguese word in parent
 
 ## Hub
 
-- **Handle** (*@*): a person's unique name for being found, 3 to 20 lower-case letters, digits, `.` or `_`. Required before using the site.
+- **Handle** (*@*): a person's unique name for being found, 3 to 20 lower-case letters, digits, `.` or `_`. Required before using the site. The welcome page (*bem-vindo*) suggests a free one made from the name (`ana.souza`, `anasouza`, `ana`, then a number) until the person types their own.
 - **Friend** (*amigo*): someone who accepted your **friend request** (*pedido de amizade*), or whose request you accepted. Only friends can be invited to rooms.
 - **Invite** (*convite*): a friend asking you to join their room. Joining the room accepts it; it disappears once the match starts.
-- **Inbox**: your pending friend requests and invites. The site keeps it fresh over your own WebSocket (`/api/me/ws`), which only says "refetch".
-- **Hub**: the part of Games Night shared by every game: sign-in, profiles, rooms, the lobby and live updates.
-- **Game** (*jogo*): one entry in the catalog, like Backdoor. Has an **id** (its folders, its Postgres schema and the prefix of its PR titles), a name and a minimum and maximum number of players. Each game registers itself (`api/games/all/<id>.go`); the hub never names one.
-- **Game page** (*página do jogo*): `/jogos/<id>`, with the synopsis, the **characters** (*personagens*, the game's roles or pieces), the rules (*como jogar*), the **screenshots** (*imagens*) and the **creators** (*criadores*), the GitHub accounts in the game's `info.creators`.
-- **Contributors**: everyone who has committed to the repository, from GitHub, shown on the home page.
-- **Room** (*sala*): where a group meets to play one game. Identified by its **code**.
-- **Code** (*código*): 4 characters from an alphabet without look-alikes (no 0/O, 1/I/L). Unique only among open rooms.
-- **Host** (*host*): the person who controls the room (starts the match). The first to join after the host leaves becomes host.
-- **Player**: a person in a room. Shown as **online** while they have the room open on some device.
-- **Bot** (*bot*): a house player the host adds in the lobby (Ada, Alan, …) to fill seats. The game decides its moves (`games.BotPlayer`) and the hub plays them with a short pause, longer when the game says a move takes a while to show (`games.BotPacer`). Not every game has bots.
-- **Lobby**: a room's state before a match starts (*quem está na sala?*).
-- **Lobby options**: the host's settings for the game, shown in the lobby and kept as JSON on the room; the game validates them.
-- **Room status**: `lobby` → `playing` → `finished`; `closed` when everyone left.
-- **Match** (*partida*): one play-through of a game inside a room.
-- **Room chat** (*chat da sala*): messages everyone in the room sees, in the lobby and during matches (`room_messages`).
-- **Snapshot**: the full state sent over the WebSocket. Clients never merge diffs.
-- **View**: the part of a match one player may see, built by the game for each player (`View`). Hidden information never leaves the server.
-- **Announcement**: a full-screen moment during a match (*Vez de Ana*, *A onça pegou Bruno!*), shared by every game. It stays on screen at least 5 seconds; a double tap skips it.
-- **Feedback** (*feedback*): a message someone sends from the site, of one of three kinds: **feedback**, **bug** or **game idea** (*ideia de jogo*). Sent with the person's name or **anonymously** (*anônimo*); anonymous feedback stores no user at all. Only admins read it.
-- **Admin**: a person with `users.is_admin`. For now admins can only see feedback, mark it **done** (*concluído*) or delete it. The first admin is @nelsul (migration `007_feedback.sql`).
+- **Invite link** (*link de convite*, `/convite/<token>`): what a member shares outside the site to bring anyone into a room or a Secret Santa group, friends or not, with an account or not. Each member has one per room or group (`invite_links`). Opening it shows, without logging in, who invited you to what; someone without an account goes through sign-up and lands straight in the room or group. A room link points at the room, not its code (codes are reused): while a match is on or the room is full the invite page **waits** and checks again, and it ends when the room closes. A group link works until the draw, only while whoever shared it is still in the group, and never brings back someone the organizer removed (a new invite does). A signed-in person taps to join; only a sign-up started from the invite on the same phone, by the same e-mail, joins by itself.
+- **Next page**: where someone goes after signing in: `?next=`, and also kept on the phone so closing the browser to read the login code loses nothing. Only places someone is headed are kept: the invite they chose to sign up from (a day) or a room address (an hour), the newest winning over the other. They also win over a tab page the site was merely reopened on (`/`, `/salas`…), never over a deeper `?next=`. The e-mail a code went to is kept for the code's 10 minutes.
 
 ## Secret Santa
 
@@ -34,7 +16,7 @@ A hub feature, not a game: friends draw names to swap gifts (`/amigo-oculto`, ta
 
 - **Secret Santa** (*amigo oculto*): a group of members who swap gifts on the **exchange date**. In code, one group is a `secret_santa`.
 - **Organizer** (*quem organiza*): the person who created it. Runs the draw, edits the details, removes members and can delete it. Can't leave.
-- **Member** (*participante*): someone in the group. Members invite their own friends; an **invite** (*convite*) shows up in the invitee's inbox until they join or decline.
+- **Member** (*participante*): someone in the group. Members invite their own friends; an **invite** (*convite*) shows up in the invitee's inbox until they join or decline. Members can also share their **invite link**, which needs no friendship.
 - **Exchange date** (*dia da troca*): the day the gifts are given, a date in Brasília time (`America/Sao_Paulo`). The exchange is **open** from that day on.
 - **Suggested value** (*valor sugerido*): an optional price for the gifts, in whole reais.
 - **Wish list** (*lista de desejos*): a short text each member writes (ideas, sizes). Every member sees every wish list.
