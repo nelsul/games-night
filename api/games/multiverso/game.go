@@ -186,6 +186,36 @@ func (*Game) Over(ctx context.Context, q games.Querier, roomID string) (bool, er
 	return over, err
 }
 
+var (
+	_ games.Resulter = (*Game)(nil)
+	_ games.Achiever = (*Game)(nil)
+)
+
+// Outcome is how the room's open match ended; nil when there is none or it is still going.
+func (*Game) Outcome(ctx context.Context, q games.Querier, roomID string) (*games.Outcome, error) {
+	var state []byte
+	err := q.QueryRow(ctx, `SELECT state FROM multiverso.matches WHERE room_id = $1 AND closed_at IS NULL`, roomID).Scan(&state)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	var s State
+	if err := json.Unmarshal(state, &s); err != nil {
+		return nil, err
+	}
+	return outcomeOf(&s), nil
+}
+
+// Achievements are the game's own achievements, earned through Outcome.
+func (*Game) Achievements() []games.Achievement {
+	out := make([]games.Achievement, len(achievements))
+	for i, a := range achievements {
+		out[i] = a.Achievement
+	}
+	return out
+}
+
 func (*Game) Stop(ctx context.Context, tx pgx.Tx, roomID string) error {
 	_, err := tx.Exec(ctx, `UPDATE multiverso.matches SET closed_at = now() WHERE room_id = $1 AND closed_at IS NULL`, roomID)
 	return err
