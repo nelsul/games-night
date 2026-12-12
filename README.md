@@ -108,11 +108,12 @@ What every game gets for free:
 
 ## Apps
 
-Games Night also comes as an iOS and an Android app (`mobile/`). The app is a native shell around the site itself, so every deploy reaches it at once and friends adding games never need an app release. On top of the site it adds what a browser can't do:
+Games Night also comes as an iOS and an Android app (`mobile/`), for iOS 26 and Android 16 on: older phones use the site, which does everything the app does. The app is a native shell around the site itself, so every deploy reaches it at once and friends adding games never need an app release. On top of the site it adds what a browser can't do:
 
 - **Haptics:** every vibration the games ask for is a real one on iPhones too, including the ones that come over the socket: your turn, an offer, the dice landing.
 - **Push:** room and Secret Santa invites, friend requests, the draw, a match starting, and "sua vez" when it's your turn and you haven't been looking for 20 seconds. Never more than one per turn.
-- **Lock screen:** a running match shows on the lock screen and the Dynamic Island as an iOS Live Activity, which the server keeps up to date while the phone sleeps, or as a live notification on Android. Widgets show the next Secret Santa and your match.
+- **Lock screen:** a running match shows on the lock screen and the Dynamic Island as an iOS Live Activity, which the server keeps up to date while the phone sleeps (and on the Apple Watch and in CarPlay), or as a live notification on Android. On an iPhone it starts by itself when the host starts the match, even with the app closed. Widgets show the next Secret Santa and your match, also on tinted and clear home screens.
+- **Shortcuts:** "Minha partida", "Entrar com código" and "Amigo oculto" from Siri, Spotlight and the Action button, a "Minha partida" control for Control Center and the lock screen (iOS), and long-press shortcuts on the Android icon.
 - **Links:** invite, room and Secret Santa links open in the app.
 - **Graphics:** games can offer a richer version where the device can take it. Banco Manaux's board is WebGL 3D in the app and on desktops; a setting on the profile page picks *leves* or *caprichados*.
 

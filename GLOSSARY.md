@@ -17,6 +17,8 @@ Terms used in code, issues and PRs. The site shows the Portuguese word in parent
 - **Your turn** (*sua vez*): the push someone gets when a match waits on them and they've had no socket open on the room for 20 seconds. One per turn (`push_turns`).
 - **Glance** (`games.Glancer`): a game's lock-screen summary of a match: title, status, who the table waits on, a few rows, progress and a timer. Only what the whole table may see. Games without one show "Partida em andamento".
 - **Live view**: the match on the lock screen. On iOS a **Live Activity** (Dynamic Island too) that the server updates by push (`live_activities`); on Android a **live notification**, updated while the app runs.
+- **Start token** (`devices.live_start`): an iPhone's token that lets the server start a match's Live Activity by push when the match begins (*push-to-start*). That activity reports its own token with a **start key** (`live_starts`) that came inside it, good while its match runs, since iOS may wake the app for it with no session.
+- **Shortcuts** (*atalhos*): "Minha partida", "Entrar com código" and "Amigo oculto", from Siri, Spotlight, the Action button, the iOS control and the Android icon's long-press menu. They open the site's own pages.
 - **Widgets**: "Amigo oculto" (days left to the next exchange) and "Partida" (your match, and whether it's your turn), fed by `GET /api/me/widget`.
 - **Graphics** (*gráficos*): the profile setting *automático*, *leves* or *caprichados*. A game may offer a richer version (Banco Manaux's 3D board) when it is *caprichados*, or *automático* in the app or on a desktop with WebGL2.
 
