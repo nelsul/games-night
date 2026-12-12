@@ -41,12 +41,16 @@ type Pusher interface {
 	Push(ctx context.Context, d Device, m PushMessage) error
 	// PushActivity updates or ends a Live Activity (iOS) through its own push token.
 	PushActivity(ctx context.Context, token string, sandbox bool, p ActivityPush) error
+	// StartActivity starts a match's Live Activity on an iPhone through the phone's start
+	// token (ActivityKit's push-to-start); its alert is the notification.
+	StartActivity(ctx context.Context, token string, sandbox bool, s ActivityStart) error
 }
 
 // Device is a phone that gets someone's pushes (the devices table).
 type Device struct {
 	Token, Platform, App string
 	Sandbox              bool
+	LiveStart            string // iOS: the token that starts a Live Activity by push, or ""
 }
 
 // PushMessage is one notification, in pt-BR.
@@ -66,6 +70,36 @@ type ActivityPush struct {
 	At      time.Time // ActivityKit drops updates older than the one it shows
 	Dismiss time.Time // end only: when the lock screen lets the final state go
 	Urgent  bool      // priority 10 (your turn, the end); 5 otherwise, which Apple doesn't budget
+}
+
+// ActivityStart starts a match's Live Activity on a phone.
+type ActivityStart struct {
+	Attributes  ActivityAttributes
+	State       MatchState
+	At          time.Time
+	Title, Body string    // the notification that comes with it
+	Expires     time.Time // dropped by APNs after this, like the notification it replaces; zero: APNs's default
+}
+
+// ActivityAttributes is a Live Activity's fixed part, key for key the app's MatchAttributes
+// (iOS decodes "attributes" into it).
+type ActivityAttributes struct {
+	Room   string `json:"room"`
+	GameID string `json:"gameId"`
+	// Key lets an activity the server started report its push token (POST
+	// /api/live-activities): iOS may wake the app for that in the background, with no session.
+	Key string `json:"key"`
+}
+
+// activityStale is when a Live Activity showing s turns stale if no news comes: an hour on,
+// or the timer's end if that's later (as the app has it, MatchAttributes.swift). A backstop for
+// an end that never arrives: the activity then stops claiming "SUA VEZ".
+func activityStale(s MatchState, now time.Time) time.Time {
+	stale := now.Add(time.Hour)
+	if s.EndsAt != nil && time.Unix(*s.EndsAt, 0).After(stale) {
+		stale = time.Unix(*s.EndsAt, 0)
+	}
+	return stale
 }
 
 // Android notification channels, created by the app (CONTRACT.md).
@@ -100,6 +134,13 @@ func (p pushRouter) PushActivity(ctx context.Context, token string, sandbox bool
 		return nil
 	}
 	return p.apns.PushActivity(ctx, token, sandbox, a)
+}
+
+func (p pushRouter) StartActivity(ctx context.Context, token string, sandbox bool, s ActivityStart) error {
+	if p.apns == nil {
+		return nil
+	}
+	return p.apns.StartActivity(ctx, token, sandbox, s)
 }
 
 // ── APNs ──
@@ -204,6 +245,30 @@ func (p *apnsSender) PushActivity(ctx context.Context, token string, sandbox boo
 	if a.Event == "end" && !a.Dismiss.IsZero() {
 		aps["dismissal-date"] = a.Dismiss.Unix()
 	}
+	if a.Event == "update" {
+		aps["stale-date"] = activityStale(a.State, a.At).Unix()
+	}
+	return p.sendActivity(ctx, token, sandbox, aps, a.Urgent, time.Time{})
+}
+
+// StartActivity sends ActivityKit's push-to-start: the phone starts the activity, shows the
+// alert, and wakes the app with the activity's own push token for the updates
+// ("input-push-token", iOS 18+), which the app reports with the attributes' key.
+func (p *apnsSender) StartActivity(ctx context.Context, token string, sandbox bool, s ActivityStart) error {
+	aps := map[string]any{
+		"timestamp":        s.At.Unix(),
+		"event":            "start",
+		"attributes-type":  "MatchAttributes",
+		"attributes":       s.Attributes,
+		"content-state":    s.State,
+		"stale-date":       activityStale(s.State, s.At).Unix(),
+		"input-push-token": 1,
+		"alert":            map[string]string{"title": s.Title, "body": s.Body, "sound": "default"},
+	}
+	return p.sendActivity(ctx, token, sandbox, aps, true, s.Expires)
+}
+
+func (p *apnsSender) sendActivity(ctx context.Context, token string, sandbox bool, aps map[string]any, urgent bool, expires time.Time) error {
 	payload, err := json.Marshal(map[string]any{"aps": aps})
 	if err != nil {
 		return err
@@ -212,8 +277,11 @@ func (p *apnsSender) PushActivity(ctx context.Context, token string, sandbox boo
 	h.Set("apns-topic", appID+".push-type.liveactivity")
 	h.Set("apns-push-type", "liveactivity")
 	h.Set("apns-priority", "5")
-	if a.Urgent {
+	if urgent {
 		h.Set("apns-priority", "10")
+	}
+	if !expires.IsZero() {
+		h.Set("apns-expiration", strconv.FormatInt(expires.Unix(), 10))
 	}
 	return p.send(ctx, token, sandbox, h, payload)
 }

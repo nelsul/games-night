@@ -143,14 +143,19 @@ var (
 // push loop to send to.
 const maxDevices = 10
 
-// handleAddDevice is POST /api/me/devices {token, platform, app, sandbox}: this phone gets my
-// pushes. A token belongs to one person: signing in as someone else on the phone moves it.
+// handleAddDevice is POST /api/me/devices {token, platform, app, sandbox, liveStart?}: this
+// phone gets my pushes. A token belongs to one person: signing in as someone else on the
+// phone moves it. An iPhone may add its Live Activity start token (liveStart), so a match that
+// begins shows up on its lock screen; "" drops it (Live Activities turned off), and without
+// the field the phone keeps the one it gave before. A start token belongs to one phone: a row
+// that had it before (an old push token of the same phone) loses it.
 func (a *App) handleAddDevice(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Token    string `json:"token"`
-		Platform string `json:"platform"`
-		App      string `json:"app"`
-		Sandbox  bool   `json:"sandbox"`
+		Token     string  `json:"token"`
+		Platform  string  `json:"platform"`
+		App       string  `json:"app"`
+		Sandbox   bool    `json:"sandbox"`
+		LiveStart *string `json:"liveStart"` // nil: keep; "": drop
 	}
 	if !decodeJSON(w, r, &in) {
 		return
@@ -159,18 +164,29 @@ func (a *App) handleAddDevice(w http.ResponseWriter, r *http.Request) {
 	if in.App == "" {
 		in.App = appID
 	}
-	if !pushTokenRe.MatchString(in.Token) || (in.Platform != "ios" && in.Platform != "android") || !bundleIDRe.MatchString(in.App) {
+	if in.LiveStart != nil {
+		*in.LiveStart = strings.TrimSpace(*in.LiveStart)
+	}
+	if !pushTokenRe.MatchString(in.Token) || (in.Platform != "ios" && in.Platform != "android") || !bundleIDRe.MatchString(in.App) ||
+		(in.LiveStart != nil && *in.LiveStart != "" && (in.Platform != "ios" || !pushTokenRe.MatchString(*in.LiveStart))) {
 		writeError(w, 400, "Aparelho inválido.")
 		return
 	}
 	ctx := r.Context()
 	me := currentUser(ctx)
 	err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
+		// $6: NULL keeps the start token, '' drops it.
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO devices (token, user_id, platform, app, sandbox) VALUES ($1, $2, $3, $4, $5)
-			ON CONFLICT (token) DO UPDATE SET user_id = $2, platform = $3, app = $4, sandbox = $5, updated_at = now()`,
-			in.Token, me, in.Platform, in.App, in.Sandbox); err != nil {
+			INSERT INTO devices (token, user_id, platform, app, sandbox, live_start) VALUES ($1, $2, $3, $4, $5, nullif($6, ''))
+			ON CONFLICT (token) DO UPDATE SET user_id = $2, platform = $3, app = $4, sandbox = $5,
+				live_start = CASE WHEN $6::text IS NULL THEN devices.live_start ELSE nullif($6, '') END, updated_at = now()`,
+			in.Token, me, in.Platform, in.App, in.Sandbox, in.LiveStart); err != nil {
 			return err
+		}
+		if in.LiveStart != nil && *in.LiveStart != "" {
+			if _, err := tx.Exec(ctx, `UPDATE devices SET live_start = NULL WHERE live_start = $1 AND token <> $2`, *in.LiveStart, in.Token); err != nil {
+				return err
+			}
 		}
 		_, err := tx.Exec(ctx, `
 			DELETE FROM devices WHERE user_id = $1 AND token NOT IN (
@@ -228,27 +244,75 @@ func (a *App) handleAddActivity(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 409, "Não há partida rolando nessa sala.")
 		return
 	}
+	if err := a.addActivity(r.Context(), rr.ID, currentUser(r.Context()), in.Token, in.Sandbox); err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// handleActivityKey is POST /api/live-activities {key, token}, with no session: the push token
+// of a Live Activity the server started (sendMatchStart), with the key that came in its
+// attributes. iOS wakes the app in the background to report it, so there may be no web view
+// and no cookie. A key is good while its match runs.
+func (a *App) handleActivityKey(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Key   string `json:"key"`
+		Token string `json:"token"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	in.Token = strings.TrimSpace(in.Token)
+	if !pushTokenRe.MatchString(in.Token) || in.Key == "" || len(in.Key) > 64 {
+		writeError(w, 400, "Token inválido.")
+		return
+	}
 	ctx := r.Context()
-	me := currentUser(ctx)
+	var roomID, userID string
+	var sandbox bool
+	err := a.db.QueryRow(ctx, `
+		SELECT k.room_id::text, k.user_id::text, k.sandbox FROM live_starts k JOIN rooms r ON r.id = k.room_id
+		JOIN room_players p ON p.room_id = k.room_id AND p.user_id = k.user_id
+		WHERE k.key = $1 AND r.status = 'playing' AND k.created_at > now() - interval '12 hours'`, in.Key).Scan(&roomID, &userID, &sandbox)
+	if isNoRows(err) {
+		writeError(w, 404, "Essa partida já acabou.")
+		return
+	} else if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	if err := a.addActivity(ctx, roomID, userID, in.Token, sandbox); err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	// Whatever changed since the start goes out now.
+	a.roomChanged(roomID)
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// addActivity keeps a Live Activity's push token for someone's view of a room's match. A token
+// sent again for another room or person moves there; each person keeps their newest 10 per room.
+func (a *App) addActivity(ctx context.Context, roomID, userID, token string, sandbox bool) error {
 	var moved bool
 	var dropped []string
 	err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
 		var oldRoom, oldUser string
-		err := tx.QueryRow(ctx, `SELECT room_id::text, user_id::text FROM live_activities WHERE token = $1 FOR UPDATE`, in.Token).Scan(&oldRoom, &oldUser)
+		err := tx.QueryRow(ctx, `SELECT room_id::text, user_id::text FROM live_activities WHERE token = $1 FOR UPDATE`, token).Scan(&oldRoom, &oldUser)
 		if err != nil && !isNoRows(err) {
 			return err
 		}
-		moved = err == nil && (oldRoom != rr.ID || oldUser != me)
+		moved = err == nil && (oldRoom != roomID || oldUser != userID)
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO live_activities (room_id, user_id, token, sandbox) VALUES ($1, $2, $3, $4)
-			ON CONFLICT (token) DO UPDATE SET room_id = $1, user_id = $2, sandbox = $4, updated_at = now()`, rr.ID, me, in.Token, in.Sandbox); err != nil {
+			ON CONFLICT (token) DO UPDATE SET room_id = $1, user_id = $2, sandbox = $4, updated_at = now()`, roomID, userID, token, sandbox); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `
 			DELETE FROM live_activities WHERE room_id = $1 AND user_id = $2 AND token NOT IN (
 				SELECT token FROM live_activities WHERE room_id = $1 AND user_id = $2
 				ORDER BY token = $3 DESC, updated_at DESC, token LIMIT $4)
-			RETURNING token`, rr.ID, me, in.Token, maxDevices)
+			RETURNING token`, roomID, userID, token, maxDevices)
 		if err != nil {
 			return err
 		}
@@ -256,20 +320,19 @@ func (a *App) handleAddActivity(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 	if err != nil {
-		a.serverError(w, r, err)
-		return
+		return err
 	}
 	if a.push != nil {
 		// What the loop knew of this token was for another room or person; an end due there
 		// must not end the activity it now belongs to.
 		if moved {
-			a.push.forgetActivity(in.Token)
+			a.push.forgetActivity(token)
 		}
 		for _, t := range dropped {
 			a.push.forgetActivity(t)
 		}
 	}
-	writeJSON(w, 200, map[string]bool{"ok": true})
+	return nil
 }
 
 // handleRemoveActivity is DELETE /api/rooms/{code}/activity[?token=]: the app ended my Live

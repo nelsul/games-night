@@ -37,6 +37,7 @@ type fakePusher struct {
 	mu     sync.Mutex
 	alerts []sentAlert
 	acts   []sentActivity
+	starts []sentStart
 	gone   map[string]bool
 	// noDeadline counts pushes sent without a deadline of at most pushTimeout.
 	noDeadline int
@@ -68,6 +69,29 @@ func (f *fakePusher) Push(ctx context.Context, d Device, m PushMessage) error {
 		return errGoneDevice
 	}
 	return nil
+}
+
+type sentStart struct {
+	token   string
+	sandbox bool
+	s       ActivityStart
+}
+
+func (f *fakePusher) StartActivity(ctx context.Context, token string, sandbox bool, s ActivityStart) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.checkDeadline(ctx)
+	f.starts = append(f.starts, sentStart{token, sandbox, s})
+	if f.gone[token] {
+		return errGoneDevice
+	}
+	return nil
+}
+
+func (f *fakePusher) started() []sentStart {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]sentStart(nil), f.starts...)
 }
 
 func (f *fakePusher) PushActivity(ctx context.Context, token string, sandbox bool, p ActivityPush) error {
@@ -704,5 +728,133 @@ func TestEventPushes(t *testing.T) {
 	pt.step()
 	if len(pt.pusher.alertsTo(tokAna)) != before {
 		t.Fatal("an expired push went out")
+	}
+}
+
+func TestLiveActivityStartByPush(t *testing.T) {
+	pt := newPushTest(t)
+	pt.useGlancers()
+	start := strings.Repeat("5e", 40) // caio's iPhone's start token
+	pt.do("POST", "/api/me/devices", "caio", `{"token":"`+tokCaio+`","platform":"ios","app":"com.nelsul.gamesnight","sandbox":true,"liveStart":"`+start+`"}`, 200)
+	pt.device("duda", tokDuda, "ios") // an iPhone without a start token
+	pt.device("bia", tokBia, "android")
+
+	// The match starts: caio's iPhone gets the Live Activity, with the notification in it,
+	// instead of a plain notification; the others get the notification.
+	v := decodeAs[RoomView](t, pt.do("POST", "/api/rooms", "ana", `{"game":"capybaras"}`, 201))
+	for _, h := range []string{"bia", "caio", "duda"} {
+		pt.do("POST", "/api/rooms/"+v.Code+"/join", h, "", 200)
+	}
+	room := pt.roomID(v.Code)
+	pt.mu.Lock()
+	pt.glances[room] = &games.Glance{Title: "Rodada 1", Status: "Escolhendo", Waiting: map[string]string{pt.ids["caio"]: "Sua vez!"},
+		Rows: map[string][]games.Row{pt.ids["caio"]: {{Label: "Seus pontos", Value: "3"}}}}
+	pt.mu.Unlock()
+	pt.do("POST", "/api/rooms/"+v.Code+"/start", "ana", "", 200)
+	pt.step()
+	if got := pt.pusher.alertsTo(tokCaio); len(got) != 0 {
+		t.Fatalf("caio got a plain notification too: %+v", got)
+	}
+	starts := pt.pusher.started()
+	if len(starts) != 1 || starts[0].token != start || !starts[0].sandbox {
+		t.Fatalf("starts %+v", starts)
+	}
+	s := starts[0].s
+	if s.Attributes.Room != v.Code || s.Attributes.GameID != "capybaras" || len(s.Attributes.Key) < 30 ||
+		s.Title != "Crazy Capybaras" || !strings.Contains(s.Body, "começou") ||
+		s.State.Title != "Rodada 1" || !s.State.YourTurn || len(s.State.Rows) != 1 || s.State.Over {
+		t.Fatalf("start %+v", s)
+	}
+	for _, tok := range []string{tokDuda, tokBia} {
+		if got := pt.pusher.alertsTo(tok); len(got) != 1 || !strings.Contains(got[0].Body, "começou") {
+			t.Fatalf("%s…: %+v", tok[:4], got)
+		}
+	}
+
+	// The activity reports its own token with its key, with no session (the app may be in
+	// the background): the server keeps it up to date from then on.
+	act := strings.Repeat("6f", 40)
+	pt.fails("POST", "/api/live-activities", "", `{"key":"not-the-key","token":"`+act+`"}`, 404, "Essa partida já acabou.")
+	pt.fails("POST", "/api/live-activities", "", `{"key":"`+s.Attributes.Key+`","token":"no spaces"}`, 400, "Token inválido.")
+	pt.do("POST", "/api/live-activities", "", `{"key":"`+s.Attributes.Key+`","token":"`+act+`"}`, 200)
+	var owner string
+	var sandbox bool
+	if err := pt.app.db.QueryRow(context.Background(), `SELECT user_id::text, sandbox FROM live_activities WHERE token = $1 AND room_id = $2`, act, room).Scan(&owner, &sandbox); err != nil || owner != pt.ids["caio"] || !sandbox {
+		t.Fatalf("activity owner %q sandbox %v: %v", owner, sandbox, err)
+	}
+	pt.glance(room, &games.Glance{Title: "Rodada 2", Waiting: map[string]string{pt.ids["duda"]: "Sua vez!"}})
+	pt.step()
+	got := pt.pusher.activities()
+	if len(got) == 0 || got[len(got)-1].token != act || got[len(got)-1].p.State.Title != "Rodada 2" || got[len(got)-1].p.State.YourTurn {
+		t.Fatalf("updates %+v", got)
+	}
+
+	// Once the match is over the key is done.
+	pt.do("POST", "/api/rooms/"+v.Code+"/stop", "ana", "", 200)
+	pt.step()
+	if n := pt.count(`SELECT count(*) FROM live_starts WHERE room_id = $1`, room); n != 0 {
+		t.Fatalf("%d keys left for a stopped match", n)
+	}
+	pt.fails("POST", "/api/live-activities", "", `{"key":"`+s.Attributes.Key+`","token":"`+act+`"}`, 404, "Essa partida já acabou.")
+
+	// Registering the phone again without a start token keeps the one it gave; Android can't give one.
+	pt.device("caio", tokCaio, "ios")
+	if n := pt.count(`SELECT count(*) FROM devices WHERE token = $1 AND live_start = $2`, tokCaio, start); n != 1 {
+		t.Fatal("the start token was lost")
+	}
+	pt.fails("POST", "/api/me/devices", "bia", `{"token":"`+tokBia+`","platform":"android","liveStart":"`+start+`"}`, 400, "Aparelho inválido.")
+
+	// The phone's push token changed: its start token moves to the new row, so the phone gets one
+	// activity per match, not one per row.
+	newTok := strings.Repeat("c4", 32)
+	pt.do("POST", "/api/me/devices", "caio", `{"token":"`+newTok+`","platform":"ios","sandbox":true,"liveStart":"`+start+`"}`, 200)
+	if n := pt.count(`SELECT count(*) FROM devices WHERE live_start = $1`, start); n != 1 {
+		t.Fatalf("the start token is on %d rows", n)
+	}
+	// Live Activities turned off: "" drops it.
+	pt.do("POST", "/api/me/devices", "caio", `{"token":"`+newTok+`","platform":"ios","sandbox":true,"liveStart":""}`, 200)
+	if n := pt.count(`SELECT count(*) FROM devices WHERE live_start IS NOT NULL`); n != 0 {
+		t.Fatal("an empty liveStart should drop the start token")
+	}
+	pt.do("POST", "/api/me/devices", "caio", `{"token":"`+newTok+`","platform":"ios","sandbox":true,"liveStart":"`+start+`"}`, 200)
+	pt.do("POST", "/api/me/devices", "caio", `{"token":"`+tokCaio+`","platform":"ios","sandbox":true}`, 200)
+	// Even if two rows had it, a match start reaches the phone once.
+	if _, err := pt.app.db.Exec(context.Background(), `UPDATE devices SET live_start = $1 WHERE token = $2`, start, tokCaio); err != nil {
+		t.Fatal(err)
+	}
+	before := len(pt.pusher.started())
+	v3 := decodeAs[RoomView](t, pt.do("POST", "/api/rooms", "ana", `{"game":"capybaras"}`, 201))
+	pt.do("POST", "/api/rooms/"+v3.Code+"/join", "caio", "", 200)
+	pt.do("POST", "/api/rooms/"+v3.Code+"/start", "ana", "", 200)
+	pt.step()
+	if got := pt.pusher.started()[before:]; len(got) != 1 || got[0].s.Attributes.Room != v3.Code || got[0].s.Expires.IsZero() {
+		t.Fatalf("starts %+v", got)
+	}
+	if got := pt.pusher.alertsTo(tokCaio); len(got) != 0 {
+		t.Fatalf("caio's phone got a notification as well: %+v", got)
+	}
+	pt.do("POST", "/api/rooms/"+v3.Code+"/stop", "ana", "", 200)
+	pt.step()
+	for _, tok := range []string{tokCaio, newTok} {
+		pt.do("DELETE", "/api/me/devices/"+tok, "caio", "", 200)
+	}
+	pt.device("caio", tokCaio, "ios")
+	pt.do("POST", "/api/me/devices", "caio", `{"token":"`+tokCaio+`","platform":"ios","sandbox":true,"liveStart":"`+start+`"}`, 200)
+
+	// A start token that's gone (Live Activities turned off): the phone gets the notification
+	// instead, and no more starts.
+	pt.pusher.gone[start] = true
+	v2 := decodeAs[RoomView](t, pt.do("POST", "/api/rooms", "ana", `{"game":"capybaras"}`, 201))
+	pt.do("POST", "/api/rooms/"+v2.Code+"/join", "caio", "", 200)
+	pt.do("POST", "/api/rooms/"+v2.Code+"/start", "ana", "", 200)
+	pt.step()
+	if got := pt.pusher.alertsTo(tokCaio); len(got) != 1 || !strings.Contains(got[0].Body, v2.Code) {
+		t.Fatalf("fallback notification %+v", got)
+	}
+	if n := pt.count(`SELECT count(*) FROM devices WHERE token = $1 AND live_start IS NULL`, tokCaio); n != 1 {
+		t.Fatal("the gone start token is still kept")
+	}
+	if n := pt.count(`SELECT count(*) FROM live_starts`); n != 0 {
+		t.Fatalf("%d keys for starts that failed", n)
 	}
 }

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,7 +20,8 @@ import (
 )
 
 // Notifications for the phone apps. Requests only queue what to tell people (push_queue:
-// invites, the Secret Santa draw, friend requests, a match starting), one quick insert. One
+// invites, the Secret Santa draw, friend requests, a match starting, which on an iPhone also
+// puts the match's Live Activity on the lock screen), one quick insert. One
 // loop (pushLoop) sends that, watches each room that changed for whom its match waits on
 // (push_turns, "sua vez") and keeps every Live Activity in step with its match, so a slow
 // push service never holds a request up. Without APNs and FCM settings none of it runs.
@@ -126,6 +129,9 @@ func (a *App) startPushes(ctx context.Context) {
 	if _, err := a.db.Exec(ctx, `DELETE FROM push_turns t USING rooms r WHERE r.id = t.room_id AND r.status <> 'playing'`); err != nil {
 		a.log.Error("push: old turns", "err", err)
 	}
+	if _, err := a.db.Exec(ctx, `DELETE FROM live_starts k USING rooms r WHERE r.id = k.room_id AND r.status <> 'playing'`); err != nil {
+		a.log.Error("push: old start keys", "err", err)
+	}
 	rows, err := a.db.Query(ctx, `SELECT DISTINCT room_id::text FROM live_activities`)
 	if err == nil {
 		var ids []string
@@ -203,6 +209,12 @@ func (a *App) watchRoom(ctx context.Context, roomID string, now time.Time) error
 	}
 	if _, err := a.db.Exec(ctx, `DELETE FROM push_turns WHERE room_id = $1 AND NOT (user_id = ANY($2::uuid[]))`, roomID, users); err != nil {
 		return err
+	}
+	if status != "playing" {
+		// The keys of the activities started for this match have done their job.
+		if _, err := a.db.Exec(ctx, `DELETE FROM live_starts WHERE room_id = $1`, roomID); err != nil {
+			return err
+		}
 	}
 	if len(users) > 0 {
 		// Only humans in the room: bots and strangers have no phone to tell.
@@ -384,7 +396,7 @@ func (a *App) sendQueued(ctx context.Context, now time.Time) {
 	rows, err := a.db.Query(ctx, `
 		DELETE FROM push_queue WHERE id IN (
 			SELECT id FROM push_queue WHERE send_after <= $1 ORDER BY id LIMIT 200 FOR UPDATE SKIP LOCKED)
-		RETURNING id, user_id::text, coalesce(room_id::text, ''), title, body, path, thread, collapse, channel, expires_at`, now)
+		RETURNING id, user_id::text, coalesce(room_id::text, ''), title, body, path, thread, collapse, channel, expires_at, live`, now)
 	if err != nil {
 		a.log.Error("push: queue", "err", err)
 		return
@@ -393,10 +405,11 @@ func (a *App) sendQueued(ctx context.Context, now time.Time) {
 		id         int64
 		user, room string
 		m          PushMessage
+		live       bool
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (queued, error) {
 		var q queued
-		return q, row.Scan(&q.id, &q.user, &q.room, &q.m.Title, &q.m.Body, &q.m.Path, &q.m.Thread, &q.m.Collapse, &q.m.Channel, &q.m.Expires)
+		return q, row.Scan(&q.id, &q.user, &q.room, &q.m.Title, &q.m.Body, &q.m.Path, &q.m.Thread, &q.m.Collapse, &q.m.Channel, &q.m.Expires, &q.live)
 	})
 	if err != nil {
 		a.log.Error("push: queue", "err", err)
@@ -411,36 +424,114 @@ func (a *App) sendQueued(ctx context.Context, now time.Time) {
 		if q.room != "" && a.hub.Online(q.room)[q.user] {
 			continue // they are looking at the room
 		}
+		if q.live && q.room != "" {
+			a.sendMatchStart(ctx, q.user, q.room, q.m)
+			continue
+		}
 		a.sendAlert(ctx, q.user, q.m)
 	}
 }
 
-// sendAlert shows a notification on each of someone's phones (the newest 10), forgetting
-// phones that are gone.
-func (a *App) sendAlert(ctx context.Context, userID string, m PushMessage) {
-	rows, err := a.db.Query(ctx, `SELECT token, platform, app, sandbox FROM devices WHERE user_id = $1 ORDER BY updated_at DESC LIMIT $2`, userID, maxDevices)
+// devices is someone's phones, the newest 10.
+func (a *App) devices(ctx context.Context, userID string) []Device {
+	rows, err := a.db.Query(ctx, `SELECT token, platform, app, sandbox, coalesce(live_start, '') FROM devices WHERE user_id = $1 ORDER BY updated_at DESC LIMIT $2`, userID, maxDevices)
 	if err != nil {
 		a.log.Error("push: devices", "err", err)
-		return
+		return nil
 	}
 	devices, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Device, error) {
 		var d Device
-		return d, row.Scan(&d.Token, &d.Platform, &d.App, &d.Sandbox)
+		return d, row.Scan(&d.Token, &d.Platform, &d.App, &d.Sandbox, &d.LiveStart)
 	})
 	if err != nil {
 		a.log.Error("push: devices", "err", err)
-		return
+		return nil
 	}
-	for _, d := range devices {
-		pctx, cancel := context.WithTimeout(ctx, pushTimeout)
-		err := a.push.pusher.Push(pctx, d, m)
-		cancel()
-		if errors.Is(err, errGoneDevice) {
-			_, _ = a.db.Exec(ctx, `DELETE FROM devices WHERE token = $1`, d.Token)
-		} else if err != nil {
-			a.log.Warn("push: send", "platform", d.Platform, "err", err)
+	return devices
+}
+
+// sendAlert shows a notification on each of someone's phones, forgetting phones that are gone.
+func (a *App) sendAlert(ctx context.Context, userID string, m PushMessage) {
+	for _, d := range a.devices(ctx, userID) {
+		a.alertDevice(ctx, d, m)
+	}
+}
+
+func (a *App) alertDevice(ctx context.Context, d Device, m PushMessage) {
+	pctx, cancel := context.WithTimeout(ctx, pushTimeout)
+	err := a.push.pusher.Push(pctx, d, m)
+	cancel()
+	if errors.Is(err, errGoneDevice) {
+		_, _ = a.db.Exec(ctx, `DELETE FROM devices WHERE token = $1`, d.Token)
+	} else if err != nil {
+		a.log.Warn("push: send", "platform", d.Platform, "err", err)
+	}
+}
+
+// sendMatchStart tells someone their match began. An iPhone with a start token gets the
+// match's Live Activity on the lock screen, which comes with the notification; other phones,
+// and an iPhone whose start fails, get the notification alone.
+func (a *App) sendMatchStart(ctx context.Context, userID, roomID string, m PushMessage) {
+	started := map[string]bool{} // by start token: one phone, one activity, even if two of its rows have it
+	for _, d := range a.devices(ctx, userID) {
+		if d.Platform == "ios" && d.LiveStart != "" {
+			if started[d.LiveStart] {
+				continue
+			}
+			if a.startActivity(ctx, d, userID, roomID, m) {
+				started[d.LiveStart] = true
+				continue
+			}
 		}
+		a.alertDevice(ctx, d, m)
 	}
+}
+
+// startActivity starts the room's match on one iPhone's lock screen; false if it didn't (the
+// match is over, the start token is gone, APNs failed). The activity gets a key of its own
+// to report its push token with (handleActivityKey).
+func (a *App) startActivity(ctx context.Context, d Device, userID, roomID string, m PushMessage) bool {
+	var code, gameID, status string
+	err := a.db.QueryRow(ctx, `SELECT code, game, status FROM rooms WHERE id = $1`, roomID).Scan(&code, &gameID, &status)
+	if err != nil || status != "playing" {
+		return false
+	}
+	info, g, err := a.roomGlance(ctx, roomID, gameID, status)
+	if err != nil {
+		a.log.Error("push: start glance", "room", roomID, "err", err)
+		return false
+	}
+	key := newActivityKey()
+	if _, err := a.db.Exec(ctx, `INSERT INTO live_starts (key, room_id, user_id, sandbox) VALUES ($1, $2, $3, $4)`, key, roomID, userID, d.Sandbox); err != nil {
+		a.log.Error("push: start key", "err", err)
+		return false
+	}
+	now := a.push.now()
+	pctx, cancel := context.WithTimeout(ctx, pushTimeout)
+	err = a.push.pusher.StartActivity(pctx, d.LiveStart, d.Sandbox, ActivityStart{
+		Attributes: ActivityAttributes{Room: code, GameID: gameID, Key: key},
+		State:      matchState(info.Name, g, false, userID),
+		At:         now, Title: m.Title, Body: m.Body, Expires: m.Expires,
+	})
+	cancel()
+	if err == nil {
+		return true
+	}
+	_, _ = a.db.Exec(ctx, `DELETE FROM live_starts WHERE key = $1`, key)
+	if errors.Is(err, errGoneDevice) {
+		// Only the start token is gone (Live Activities turned off, say): the phone still gets alerts.
+		_, _ = a.db.Exec(ctx, `UPDATE devices SET live_start = NULL WHERE token = $1 AND live_start = $2`, d.Token, d.LiveStart)
+	} else {
+		a.log.Warn("push: start live activity", "err", err)
+	}
+	return false
+}
+
+// newActivityKey is a fresh random key for a Live Activity the server starts.
+func newActivityKey() string {
+	b := make([]byte, 24)
+	_, _ = rand.Read(b)
+	return base64.RawURLEncoding.EncodeToString(b)
 }
 
 // queuedPush is a push to queue for later (push_queue).
@@ -448,6 +539,7 @@ type queuedPush struct {
 	Title, Body, Path, Thread, Collapse, Channel string
 	TTL                                          time.Duration
 	Room                                         string // match pushes: skipped for whoever has it open
+	Live                                         bool   // a match starting: its Live Activity where a phone can take it
 }
 
 // queuePush queues a push for each of users who has a phone to get it, and wakes the loop.
@@ -464,10 +556,10 @@ func (a *App) queuePush(ctx context.Context, users []string, m queuedPush) {
 		room = &m.Room
 	}
 	if _, err := a.db.Exec(ctx, `
-		INSERT INTO push_queue (user_id, room_id, title, body, path, thread, collapse, channel, send_after, expires_at)
-		SELECT t.u, $2, $3, $4, $5, $6, $7, $8, $9, $10 FROM unnest($1::uuid[]) AS t(u)
+		INSERT INTO push_queue (user_id, room_id, title, body, path, thread, collapse, channel, send_after, expires_at, live)
+		SELECT t.u, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11 FROM unnest($1::uuid[]) AS t(u)
 		WHERE EXISTS (SELECT 1 FROM devices d WHERE d.user_id = t.u)`,
-		users, room, clip(m.Title, 120), clip(m.Body, 400), m.Path, m.Thread, m.Collapse, m.Channel, now, now.Add(m.TTL)); err != nil {
+		users, room, clip(m.Title, 120), clip(m.Body, 400), m.Path, m.Thread, m.Collapse, m.Channel, now, now.Add(m.TTL), m.Live); err != nil {
 		a.log.Error("queue push", "err", err)
 		return
 	}
@@ -570,7 +662,8 @@ func (a *App) pushFriendRequest(ctx context.Context, fromAccount, toAccount stri
 		Thread: "amigos", Channel: channelInvites, TTL: ttlInvite})
 }
 
-// pushMatchStarted tells the players who aren't in the room right now that the host started.
+// pushMatchStarted tells the players who aren't in the room right now that the host started;
+// on an iPhone that can take it, the match's Live Activity starts too.
 func (a *App) pushMatchStarted(ctx context.Context, rr roomRow) {
 	if a.push == nil {
 		return
@@ -592,6 +685,6 @@ func (a *App) pushMatchStarted(ctx context.Context, rr roomRow) {
 		Title: game.Name,
 		Body:  fmt.Sprintf("A partida de %s começou na sala %s! Abra para jogar.", game.Name, rr.Code),
 		Path:  "/sala/" + rr.Code, Thread: roomThread(rr.Code), Collapse: roomThread(rr.Code),
-		Channel: channelMatch, TTL: ttlMatch, Room: rr.ID,
+		Channel: channelMatch, TTL: ttlMatch, Room: rr.ID, Live: true,
 	})
 }

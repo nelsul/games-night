@@ -169,10 +169,35 @@ func TestAPNsRequests(t *testing.T) {
 		got.header.Get("apns-push-type") != "liveactivity" || got.header.Get("apns-priority") != "5" {
 		t.Fatalf("activity update %s %v", got.path, got.header)
 	}
-	want = asJSON(t, []byte(`{"aps":{"timestamp":1797000000,"event":"update","content-state":{"game":"Banco Manaux","title":"Rodada 7 de 20","status":"Vez de Ana","yourTurn":false,"rows":[{"label":"Seu saldo","value":"R$ 1,2 mi"}],"progress":null,"endsAt":null,"over":false}}}`))
+	// Stale an hour on if nothing else comes (the timer's end, when later).
+	want = asJSON(t, []byte(`{"aps":{"timestamp":1797000000,"event":"update","stale-date":1797003600,"content-state":{"game":"Banco Manaux","title":"Rodada 7 de 20","status":"Vez de Ana","yourTurn":false,"rows":[{"label":"Seu saldo","value":"R$ 1,2 mi"}],"progress":null,"endsAt":null,"over":false}}}`))
 	if g := asJSON(t, got.body); !reflect.DeepEqual(g, want) {
 		t.Fatalf("activity payload %s", got.body)
 	}
+	// A match's start (push-to-start), with its notification: urgent, and the activity asks
+	// for its own update token.
+	ends := int64(1797009000)
+	startState := state
+	startState.EndsAt = &ends
+	if err := p.StartActivity(ctx, token, true, ActivityStart{Attributes: ActivityAttributes{Room: "WJT2", GameID: "manaux", Key: "k3y"},
+		State: startState, At: time.Unix(1797000000, 0), Title: "Banco Manaux", Body: "A partida começou!", Expires: time.Unix(1797000600, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	got = rc.last()
+	// Dropped by APNs with the match's notification (10 minutes): a phone that was off doesn't get it hours later.
+	if got.path != "/development/3/device/"+token || got.header.Get("apns-topic") != "com.nelsul.gamesnight.push-type.liveactivity" ||
+		got.header.Get("apns-push-type") != "liveactivity" || got.header.Get("apns-priority") != "10" || got.header.Get("apns-expiration") != "1797000600" {
+		t.Fatalf("activity start %s %v", got.path, got.header)
+	}
+	want = asJSON(t, []byte(`{"aps":{"timestamp":1797000000,"event":"start","attributes-type":"MatchAttributes",
+		"attributes":{"room":"WJT2","gameId":"manaux","key":"k3y"},
+		"content-state":{"game":"Banco Manaux","title":"Rodada 7 de 20","status":"Vez de Ana","yourTurn":false,"rows":[{"label":"Seu saldo","value":"R$ 1,2 mi"}],"progress":null,"endsAt":1797009000,"over":false},
+		"stale-date":1797009000,"input-push-token":1,
+		"alert":{"title":"Banco Manaux","body":"A partida começou!","sound":"default"}}}`))
+	if g := asJSON(t, got.body); !reflect.DeepEqual(g, want) {
+		t.Fatalf("start payload %s", got.body)
+	}
+
 	state.Over = true
 	if err := p.PushActivity(ctx, token, false, ActivityPush{Event: "end", State: state, At: time.Unix(1797000100, 0), Dismiss: time.Unix(1797001000, 0), Urgent: true}); err != nil {
 		t.Fatal(err)
@@ -397,6 +422,9 @@ func TestPushRouter(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := r.PushActivity(ctx, "x", false, ActivityPush{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.StartActivity(ctx, "x", false, ActivityStart{}); err != nil {
 		t.Fatal(err)
 	}
 }

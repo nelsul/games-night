@@ -269,6 +269,8 @@ func (a *App) routes() http.Handler {
 		r.Post("/session/forget", a.handleForgetSession)
 		// Public: an invite link shows who invited you to what before you have an account.
 		r.Get("/links/{token}", a.handleInvitePreview)
+		// A Live Activity the server started reports its token with its own key (no session).
+		r.Post("/live-activities", a.handleActivityKey)
 
 		r.Group(func(r chi.Router) {
 			r.Use(a.requireUser)
