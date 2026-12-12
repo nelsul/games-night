@@ -288,7 +288,7 @@
 			case 'block':
 				return `${P} bloqueia como ${roleName(e.role)}.`;
 			case 'blocked':
-				return `O bloqueio de ${name(e.player)} valeu.`;
+				return e.player === me ? 'Seu bloqueio valeu.' : `O bloqueio de ${name(e.player)} valeu.`;
 			case 'lose':
 				return `${P} perdeu uma carta: ${roleName(e.role)}.`;
 			case 'out':
@@ -574,11 +574,16 @@
 
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 
-		<section class="story" aria-label="O que aconteceu">
-			{#each story as e (e.seq)}
-				<p in:fade={{ duration: ms(200) }}>{eventText(e)}</p>
-			{/each}
-		</section>
+		{#if story.length}
+			<section class="story" aria-labelledby="ct-story-title">
+				<h2 id="ct-story-title" class="sec-head">Na mesa</h2>
+				<ol>
+					{#each story as e (e.seq)}
+						<li in:fade={{ duration: ms(200) }}>{eventText(e)}</li>
+					{/each}
+				</ol>
+			</section>
+		{/if}
 
 		{#if isHost}
 			<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
@@ -1286,15 +1291,32 @@
 	.story {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: 6px;
+		margin-top: 4px;
+	}
+	.story h2 {
+		margin: 0;
+		font-size: 16px;
+	}
+	.story ol {
+		list-style: none;
+		margin: 0;
+		padding: 0 0 0 10px;
+		border-left: 2px solid rgba(244, 230, 196, 0.15);
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
 		font-size: 13px;
+		line-height: 1.35;
 		color: var(--muted-c);
 	}
-	.story p {
-		margin: 0;
-	}
-	.story p:first-child {
+	/* The newest line, on top, reads as what just happened. */
+	.story li:first-child {
 		color: var(--parch);
+		font-weight: 700;
+		margin-left: -12px;
+		padding-left: 10px;
+		border-left: 2px solid var(--gold);
 	}
 	.over {
 		display: flex;
