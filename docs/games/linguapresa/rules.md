@@ -1,23 +1,26 @@
 # Língua Presa
 
-A team word game for 4 to 10 people, each on their own phone, in the same room (people talk out loud).
+A team word game for 4 to 16 people, each on their own phone, in the same room (people talk out loud).
 
 ## Teams
 
 The host picks in the lobby how the table splits, and the teams are drawn when the match starts:
 
-- **Two teams**: any number of people from 4 to 10.
-- **Pairs**: an even number (4, 6, 8 or 10).
-- **Trios**: 6 or 9 people.
+- **Two teams**: any number of people from 4 to 16.
+- **Pairs**: an even number (4 to 16).
+- **Trios**: 6, 9, 12 or 15 people.
 
 ## A turn
 
 - Teams take turns. Inside a team the narrator rotates, so everyone narrates the same number of times (1 or 2 laps, the host's choice).
 - The narrator sees a **word** and **five forbidden words**, and makes their team say the word out loud without saying any forbidden word (or the word itself). The team never sees the card.
 - The clock is the server's (45, 60 or 90 seconds, the host's choice).
+- The narrator gets 10 seconds to read the first card before the clock starts, and can end the turn early.
 - Narrator: **Acertou** (+1 point for the team) or **Pular** (up to 3 skips per turn, no cost).
-- The other teams see the card too. If they hear a forbidden word they tap **Proibida!**: the card is dropped and the team loses 1 point.
+- The other teams see the card too. If they hear a forbidden word they tap **Proibida!**: the card is dropped and the team loses 1 point. The buzzer then rests 5 seconds, so a table tapping at once costs one point.
 - When the clock runs out everyone sees the cards of the turn, then someone taps to move on.
+
+The host can fix a team's score, one point at a time, until the match ends (a mis-tap, say).
 
 The team with the most points at the end wins; ties are shared.
 
@@ -27,7 +30,7 @@ The card on the table is only sent to the narrator and to the teams that are not
 
 ## Bots
 
-A bot can narrate: it starts, plays a few cards (mostly hits) and ends its turn. Bots never buzz and never move the table to the next turn.
+A bot can narrate: it starts its turn, skips a few cards and ends it. It never scores, since nobody is guessing, so a bot's turn is really a pause for its team; people can still tap **Proibida!** on its cards. Bots never buzz and never move the table to the next turn.
 
 ## Conquistas
 
