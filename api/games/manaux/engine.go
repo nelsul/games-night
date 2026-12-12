@@ -145,6 +145,9 @@ type State struct {
 	Events   []Event        `json:"events"`
 	Seq      int            `json:"seq"`
 	Started  time.Time      `json:"started"`
+	// Bots are the players the hub plays (it says so to BotStepPaced), so lock screens
+	// never wait on them.
+	Bots []string `json:"bots,omitempty"`
 }
 
 // Action is what a player sends.
