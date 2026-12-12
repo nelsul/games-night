@@ -29,7 +29,7 @@
 	const publicPaths = ['/entrar'];
 	// Invite links show who invited you to what before you have an account.
 	const isPublic = (path: string) => publicPaths.includes(path) || path.startsWith('/convite/');
-	const tabPaths = ['/', '/salas', '/amigos', '/perfil'];
+	const tabPaths = ['/', '/salas', '/cotinha', '/amigos', '/perfil'];
 
 	let ready = $state(false);
 

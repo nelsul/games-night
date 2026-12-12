@@ -11,6 +11,10 @@
 	--brand: #e5383b;
 	--danger: #ff6b6b;
 	--ok: #46d369;
+	/* Cotinha's colors, for its tab in the app: lime for money coming in, orange for owed. */
+	--cotinha: #c6f432;
+	--cotinha-ink: #0b0f0d;
+	--cotinha-owe: #fb923c;
 	--radius: 6px;
 	--display: 'Bebas Neue', Impact, sans-serif;
 	--sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;

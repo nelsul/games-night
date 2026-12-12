@@ -117,6 +117,24 @@ export const appPlugin = lazy('App', async () => ({ p: (await import('@capacitor
 export const pushPlugin = lazy('PushNotifications', async () => ({ p: (await import('@capacitor/push-notifications')).PushNotifications }));
 const sharePlugin = lazy('Share', async () => ({ p: (await import('@capacitor/share')).Share }));
 const hapticsPlugin = lazy('Haptics', async () => ({ p: await import('@capacitor/haptics') }));
+const browserPlugin = lazy('Browser', async () => ({ p: (await import('@capacitor/browser')).Browser }));
+
+/**
+ * Another site's page (another nelsul.com app, say): over the app, in the system's browser sheet
+ * (Safari's on iOS, a Chrome tab on Android), so closing it comes back here. A new tab on the web.
+ */
+export async function openExternal(url: string): Promise<void> {
+	const browser = await browserPlugin();
+	if (browser) {
+		try {
+			await browser.p.open({ url, presentationStyle: 'fullscreen', toolbarColor: '#141414' });
+			return;
+		} catch {
+			/* falls back to a new window */
+		}
+	}
+	window.open(url, '_blank', 'noopener');
+}
 
 /** Calls the GamesNight plugin when the app has it. Undefined otherwise, or when the call fails. */
 export async function withGamesNight<T>(fn: (gn: GamesNightPlugin) => Promise<T>): Promise<T | undefined> {

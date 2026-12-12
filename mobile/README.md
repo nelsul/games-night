@@ -126,6 +126,17 @@ Widgets count the days to `exchangeOn` in the phone's calendar ("Faltam 12 dias"
   </tr>
 </table>
 
+## The Cotinha tab (app only)
+
+The app's tab bar has a fifth tab, **Cotinha** ([nelsul/cotinha](https://github.com/nelsul/cotinha), the bill-splitting app that shares the nelsul.com login). It is the site's own page, `/cotinha`, shown in the tab bar only inside the app:
+
+- The page calls `GET /api/cotinha`. The hub asks Cotinha's API as the person (their session cookie, on the shared Docker network: `COTINHA_URL=http://cotinha:8080`) and keeps only what the tab shows: the balance, up to 3 payments to confirm, 6 people and 4 open cotinhas.
+- Every tap opens that page of the full Cotinha (`COTINHA_PUBLIC_URL`, https://cotinha.nelsul.com by default) over the app with `@capacitor/browser`: Safari's sheet on iOS, a Custom Tab on Android. That browser has Safari's or Chrome's own login, so someone who uses Cotinha there is already in; the tab reloads when the sheet closes.
+- The look is Games Night's (cards, Bebas Neue headings, the tab bar) with Cotinha's logo, wordmark, lime and orange.
+- Locally: run Cotinha's API from its repo on :8080 (its `dev.sh`, with its `docker-compose.dev.yml`) and start this API with `COTINHA_URL=http://127.0.0.1:8080`.
+
+<img src="../docs/screenshots/app/ios-cotinha.jpg" alt="The Cotinha tab in the iOS app: Cotinha's logo, the balance, a payment to confirm, people and open cotinhas" width="220">
+
 ## TestFlight (iOS)
 
 Follow `~/dev/hostinger/TESTFLIGHT.md` (the same as Albums). The commands, from `mobile/`:
