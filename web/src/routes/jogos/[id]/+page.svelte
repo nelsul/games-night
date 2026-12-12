@@ -1,19 +1,69 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { ApiError } from '$lib/api';
 	import { createRoom, games } from '$lib/games';
+	import { gameRanking, myAchievements, type Achievements, type Ranking } from '$lib/history';
 	import Icon from '$lib/components/Icon.svelte';
+	import GameRanking from '$lib/components/GameRanking.svelte';
+	import AchievementList from '$lib/components/AchievementList.svelte';
+	import AchievementProgress from '$lib/components/AchievementProgress.svelte';
 
 	const mod = $derived(games[page.params.id ?? '']);
 	const game = $derived(mod?.info);
 
 	import ScreenshotViewer from '$lib/components/ScreenshotViewer.svelte';
 
-	let tab = $state<'roles' | 'how' | 'shots'>('roles');
+	let tab = $state<'roles' | 'how' | 'shots' | 'ranking' | 'achievements'>('roles');
 	const shots = $derived(mod?.screenshots ?? []);
 	let viewing = $state<number | null>(null);
 	let error = $state('');
 	let creating = $state(false);
+
+	// The ranking tab only shows for games that have had a ranked match (never cooperative ones).
+	let ranking = $state<Ranking | null>(null);
+	// This game's achievements, loaded when their tab first opens.
+	let achievements = $state<Achievements | null>(null);
+	let achievementsError = $state('');
+
+	// Another game opened in place: start over on the first tab.
+	$effect(() => {
+		const id = game?.id;
+		if (!id) return;
+		let done = false;
+		untrack(() => {
+			tab = 'roles';
+			ranking = achievements = null;
+			achievementsError = '';
+		});
+		gameRanking(id, 'all').then(
+			(r) => {
+				if (!done) ranking = r;
+			},
+			() => {}
+		);
+		return () => {
+			done = true;
+		};
+	});
+
+	$effect(() => {
+		const id = game?.id;
+		if (tab !== 'achievements' || !id || untrack(() => achievements)) return;
+		let done = false;
+		achievementsError = '';
+		myAchievements(id).then(
+			(a) => {
+				if (!done) achievements = a;
+			},
+			(err) => {
+				if (!done) achievementsError = err instanceof ApiError ? err.message : 'Algo deu errado.';
+			}
+		);
+		return () => {
+			done = true;
+		};
+	});
 
 	async function create() {
 		if (!game) return;
@@ -74,6 +124,10 @@
 				{#if shots.length}
 					<button role="tab" aria-selected={tab === 'shots'} onclick={() => (tab = 'shots')}>Imagens</button>
 				{/if}
+				{#if ranking?.ranked}
+					<button role="tab" aria-selected={tab === 'ranking'} onclick={() => (tab = 'ranking')}>Ranking</button>
+				{/if}
+				<button role="tab" aria-selected={tab === 'achievements'} onclick={() => (tab = 'achievements')}>Conquistas</button>
 			</div>
 
 			{#if tab === 'roles'}
@@ -90,6 +144,21 @@
 						</li>
 					{/each}
 				</ul></div>
+			{:else if tab === 'ranking' && ranking}
+				<div role="tabpanel"><GameRanking game={game.id} all={ranking} /></div>
+			{:else if tab === 'achievements'}
+				<div role="tabpanel" class="achievements">
+					{#if achievementsError}
+						<p class="error" role="alert">{achievementsError}</p>
+					{:else if !achievements}
+						<p class="muted">Carregando…</p>
+					{:else if achievements.items.length === 0}
+						<p class="muted">Este jogo ainda não tem conquistas.</p>
+					{:else}
+						<AchievementProgress unlocked={achievements.unlocked} total={achievements.total} label="Conquistas de {game.name}" />
+						<AchievementList items={achievements.items} />
+					{/if}
+				</div>
 			{:else if tab === 'shots'}
 				<div role="tabpanel" class="shots">
 					{#each shots as shot, i (shot.src)}
@@ -217,15 +286,24 @@
 	.tabs {
 		display: flex;
 		gap: 24px;
-		border-top: 1px solid var(--line);
+		/* The top line as a shadow, under the selected tab's bar: the strip scrolls, and a
+		   scroller would clip the bar where it overlapped a border. */
+		box-shadow: inset 0 1px 0 var(--line);
 		margin: 4px -16px 0;
 		padding: 0 16px;
+		/* Five tabs don't fit a phone: the strip scrolls, the page doesn't. */
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.tabs::-webkit-scrollbar {
+		display: none;
 	}
 	.tabs button {
+		flex-shrink: 0;
+		white-space: nowrap;
 		background: none;
 		border: none;
 		border-top: 4px solid transparent;
-		margin-top: -1px;
 		padding: 12px 0;
 		font-weight: 600;
 		font-size: 15px;
@@ -237,6 +315,11 @@
 		color: #fff;
 		border-top-color: var(--brand);
 		font-weight: 700;
+	}
+	.achievements {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
 	}
 	.roles,
 	.how {

@@ -20,6 +20,7 @@
 	import { liveMatch, type LiveMatch } from '$lib/live-match';
 	import { shareSheet } from '$lib/native';
 	import { backInRoom, enterRoom, leaveRoom, leftFromHere, showRoomNote } from '$lib/rooms.svelte';
+	import UnlockToast from '$lib/components/UnlockToast.svelte';
 
 	const code = $derived((page.params.code ?? '').toUpperCase());
 
@@ -552,6 +553,9 @@
 {#if room}
 	<FeedbackButton game={{ id: room.game.id, name: room.game.name }} />
 {/if}
+
+<!-- Achievements the match just earned, once it's over. -->
+<UnlockToast when={room?.status === 'finished'} />
 
 <style>
 	.link-hint {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { accounts, api, ApiError, type Me } from '$lib/api';
 	import { forgetCode, forgetNext } from '$lib/invite-links';
@@ -8,6 +9,9 @@
 	import HandleField from '$lib/components/HandleField.svelte';
 	import { feel, haptic, saveFeel, sound, type Graphics } from '$lib/feel.svelte';
 	import { isApp } from '$lib/native';
+	import { myAchievements, recentlyUnlocked, type Achievements } from '$lib/history';
+	import AchievementList from '$lib/components/AchievementList.svelte';
+	import AchievementProgress from '$lib/components/AchievementProgress.svelte';
 
 	const graphicsOptions: { value: Graphics; label: string }[] = [
 		{ value: 'auto', label: 'Automático' },
@@ -23,6 +27,13 @@
 	let error = $state('');
 	let saved = $state(false);
 	let busy = $state(false);
+
+	// The achievements summary: how many, and the latest unlocked.
+	let achievements = $state<Achievements | null>(null);
+	const recent = $derived(achievements ? recentlyUnlocked(achievements.items, 3) : []);
+	onMount(async () => {
+		achievements = await myAchievements().catch(() => null);
+	});
 
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
@@ -84,6 +95,21 @@
 			{saved ? 'Salvo' : 'Salvar'}
 		</button>
 	</form>
+	{#if achievements}
+		<a class="achievements" href="/conquistas">
+			<span class="ach-head">
+				<span class="ach-icon" aria-hidden="true"><Icon name="trophy" size={22} /></span>
+				<strong>Conquistas</strong>
+				<span class="ach-more">Ver todas<Icon name="next" size={18} /></span>
+			</span>
+			<AchievementProgress unlocked={achievements.unlocked} total={achievements.total} />
+			{#if recent.length}
+				<AchievementList items={recent} showGame compact />
+			{:else}
+				<span class="muted ach-empty">Termine uma partida para ganhar a primeira.</span>
+			{/if}
+		</a>
+	{/if}
 	<section class="prefs" aria-labelledby="prefs-title">
 		<h2 id="prefs-title">Nos jogos</h2>
 		<label class="pref">
@@ -167,6 +193,47 @@
 		margin: 0;
 		font-size: 14px;
 		word-break: break-all;
+	}
+	.achievements {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding: 12px;
+		border-radius: var(--radius);
+		background: var(--surface);
+		color: #fff;
+		text-decoration: none;
+		--card: var(--surface-2);
+	}
+	.ach-head {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 44px;
+	}
+	.ach-head strong {
+		flex: 1;
+		font-size: 16px;
+	}
+	.ach-icon {
+		width: 36px;
+		height: 36px;
+		border-radius: 50%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: rgba(227, 179, 65, 0.18);
+		color: var(--gold);
+	}
+	.ach-more {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		font-size: 13px;
+		color: var(--muted);
+	}
+	.ach-empty {
+		font-size: 13px;
 	}
 	.prefs {
 		display: flex;

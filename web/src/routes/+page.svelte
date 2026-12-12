@@ -12,6 +12,8 @@
 	import { goto } from '$app/navigation';
 	import { reducedMotion } from '$lib/feel.svelte';
 	import { nextGroup, numericDay, people, statusLine } from '$lib/secret-santa';
+	import RecentMatches from '$lib/components/RecentMatches.svelte';
+	import UnlockToast from '$lib/components/UnlockToast.svelte';
 
 	// The billboard is a carousel of every game. It starts on a different game each day,
 	// moves on by itself every few seconds, and stops moving once someone swipes it.
@@ -225,6 +227,8 @@
 		<Icon name="next" size={18} />
 	</a>
 
+	<RecentMatches />
+
 	<section class="row">
 		<h2 class="row-title">Jogos</h2>
 		<div class="scroller">
@@ -249,6 +253,9 @@
 		<Icon name="next" size={18} />
 	</a>
 </main>
+
+<!-- Achievements unlocked while away (the app closed before a match's end, say). -->
+<UnlockToast />
 
 <style>
 	.home {
