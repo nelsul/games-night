@@ -243,6 +243,8 @@ func (a *App) routes() http.Handler {
 		r.Get("/games", a.handleListGames)
 		r.Get("/contributors", a.handleContributors)
 		r.Post("/session/forget", a.handleForgetSession)
+		// Public: an invite link shows who invited you to what before you have an account.
+		r.Get("/links/{token}", a.handleInvitePreview)
 
 		r.Group(func(r chi.Router) {
 			r.Use(a.requireUser)
@@ -283,6 +285,8 @@ func (a *App) routes() http.Handler {
 			r.Post("/secret-santas/{id}/media/{mediaId}/complete", a.handleCompleteSantaUpload)
 			r.Delete("/secret-santas/{id}/media/{mediaId}", a.handleDeleteSantaMedia)
 			r.Post("/secret-santa-invites/{id}/decline", a.handleDeclineSantaInvite)
+			r.Post("/secret-santas/{id}/link", a.handleSantaLink)
+			r.Post("/links/{token}/accept", a.handleAcceptInvite)
 
 			r.Get("/rooms", a.handleListRooms)
 			r.Post("/rooms", a.handleCreateRoom)
@@ -292,6 +296,7 @@ func (a *App) routes() http.Handler {
 			r.Get("/rooms/{code}/ws", a.handleRoomSocket)
 			r.Get("/rooms/{code}/friends", a.handleRoomFriends)
 			r.Post("/rooms/{code}/invites", a.handleInviteToRoom)
+			r.Post("/rooms/{code}/link", a.handleRoomLink)
 			r.Put("/rooms/{code}/options", a.handleRoomOptions)
 			r.Post("/rooms/{code}/start", a.handleStartMatch)
 			r.Post("/rooms/{code}/action", a.handleMatchAction)
