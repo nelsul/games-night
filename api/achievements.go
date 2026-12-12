@@ -240,10 +240,21 @@ func (a *App) handleMyAchievements(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"total": len(defs), "unlocked": unlocked, "items": items})
 }
 
-// handleSeenAchievements is POST /api/me/achievements/seen: I've been told about every
-// achievement I unlocked so far.
+// handleSeenAchievements is POST /api/me/achievements/seen {keys}: I've been told about these
+// achievements. Only the ones named: one unlocked while the toast was up still shows later.
 func (a *App) handleSeenAchievements(w http.ResponseWriter, r *http.Request) {
-	if _, err := a.db.Exec(r.Context(), `UPDATE achievements SET seen_at = now() WHERE user_id = $1 AND seen_at IS NULL`, currentUser(r.Context())); err != nil {
+	var in struct {
+		Keys []string `json:"keys"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	if len(in.Keys) > 200 {
+		writeError(w, 400, "Conquistas demais de uma vez.")
+		return
+	}
+	if _, err := a.db.Exec(r.Context(), `UPDATE achievements SET seen_at = now() WHERE user_id = $1 AND seen_at IS NULL AND key = ANY($2)`,
+		currentUser(r.Context()), append([]string{}, in.Keys...)); err != nil {
 		a.serverError(w, r, err)
 		return
 	}

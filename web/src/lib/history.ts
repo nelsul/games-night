@@ -165,9 +165,9 @@ export async function unseenAchievements(): Promise<Achievement[]> {
 	return res.status === 200 ? (res.data?.items ?? []).filter((a) => a.new) : [];
 }
 
-/** I've been told about every achievement unlocked so far. */
-export async function markAchievementsSeen(): Promise<void> {
-	await background('POST', '/me/achievements/seen', {});
+/** I've been told about these achievements (only these: one unlocked meanwhile still shows later). */
+export async function markAchievementsSeen(keys: string[]): Promise<void> {
+	if (keys.length) await background('POST', '/me/achievements/seen', { keys });
 }
 
 /** A game's name from the registry; the id when this version of the site doesn't have it. */

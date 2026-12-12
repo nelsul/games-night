@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -147,7 +148,17 @@ func TestMatchHistoryRankingAchievements(t *testing.T) {
 			t.Fatalf("not new: %+v", it)
 		}
 	}
-	st.do("POST", "/api/me/achievements/seen", "ana", "", 200)
+	// Seen: only the ones named (the toast's); the rest stay new.
+	st.do("POST", "/api/me/achievements/seen", "ana", `{"keys":["`+fresh.Items[0].Key+`"]}`, 200)
+	after := decodeAs[achs](t, st.do("GET", "/api/me/achievements?new=1", "ana", "", 200))
+	if len(after.Items) != len(fresh.Items)-1 {
+		t.Fatalf("%d still new, want %d", len(after.Items), len(fresh.Items)-1)
+	}
+	keys := []string{}
+	for _, it := range after.Items {
+		keys = append(keys, `"`+it.Key+`"`)
+	}
+	st.do("POST", "/api/me/achievements/seen", "ana", `{"keys":[`+strings.Join(keys, ",")+`]}`, 200)
 	fresh = decodeAs[achs](t, st.do("GET", "/api/me/achievements?new=1", "ana", "", 200))
 	if len(fresh.Items) != 0 {
 		t.Fatalf("still new: %+v", fresh.Items)

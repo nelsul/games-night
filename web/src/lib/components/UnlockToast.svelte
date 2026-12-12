@@ -32,7 +32,7 @@
 			haptic('success');
 			clearTimeout(timer);
 			timer = setTimeout(close, HOLD_MS);
-			await markAchievementsSeen();
+			await markAchievementsSeen(fresh.map((a) => a.key));
 		} finally {
 			looking = false;
 		}
