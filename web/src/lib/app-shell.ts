@@ -17,6 +17,8 @@ const SITE = 'gamesnight.nelsul.com';
 const ASKED = 'gn-push-asked';
 // This phone's push token, to drop it from the server on sign-out (even after a reload).
 const TOKEN = 'gn-push-token';
+// iOS: the token that starts a match's Live Activity by push, sent along with the push token.
+const LIVE_START = 'gn-live-start';
 
 function getItem(key: string): string | null {
 	try {
@@ -69,14 +71,22 @@ function openSheets(): number {
 	return document.querySelectorAll('[aria-modal="true"], dialog[open]').length;
 }
 
-/** An open sheet closes the way Escape closes it; true if one did. */
+/**
+ * An open sheet closes the way Escape closes it; true if one did. Sheets leave the page only after
+ * their fade (about 150 ms), so this waits up to 400 ms for the count to drop: checked too soon,
+ * one back press would close the sheet and leave the page as well.
+ */
 async function closeSheet(): Promise<boolean> {
 	const before = openSheets();
 	if (!before) return false;
 	const el = document.activeElement instanceof HTMLElement ? document.activeElement : document.body;
-	el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-	await new Promise((r) => setTimeout(r, 60));
-	return openSheets() < before;
+	const handled = !el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+	for (let waited = 0; waited < 400; waited += 25) {
+		await new Promise((r) => setTimeout(r, 25));
+		if (openSheets() < before) return true;
+	}
+	// A sheet that took the Escape but is still fading counts as closed.
+	return handled;
 }
 
 // With a listener, the back button no longer walks the WebView's history by itself.
@@ -98,13 +108,35 @@ function resumed(): void {
 
 // ---- Push ----
 
-/** A push token for this phone (new, or the same one again on each launch): it gets my pushes. */
+/**
+ * A push token for this phone (new, or the same one again on each launch): it gets my pushes.
+ * On iOS the Live Activity start token goes with it, so a match that begins shows up on the lock
+ * screen with the app closed.
+ */
 async function registered(token: string): Promise<void> {
 	if (!token) return;
 	setItem(TOKEN, token);
 	const info = await appInfo();
 	if (!info || !session.me?.onboarded) return;
-	await background('POST', '/me/devices', { token, platform: info.platform, app: APP_ID, sandbox: info.sandbox });
+	// iOS: the start token, or '' to drop it when Live Activities are off (a start would then show nothing,
+	// not even its notification); without one yet, the server keeps what it has.
+	const start = getItem(LIVE_START);
+	const liveStart = info.platform !== 'ios' ? undefined : !info.liveActivities ? '' : (start ?? undefined);
+	await background('POST', '/me/devices', {
+		token,
+		platform: info.platform,
+		app: APP_ID,
+		sandbox: info.sandbox,
+		...(liveStart !== undefined ? { liveStart } : {})
+	});
+}
+
+/** iOS: a (new) Live Activity start token. Sent now if the phone already gets pushes, else with its push token. */
+async function liveStartToken(token: string): Promise<void> {
+	if (!token || token === getItem(LIVE_START)) return;
+	setItem(LIVE_START, token);
+	const push = getItem(TOKEN);
+	if (push) await registered(push);
 }
 
 async function setUpPush(): Promise<void> {
@@ -182,6 +214,7 @@ async function listen(): Promise<void> {
 				if (!/^[A-Za-z0-9]+$/.test(room ?? '') || !token) return;
 				await matchToken(room, token, !!(await appInfo())?.sandbox);
 			});
+			await gn.p.addListener('liveStartToken', ({ token }) => void liveStartToken(token));
 		} catch {
 			/* the server just won't update it in the background */
 		}

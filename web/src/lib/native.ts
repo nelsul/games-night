@@ -55,6 +55,8 @@ export interface GamesNightPlugin {
 	updateMatch(options: { room: string; state: MatchState }): Promise<void>;
 	endMatch(options: { room?: string; state?: MatchState }): Promise<void>;
 	addListener(event: 'matchToken', fn: (e: { room: string; token: string }) => void): Promise<PluginListenerHandle>;
+	/** iOS: the token that lets the server start a match's Live Activity on this phone by push. */
+	addListener(event: 'liveStartToken', fn: (e: { token: string }) => void): Promise<PluginListenerHandle>;
 }
 
 // ---- Where we are ----
