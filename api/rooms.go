@@ -322,13 +322,7 @@ func (a *App) handleJoinRoom(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	uid := currentUser(ctx)
-	tx, err := a.db.Begin(ctx)
-	if err != nil {
-		a.serverError(w, r, err)
-		return
-	}
-	defer tx.Rollback(ctx)
-	rr, err := a.openRoom(ctx, tx, code, true)
+	res, err := a.joinRoom(ctx, uid, func(tx pgx.Tx) (roomRow, error) { return a.openRoom(ctx, tx, code, true) })
 	if isNoRows(err) {
 		writeError(w, 404, "Não encontramos uma sala com esse código.")
 		return
@@ -336,49 +330,76 @@ func (a *App) handleJoinRoom(w http.ResponseWriter, r *http.Request) {
 		a.serverError(w, r, err)
 		return
 	}
-	var member bool
-	var count int
-	if err := tx.QueryRow(ctx, `SELECT COALESCE(bool_or(user_id = $2), false), count(*) FROM room_players WHERE room_id = $1`, rr.ID, uid).Scan(&member, &count); err != nil {
-		a.serverError(w, r, err)
+	if res.status != 0 {
+		writeError(w, res.status, res.msg)
 		return
 	}
-	if !member {
-		game, _ := findGame(rr.GameID)
-		if rr.Status != "lobby" {
-			writeError(w, 409, "A partida já começou nessa sala.")
-			return
-		}
-		if count >= game.MaxPlayers {
-			writeError(w, 409, "A sala está cheia.")
-			return
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO room_players (room_id, user_id) VALUES ($1, $2)`, rr.ID, uid); err != nil {
-			a.serverError(w, r, err)
-			return
-		}
-		if _, err := tx.Exec(ctx, `UPDATE rooms SET updated_at = now() WHERE id = $1`, rr.ID); err != nil {
-			a.serverError(w, r, err)
-			return
-		}
-		// Joining answers any invite to this room.
-		if _, err := tx.Exec(ctx, `UPDATE room_invites SET status = 'accepted' WHERE room_id = $1 AND to_id = $2 AND status = 'pending'`, rr.ID, uid); err != nil {
-			a.serverError(w, r, err)
-			return
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		a.serverError(w, r, err)
-		return
-	}
-	if !member {
-		go a.broadcastRoom(rr.ID)
-	}
-	v, err := a.roomViewFor(ctx, rr.ID, uid)
+	v, err := a.roomViewFor(ctx, res.room.ID, uid)
 	if err != nil {
 		a.serverError(w, r, err)
 		return
 	}
 	writeJSON(w, 200, v)
+}
+
+// joinResult is how joining a room went: the room, and the refusal (status and message)
+// when it can't take the person.
+type joinResult struct {
+	room   roomRow
+	status int
+	msg    string
+}
+
+// joinRoom adds uid to the room that find loads and locks in the transaction (by code from
+// the room page, by id from an invite link). Someone already in the room just gets it back;
+// anyone else only gets in while the room is in the lobby and has a free seat. A room find
+// doesn't see is pgx.ErrNoRows.
+func (a *App) joinRoom(ctx context.Context, uid string, find func(tx pgx.Tx) (roomRow, error)) (joinResult, error) {
+	var res joinResult
+	joined := false
+	err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
+		rr, err := find(tx)
+		if err != nil {
+			return err
+		}
+		res.room = rr
+		var member bool
+		var count int
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(bool_or(user_id = $2), false), count(*) FROM room_players WHERE room_id = $1`, rr.ID, uid).Scan(&member, &count); err != nil {
+			return err
+		}
+		if member {
+			return nil
+		}
+		game, _ := findGame(rr.GameID)
+		if rr.Status != "lobby" {
+			res.status, res.msg = 409, "A partida já começou nessa sala."
+			return nil
+		}
+		if count >= game.MaxPlayers {
+			res.status, res.msg = 409, "A sala está cheia."
+			return nil
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO room_players (room_id, user_id) VALUES ($1, $2)`, rr.ID, uid); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE rooms SET updated_at = now() WHERE id = $1`, rr.ID); err != nil {
+			return err
+		}
+		// Joining answers any invite to this room.
+		if _, err := tx.Exec(ctx, `UPDATE room_invites SET status = 'accepted' WHERE room_id = $1 AND to_id = $2 AND status = 'pending'`, rr.ID, uid); err != nil {
+			return err
+		}
+		joined = true
+		return nil
+	})
+	if err != nil {
+		return res, err
+	}
+	if joined {
+		go a.broadcastRoom(res.room.ID)
+	}
+	return res, nil
 }
 
 // handleLeaveRoom removes the user. If the host leaves, the next person to have

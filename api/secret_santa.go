@@ -56,6 +56,8 @@ const (
 	santaNotFound    = "Não encontramos esse amigo oculto."
 	santaDrawnMsg    = "O sorteio já foi feito."
 	santaFullMsg     = "Esse amigo oculto já tem 50 pessoas."
+	santaLinkGoneMsg = "Esse convite não vale mais: quem te chamou saiu do amigo oculto."
+	santaRemovedMsg  = "Quem organiza tirou você desse amigo oculto. Para voltar, peça um convite."
 	santaOnlyOrgMsg  = "Só quem organiza pode fazer isso."
 	santaRevealSoon  = "A revelação começa no dia da troca."
 	santaRevealMoved = "A revelação já mudou. Veja a tela de novo."
@@ -796,13 +798,29 @@ func (a *App) handleJoinSanta(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	me := currentUser(ctx)
+	status, msg, err := a.joinSanta(ctx, id, currentUser(ctx), "")
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	if status != 0 {
+		writeError(w, status, msg)
+		return
+	}
+	a.writeSanta(w, r, 200, id)
+}
+
+// joinSanta adds me to the group, answering the refusal (status and message) when it can't.
+// Joining takes an invite, unless the person comes through a member's invite link: inviter
+// is then that member, who must still be in the group, and a link never brings back someone
+// the organizer took out (a new invite does).
+func (a *App) joinSanta(ctx context.Context, id, me, inviter string) (int, string, error) {
 	joined := false
 	status, msg := 0, ""
 	err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
 		s, err := a.loadSanta(ctx, tx, id, me, true)
 		switch {
-		case isNoRows(err) || (err == nil && !s.Member && s.InviteID == nil):
+		case isNoRows(err) || (err == nil && !s.Member && s.InviteID == nil && inviter == ""):
 			status, msg = 404, santaNotFound
 			return nil
 		case err != nil:
@@ -812,6 +830,22 @@ func (a *App) handleJoinSanta(w http.ResponseWriter, r *http.Request) {
 		case s.DrawnAt != nil:
 			status, msg = 409, "O sorteio já foi feito. Peça para quem organizou desfazer o sorteio para você entrar."
 			return nil
+		}
+		if inviter != "" && s.InviteID == nil {
+			var still, removed bool
+			if err := tx.QueryRow(ctx, `SELECT
+					EXISTS (SELECT 1 FROM secret_santa_members WHERE secret_santa_id = $1 AND user_id = $2),
+					EXISTS (SELECT 1 FROM secret_santa_removals WHERE secret_santa_id = $1 AND user_id = $3)`, id, inviter, me).Scan(&still, &removed); err != nil {
+				return err
+			}
+			switch {
+			case !still:
+				status, msg = 410, santaLinkGoneMsg
+				return nil
+			case removed:
+				status, msg = 403, santaRemovedMsg
+				return nil
+			}
 		}
 		var n int
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM secret_santa_members WHERE secret_santa_id = $1`, id).Scan(&n); err != nil {
@@ -827,6 +861,9 @@ func (a *App) handleJoinSanta(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.Exec(ctx, `UPDATE secret_santa_invites SET status = 'accepted' WHERE secret_santa_id = $1 AND to_id = $2 AND status = 'pending'`, id, me); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, `DELETE FROM secret_santa_removals WHERE secret_santa_id = $1 AND user_id = $2`, id, me); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `UPDATE secret_santas SET updated_at = now() WHERE id = $1`, id); err != nil {
 			return err
 		}
@@ -834,17 +871,12 @@ func (a *App) handleJoinSanta(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	if err != nil {
-		a.serverError(w, r, err)
-		return
-	}
-	if status != 0 {
-		writeError(w, status, msg)
-		return
+		return 0, "", err
 	}
 	if joined {
 		a.notifySanta(ctx, id)
 	}
-	a.writeSanta(w, r, 200, id)
+	return status, msg, nil
 }
 
 func (a *App) handleDeclineSantaInvite(w http.ResponseWriter, r *http.Request) {
@@ -953,7 +985,12 @@ func (a *App) handleRemoveSantaMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !a.santaChange(w, r, s, "Depois do sorteio não dá para tirar ninguém.", func(tx pgx.Tx) error {
-		_, err := tx.Exec(r.Context(), `DELETE FROM secret_santa_members WHERE secret_santa_id = $1 AND user_id = $2`, s.ID, who)
+		tag, err := tx.Exec(r.Context(), `DELETE FROM secret_santa_members WHERE secret_santa_id = $1 AND user_id = $2`, s.ID, who)
+		if err != nil || tag.RowsAffected() == 0 {
+			return err // already gone (they left on their own meanwhile): nothing to remember
+		}
+		// Remembered so an invite link can't bring them back (joinSanta).
+		_, err = tx.Exec(r.Context(), `INSERT INTO secret_santa_removals (secret_santa_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, s.ID, who)
 		return err
 	}) {
 		return
