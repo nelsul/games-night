@@ -28,3 +28,18 @@ The card on the table is only sent to the narrator and to the teams that are not
 ## Bots
 
 A bot can narrate: it starts, plays a few cards (mostly hits) and ends its turn. Bots never buzz and never move the table to the next turn.
+
+## Conquistas
+
+The game's own achievements (`api/games/linguapresa/results.go`), on top of the ones every game gets from the hub. They come from the end of the match and its action log; bots don't earn them.
+
+- **Metralhadora de dicas**: Como narrador, faça seu time acertar 8 palavras ou mais num só turno.
+- **Ficha limpa**: Como narrador, faça 5 acertos ou mais na partida sem levar nenhum "Proibida!".
+- **Dedo-duro**: Aperte "Proibida!" 3 vezes ou mais numa partida.
+- **Travou a língua**: Narre um turno inteiro sem nenhum acerto.
+- **Lavada**: Vença com 5 pontos ou mais de vantagem sobre o segundo colocado.
+- **Por um fio**: Vença com só 1 ponto de vantagem.
+- **Virada**: Vença depois de estar 3 pontos ou mais atrás no fim de um turno.
+- **No vermelho**: Termine a partida com o placar do seu time abaixo de zero.
+
+A match where every team ties has no winner: everyone shares first place, and nobody wins.
