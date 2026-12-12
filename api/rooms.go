@@ -191,9 +191,12 @@ func (a *App) notifyUserRooms(ctx context.Context, userID string) {
 	}
 }
 
+// handleCreateRoom makes a room with the person as its host. Someone already in another room
+// gets a 409 roomConflict, unless they ask to switch (see one_room.go).
 func (a *App) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Game string `json:"game"`
+		Game   string `json:"game"`
+		Switch bool   `json:"switch"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
@@ -205,13 +208,15 @@ func (a *App) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	uid := currentUser(ctx)
 	var roomID string
+	var left []leftRoom
 	for attempt := 0; ; attempt++ {
 		code, err := newRoomCode()
 		if err != nil {
 			a.serverError(w, r, err)
 			return
 		}
-		roomID, err = a.createRoom(ctx, code, in.Game, uid)
+		var conflict *roomConflict
+		roomID, conflict, left, err = a.createRoom(ctx, code, in.Game, uid, in.Switch)
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" && attempt < 10 {
 			continue // that code is taken by another open room: draw again
@@ -220,7 +225,14 @@ func (a *App) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 			a.serverError(w, r, err)
 			return
 		}
+		if conflict != nil {
+			writeJSON(w, 409, conflict)
+			return
+		}
 		break
+	}
+	for _, l := range left {
+		a.afterLeave(l, uid)
 	}
 	v, err := a.roomView(ctx, roomID)
 	if err != nil {
@@ -230,20 +242,40 @@ func (a *App) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 201, v)
 }
 
-func (a *App) createRoom(ctx context.Context, code, game, hostID string) (string, error) {
-	tx, err := a.db.Begin(ctx)
-	if err != nil {
-		return "", err
-	}
-	defer tx.Rollback(ctx)
+// createRoom makes the room and puts its host in it, after taking the host out of the room
+// they were in when switching. A conflict comes back instead of a room when the host is in
+// another room; left is for afterLeave.
+func (a *App) createRoom(ctx context.Context, code, game, hostID string, switching bool) (string, *roomConflict, []leftRoom, error) {
 	var id string
-	if err := tx.QueryRow(ctx, `INSERT INTO rooms (code, game, host_id) VALUES ($1, $2, $3) RETURNING id`, code, game, hostID).Scan(&id); err != nil {
-		return "", err
+	var conflict *roomConflict
+	var left []leftRoom
+	err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
+		bot, err := lockPerson(ctx, tx, hostID)
+		if err != nil {
+			return err
+		}
+		if !bot {
+			conflict, left, err = a.clearWay(ctx, tx, hostID, "", switching)
+			if err != nil {
+				return err
+			}
+			if conflict != nil {
+				return errRefused
+			}
+		}
+		if err := tx.QueryRow(ctx, `INSERT INTO rooms (code, game, host_id) VALUES ($1, $2, $3) RETURNING id`, code, game, hostID).Scan(&id); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO room_players (room_id, user_id) VALUES ($1, $2)`, id, hostID)
+		return err
+	})
+	if errors.Is(err, errRefused) {
+		return "", conflict, nil, nil
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO room_players (room_id, user_id) VALUES ($1, $2)`, id, hostID); err != nil {
-		return "", err
+	if err != nil {
+		return "", nil, nil, err
 	}
-	return id, tx.Commit(ctx)
+	return id, nil, left, nil
 }
 
 type RoomSummary struct {
@@ -255,6 +287,9 @@ type RoomSummary struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// handleListRooms lists the open rooms the person is in, their current room first (the same
+// one a conflict names). One at most, except for people who joined several before the
+// one-room rule: they can still open and leave each.
 func (a *App) handleListRooms(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	uid := currentUser(ctx)
@@ -263,7 +298,7 @@ func (a *App) handleListRooms(w http.ResponseWriter, r *http.Request) {
 			(SELECT count(*) FROM room_players x WHERE x.room_id = r.id)
 		FROM rooms r JOIN room_players p ON p.room_id = r.id AND p.user_id = $1
 		WHERE r.status IN ('lobby', 'playing', 'finished')
-		ORDER BY r.updated_at DESC LIMIT 20`, uid)
+		ORDER BY r.status = 'playing' DESC, r.updated_at DESC LIMIT 20`, uid)
 	if err != nil {
 		a.serverError(w, r, err)
 		return
@@ -314,16 +349,21 @@ func (a *App) handleGetRoom(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, v)
 }
 
-// handleJoinRoom adds the user to the room. Joining a room you are already in is fine.
+// handleJoinRoom adds the user to the room. Joining a room you are already in is fine; someone
+// in another room gets a 409 roomConflict, unless the body asks to switch ({"switch": true}).
 func (a *App) handleJoinRoom(w http.ResponseWriter, r *http.Request) {
 	code, ok := normalizeCode(chi.URLParam(r, "code"))
 	if !ok {
 		writeError(w, 404, "Não encontramos uma sala com esse código.")
 		return
 	}
+	switching, ok := readSwitch(w, r)
+	if !ok {
+		return
+	}
 	ctx := r.Context()
 	uid := currentUser(ctx)
-	res, err := a.joinRoom(ctx, uid, func(tx pgx.Tx) (roomRow, error) { return a.openRoom(ctx, tx, code, true) })
+	res, err := a.joinRoom(ctx, uid, switching, func(tx pgx.Tx) (roomRow, error) { return a.openRoom(ctx, tx, code, true) })
 	if isNoRows(err) {
 		writeError(w, 404, "Não encontramos uma sala com esse código.")
 		return
@@ -331,8 +371,7 @@ func (a *App) handleJoinRoom(w http.ResponseWriter, r *http.Request) {
 		a.serverError(w, r, err)
 		return
 	}
-	if res.status != 0 {
-		writeError(w, res.status, res.msg)
+	if res.refused(w) {
 		return
 	}
 	v, err := a.roomViewFor(ctx, res.room.ID, uid)
@@ -343,22 +382,42 @@ func (a *App) handleJoinRoom(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, v)
 }
 
-// joinResult is how joining a room went: the room, and the refusal (status and message)
-// when it can't take the person.
+// joinResult is how joining a room went: the room, and the refusal (status and message, or a
+// conflict with the room the person is already in) when it can't take the person.
 type joinResult struct {
-	room   roomRow
-	status int
-	msg    string
+	room     roomRow
+	status   int
+	msg      string
+	conflict *roomConflict
+}
+
+// refused writes the refusal, if there is one.
+func (res joinResult) refused(w http.ResponseWriter) bool {
+	switch {
+	case res.conflict != nil:
+		writeJSON(w, 409, res.conflict)
+	case res.status != 0:
+		writeError(w, res.status, res.msg)
+	default:
+		return false
+	}
+	return true
 }
 
 // joinRoom adds uid to the room that find loads and locks in the transaction (by code from
 // the room page, by id from an invite link). Someone already in the room just gets it back;
-// anyone else only gets in while the room is in the lobby and has a free seat. A room find
-// doesn't see is pgx.ErrNoRows.
-func (a *App) joinRoom(ctx context.Context, uid string, find func(tx pgx.Tx) (roomRow, error)) (joinResult, error) {
+// anyone else only gets in while the room is in the lobby and has a free seat, and only out of
+// any other room: switching leaves it on the way (clearWay), otherwise it is a conflict. A room
+// find doesn't see is pgx.ErrNoRows.
+func (a *App) joinRoom(ctx context.Context, uid string, switching bool, find func(tx pgx.Tx) (roomRow, error)) (joinResult, error) {
 	var res joinResult
+	var left []leftRoom
 	joined := false
 	err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
+		bot, err := lockPerson(ctx, tx, uid)
+		if err != nil {
+			return err
+		}
 		rr, err := find(tx)
 		if err != nil {
 			return err
@@ -381,6 +440,15 @@ func (a *App) joinRoom(ctx context.Context, uid string, find func(tx pgx.Tx) (ro
 			res.status, res.msg = 409, "A sala está cheia."
 			return nil
 		}
+		if !bot {
+			res.conflict, left, err = a.clearWay(ctx, tx, uid, rr.ID, switching)
+			if err != nil {
+				return err
+			}
+			if res.conflict != nil {
+				return errRefused
+			}
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO room_players (room_id, user_id) VALUES ($1, $2)`, rr.ID, uid); err != nil {
 			return err
 		}
@@ -394,8 +462,14 @@ func (a *App) joinRoom(ctx context.Context, uid string, find func(tx pgx.Tx) (ro
 		joined = true
 		return nil
 	})
+	if errors.Is(err, errRefused) {
+		return res, nil
+	}
 	if err != nil {
 		return res, err
+	}
+	for _, l := range left {
+		a.afterLeave(l, uid)
 	}
 	if joined {
 		go a.broadcastRoom(res.room.ID)
@@ -403,8 +477,10 @@ func (a *App) joinRoom(ctx context.Context, uid string, find func(tx pgx.Tx) (ro
 	return res, nil
 }
 
-// handleLeaveRoom removes the user. If the host leaves, the next person to have
-// joined becomes host; an empty room is closed so its code can be reused.
+// handleLeaveRoom removes the user (leaveRoom): the next person to have joined becomes host
+// if the host leaves, and a room with nobody left is closed so its code can be reused. A match
+// being played can't be left, unless nobody has moved in it for an hour: it is then stopped
+// first (see one_room.go).
 func (a *App) handleLeaveRoom(w http.ResponseWriter, r *http.Request) {
 	rr, ok := a.roomFromPath(w, r)
 	if !ok {
@@ -412,62 +488,20 @@ func (a *App) handleLeaveRoom(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	uid := currentUser(ctx)
-	if rr.Status == "playing" {
-		// The match may have ended without the room noticing (matches that ended before
-		// rooms had a "finished" status): ask the game before refusing.
-		finished, err := a.settleRoom(ctx, rr.ID, rr.GameID)
-		if err != nil {
-			a.serverError(w, r, err)
-			return
-		}
-		if !finished {
-			writeError(w, 409, "A partida está rolando. Peça para o host encerrar antes de sair.")
-			return
-		}
-	}
-	tx, err := a.db.Begin(ctx)
+	var l leftRoom
+	err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
+		var err error
+		l, err = a.leaveRoom(ctx, tx, rr.ID, uid)
+		return err
+	})
 	if err != nil {
 		a.serverError(w, r, err)
 		return
 	}
-	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, `SELECT 1 FROM rooms WHERE id = $1 FOR UPDATE`, rr.ID); err != nil {
-		a.serverError(w, r, err)
+	if l.refused {
+		writeError(w, 409, "A partida está rolando. Peça para o host encerrar antes de sair. Se ninguém jogar por 1 hora, você pode sair.")
 		return
 	}
-	if _, err := tx.Exec(ctx, `DELETE FROM room_players WHERE room_id = $1 AND user_id = $2`, rr.ID, uid); err != nil {
-		a.serverError(w, r, err)
-		return
-	}
-	var next *string
-	// The next host is the next person to have joined; bots never host, and a room
-	// with only bots left is closed.
-	if err := tx.QueryRow(ctx, `SELECT p.user_id::text FROM room_players p JOIN users u ON u.id = p.user_id
-		WHERE p.room_id = $1 AND NOT u.is_bot ORDER BY p.joined_at, p.user_id LIMIT 1`, rr.ID).Scan(&next); err != nil && !isNoRows(err) {
-		a.serverError(w, r, err)
-		return
-	}
-	switch {
-	case next == nil:
-		_, err = tx.Exec(ctx, `UPDATE rooms SET status = 'closed', updated_at = now() WHERE id = $1`, rr.ID)
-	case rr.HostID == uid:
-		_, err = tx.Exec(ctx, `UPDATE rooms SET host_id = $2, updated_at = now() WHERE id = $1`, rr.ID, *next)
-	default:
-		_, err = tx.Exec(ctx, `UPDATE rooms SET updated_at = now() WHERE id = $1`, rr.ID)
-	}
-	if err != nil {
-		a.serverError(w, r, err)
-		return
-	}
-	if err := tx.Commit(ctx); err != nil {
-		a.serverError(w, r, err)
-		return
-	}
-	a.hub.Kick(rr.ID, uid)
-	if next != nil {
-		go a.broadcastRoom(rr.ID)
-	} else {
-		a.roomChanged(rr.ID) // closed: its Live Activities end
-	}
+	a.afterLeave(l, uid)
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }

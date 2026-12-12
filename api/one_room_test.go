@@ -1,0 +1,346 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// conflict checks a call is refused with the one-room 409: {"error", "current"}, naming the
+// room the person is in.
+func (st *santaTest) conflict(method, path, handle, body, code, status string, canLeave bool) roomConflict {
+	st.t.Helper()
+	got, out := st.call(method, path, handle, body)
+	var keys map[string]json.RawMessage
+	_ = json.Unmarshal([]byte(out), &keys)
+	if got != 409 || len(keys) != 2 || keys["error"] == nil || keys["current"] == nil {
+		st.t.Fatalf("%s %s as %s: %d %s, want a 409 conflict", method, path, handle, got, out)
+	}
+	c := decodeAs[roomConflict](st.t, out)
+	if c.Current.Code != code || c.Current.Status != status || c.Current.CanLeave != canLeave || c.Current.Game.ID == "" ||
+		!strings.Contains(c.Error, "sala "+code+" ("+c.Current.Game.Name+")") {
+		st.t.Fatalf("%s %s as %s: %s, want room %s %s can_leave=%v", method, path, handle, out, code, status, canLeave)
+	}
+	return c
+}
+
+// players lists the handles in a room, in join order.
+func (st *santaTest) players(code string) []string {
+	st.t.Helper()
+	rows, err := st.app.db.Query(context.Background(), `
+		SELECT u.handle FROM room_players p JOIN users u ON u.id = p.user_id JOIN rooms r ON r.id = p.room_id
+		WHERE r.code = $1 AND r.status <> 'closed' AND NOT u.is_bot ORDER BY p.joined_at, u.id`, code)
+	if err != nil {
+		st.t.Fatal(err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		st.t.Fatal(err)
+	}
+	return out
+}
+
+func (st *santaTest) roomStatus(code string) (status, host string) {
+	st.t.Helper()
+	err := st.app.db.QueryRow(context.Background(), `
+		SELECT r.status, u.handle FROM rooms r JOIN users u ON u.id = r.host_id WHERE r.code = $1
+		ORDER BY r.created_at DESC LIMIT 1`, code).Scan(&status, &host)
+	if err != nil {
+		st.t.Fatal(err)
+	}
+	return status, host
+}
+
+func TestOneRoomAtATime(t *testing.T) {
+	pt := newPushTest(t)
+	a := pt.room("ana")
+	b := pt.room("bia")
+
+	// Creating or joining another room is refused, naming the room you're in.
+	c := pt.conflict("POST", "/api/rooms", "ana", `{"game":"capybaras"}`, a.Code, "lobby", true)
+	if c.Error != "Você já está na sala "+a.Code+" (Backdoor). Saia dela para entrar em outra." || c.Current.Game.Name != "Backdoor" {
+		t.Fatalf("conflict %+v", c)
+	}
+	pt.conflict("POST", "/api/rooms/"+b.Code+"/join", "ana", "", a.Code, "lobby", true)
+	pt.conflict("POST", "/api/rooms/"+b.Code+"/join", "ana", `{"switch":false}`, a.Code, "lobby", true)
+	pt.conflict("POST", "/api/rooms/"+a.Code+"/join", "bia", `{}`, b.Code, "lobby", true)
+	pt.fails("POST", "/api/rooms/"+b.Code+"/join", "ana", `{"switch":"yes"}`, 400, "Requisição inválida.")
+	// Going back into your own room is always fine.
+	pt.do("POST", "/api/rooms/"+a.Code+"/join", "ana", "", 200)
+	pt.do("POST", "/api/rooms/"+a.Code+"/join", "ana", `{"switch":true}`, 200)
+	// A full room or a match being played says so first: nothing to switch for.
+	pt.exec(`UPDATE rooms SET status = 'playing' WHERE code = $1`, b.Code)
+	pt.fails("POST", "/api/rooms/"+b.Code+"/join", "ana", `{"switch":true}`, 409, "A partida já começou nessa sala.")
+	pt.exec(`UPDATE rooms SET status = 'lobby' WHERE code = $1`, b.Code)
+	if got := pt.players(a.Code); len(got) != 1 || got[0] != "ana" {
+		t.Fatalf("room A %v", got)
+	}
+
+	// Switching leaves the old room as leaving would: the next person becomes host, the
+	// leaver's sockets there close, and the others get the room.
+	pt.do("POST", "/api/rooms/"+a.Code+"/join", "caio", "", 200)
+	anaA := &client{userID: pt.ids["ana"], send: make(chan []byte, 16), kicked: make(chan struct{})}
+	caioA := &client{userID: pt.ids["caio"], send: make(chan []byte, 16), kicked: make(chan struct{})}
+	pt.app.hub.add(pt.roomID(a.Code), anaA)
+	pt.app.hub.add(pt.roomID(a.Code), caioA)
+	v := decodeAs[RoomView](t, pt.do("POST", "/api/rooms/"+b.Code+"/join", "ana", `{"switch":true}`, 200))
+	if v.Code != b.Code || len(v.Players) != 2 {
+		t.Fatalf("room B after ana switched %+v", v)
+	}
+	select {
+	case <-anaA.kicked:
+		if anaA.code != closeLeft {
+			t.Fatalf("ana's socket closed with %d", anaA.code)
+		}
+	default:
+		t.Fatal("ana's socket on room A is still open")
+	}
+	select {
+	case <-caioA.kicked:
+		t.Fatal("caio's socket was closed")
+	default:
+	}
+	if status, host := pt.roomStatus(a.Code); status != "lobby" || host != "caio" {
+		t.Fatalf("room A: %s, host %s", status, host)
+	}
+	if got := pt.players(a.Code); len(got) != 1 || got[0] != "caio" {
+		t.Fatalf("room A %v", got)
+	}
+	if rooms := decodeAs[[]RoomSummary](t, pt.do("GET", "/api/rooms", "ana", "", 200)); len(rooms) != 1 || rooms[0].Code != b.Code {
+		t.Fatalf("ana's rooms %+v", rooms)
+	}
+
+	// The last person to switch away closes the room (a bot doesn't keep it open).
+	pt.do("POST", "/api/rooms/"+a.Code+"/bots", "caio", `{"count":1}`, 200)
+	n := decodeAs[RoomView](t, pt.do("POST", "/api/rooms", "caio", `{"game":"capybaras","switch":true}`, 201))
+	if status, _ := pt.roomStatus(a.Code); status != "closed" {
+		t.Fatalf("room A should be closed, is %s", status)
+	}
+	if len(n.Players) != 1 || n.Players[0].Handle != "caio" || n.HostID != pt.ids["caio"] {
+		t.Fatalf("caio's new room %+v", n)
+	}
+
+	// Bots are in any number of rooms.
+	pt.do("POST", "/api/rooms/"+b.Code+"/bots", "bia", `{"count":1}`, 200)
+	pt.do("POST", "/api/rooms/"+n.Code+"/bots", "caio", `{"count":1}`, 200)
+	if got := pt.count(`
+		SELECT max(c) FROM (SELECT count(*) AS c FROM room_players p JOIN users u ON u.id = p.user_id JOIN rooms r ON r.id = p.room_id
+		WHERE u.is_bot AND r.status <> 'closed' GROUP BY u.id) x`); got != 2 {
+		t.Fatalf("a bot is in %d open rooms, want 2", got)
+	}
+
+	// Leaving and then joining needs no switch.
+	pt.do("POST", "/api/rooms/"+n.Code+"/leave", "caio", "", 200)
+	pt.do("POST", "/api/rooms/"+b.Code+"/join", "caio", "", 200)
+	if got := pt.players(b.Code); strings.Join(got, ",") != "bia,ana,caio" {
+		t.Fatalf("room B %v", got)
+	}
+}
+
+func TestSwitchFromAMatch(t *testing.T) {
+	pt := newPushTest(t)
+	code, room := pt.playing("capybaras", "ana", "bia")
+	lobby := pt.room("caio")
+
+	// A match being played can't be left, directly or by switching.
+	c := pt.conflict("POST", "/api/rooms", "bia", `{"game":"backdoor"}`, code, "playing", false)
+	if c.Error != "A partida na sala "+code+" (Crazy Capybaras) está rolando. Volte para ela ou peça para o host encerrar antes de entrar em outra sala." {
+		t.Fatalf("conflict %q", c.Error)
+	}
+	pt.conflict("POST", "/api/rooms", "bia", `{"game":"backdoor","switch":true}`, code, "playing", false)
+	pt.conflict("POST", "/api/rooms/"+lobby.Code+"/join", "bia", `{"switch":true}`, code, "playing", false)
+	pt.fails("POST", "/api/rooms/"+code+"/leave", "bia", "", 409,
+		"A partida está rolando. Peça para o host encerrar antes de sair. Se ninguém jogar por 1 hora, você pode sair.")
+	if got := pt.players(code); strings.Join(got, ",") != "ana,bia" {
+		t.Fatalf("players %v", got)
+	}
+
+	// Checking on a match isn't a move: only players' and bots' moves keep it fresh.
+	pt.exec(`UPDATE rooms SET updated_at = now() - interval '2 hours' WHERE id = $1`, room)
+	e, _ := findEngine("capybaras")
+	if over, err := pt.app.settleRoom(context.Background(), room, "capybaras"); err != nil || over {
+		t.Fatalf("settle: %v %v", over, err)
+	}
+	pt.conflict("POST", "/api/rooms", "bia", `{"game":"backdoor"}`, code, "playing", true)
+	if err := pgx.BeginFunc(context.Background(), pt.app.db, func(tx pgx.Tx) error {
+		_, err := markIfOver(context.Background(), tx, e, room, true)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	pt.conflict("POST", "/api/rooms", "bia", `{"game":"backdoor","switch":true}`, code, "playing", false)
+
+	// An hour without a move: the table went home. Switching away stops the match as the
+	// host's stop would, the room goes back to the lobby, and then bia leaves it.
+	pt.exec(`UPDATE rooms SET updated_at = now() - interval '61 minutes' WHERE id = $1`, room)
+	ana := &client{userID: pt.ids["ana"], send: make(chan []byte, 16), kicked: make(chan struct{})}
+	pt.app.hub.add(room, ana)
+	v := decodeAs[RoomView](t, pt.do("POST", "/api/rooms/"+lobby.Code+"/join", "bia", `{"switch":true}`, 200))
+	if v.Code != lobby.Code || len(v.Players) != 2 {
+		t.Fatalf("caio's room %+v", v)
+	}
+	r := decodeAs[RoomView](t, pt.do("GET", "/api/rooms/"+code, "ana", "", 200))
+	if r.Status != "lobby" || r.Match != nil || len(r.Players) != 1 || r.HostID != pt.ids["ana"] {
+		t.Fatalf("the stale room %+v", r)
+	}
+	select {
+	case <-ana.kicked:
+		t.Fatal("ana's socket was closed")
+	default:
+	}
+	if !strings.Contains(pt.logs.String(), "stale match stopped") {
+		t.Fatal("the stop isn't logged")
+	}
+
+	// Leaving a stale match directly stops it too; the others carry on in the lobby.
+	pt.do("POST", "/api/rooms/"+code+"/join", "duda", `{}`, 200)
+	pt.do("POST", "/api/rooms/"+code+"/start", "ana", "", 200)
+	pt.fails("POST", "/api/rooms/"+code+"/leave", "duda", "", 409,
+		"A partida está rolando. Peça para o host encerrar antes de sair. Se ninguém jogar por 1 hora, você pode sair.")
+	pt.exec(`UPDATE rooms SET updated_at = now() - interval '2 hours' WHERE id = $1`, room)
+	pt.do("POST", "/api/rooms/"+code+"/leave", "duda", "", 200)
+	r = decodeAs[RoomView](t, pt.do("GET", "/api/rooms/"+code, "ana", "", 200))
+	if r.Status != "lobby" || r.Match != nil || len(r.Players) != 1 {
+		t.Fatalf("the room after duda left %+v", r)
+	}
+	// Someone not in the room can't stop it by "leaving".
+	pt.do("POST", "/api/rooms/"+code+"/join", "duda", ``, 200)
+	pt.do("POST", "/api/rooms/"+code+"/start", "ana", "", 200)
+	pt.exec(`UPDATE rooms SET updated_at = now() - interval '2 hours' WHERE id = $1`, room)
+	pt.do("POST", "/api/rooms/"+code+"/leave", "fabi", "", 200)
+	if status, _ := pt.roomStatus(code); status != "playing" {
+		t.Fatalf("an outsider's leave stopped the match: %s", status)
+	}
+
+	// A match that is over can be left, and switched away from, at once.
+	pt.exec(`UPDATE rooms SET status = 'finished', updated_at = now() WHERE id = $1`, room)
+	pt.conflict("POST", "/api/rooms", "duda", `{"game":"backdoor"}`, code, "finished", true)
+	pt.do("POST", "/api/rooms", "duda", `{"game":"backdoor","switch":true}`, 201)
+	if got := pt.players(code); strings.Join(got, ",") != "ana" {
+		t.Fatalf("players %v", got)
+	}
+}
+
+func TestInviteLinkOneRoom(t *testing.T) {
+	st := newSantaTest(t, false)
+	a := st.room("ana")
+	b := st.room("bia")
+	token := st.link("/api/rooms/"+b.Code, "bia")
+
+	// The preview tells a signed-in visitor about the room they'd leave.
+	p := st.preview(token, "ana")
+	if p.Current == nil || p.Current.Code != a.Code || p.Current.Status != "lobby" || !p.Current.CanLeave || p.Current.Game.ID != "backdoor" {
+		t.Fatalf("ana's preview %+v", p)
+	}
+	for _, h := range []string{"", "bia", "caio"} {
+		if p := st.preview(token, h); p.Current != nil {
+			t.Fatalf("%q's preview names a room: %+v", h, p.Current)
+		}
+	}
+
+	// Accepting is refused like any join, until it asks to switch.
+	st.conflict("POST", "/api/links/"+token+"/accept", "ana", "", a.Code, "lobby", true)
+	st.conflict("POST", "/api/links/"+token+"/accept", "ana", `{}`, a.Code, "lobby", true)
+	out := st.do("POST", "/api/links/"+token+"/accept", "ana", `{"switch":true}`, 200)
+	if !strings.Contains(out, `"path":"/sala/`+b.Code+`"`) {
+		t.Fatalf("accept: %s", out)
+	}
+	if status, _ := st.roomStatus(a.Code); status != "closed" {
+		t.Fatalf("ana's old room should be closed, is %s", status)
+	}
+	if p := st.preview(token, "ana"); !p.Member || p.Current != nil {
+		t.Fatalf("ana's preview once in %+v", p)
+	}
+	st.do("POST", "/api/links/"+token+"/accept", "ana", "", 200) // already in: fine
+
+	// Someone whose match is being played elsewhere hears so.
+	c := st.room("caio")
+	st.exec(`UPDATE rooms SET status = 'playing' WHERE code = $1`, c.Code)
+	if p := st.preview(token, "caio"); p.Current == nil || p.Current.Code != c.Code || p.Current.CanLeave {
+		t.Fatalf("caio's preview %+v", p)
+	}
+	st.conflict("POST", "/api/links/"+token+"/accept", "caio", `{"switch":true}`, c.Code, "playing", false)
+
+	// Secret Santa groups have no such limit.
+	g := st.create("ana", "Firma", 10)
+	santa := st.link("/api/secret-santas/"+g.ID, "ana")
+	if p := st.preview(santa, "bia"); p.Current != nil {
+		t.Fatalf("a group preview names a room: %+v", p.Current)
+	}
+	st.do("POST", "/api/links/"+santa+"/accept", "bia", "", 200)
+	st.create("bia", "Família", 20)
+}
+
+// People who were in several rooms before the rule keep them, can open and leave each, and
+// switching takes them out of all of them, or none.
+func TestRoomsFromBeforeTheRule(t *testing.T) {
+	st := newSantaTest(t, false)
+	a := st.room("ana")
+	b := st.room("bia")
+	m := st.room("caio")
+	st.exec(`INSERT INTO room_players (room_id, user_id) SELECT id, $2 FROM rooms WHERE code = $1 AND status = 'lobby'`, b.Code, st.ids["ana"])
+	st.exec(`INSERT INTO room_players (room_id, user_id) SELECT id, $2 FROM rooms WHERE code = $1 AND status = 'lobby'`, m.Code, st.ids["ana"])
+	st.exec(`UPDATE rooms SET status = 'playing' WHERE code = $1`, m.Code)
+
+	rooms := decodeAs[[]RoomSummary](t, st.do("GET", "/api/rooms", "ana", "", 200))
+	if len(rooms) != 3 || rooms[0].Code != m.Code {
+		t.Fatalf("ana's rooms %+v", rooms)
+	}
+	for _, r := range []RoomView{a, b} {
+		st.do("POST", "/api/rooms/"+r.Code+"/join", "ana", "", 200)
+	}
+
+	// The match comes first: switching is refused, and leaves nothing behind.
+	d := st.room("duda")
+	st.conflict("POST", "/api/rooms/"+d.Code+"/join", "ana", `{"switch":true}`, m.Code, "playing", false)
+	if got := len(decodeAs[[]RoomSummary](t, st.do("GET", "/api/rooms", "ana", "", 200))); got != 3 {
+		t.Fatalf("ana is in %d rooms after a refused switch, want 3", got)
+	}
+
+	// Leaving each one works.
+	st.exec(`UPDATE rooms SET status = 'finished' WHERE code = $1`, m.Code)
+	st.do("POST", "/api/rooms/"+b.Code+"/leave", "ana", "", 200)
+	if got := st.players(b.Code); strings.Join(got, ",") != "bia" {
+		t.Fatalf("room B %v", got)
+	}
+
+	// Switching leaves all that are left.
+	st.do("POST", "/api/rooms/"+d.Code+"/join", "ana", `{"switch":true}`, 200)
+	if rooms := decodeAs[[]RoomSummary](t, st.do("GET", "/api/rooms", "ana", "", 200)); len(rooms) != 1 || rooms[0].Code != d.Code {
+		t.Fatalf("ana's rooms %+v", rooms)
+	}
+	if status, _ := st.roomStatus(a.Code); status != "closed" {
+		t.Fatalf("room A: %s", status)
+	}
+	if got := st.players(m.Code); strings.Join(got, ",") != "caio" {
+		t.Fatalf("room M %v", got)
+	}
+}
+
+// Two taps at once (two tabs, two rooms) still leave the person in one room.
+func TestOneRoomRace(t *testing.T) {
+	st := newSantaTest(t, false)
+	rooms := []string{st.room("bia").Code, st.room("caio").Code, st.room("duda").Code}
+	got := make([]int, len(rooms))
+	var wg sync.WaitGroup
+	for i, code := range rooms {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			got[i], _ = st.call("POST", "/api/rooms/"+code+"/join", "ana", "")
+		}()
+	}
+	wg.Wait()
+	slices.Sort(got)
+	if !slices.Equal(got, []int{200, 409, 409}) {
+		t.Fatalf("answers %v, want one 200", got)
+	}
+	if n := len(decodeAs[[]RoomSummary](t, st.do("GET", "/api/rooms", "ana", "", 200))); n != 1 {
+		t.Fatalf("ana is in %d rooms", n)
+	}
+}

@@ -60,6 +60,9 @@ type InvitePreview struct {
 	Waiting bool         `json:"waiting"`
 	Room    *InviteRoom  `json:"room,omitempty"`
 	Santa   *InviteSanta `json:"santa,omitempty"`
+	// Current is the other room a signed-in viewer is in, for a room link they're not in yet:
+	// accepting takes them out of it (one room at a time), so the page asks first.
+	Current *CurrentRoom `json:"current,omitempty"`
 }
 
 type InviteRoom struct {
@@ -217,6 +220,16 @@ func (a *App) handleInvitePreview(w http.ResponseWriter, r *http.Request) {
 		case room.Players >= room.Game.MaxPlayers:
 			out.Closed, out.Waiting = "A sala está cheia. Se alguém sair, você entra.", true
 		}
+		if me != noUser && !out.Member && room.Status != "closed" {
+			held, err := roomsOf(ctx, a.db, me, *l.roomID)
+			if err != nil {
+				a.serverError(w, r, err)
+				return
+			}
+			if len(held) > 0 {
+				out.Current = &held[0].CurrentRoom
+			}
+		}
 		writeJSON(w, 200, out)
 		return
 	}
@@ -252,9 +265,14 @@ func (a *App) handleInvitePreview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
-// handleAcceptInvite joins the room or group of a link and says where it is.
+// handleAcceptInvite joins the room or group of a link and says where it is. Someone in another
+// room gets a 409 roomConflict, unless the body asks to switch ({"switch": true}).
 func (a *App) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 	l, ok := a.inviteFromPath(w, r)
+	if !ok {
+		return
+	}
+	switching, ok := readSwitch(w, r)
 	if !ok {
 		return
 	}
@@ -270,7 +288,7 @@ func (a *App) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if l.roomID != nil {
-		res, err := a.joinRoom(ctx, me, func(tx pgx.Tx) (roomRow, error) {
+		res, err := a.joinRoom(ctx, me, switching, func(tx pgx.Tx) (roomRow, error) {
 			var rr roomRow
 			err := tx.QueryRow(ctx, `SELECT id, code, game, status, host_id FROM rooms WHERE id = $1 AND status IN ('lobby', 'playing', 'finished') FOR UPDATE`, *l.roomID).
 				Scan(&rr.ID, &rr.Code, &rr.GameID, &rr.Status, &rr.HostID)
@@ -283,8 +301,7 @@ func (a *App) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 			a.serverError(w, r, err)
 			return
 		}
-		if res.status != 0 {
-			writeError(w, res.status, res.msg)
+		if res.refused(w) {
 			return
 		}
 		writeJSON(w, 200, map[string]string{"path": "/sala/" + res.room.Code})

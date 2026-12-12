@@ -158,7 +158,8 @@ func (a *App) handleMatchAction(w http.ResponseWriter, r *http.Request) {
 		if err := asGame(ctx, tx, e, func() error { return e.Act(ctx, tx, rr.ID, currentUser(ctx), raw, time.Now()) }); err != nil {
 			return err
 		}
-		return markIfOver(ctx, tx, e, rr.ID)
+		_, err := markIfOver(ctx, tx, e, rr.ID, true)
+		return err
 	})
 	if err != nil {
 		a.gameError(w, r, err)
@@ -190,22 +191,26 @@ func (a *App) handleStopMatch(w http.ResponseWriter, r *http.Request) {
 	a.respondRoom(w, r, rr.ID)
 }
 
-// markIfOver moves the room to "finished" once its match has ended, so people may leave.
-func markIfOver(ctx context.Context, tx pgx.Tx, e games.Engine, roomID string) error {
+// markIfOver moves the room to "finished" once its match has ended, so people may leave,
+// and says whether it has. moved says a player or a bot just made a move: that is activity in
+// the room (updated_at), which tells a match being played from an abandoned one (staleMatch).
+// Only checking (moved false) changes updated_at only along with the status.
+func markIfOver(ctx context.Context, tx pgx.Tx, e games.Engine, roomID string, moved bool) (bool, error) {
 	var over bool
 	if err := asGame(ctx, tx, e, func() error {
 		var err error
 		over, err = e.Over(ctx, tx, roomID)
 		return err
 	}); err != nil {
-		return err
+		return false, err
 	}
 	status := "playing"
 	if over {
 		status = "finished"
 	}
-	_, err := tx.Exec(ctx, `UPDATE rooms SET status = $2, updated_at = now() WHERE id = $1`, roomID, status)
-	return err
+	_, err := tx.Exec(ctx, `UPDATE rooms SET status = $2,
+		updated_at = CASE WHEN $3::bool OR status <> $2 THEN now() ELSE updated_at END WHERE id = $1`, roomID, status, moved)
+	return over, err
 }
 
 // settleRoom brings a playing room's status in line with its match (finished once the
@@ -215,13 +220,13 @@ func (a *App) settleRoom(ctx context.Context, roomID, gameID string) (bool, erro
 	if !ok {
 		return false, nil
 	}
-	err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error { return markIfOver(ctx, tx, e, roomID) })
-	if err != nil {
-		return false, err
-	}
-	var status string
-	err = a.db.QueryRow(ctx, `SELECT status FROM rooms WHERE id = $1`, roomID).Scan(&status)
-	return status == "finished", err
+	var over bool
+	err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
+		var err error
+		over, err = markIfOver(ctx, tx, e, roomID, false)
+		return err
+	})
+	return over, err
 }
 
 // settleAllRooms runs at startup and fixes every playing room whose match already ended.

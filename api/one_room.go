@@ -1,0 +1,258 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// One room at a time: a person is in at most one open room (lobby, playing or finished).
+// Bots are exempt: they are shared users that sit in many rooms at once.
+//
+// Creating a room, or joining another one (by code, invite or invite link), while in a room
+// is refused with a 409 that names the room they are in (roomConflict), unless the request
+// asks to switch ({"switch": true}). Switching leaves the old room exactly as
+// POST /rooms/{code}/leave does, in the same transaction as the join or create. One person's
+// joins and creates run one at a time (their users row is locked first), so two tabs can't
+// put them in two rooms. Going back into your own room is always fine.
+//
+// A match being played can't be left: the host ends it first. The escape is a stale match,
+// one nobody has made a move in for an hour (rooms.updated_at, which every player's and bot's
+// move bumps). Leaving it, directly or by switching, first stops it as the host's stop would
+// (the game closes it and the room goes back to the lobby), so nobody stays stuck in a match
+// whose table went home.
+//
+// People who joined several rooms before this rule stay in them until they leave each one:
+// nothing is migrated, only new memberships are checked.
+
+// staleMatch is how long a match goes without a move before anyone in it may leave (SQL).
+const staleMatch = `interval '1 hour'`
+
+// errRefused rolls back a transaction that turned out to be a refusal after it changed
+// something (leaving one room, then finding the next can't be left).
+var errRefused = errors.New("refused")
+
+// CurrentRoom is the room someone is already in, sent when they try to get into another.
+type CurrentRoom struct {
+	Code   string `json:"code"`
+	Game   Game   `json:"game"`
+	Status string `json:"status"`
+	// CanLeave says switching takes them out of it: false while its match is being played
+	// (unless nobody has moved in it for an hour).
+	CanLeave bool `json:"can_leave"`
+}
+
+// roomConflict is the 409 for someone who is already in another room.
+type roomConflict struct {
+	Error   string      `json:"error"`
+	Current CurrentRoom `json:"current"`
+}
+
+func newConflict(c CurrentRoom) *roomConflict {
+	room := "sala " + c.Code
+	if c.Game.Name != "" {
+		room += " (" + c.Game.Name + ")"
+	}
+	msg := "Você já está na " + room + ". Saia dela para entrar em outra."
+	if !c.CanLeave {
+		msg = "A partida na " + room + " está rolando. Volte para ela ou peça para o host encerrar antes de entrar em outra sala."
+	}
+	return &roomConflict{Error: msg, Current: c}
+}
+
+type heldRoom struct {
+	id string
+	CurrentRoom
+}
+
+type rowsQuerier interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
+// roomsOf lists the open rooms uid is in, other than the room except (an id, or ""): the one
+// with a match being played first, then the newest. There is one at most, except for people
+// who joined several before the one-room rule.
+func roomsOf(ctx context.Context, q rowsQuerier, uid, except string) ([]heldRoom, error) {
+	rows, err := q.Query(ctx, `
+		SELECT r.id::text, r.code, r.game, r.status, r.status <> 'playing' OR r.updated_at < now() - `+staleMatch+`
+		FROM rooms r JOIN room_players p ON p.room_id = r.id AND p.user_id = $1
+		WHERE r.status IN ('lobby', 'playing', 'finished') AND r.id::text <> $2::text
+		ORDER BY r.status = 'playing' DESC, r.updated_at DESC, r.id`, uid, except)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []heldRoom
+	for rows.Next() {
+		var h heldRoom
+		var gameID string
+		if err := rows.Scan(&h.id, &h.Code, &gameID, &h.Status, &h.CanLeave); err != nil {
+			return nil, err
+		}
+		h.Game, _ = findGame(gameID)
+		if h.Game.ID == "" {
+			h.Game = Game{ID: gameID, Name: gameID}
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}
+
+// lockPerson locks uid's users row for the rest of tx, so one person's joins and creates run
+// one at a time, and says whether uid is a bot. Lock it before any room, always in that order.
+func lockPerson(ctx context.Context, tx pgx.Tx, uid string) (bool, error) {
+	var bot bool
+	err := tx.QueryRow(ctx, `SELECT is_bot FROM users WHERE id = $1 FOR UPDATE`, uid).Scan(&bot)
+	return bot, err
+}
+
+// clearWay gets uid, already locked with lockPerson, ready to go into another room (except,
+// or "" for a room about to be created). Someone in no other room is ready. Someone in one gets
+// a conflict, unless switching: then they leave it, or every one of them for someone from
+// before the rule. A room they can't leave (a match being played) is a conflict too, and the
+// caller must roll tx back, since rooms before it may have been left already. left is for
+// afterLeave once tx commits.
+func (a *App) clearWay(ctx context.Context, tx pgx.Tx, uid, except string, switching bool) (*roomConflict, []leftRoom, error) {
+	held, err := roomsOf(ctx, tx, uid, except)
+	if err != nil || len(held) == 0 {
+		return nil, nil, err
+	}
+	if !switching {
+		return newConflict(held[0].CurrentRoom), nil, nil
+	}
+	var left []leftRoom
+	for _, h := range held {
+		l, err := a.leaveRoom(ctx, tx, h.id, uid)
+		if err != nil {
+			return nil, nil, err
+		}
+		if l.refused {
+			h.CanLeave = false
+			return newConflict(h.CurrentRoom), nil, nil
+		}
+		left = append(left, l)
+	}
+	return nil, left, nil
+}
+
+// leftRoom is how leaving a room went.
+type leftRoom struct {
+	id      string
+	member  bool // the person was in it: leaving a room you're not in changes nothing
+	refused bool // its match is being played: the person stays
+	stopped bool // its match was stale and got stopped on the way out
+	closed  bool // nobody but bots was left, so the room closed
+}
+
+// leaveRoom takes uid out of a room inside tx, for POST /rooms/{code}/leave and for switching
+// rooms. When the host leaves, the next person to have joined becomes host; a room with nobody
+// but bots left closes, so its code can be reused. A match being played can't be left
+// (refused), unless it is stale: then it is stopped first, as the host's stop would. Once tx
+// commits, afterLeave tells the room.
+func (a *App) leaveRoom(ctx context.Context, tx pgx.Tx, roomID, uid string) (leftRoom, error) {
+	l := leftRoom{id: roomID}
+	var status, gameID, hostID string
+	var stale bool
+	if err := tx.QueryRow(ctx, `SELECT status, game, host_id::text, updated_at < now() - `+staleMatch+` FROM rooms WHERE id = $1 FOR UPDATE`, roomID).
+		Scan(&status, &gameID, &hostID, &stale); err != nil {
+		return l, err
+	}
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM room_players WHERE room_id = $1 AND user_id = $2)`, roomID, uid).Scan(&l.member); err != nil || !l.member {
+		return l, err
+	}
+	if status == "playing" {
+		e, known := findEngine(gameID)
+		over := false
+		if known {
+			// The match may have ended without the room noticing (matches that ended before
+			// rooms had a "finished" status): ask the game first.
+			var err error
+			if over, err = markIfOver(ctx, tx, e, roomID, false); err != nil {
+				return l, err
+			}
+		}
+		if !over {
+			if !stale {
+				l.refused = true
+				return l, nil
+			}
+			// Nobody has moved for an hour: the table went home. Stop the match as the host's
+			// stop would, so nobody stays stuck in it.
+			if known {
+				if err := asGame(ctx, tx, e, func() error { return e.Stop(ctx, tx, roomID) }); err != nil {
+					return l, err
+				}
+			}
+			if _, err := tx.Exec(ctx, `UPDATE rooms SET status = 'lobby', updated_at = now() WHERE id = $1`, roomID); err != nil {
+				return l, err
+			}
+			l.stopped = true
+		}
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM room_players WHERE room_id = $1 AND user_id = $2`, roomID, uid); err != nil {
+		return l, err
+	}
+	var next *string
+	// The next host is the next person to have joined; bots never host, and a room with only
+	// bots left is closed.
+	if err := tx.QueryRow(ctx, `SELECT p.user_id::text FROM room_players p JOIN users u ON u.id = p.user_id
+		WHERE p.room_id = $1 AND NOT u.is_bot ORDER BY p.joined_at, p.user_id LIMIT 1`, roomID).Scan(&next); err != nil && !isNoRows(err) {
+		return l, err
+	}
+	var err error
+	switch {
+	case next == nil:
+		l.closed = true
+		_, err = tx.Exec(ctx, `UPDATE rooms SET status = 'closed', updated_at = now() WHERE id = $1`, roomID)
+	case hostID == uid:
+		_, err = tx.Exec(ctx, `UPDATE rooms SET host_id = $2, updated_at = now() WHERE id = $1`, roomID, *next)
+	default:
+		_, err = tx.Exec(ctx, `UPDATE rooms SET updated_at = now() WHERE id = $1`, roomID)
+	}
+	return l, err
+}
+
+// afterLeave runs once a leave is committed: the person's sockets on the room close, and
+// whoever is still there gets the room (back in the lobby, if its stale match was stopped).
+func (a *App) afterLeave(l leftRoom, uid string) {
+	if !l.member || l.refused {
+		return
+	}
+	if l.stopped {
+		a.log.Info("stale match stopped", "room", l.id)
+	}
+	a.hub.Kick(l.id, uid)
+	if l.closed {
+		a.roomChanged(l.id) // closed: its Live Activities end
+	} else {
+		go a.broadcastRoom(l.id)
+	}
+}
+
+// readSwitch reads an optional {"switch": true} body: the person agreed to leave their room for
+// this one. No body (or {}) is false; anything else malformed is a 400.
+func readSwitch(w http.ResponseWriter, r *http.Request) (bool, bool) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<10))
+	if err != nil {
+		writeError(w, 400, "Requisição inválida.")
+		return false, false
+	}
+	if len(bytes.TrimSpace(body)) == 0 {
+		return false, true
+	}
+	var in struct {
+		Switch bool `json:"switch"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		writeError(w, 400, "Requisição inválida.")
+		return false, false
+	}
+	return in.Switch, true
+}

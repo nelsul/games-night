@@ -178,15 +178,19 @@ func TestWidgetData(t *testing.T) {
 		t.Fatalf("today's exchange: %+v", w.Santa)
 	}
 
-	// Match: a lobby, then a match being played, which wins even though the lobby is newer.
+	// Match: a lobby, then (after leaving it) a match being played.
 	lobby := pt.room("duda")
 	if w, _, raw := widget("duda"); w.Match == nil || w.Match.Room != lobby.Code || w.Match.Status != "lobby" ||
 		w.Match.Line != "Sala de espera · 1 pessoa" || w.Match.GameID != "backdoor" || w.Match.Game != "Backdoor" || w.Match.YourTurn {
 		t.Fatalf("lobby %s", raw)
 	}
+	pt.do("POST", "/api/rooms/"+lobby.Code+"/leave", "duda", "", 200)
 	code, room := pt.playing("capybaras", "duda", "edu")
 	pt.glance(room, &games.Glance{Title: "Rodada 3 de 10", Status: "Vez de duda", Waiting: map[string]string{pt.ids["duda"]: "Sua vez!"}})
-	pt.exec(`UPDATE rooms SET updated_at = now() + interval '1 minute' WHERE code = $1 AND status = 'lobby'`, lobby.Code) // the lobby is touched last
+	// Someone in a lobby too, from before the one-room rule: the match wins even though the
+	// lobby is newer.
+	pt.exec(`INSERT INTO rooms (code, game, host_id, updated_at) VALUES ('LGCY', 'backdoor', $1, now() + interval '1 minute')`, pt.ids["duda"])
+	pt.exec(`INSERT INTO room_players (room_id, user_id) SELECT id, $1 FROM rooms WHERE code = 'LGCY'`, pt.ids["duda"])
 	w, _, raw = widget("duda")
 	if w.Match == nil || w.Match.Room != code || w.Match.Status != "playing" || w.Match.Game != "Crazy Capybaras" ||
 		w.Match.GameID != "capybaras" || !w.Match.YourTurn || w.Match.Line != "Rodada 3 de 10 · Vez de duda" {
@@ -258,7 +262,7 @@ func TestGlance(t *testing.T) {
 		t.Fatalf("finished %+v", end)
 	}
 	// A lobby has no match.
-	lobby := pt.room("ana")
+	lobby := decodeAs[RoomView](t, pt.do("POST", "/api/rooms", "ana", `{"game":"backdoor","switch":true}`, 201))
 	if code, out := pt.call("GET", "/api/rooms/"+lobby.Code+"/glance", "ana", ""); code != 204 || out != "" {
 		t.Fatalf("lobby: %d %q", code, out)
 	}

@@ -168,7 +168,8 @@ func (a *App) botStep(roomID string) (bool, time.Duration, error) {
 		}); err != nil || !acted {
 			return err
 		}
-		return markIfOver(ctx, tx, e, roomID)
+		_, err := markIfOver(ctx, tx, e, roomID, true)
+		return err
 	})
 	if err != nil {
 		pause = 0

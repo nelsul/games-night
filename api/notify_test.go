@@ -557,10 +557,10 @@ func TestLiveActivityPerPhone(t *testing.T) {
 		t.Fatalf("phone 2 as ana's: %+v", s)
 	}
 
-	// Then it follows another match: this one's end leaves it alone.
-	code2, room2 := pt.playing("capybaras", "duda", "ana")
+	// Then it changes hands again, to edu, and follows another match: this one's end leaves it alone.
+	code2, room2 := pt.playing("capybaras", "duda", "edu")
 	path2 := "/api/rooms/" + code2 + "/activity"
-	add("ana", path2, phone2)
+	add("edu", path2, phone2)
 	if r, _ := owner(phone2); r != room2 {
 		t.Fatalf("phone 2 should follow room %s, has %s", room2, r)
 	}
@@ -602,7 +602,7 @@ func TestLiveActivityPerPhone(t *testing.T) {
 		t.Fatalf("duda still has %d activities", n)
 	}
 	if r, _ := owner(phone2); r != room2 {
-		t.Fatal("duda's delete took ana's activity")
+		t.Fatal("duda's delete took edu's activity")
 	}
 }
 
@@ -688,8 +688,9 @@ func TestEventPushes(t *testing.T) {
 		t.Fatalf("friend request %+v", m)
 	}
 
-	// A match starting: only players without a socket on the room, never the host.
-	v := decodeAs[RoomView](t, pt.do("POST", "/api/rooms", "ana", `{"game":"capybaras"}`, 201))
+	// A match starting: only players without a socket on the room, never the host. Ana moves
+	// from her lobby to the new room.
+	v := decodeAs[RoomView](t, pt.do("POST", "/api/rooms", "ana", `{"game":"capybaras","switch":true}`, 201))
 	for _, h := range []string{"bia", "caio", "fabi"} {
 		pt.do("POST", "/api/rooms/"+v.Code+"/join", h, "", 200)
 	}
@@ -713,9 +714,9 @@ func TestEventPushes(t *testing.T) {
 
 	// A phone that went away is forgotten on the next push.
 	pt.pusher.gone[tokDuda] = true
-	pt.befriend("caio", "duda")
-	r2 := pt.room("caio")
-	pt.do("POST", "/api/rooms/"+r2.Code+"/invites", "caio", `{"user_id":"`+pt.ids["duda"]+`"}`, 200)
+	pt.befriend("edu", "duda")
+	r2 := pt.room("edu")
+	pt.do("POST", "/api/rooms/"+r2.Code+"/invites", "edu", `{"user_id":"`+pt.ids["duda"]+`"}`, 200)
 	pt.step()
 	if n := pt.count(`SELECT count(*) FROM devices WHERE token = $1`, tokDuda); n != 0 {
 		t.Fatal("duda's gone phone is still there")
@@ -823,8 +824,8 @@ func TestLiveActivityStartByPush(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := len(pt.pusher.started())
-	v3 := decodeAs[RoomView](t, pt.do("POST", "/api/rooms", "ana", `{"game":"capybaras"}`, 201))
-	pt.do("POST", "/api/rooms/"+v3.Code+"/join", "caio", "", 200)
+	v3 := decodeAs[RoomView](t, pt.do("POST", "/api/rooms", "ana", `{"game":"capybaras","switch":true}`, 201))
+	pt.do("POST", "/api/rooms/"+v3.Code+"/join", "caio", `{"switch":true}`, 200)
 	pt.do("POST", "/api/rooms/"+v3.Code+"/start", "ana", "", 200)
 	pt.step()
 	if got := pt.pusher.started()[before:]; len(got) != 1 || got[0].s.Attributes.Room != v3.Code || got[0].s.Expires.IsZero() {
@@ -844,8 +845,8 @@ func TestLiveActivityStartByPush(t *testing.T) {
 	// A start token that's gone (Live Activities turned off): the phone gets the notification
 	// instead, and no more starts.
 	pt.pusher.gone[start] = true
-	v2 := decodeAs[RoomView](t, pt.do("POST", "/api/rooms", "ana", `{"game":"capybaras"}`, 201))
-	pt.do("POST", "/api/rooms/"+v2.Code+"/join", "caio", "", 200)
+	v2 := decodeAs[RoomView](t, pt.do("POST", "/api/rooms", "ana", `{"game":"capybaras","switch":true}`, 201))
+	pt.do("POST", "/api/rooms/"+v2.Code+"/join", "caio", `{"switch":true}`, 200)
 	pt.do("POST", "/api/rooms/"+v2.Code+"/start", "ana", "", 200)
 	pt.step()
 	if got := pt.pusher.alertsTo(tokCaio); len(got) != 1 || !strings.Contains(got[0].Body, v2.Code) {
