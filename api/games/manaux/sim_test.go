@@ -6,8 +6,8 @@ import (
 )
 
 // TestBotSimulation plays many bot-only matches and reports how they went: trades,
-// completed groups, constructions, bankruptcies. It is for tuning the bots, so it only
-// runs with SIM=1:
+// completed groups, constructions, bankruptcies, achievements. It is for tuning the bots
+// (and the achievements), so it only runs with SIM=1:
 //
 //	SIM=1 go test ./games/manaux -run TestBotSimulation -v
 func TestBotSimulation(t *testing.T) {
@@ -16,6 +16,7 @@ func TestBotSimulation(t *testing.T) {
 	}
 	const matches = 60
 	var offers, trades, rejects, groups, levels, bankrupt, rounds, endedEarly int
+	earned := map[string]int{}
 	for seed := uint64(1); seed <= matches; seed++ {
 		ids := players(4)
 		s, err := Setup(ids, 20, rng(seed), t0)
@@ -68,6 +69,11 @@ func TestBotSimulation(t *testing.T) {
 			levels += s.Level[i]
 		}
 		rounds += s.Round
+		for _, list := range MatchOutcome(s).Earned {
+			for _, a := range list {
+				earned[a]++
+			}
+		}
 		if s.Round < s.MaxRounds {
 			endedEarly++
 		}
@@ -77,4 +83,5 @@ func TestBotSimulation(t *testing.T) {
 	t.Logf("per match: %.1f offers, %.1f trades, %.1f rejected", float64(offers)/m, float64(trades)/m, float64(rejects)/m)
 	t.Logf("at the end: %.1f complete groups, %.1f construction levels on the board", float64(groups)/m, float64(levels)/m)
 	t.Logf("%.1f bankruptcies per match; %.0f%% ended before the last round; %.1f rounds on average", float64(bankrupt)/m, 100*float64(endedEarly)/m, float64(rounds)/m)
+	t.Logf("achievements earned in %d matches: %v", matches, earned)
 }

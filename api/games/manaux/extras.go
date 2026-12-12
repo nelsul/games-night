@@ -77,6 +77,9 @@ func (s *State) bet(me *Player, amount int, rng *rand.Rand) error {
 	net, kind := TigrinhoPayout(d, amount)
 	me.Bet = true
 	me.Cash += net // a lost bet goes to the bank: the house wins
+	if kind == BetJackpot {
+		me.Jackpots++
+	}
 	s.log(Event{Type: "tigrinho", Player: me.ID, Dice: d[:], Amount: net, Stake: amount, Text: kind, Space: me.At})
 	return nil
 }

@@ -64,6 +64,13 @@ type Player struct {
 	Cofre     int  `json:"cofre"`
 	CofreLock int  `json:"cofre_lock"`
 	Bet       bool `json:"bet"`
+	// Kept for the match's results (results.go), all public news anyway: OutSeq is the
+	// Seq of the player's bankruptcy (who went out first places last), Jackpots how many
+	// times the Tigrinho paid them three 6s, and Underdog whether they started a round
+	// worth less than half the leader.
+	OutSeq   int  `json:"out_seq,omitempty"`
+	Jackpots int  `json:"jackpots,omitempty"`
+	Underdog bool `json:"underdog,omitempty"`
 }
 
 // Debt is what the current player owes and can't pay yet.
@@ -642,6 +649,7 @@ func (s *State) nextTurn() {
 			s.Inflation = s.Infl() * (100 + InflationStep) / 100
 			s.log(Event{Type: "inflation", Amount: s.Inflation})
 		}
+		s.markUnderdogs()
 	}
 	s.Turn = next
 	s.beginTurn()
@@ -1025,6 +1033,7 @@ func (s *State) bankrupt(p *Player, to string) {
 		s.Trade = nil
 	}
 	s.log(Event{Type: "bankrupt", Player: p.ID, To: to, Space: p.At})
+	p.OutSeq = s.Seq
 }
 
 // ---------- trades ----------

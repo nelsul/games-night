@@ -80,6 +80,25 @@ The ranking is by worth: cash + spaces at price (half if mortgaged) + constructi
 - One trade offer at a time on the table, from anyone to anyone, at any moment of the match.
 - The match ends after the last round, or when one player is left. The highest worth wins; ties go to more cash.
 
+## Results
+
+When a match ends the hub records it (`api/games/manaux/results.go`): survivors place by worth, then cash, and only an exact tie on both shares a place; the bankrupt come after them, whoever went out later first. Each player's score is their worth in reais (0 for the bankrupt). The history line tells how it ended without names, like "Fim das 20 rodadas: vitória com R$ 3,2 mi de patrimônio" or "Último de pé: os outros 3 jogadores faliram até a rodada 14".
+
+## Conquistas
+
+Banco Manaux's own achievements, on top of the hub's (first match, first win, veteran). They are checked when the match ends, from what everyone could see:
+
+- **Quebrou a Banca:** Vença levando todos os outros jogadores à falência.
+- **Magnata do Amazonas:** Vença com pelo menos o dobro do patrimônio do segundo colocado.
+- **Skyline da Ponta Negra:** Termine a partida com prédio na Ponta Negra e em Adrianópolis.
+- **Dono do Porto:** Termine a partida com os quatro transportes: Balsa, Recreio, Catraia e Aeroporto.
+- **Poupança de Vó:** Termine a partida com pelo menos R$ 500 mil no Cofrinho CDB.
+- **O Tigrinho Pagou:** Tire três 6 no Tigrinho.
+- **Virada no Igarapé:** Vença depois de ter começado uma rodada com menos da metade do patrimônio do líder.
+- **Preso na Djalma Batista:** Termine a partida ainda preso no trânsito da Djalma Batista.
+
+"Termine" means still in the match at the end (not bankrupt). The Tigrinho prize counts even for someone who goes bankrupt later. `SIM=1 go test ./games/manaux -run TestBotSimulation -v` shows how often bots earn each one.
+
 ## Bots
 
 Bots keep a cash cushion, buy what they can afford, build on full groups, bid once, to 80–100% of the price, pay their way out of jail when they can, use kept cards (the embargo against the leader), and only accept trades clearly good for them.
