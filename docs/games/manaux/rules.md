@@ -1,6 +1,6 @@
 # Banco Manaux
 
-A property trading game for 2 to 6 people, each on their own phone, set in Manaus. Same genre as the classic property games (a 40-space board, groups of streets, houses and hotels), with its own city, its own river and rules that give players who fall behind a way back in. The board is 3D (plain CSS 3D, so it works in Safari and Chrome on phones): drag to move, pinch to zoom, two fingers to turn.
+A property trading game for 2 to 6 people, each on their own phone, set in Manaus. Same genre as the classic property games (a 40-space board, groups of streets, houses and hotels), with its own city, its own river and rules that give players who fall behind a way back in. The board is 3D: plain CSS 3D by default, so it works in Safari and Chrome on phones, and a richer WebGL board when the graphics setting asks for it (see [board3d.md](board3d.md)). Drag to move, pinch to zoom, two fingers to turn.
 
 Every amount is in real reais (the board is written in thousands, `K`, in `api/games/manaux/board.go`): a neighborhood costs R$ 60 mil to R$ 400 mil. The numbers below live in `api/games/manaux/board.go`; the text people read is in `web/src/lib/games/manaux/rules.ts`.
 
