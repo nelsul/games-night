@@ -72,6 +72,7 @@ What every game gets for free:
 - **Finding games:** a carousel of every game on the home page, rooms to continue, and a page per game with its synopsis, characters, rules, screenshots and creators.
 - **Feedback:** a button inside every room and a page to send feedback, bug reports or game ideas, with your name or anonymously. Admins read them at `/admin/feedbacks`.
 - **Notifications:** friend requests and room invites arrive live, and as push notifications in the apps.
+- **Cotinha:** a tab for [Cotinha](https://github.com/nelsul/cotinha), the bill-splitting app that shares the login: the balance, payments to confirm, who owes whom and the open cotinhas, in Games Night's look with Cotinha's logo and lime. Every tap opens that page of the full Cotinha.
 - **Amigo oculto:** a Secret Santa for friends, outside the games. Create a group with the exchange date and a suggested value, invite friends, write a wish list and draw: each person only sees whom they drew. On the exchange day the organizer runs the reveal, live on everyone's phone: one at a time, each person gives hints about whom they drew while the others guess, then the pair shows up and the person revealed goes next, until everyone knows who drew whom. Everyone also sends photos and videos of the gifts from the page into a shared Christmas album in [Albums](https://github.com/nelsul/albums).
 
 <table>
@@ -113,7 +114,7 @@ Games Night also comes as an iOS and an Android app (`mobile/`), for iOS 26 and 
 - **Haptics:** every vibration the games ask for is a real one on iPhones too, including the ones that come over the socket: your turn, an offer, the dice landing.
 - **Push:** room and Secret Santa invites, friend requests, the draw, a match starting, and "sua vez" when it's your turn and you haven't been looking for 20 seconds. Never more than one per turn.
 - **Lock screen:** a running match shows on the lock screen and the Dynamic Island as an iOS Live Activity, which the server keeps up to date while the phone sleeps (and on the Apple Watch and in CarPlay), or as a live notification on Android. On an iPhone it starts by itself when the host starts the match, even with the app closed. Widgets show the next Secret Santa and your match, also on tinted and clear home screens.
-- **Cotinha tab:** the app's own tab for [Cotinha](https://github.com/nelsul/cotinha), the bill-splitting app that shares the login: the balance, payments to confirm, who owes whom and the open cotinhas, in Games Night's look with Cotinha's logo and lime. Every tap opens that page of the full Cotinha over the app.
+- **Cotinha:** pushes from [Cotinha](https://github.com/nelsul/cotinha) too (a new cotinha with you, a payment to confirm, yours confirmed), and its tab opens the full Cotinha over the app.
 - **Shortcuts:** "Minha partida", "Entrar com código" and "Amigo oculto" from Siri, Spotlight and the Action button, a "Minha partida" control for Control Center and the lock screen (iOS), and long-press shortcuts on the Android icon.
 - **Links:** invite, room and Secret Santa links open in the app.
 - **Graphics:** games can offer a richer version where the device can take it. Banco Manaux's board is WebGL 3D in the app and on desktops; a setting on the profile page picks *leves* or *caprichados*.
