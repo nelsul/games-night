@@ -69,6 +69,15 @@ export function countdown(daysLeft: number): string {
 	return `foi há ${-daysLeft} dias`;
 }
 
+/**
+ * A group as named in a sentence ("…do amigo oculto “Firma”"), without saying amigo oculto
+ * twice when the name already does ("…do Amigo oculto da galera").
+ */
+export function santaTitle(name: string): string {
+	const plain = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+	return plain.startsWith('amigo oculto') || plain.startsWith('amigo secreto') ? name : `amigo oculto “${name}”`;
+}
+
 export function people(n: number): string {
 	return `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`;
 }

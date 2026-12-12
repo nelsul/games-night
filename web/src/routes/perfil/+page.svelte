@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { accounts, api, ApiError, type Me } from '$lib/api';
+	import { forgetCode, forgetNext } from '$lib/invite-links';
 	import { session } from '$lib/session.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import PhotoPicker from '$lib/components/PhotoPicker.svelte';
@@ -46,6 +47,8 @@
 		// Logs out of every nelsul.com app.
 		await api.post('/session/forget').catch(() => {});
 		await accounts.post('/auth/logout').catch(() => {});
+		forgetNext();
+		forgetCode();
 		session.me = null;
 		await goto('/entrar', { replaceState: true });
 	}

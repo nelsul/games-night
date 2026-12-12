@@ -15,6 +15,7 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { games } from '$lib/games';
+	import { inviteURL } from '$lib/invite-links';
 
 	const code = $derived((page.params.code ?? '').toUpperCase());
 
@@ -98,7 +99,10 @@
 		}
 	}
 	const full = $derived(room ? room.players.length >= room.game.max_players : false);
+	// The QR opens the room itself (people scan it in person); what's shared is my invite
+	// link, which shows a newcomer who invited them and takes them through sign-up.
 	const link = $derived(`${location.origin}/sala/${code}`);
+	let inviteToken = $state('');
 
 	// Chat: history on join and after each reconnect, live messages over the socket.
 	let messages = $state<ChatMessage[]>([]);
@@ -171,6 +175,13 @@
 	async function openInvite() {
 		showInvite = true;
 		inviteError = '';
+		// Fetched now so the share sheet opens right on the tap (iOS refuses it after a wait).
+		if (!inviteToken) {
+			api
+				.post<{ token: string }>(`/rooms/${code}/link`)
+				.then((l) => (inviteToken = l.token))
+				.catch(() => {});
+		}
 		friends = await api.get<InvitableFriend[]>(`/rooms/${code}/friends`).catch(() => []);
 	}
 
@@ -185,7 +196,8 @@
 	}
 
 	async function shareLink() {
-		const data = { title: 'Games Night', text: `Bora jogar ${room?.game.name ?? ''}? Sala ${code}`, url: link };
+		const url = inviteToken ? inviteURL(inviteToken) : link;
+		const data = { title: 'Games Night', text: `Bora jogar ${room?.game.name ?? ''} no Games Night? Sala ${code}`, url };
 		if (navigator.share) {
 			try {
 				await navigator.share(data);
@@ -195,7 +207,7 @@
 			}
 		}
 		try {
-			await navigator.clipboard.writeText(link);
+			await navigator.clipboard.writeText(url);
 			copied = true;
 			setTimeout(() => (copied = false), 2000);
 		} catch {
@@ -377,6 +389,7 @@
 			<button class="btn btn-ghost btn-block" onclick={shareLink}>
 				<Icon name="share" size={18} />{copied ? 'Link copiado' : 'Mandar o link'}
 			</button>
+			<p class="muted link-hint">Quem ainda não tem conta cria na hora, pelo link.</p>
 			<button class="btn btn-primary btn-block" onclick={() => (showInvite = false)}>Pronto</button>
 		</div>
 	</div>
@@ -416,6 +429,11 @@
 {/if}
 
 <style>
+	.link-hint {
+		margin: -4px 0 0;
+		font-size: 13px;
+		text-align: center;
+	}
 	.lobby {
 		display: flex;
 		flex-direction: column;

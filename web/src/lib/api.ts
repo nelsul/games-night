@@ -43,7 +43,9 @@ async function request<T>(method: string, path: string, body?: unknown, base = '
 		// A session that expired mid-use goes back to login. The session check
 		// itself (/me) and the login page handle 401 on their own.
 		if (res.status === 401 && !base && path !== '/me' && location.pathname !== '/entrar') {
-			location.href = '/entrar';
+			// Come back here after logging in again.
+			const here = location.pathname + location.search;
+			location.href = location.pathname === '/' || location.pathname === '/bem-vindo' ? '/entrar' : `/entrar?next=${encodeURIComponent(here)}`;
 		}
 		throw new ApiError(res.status, data.error ?? 'Algo deu errado.');
 	}
@@ -174,6 +176,28 @@ export interface RoomSummary {
 	is_host: boolean;
 	players: number;
 	updated_at: string;
+}
+
+/** GET /api/links/{token}: what an invite link shows, logged in or not. */
+export interface InvitePreview {
+	kind: 'room' | 'santa';
+	inviter: PublicUser;
+	/** The person opening it is already in the room or group. */
+	member: boolean;
+	/** Why the link can't bring this person in, or "". */
+	closed: string;
+	/** `closed` is only for now (a match being played, a full room): check again later. */
+	waiting: boolean;
+	room?: { code: string; game: Game; status: RoomStatus; players: number };
+	santa?: {
+		name: string;
+		/** YYYY-MM-DD */
+		exchange_on: string;
+		budget: number | null;
+		/** The organizer's name. */
+		organizer: string;
+		members: number;
+	};
 }
 
 export interface ChatMessage {

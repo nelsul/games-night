@@ -6,7 +6,8 @@
 	import { dialog } from '$lib/dialog';
 	import { haptic, sound } from '$lib/feel.svelte';
 	import { inbox, refreshInbox } from '$lib/inbox.svelte';
-	import { countdown, longDay, money, people } from '$lib/secret-santa';
+	import { inviteURL } from '$lib/invite-links';
+	import { countdown, longDay, money, people, santaTitle } from '$lib/secret-santa';
 	import { session } from '$lib/session.svelte';
 	import { liveSocket } from '$lib/socket';
 	import Avatar from '$lib/components/Avatar.svelte';
@@ -76,6 +77,11 @@
 			wish = wishSaved = '';
 			revealed = false;
 			open = new Set();
+			inviteToken = '';
+			linkFailed = false;
+			copied = false;
+			showInvite = false;
+			friends = null;
 			load();
 		});
 	});
@@ -225,16 +231,57 @@
 	let showInvite = $state(false);
 	let friends = $state<SantaFriend[] | null>(null);
 	let inviteError = $state('');
+	// My invite link: anyone who opens it can join, creating an account on the way.
+	let inviteToken = $state('');
+	let linkFailed = $state(false);
+	let copied = $state(false);
+
+	// Fetched when the sheet opens, so the share sheet opens right on the tap (iOS refuses
+	// it after a wait).
+	function loadLink() {
+		linkFailed = false;
+		const forGroup = id;
+		api
+			.post<{ token: string }>(`${base}/link`)
+			.then((l) => {
+				if (forGroup === id) inviteToken = l.token;
+			})
+			.catch(() => {
+				if (forGroup === id) linkFailed = true;
+			});
+	}
 
 	async function openInvite() {
 		showInvite = true;
 		inviteError = '';
 		friends = null;
+		if (!inviteToken) loadLink();
 		try {
 			friends = await api.get<SantaFriend[]>(`${base}/friends`);
 		} catch (err) {
 			friends = [];
 			inviteError = message(err);
+		}
+	}
+
+	async function shareLink() {
+		if (!group || !inviteToken) return;
+		const url = inviteURL(inviteToken);
+		const data = { title: 'Amigo oculto', text: `Bora participar do ${santaTitle(group.name)}?`, url };
+		if (navigator.share) {
+			try {
+				await navigator.share(data);
+				return;
+			} catch (err) {
+				if ((err as DOMException)?.name === 'AbortError') return; // closed the share sheet
+			}
+		}
+		try {
+			await navigator.clipboard.writeText(url);
+			copied = true;
+			setTimeout(() => (copied = false), 2000);
+		} catch {
+			inviteError = `Copie o link: ${url}`;
 		}
 	}
 
@@ -592,7 +639,7 @@
 			{#if friends === null}
 				<p class="muted">Carregando…</p>
 			{:else if friends.length === 0 && !inviteError}
-				<p class="muted">Você ainda não tem amigos aqui. <a href="/amigos">Busque a galera pelo @</a> e depois convide.</p>
+				<p class="muted">Você ainda não tem amigos aqui. Mande o link abaixo ou <a href="/amigos">busque a galera pelo @</a>.</p>
 			{:else}
 				<ul class="friends">
 					{#each friends as f (f.id)}
@@ -611,6 +658,16 @@
 				</ul>
 			{/if}
 			{#if inviteError}<p class="error" role="alert">{inviteError}</p>{/if}
+			{#if linkFailed}
+				<button class="btn btn-ghost btn-block" onclick={loadLink}>
+					<Icon name="rotate" size={18} />Tentar criar o link de novo
+				</button>
+			{:else}
+				<button class="btn btn-ghost btn-block" onclick={shareLink} disabled={!inviteToken}>
+					<Icon name="share" size={18} />{copied ? 'Link copiado' : inviteToken ? 'Mandar o link' : 'Preparando o link…'}
+				</button>
+			{/if}
+			<p class="muted link-hint">Quem ainda não tem conta cria na hora, pelo link.</p>
 			<button class="btn btn-primary btn-block" onclick={() => (showInvite = false)}>Pronto</button>
 		</div>
 	</div>
@@ -1054,6 +1111,11 @@
 	}
 	.invite-card {
 		overflow: hidden;
+	}
+	.link-hint {
+		margin: -4px 0 0;
+		font-size: 13px;
+		text-align: center;
 	}
 	.friends {
 		list-style: none;
