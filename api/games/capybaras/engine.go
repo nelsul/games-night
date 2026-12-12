@@ -105,6 +105,12 @@ type State struct {
 	Events    []Event           `json:"events"`
 	Seq       int               `json:"seq"`
 	Winner    string            `json:"winner,omitempty"`
+	// Kept only for the match's results (achievements), never shown in a View. Steals
+	// counts the cards each player took with a pair or a trio. Trap is who last hid a
+	// Jaguar while only two capybaras were left: that Jaguar is then the only one in the
+	// deck, so the whole table knows whose it is.
+	Steals map[string]int `json:"steals,omitempty"`
+	Trap   string         `json:"trap,omitempty"`
 }
 
 // RuleError is a broken rule; its message is shown to players (Portuguese).
@@ -447,6 +453,7 @@ func (s *State) resolve(now time.Time, rng *rand.Rand) error {
 		}
 		c := hand[rng.IntN(len(hand))]
 		s.move(pend.Target, p, c)
+		s.stole(p)
 		s.log(Event{Type: "steal", Player: p, Target: pend.Target, Card: &c, Private: []string{p, pend.Target}, OK: true})
 	case "trio":
 		i := s.holds(pend.Target, pend.Ask)
@@ -456,9 +463,19 @@ func (s *State) resolve(now time.Time, rng *rand.Rand) error {
 		}
 		c := s.Hands[pend.Target][i]
 		s.move(pend.Target, p, c)
+		s.stole(p)
 		s.log(Event{Type: "ask", Player: p, Target: pend.Target, Card: &c, OK: true})
 	}
 	return nil
+}
+
+// stole counts a card p took with a pair or a trio. Matches saved before the counter
+// existed decode with a nil map.
+func (s *State) stole(p string) {
+	if s.Steals == nil {
+		s.Steals = map[string]int{}
+	}
+	s.Steals[p]++
 }
 
 func kindsOf(cards []Card) []string {
@@ -534,6 +551,9 @@ func (s *State) hide(p string, index int) error {
 	}
 	s.Deck = slices.Insert(s.Deck, index, *s.Hiding)
 	s.Hiding = nil
+	if s.aliveCount() == 2 {
+		s.Trap = p
+	}
 	s.Phase = PhasePlay
 	clear(s.Peeks)
 	s.log(Event{Type: "hide", Player: p})
