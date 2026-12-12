@@ -28,6 +28,9 @@ const config: CapacitorConfig = {
 		errorPath: 'offline.html'
 	},
 	ios: { path: 'ios' },
+	// The iOS floor is 26 (mobile/ios/project.yml), and Package.swift can only say ".v26" from Swift tools 6.2.
+	// It sets the manifest's version: Capacitor and its plugins keep compiling as Swift 5.
+	experimental: { ios: { spm: { swiftToolsVersion: '6.2' } } },
 	android: { path: 'android' },
 	plugins: {
 		SplashScreen: { launchShowDuration: 0, backgroundColor: '#141414' },

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shortcut "Entrar com código": a code field with three digits hidden, red on the app icon's dark background. Adaptive,
+     so launchers fill their own shape with it. The glyph is drawn on a 48-unit grid, scaled into the 72dp visible area. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+	<background android:drawable="@color/gn_bg" />
+	<foreground>
+		<aapt:attr name="android:drawable">
+			<vector android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+				<group android:scaleX="1.5" android:scaleY="1.5" android:translateX="18" android:translateY="18">
+					<path android:strokeColor="#FFE5383B" android:strokeWidth="3" android:strokeLineJoin="round" android:pathData="M15,16.5h18a3,3 0,0 1,3 3v9a3,3 0,0 1,-3 3H15a3,3 0,0 1,-3 -3v-9a3,3 0,0 1,3 -3z" />
+					<path android:fillColor="#FFE5383B" android:pathData="M18,24m-2.25,0a2.25,2.25 0,1 1,4.5 0a2.25,2.25 0,1 1,-4.5 0M24,24m-2.25,0a2.25,2.25 0,1 1,4.5 0a2.25,2.25 0,1 1,-4.5 0M30,24m-2.25,0a2.25,2.25 0,1 1,4.5 0a2.25,2.25 0,1 1,-4.5 0" />
+				</group>
+			</vector>
+		</aapt:attr>
+	</foreground>
+</adaptive-icon>

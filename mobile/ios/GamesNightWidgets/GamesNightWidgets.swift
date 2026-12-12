@@ -7,6 +7,7 @@ struct GamesNightWidgets: WidgetBundle {
 		SantaWidget()
 		MatchWidget()
 		MatchLiveActivity()
+		MatchControl()
 	}
 }
 

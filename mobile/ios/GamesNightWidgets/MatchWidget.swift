@@ -59,26 +59,16 @@ struct MatchWidgetView: View {
 			}
 		}
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.widgetBackground(.clear, padded: false)
+		.widgetBackground(.clear)
 	}
 
 	private var small: some View {
 		VStack(alignment: .leading, spacing: 4) {
 			HStack {
-				Text(match?.room ?? "PARTIDA")
-					.font(.system(size: 12, weight: .bold, design: .monospaced))
-					.padding(.horizontal, 6)
-					.padding(.vertical, 2)
-					.background(GN.surface, in: RoundedRectangle(cornerRadius: 4))
-					.foregroundStyle(GN.muted)
+				CodeChip(text: match?.room ?? "PARTIDA")
 				Spacer(minLength: 0)
 				if inbox > 0 {
-					Label("\(inbox)", systemImage: "bell.fill")
-						.font(.system(size: 12, weight: .bold))
-						.foregroundStyle(.white)
-						.padding(.horizontal, 6)
-						.padding(.vertical, 2)
-						.background(GN.red, in: Capsule())
+					Tag(text: "\(inbox)", systemImage: "bell.fill")
 				}
 			}
 			Spacer(minLength: 0)
@@ -88,6 +78,7 @@ struct MatchWidgetView: View {
 					.foregroundStyle(.white)
 					.lineLimit(2)
 					.minimumScaleFactor(0.7)
+					.widgetAccentable()
 				if match.yourTurn {
 					Tag(text: "SUA VEZ!")
 				} else {

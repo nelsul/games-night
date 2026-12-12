@@ -1,0 +1,41 @@
+// Injected by PredictiveBack.kt at the start of every page of the site. It reports what the app needs to
+// know about the page to tell whether a back would stay in the site (the rule web/src/lib/app-shell.ts
+// follows): is a sheet open, is this the home page, and which history entry this is (so the app reads
+// WebView's history again after each navigation). gnBack is the app's WebMessageListener.
+(() => {
+	if (window !== window.top) return;
+	const SHEETS = '[aria-modal="true"], dialog[open]';
+	let sent = '';
+	let queued = false;
+
+	function check() {
+		queued = false;
+		if (!window.gnBack) return;
+		const state = JSON.stringify({
+			sheet: document.querySelector(SHEETS) !== null,
+			root: location.pathname === '/',
+			entry: window.navigation?.currentEntry?.id ?? location.href
+		});
+		if (state === sent) return;
+		sent = state;
+		window.gnBack.postMessage(state);
+	}
+
+	// Batches a burst of DOM changes into one look.
+	function queue() {
+		if (queued) return;
+		queued = true;
+		setTimeout(check, 0);
+	}
+
+	window.navigation?.addEventListener('currententrychange', queue);
+	addEventListener('popstate', queue);
+	addEventListener('DOMContentLoaded', queue);
+	new MutationObserver(queue).observe(document, {
+		subtree: true,
+		childList: true,
+		attributes: true,
+		attributeFilter: ['aria-modal', 'open']
+	});
+	queue();
+})();

@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Android 13+: pushes and the live match. Asked by the web, or by the first startMatch. -->
+    <!-- Pushes and the live match. Asked by the web, or by the first startMatch. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- The live match as a Live Update (Android 16): on the lock screen and as a status bar chip. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
@@ -47,13 +47,16 @@
                 <data android:pathPrefix="/amigo-oculto/" />
             </intent-filter>
 
-            <!-- Widgets and the live match: gamesnight://sala/WJT2 is the path /sala/WJT2. -->
+            <!-- Widgets, the live match and the launcher shortcuts: gamesnight://sala/WJT2 is the path /sala/WJT2. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="gamesnight" />
             </intent-filter>
+
+            <!-- Long-pressing the icon: "Entrar com código" and "Amigo oculto". Shortcuts.kt adds the current match and Secret Santa. -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
 
         </activity>
 

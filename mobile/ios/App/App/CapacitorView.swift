@@ -24,6 +24,8 @@ class BridgeViewController: CAPBridgeViewController {
 			navigationFilter = filter
 			webView.navigationDelegate = filter
 		}
+		// Pages Siri, Spotlight or the control asked for reach the site as opened links, like the widgets' taps.
+		AppPages.ready { SceneDelegateProxy.shared.handle(openURL: $0) }
 		// The bridge is Capacitor's notification delegate now: pass it the push that launched the app.
 		// The push plugin keeps the event until the site listens.
 		if let response = LaunchNotification.shared.take() {

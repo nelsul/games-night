@@ -1,8 +1,6 @@
 package com.nelsul.gamesnight
 
 import android.Manifest
-import android.os.Build
-import androidx.core.content.pm.PackageInfoCompat
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
@@ -33,7 +31,7 @@ class GamesNightPlugin : Plugin() {
 			JSObject()
 				.put("platform", "android")
 				.put("version", p.versionName ?: "")
-				.put("build", PackageInfoCompat.getLongVersionCode(p).toString())
+				.put("build", p.longVersionCode.toString())
 				// Firebase starts only when google-services.json was in the build; without it the web must not register for push.
 				.put("push", FirebaseApp.getApps(context).isNotEmpty())
 				.put("liveActivities", true)
@@ -52,7 +50,7 @@ class GamesNightPlugin : Plugin() {
 	fun startMatch(call: PluginCall) {
 		if (call.getString("room").isNullOrEmpty() || call.getObject("state") == null) return call.reject("room and state are required")
 		// iOS shows a Live Activity without asking; here the notification permission is needed, so ask the first time.
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && getPermissionState(NOTIFICATIONS) == PermissionState.PROMPT) {
+		if (getPermissionState(NOTIFICATIONS) == PermissionState.PROMPT) {
 			requestPermissionForAlias(NOTIFICATIONS, call, "startAfterPermission")
 			return
 		}

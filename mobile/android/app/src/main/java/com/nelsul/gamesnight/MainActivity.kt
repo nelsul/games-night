@@ -19,10 +19,19 @@ class MainActivity : BridgeActivity() {
 			intent = Intent(Intent.ACTION_MAIN).setClass(this, MainActivity::class.java)
 		}
 		super.onCreate(savedInstanceState)
+		Shortcuts.reportUsed(this, intent)
 		// Without google-services.json Firebase never starts; replace the push plugin so a stray register() can't crash
 		// the app. Done after super.onCreate because the plugins from capacitor.plugins.json are registered there.
 		if (FirebaseApp.getApps(this).isEmpty()) bridge?.registerPlugin(PushWithoutFirebase::class.java)
+		// The App plugin takes a back only while the site would handle it; otherwise Android plays its predictive
+		// back-to-home animation.
+		bridge?.let { PredictiveBack.install(this, it) }
 		// Edge to edge with light icons: the site paints its own dark strip under the status bar.
 		enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+	}
+
+	override fun onNewIntent(intent: Intent) {
+		super.onNewIntent(intent)
+		Shortcuts.reportUsed(this, intent)
 	}
 }

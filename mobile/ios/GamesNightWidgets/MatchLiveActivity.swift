@@ -3,12 +3,13 @@ import SwiftUI
 import WidgetKit
 
 /// A match on the lock screen and in the Dynamic Island: title, status, "SUA VEZ", up to 4 rows, the
-/// progress, the turn's timer, and "Fim de jogo" at the end. Everything comes from MatchState, the
-/// same for every game; a game gets this by filling it on the server (its Glancer).
+/// progress, the turn's timer, and "Fim de jogo" at the end; its gist on the Apple Watch's Smart Stack
+/// and in CarPlay. Everything comes from MatchState, the same for every game; a game gets this by
+/// filling it on the server (its Glancer).
 struct MatchLiveActivity: Widget {
 	var body: some WidgetConfiguration {
 		ActivityConfiguration(for: MatchAttributes.self) { ctx in
-			MatchLockScreen(room: ctx.attributes.room, state: ctx.isStale ? ctx.state.stale : ctx.state)
+			MatchActivityView(room: ctx.attributes.room, state: ctx.isStale ? ctx.state.stale : ctx.state)
 				.activityBackgroundTint(GN.bg)
 				.activitySystemActionForegroundColor(.white)
 				.widgetURL(GN.link("sala/\(ctx.attributes.room)"))
@@ -40,6 +41,52 @@ struct MatchLiveActivity: Widget {
 			.widgetURL(GN.link("sala/\(ctx.attributes.room)"))
 			.keylineTint(GN.red)
 		}
+		.supplementalActivityFamilies([.small])
+	}
+}
+
+/// The lock screen's view, or the small one (the Watch, CarPlay).
+struct MatchActivityView: View {
+	@Environment(\.activityFamily) private var family
+	let room: String
+	let state: MatchAttributes.ContentState
+
+	var body: some View {
+		if family == .small {
+			MatchSmall(state: state)
+		} else {
+			MatchLockScreen(room: room, state: state)
+		}
+	}
+}
+
+/// On the Apple Watch's Smart Stack and in CarPlay: the game, the badge, the title and the status.
+struct MatchSmall: View {
+	let state: MatchAttributes.ContentState
+
+	var body: some View {
+		VStack(alignment: .leading, spacing: 2) {
+			HStack(alignment: .center, spacing: 4) {
+				Text(state.game.uppercased())
+					.font(GN.display(13))
+					.foregroundStyle(GN.red)
+					.lineLimit(1)
+				Spacer(minLength: 0)
+				MatchBadge(state: state)
+			}
+			Text(state.over && state.title.isEmpty ? "Fim de jogo" : state.title)
+				.font(GN.display(20))
+				.lineLimit(1)
+				.minimumScaleFactor(0.7)
+			if !state.status.isEmpty {
+				Text(state.status)
+					.font(.system(size: 12, weight: .medium))
+					.foregroundStyle(GN.muted)
+					.lineLimit(1)
+			}
+		}
+		.padding(10)
+		.foregroundStyle(.white)
 	}
 }
 

@@ -2,9 +2,9 @@ import ActivityKit
 import Foundation
 
 /// A match on the lock screen and in the Dynamic Island. The app starts, updates and ends it for the
-/// site (GamesNightPlugin), the server updates it by push while the app sleeps (topic
-/// com.nelsul.gamesnight.push-type.liveactivity), and the widget extension draws it (MatchLiveActivity).
-@available(iOS 16.1, *)
+/// site (GamesNightPlugin); the server starts it by push when a match begins with the app closed, and
+/// updates it by push while the app sleeps (topic com.nelsul.gamesnight.push-type.liveactivity); the
+/// widget extension draws it (MatchLiveActivity).
 struct MatchAttributes: ActivityAttributes {
 	/// The match as the whole table may see it: never secrets (roles, hands, who drew whom), at most 4 KB.
 	/// It mirrors the server's MatchState key for key: APNs decodes "content-state" with a plain
@@ -32,11 +32,13 @@ struct MatchAttributes: ActivityAttributes {
 
 	var room: String
 	var gameId: String
+	/// Only in an activity the server started: the key it reports its push token with
+	/// (StartedActivities), as the app may be woken for that in the background with no session.
+	var key: String?
 }
 
 // Lenient like WidgetData: a missing list or flag has an obvious meaning, and an update that fails to
 // decode is dropped by the system without a word.
-@available(iOS 16.1, *)
 extension MatchAttributes.ContentState {
 	init(from decoder: Decoder) throws {
 		let c = try decoder.container(keyedBy: CodingKeys.self)

@@ -49,10 +49,10 @@ data class MatchState(
 }
 
 /**
- * The match on the lock screen: Android's side of the iOS Live Activity. On Android 16+ it is a Live Update (a promoted
- * ongoing notification with ProgressStyle and a "Sua vez" chip in the status bar); before that, a plain ongoing
- * notification. One per room, tagged "match:<room>". The rooms the web started are kept in prefs, so updates after the
- * person swiped the notification away don't bring it back, as on iOS.
+ * The match on the lock screen: Android's side of the iOS Live Activity. It is a Live Update (Android 16): a promoted
+ * ongoing notification with ProgressStyle and a "Sua vez" chip in the status bar. One per room, tagged "match:<room>".
+ * The rooms the web started are kept in prefs, so updates after the person swiped the notification away don't bring it
+ * back, as on iOS.
  */
 object LiveMatch {
 	private const val TAG = "match:"
@@ -105,9 +105,7 @@ object LiveMatch {
 
 	private fun post(ctx: Context, room: String, state: MatchState) {
 		val n = build(ctx, room, state, final = state.over)
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-			Log.d(LOG, "live match $room: promotable=${n.hasPromotableCharacteristics()} canPostPromoted=${nm(ctx).canPostPromotedNotifications()}")
-		}
+		Log.d(LOG, "live match $room: promotable=${n.hasPromotableCharacteristics()} canPostPromoted=${nm(ctx).canPostPromotedNotifications()}")
 		runCatching { nm(ctx).notify(TAG + room, ID, n) }.onFailure {
 			Log.w(LOG, "live match $room", it)
 			// An over state that can't be posted must not leave the ongoing one up.
@@ -143,24 +141,19 @@ object LiveMatch {
 		}
 
 		b.setOngoing(true).setTimeoutAfter(LIVE_MS).setDeleteIntent(dismissed(ctx, room))
+		// The setter arrived in 16 QPR2 (36.1); Android 16.0 reads the same extra.
+		if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) b.setRequestPromotedOngoing(true)
+		else b.addExtras(Bundle().apply { putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, true) })
+		if (s.yourTurn) b.setShortCriticalText("Sua vez")
 		val pct = s.progress?.let { (it * 100).roundToInt() }
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-			// The setter arrived in 16 QPR2 (36.1); Android 16.0 reads the same extra.
-			if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) b.setRequestPromotedOngoing(true)
-			else b.addExtras(Bundle().apply { putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, true) })
-			if (s.yourTurn) b.setShortCriticalText("Sua vez")
-			if (pct != null) {
-				b.setStyle(
-					Notification.ProgressStyle()
-						.setStyledByProgress(true)
-						.setProgressSegments(listOf(Notification.ProgressStyle.Segment(100).setColor(ctx.getColor(R.color.gn_red))))
-						.setProgress(pct),
-				)
-			} else {
-				b.setStyle(Notification.BigTextStyle().bigText(lines.joinToString("\n")))
-			}
+		if (pct != null) {
+			b.setStyle(
+				Notification.ProgressStyle()
+					.setStyledByProgress(true)
+					.setProgressSegments(listOf(Notification.ProgressStyle.Segment(100).setColor(ctx.getColor(R.color.gn_red))))
+					.setProgress(pct),
+			)
 		} else {
-			if (pct != null) b.setProgress(100, pct, false)
 			b.setStyle(Notification.BigTextStyle().bigText(lines.joinToString("\n")))
 		}
 		return b.build()

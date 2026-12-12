@@ -22,20 +22,23 @@ public class GamesNightPlugin: CAPPlugin, CAPBridgedPlugin {
 
 	/// The tasks reporting each running activity's push token, by activity id.
 	private var tokenTasks: [String: Task<Void, Never>] = [:]
+	private var startTokenTask: Task<Void, Never>?
 	private let lock = NSLock()
 
 	override public func load() {
 		// Activities outlive the app: after a relaunch the server may still need their (new) tokens.
-		if #available(iOS 16.2, *) {
-			Self.running().forEach(watchToken)
+		Self.running().forEach(watchToken)
+		// The token that lets the server start a match's activity by push; the site sends it with the phone's
+		// push token ('liveStartToken').
+		startTokenTask = Task { [weak self] in
+			for await data in Activity<MatchAttributes>.pushToStartTokenUpdates {
+				self?.notifyListeners("liveStartToken", data: ["token": data.hexString], retainUntilConsumed: true)
+			}
 		}
 	}
 
 	@objc func info(_ call: CAPPluginCall) {
-		var live = false
-		if #available(iOS 16.1, *) {
-			live = ActivityAuthorizationInfo().areActivitiesEnabled
-		}
+		let live = ActivityAuthorizationInfo().areActivitiesEnabled
 		let bundle = Bundle.main.infoDictionary ?? [:]
 		call.resolve([
 			"platform": "ios",
@@ -59,11 +62,11 @@ public class GamesNightPlugin: CAPPlugin, CAPBridgedPlugin {
 			return call.reject("could not save the widget data (no App Group?)", nil, error)
 		}
 		WidgetCenter.shared.reloadAllTimelines()
+		ControlCenter.shared.reloadAllControls()
 		call.resolve()
 	}
 
 	@objc func startMatch(_ call: CAPPluginCall) {
-		guard #available(iOS 16.2, *) else { return call.resolve(["started": false]) }
 		guard let room = call.getString("room"), let gameId = call.getString("gameId") else {
 			return call.reject("room and gameId are required")
 		}
@@ -96,7 +99,6 @@ public class GamesNightPlugin: CAPPlugin, CAPBridgedPlugin {
 	}
 
 	@objc func updateMatch(_ call: CAPPluginCall) {
-		guard #available(iOS 16.2, *) else { return call.resolve() }
 		guard let room = call.getString("room") else { return call.reject("room is required") }
 		guard let state = Self.state(call) else { return call.reject("state is not a MatchState under 4 KB") }
 		let activities = Self.running(room)
@@ -110,7 +112,6 @@ public class GamesNightPlugin: CAPPlugin, CAPBridgedPlugin {
 	}
 
 	@objc func endMatch(_ call: CAPPluginCall) {
-		guard #available(iOS 16.2, *) else { return call.resolve() }
 		let room = call.getString("room")
 		var final: MatchAttributes.ContentState?
 		if call.getObject("state") != nil {
@@ -136,13 +137,11 @@ public class GamesNightPlugin: CAPPlugin, CAPBridgedPlugin {
 
 	/// Sends the site each token the activity gets ('matchToken'), so the server can update it while the app
 	/// sleeps. Kept until a listener takes it: the first token can come before the site listens.
-	@available(iOS 16.2, *)
 	private func watchToken(_ activity: Activity<MatchAttributes>) {
 		let room = activity.attributes.room
 		let task = Task { [weak self] in
 			for await data in activity.pushTokenUpdates {
-				let token = data.map { String(format: "%02x", $0) }.joined()
-				self?.notifyListeners("matchToken", data: ["room": room, "token": token], retainUntilConsumed: true)
+				self?.notifyListeners("matchToken", data: ["room": room, "token": data.hexString], retainUntilConsumed: true)
 			}
 		}
 		lock.lock()
@@ -160,7 +159,6 @@ public class GamesNightPlugin: CAPPlugin, CAPBridgedPlugin {
 	// MARK: Helpers
 
 	/// This app's match activities still on screen: all of them, or one room's.
-	@available(iOS 16.2, *)
 	private static func running(_ room: String? = nil) -> [Activity<MatchAttributes>] {
 		Activity<MatchAttributes>.activities.filter {
 			($0.activityState == .active || $0.activityState == .stale) && (room == nil || $0.attributes.room == room)
@@ -169,7 +167,6 @@ public class GamesNightPlugin: CAPPlugin, CAPBridgedPlugin {
 
 	/// The call's `state`, decoded the way APNs decodes a push's content-state, so a state that works from
 	/// the site works from the server too.
-	@available(iOS 16.1, *)
 	private static func state(_ call: CAPPluginCall) -> MatchAttributes.ContentState? {
 		guard let json = json(call.getObject("state")), json.count <= 4096 else { return nil }
 		return try? JSONDecoder().decode(MatchAttributes.ContentState.self, from: json)

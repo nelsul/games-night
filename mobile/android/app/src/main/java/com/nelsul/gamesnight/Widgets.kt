@@ -47,8 +47,9 @@ data class WidgetData(val updatedAt: Instant?, val santa: SantaGlance?, val matc
 internal fun JSONObject.str(key: String): String = if (isNull(key)) "" else optString(key)
 
 /**
- * Where the widgets read from: the last snapshot the web saved, in private SharedPreferences.
- * Saving redraws every widget; WidgetClock redraws them after midnight, since the days left are computed at draw time.
+ * Where the widgets and the launcher's dynamic shortcuts read from: the last snapshot the web saved, in private
+ * SharedPreferences. Saving redraws every widget and rebuilds the shortcuts; WidgetClock redraws them after midnight,
+ * since the days left are computed at draw time.
  */
 object Widgets {
 	private fun prefs(ctx: Context) = ctx.getSharedPreferences("widget", Context.MODE_PRIVATE)
@@ -64,8 +65,12 @@ object Widgets {
 	fun load(ctx: Context): WidgetData? =
 		prefs(ctx).getString("data", null)?.let { runCatching { WidgetData.parse(JSONObject(it)) }.getOrNull() }
 
-	/** Redraws every placed widget and keeps the midnight redraw scheduled while any is placed. */
+	/**
+	 * Redraws every placed widget, keeps the midnight redraw scheduled while any is placed, and brings the launcher
+	 * shortcuts in line with the snapshot (a stale match or a past exchange drops out, as on the widgets).
+	 */
 	fun refresh(ctx: Context) {
+		Shortcuts.update(ctx, load(ctx))
 		val m = AppWidgetManager.getInstance(ctx) ?: return
 		val santa = m.getAppWidgetIds(ComponentName(ctx, SantaWidget::class.java))
 		val match = m.getAppWidgetIds(ComponentName(ctx, MatchWidget::class.java))

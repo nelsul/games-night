@@ -58,7 +58,7 @@ struct SantaWidgetView: View {
 			}
 		}
 		.widgetAccentable()
-		.widgetBackground(.clear, padded: false)
+		.widgetBackground(.clear)
 	}
 
 	private var rectangular: some View {
@@ -74,7 +74,7 @@ struct SantaWidgetView: View {
 			}
 		}
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.widgetBackground(.clear, padded: false)
+		.widgetBackground(.clear)
 	}
 
 	private var inline: some View {
@@ -86,7 +86,7 @@ struct SantaWidgetView: View {
 				Label("Amigo oculto: nada marcado", systemImage: "gift")
 			}
 		}
-		.widgetBackground(.clear, padded: false)
+		.widgetBackground(.clear)
 	}
 
 	private var small: some View {
@@ -97,10 +97,11 @@ struct SantaWidgetView: View {
 				Image(systemName: "gift.fill").font(.system(size: 13, weight: .bold))
 			}
 			.foregroundStyle(GN.red)
+			.widgetAccentable()
 			Spacer(minLength: 0)
 			if let next {
 				if next.days == 0 {
-					Text("HOJE!").font(GN.display(48)).foregroundStyle(.white)
+					Text("HOJE!").font(GN.display(48)).foregroundStyle(.white).widgetAccentable()
 				} else {
 					Text(next.days == 1 ? "Falta" : "Faltam").font(.system(size: 13, weight: .semibold)).foregroundStyle(GN.muted)
 					HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -108,6 +109,7 @@ struct SantaWidgetView: View {
 						Text(next.days == 1 ? "DIA" : "DIAS").font(GN.display(20))
 					}
 					.foregroundStyle(.white)
+					.widgetAccentable()
 				}
 				Text(next.santa.name)
 					.font(.system(size: 14, weight: .semibold))

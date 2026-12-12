@@ -11,5 +11,7 @@ class GamesNightApp : Application() {
 		Notifications.createChannels(this)
 		// Redraws the widgets with today's countdown and keeps their midnight alarm set (alarms don't survive a reboot).
 		Widgets.refresh(this)
+		// The widget picker's sample previews, once per installed build.
+		WidgetPreviews.publish(this)
 	}
 }

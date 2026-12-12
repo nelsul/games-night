@@ -20,33 +20,57 @@ enum GN {
 	}
 }
 
-/// A filled "SUA VEZ" style tag.
+/// A filled "SUA VEZ" style tag. Where the system draws the widget in one or two tints (tinted and
+/// clear home screens, the Watch's Smart Stack) a fill would swallow its own text, so it becomes an
+/// outline in the accent tint.
 struct Tag: View {
+	@Environment(\.widgetRenderingMode) private var mode
 	let text: String
+	var systemImage: String?
 	var color: Color = GN.red
 
 	var body: some View {
-		Text(text)
-			.font(.system(size: 11, weight: .heavy))
-			.padding(.horizontal, 7)
-			.padding(.vertical, 3)
-			.background(color, in: Capsule())
-			.foregroundStyle(.white)
+		let label = Group {
+			if let systemImage {
+				Label(text, systemImage: systemImage)
+			} else {
+				Text(text)
+			}
+		}
+		.font(.system(size: 11, weight: .heavy))
+		.padding(.horizontal, 7)
+		.padding(.vertical, 3)
+		if mode == .fullColor {
+			label.background(color, in: Capsule()).foregroundStyle(.white)
+		} else {
+			label.overlay(Capsule().strokeBorder(lineWidth: 1.5)).widgetAccentable()
+		}
+	}
+}
+
+/// The room's code in a small box ("WJT2"); an outline where the widget is tinted, like Tag.
+struct CodeChip: View {
+	@Environment(\.widgetRenderingMode) private var mode
+	let text: String
+
+	var body: some View {
+		let label = Text(text)
+			.font(.system(size: 12, weight: .bold, design: .monospaced))
+			.padding(.horizontal, 6)
+			.padding(.vertical, 2)
+		if mode == .fullColor {
+			label.background(GN.surface, in: RoundedRectangle(cornerRadius: 4)).foregroundStyle(GN.muted)
+		} else {
+			label.overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(lineWidth: 1)).opacity(0.8)
+		}
 	}
 }
 
 extension View {
-	/// A home-screen widget's background: containerBackground from iOS 17, where it's required, and a
-	/// padded background before, where widgets get no margins of their own.
-	@ViewBuilder
-	func widgetBackground(_ color: Color, padded: Bool = true) -> some View {
-		if #available(iOS 17.0, *) {
-			containerBackground(color, for: .widget)
-		} else if padded {
-			padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).background(color)
-		} else {
-			background(color)
-		}
+	/// A widget's background. The system leaves it out where it draws its own: the lock screen, StandBy,
+	/// and tinted or clear home screens.
+	func widgetBackground(_ color: Color) -> some View {
+		containerBackground(color, for: .widget)
 	}
 }
 

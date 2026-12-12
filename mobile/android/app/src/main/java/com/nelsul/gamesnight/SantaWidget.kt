@@ -19,15 +19,19 @@ class SantaWidget : AppWidgetProvider() {
 
 	companion object {
 		fun draw(ctx: Context, manager: AppWidgetManager, ids: IntArray) {
-			val s = Widgets.load(ctx)?.santa
-			val left = s?.let { Widgets.countdown(it.exchangeOn, LocalDate.now()) }
+			manager.updateAppWidget(ids, views(ctx, Widgets.load(ctx)?.santa, LocalDate.now(), tap = true))
+		}
+
+		/** The widget for a group (null: none to come). Without the tap, it is the picker's preview (WidgetPreviews). */
+		fun views(ctx: Context, s: SantaGlance?, today: LocalDate, tap: Boolean): RemoteViews {
+			val left = s?.let { Widgets.countdown(it.exchangeOn, today) }
 			val v = RemoteViews(ctx.packageName, R.layout.widget_santa)
 			v.setTextViewText(R.id.label, "Amigo oculto")
 			if (s == null || left == null) {
 				v.setTextViewText(R.id.title, "Nenhum amigo oculto por vir")
 				v.setViewVisibility(R.id.countdown, View.GONE)
 				v.setViewVisibility(R.id.note, View.GONE)
-				v.setOnClickPendingIntent(R.id.root, Widgets.open(ctx, "/", 11))
+				if (tap) v.setOnClickPendingIntent(R.id.root, Widgets.open(ctx, "/", 11))
 			} else {
 				v.setTextViewText(R.id.title, s.name)
 				v.setTextViewText(R.id.countdown, left)
@@ -35,9 +39,9 @@ class SantaWidget : AppWidgetProvider() {
 				v.setViewVisibility(R.id.countdown, View.VISIBLE)
 				v.setTextViewText(R.id.note, Widgets.shortDate(s.exchangeOn) + if (s.drawn) " · Sorteio feito" else " · A sortear")
 				v.setViewVisibility(R.id.note, View.VISIBLE)
-				v.setOnClickPendingIntent(R.id.root, Widgets.open(ctx, "/amigo-oculto/" + Uri.encode(s.id), 11))
+				if (tap) v.setOnClickPendingIntent(R.id.root, Widgets.open(ctx, "/amigo-oculto/" + Uri.encode(s.id), 11))
 			}
-			manager.updateAppWidget(ids, v)
+			return v
 		}
 	}
 }

@@ -7,6 +7,7 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 def firebaseMessagingVersion = rootProject.ext.firebaseMessagingVersion
+def androidxWebkitVersion = rootProject.ext.androidxWebkitVersion
 
 // The release key lives only on Nelson's Mac (git-ignored keystore.properties + keystore). Without it, release
 // builds are signed with this machine's debug key: fine to install for testing, but a phone must uninstall that
@@ -42,6 +43,11 @@ android {
             }
         }
     }
+    // Lint reports a warning about this file's release block a second time inside capacitor.build.gradle (applied
+    // below, a much shorter file), and the SARIF writer crashes looking up that line. Text, HTML and XML reports stay.
+    lint {
+        sarifReport = false
+    }
     buildTypes {
         release {
             minifyEnabled true
@@ -60,6 +66,8 @@ dependencies {
     // Already in the app through @capacitor/push-notifications (same version, from variables.gradle); declared here so
     // GamesNightPlugin can ask FirebaseApp whether push is set up.
     implementation "com.google.firebase:firebase-messaging:$firebaseMessagingVersion"
+    // Capacitor's own WebView helper (same version, from variables.gradle), for PredictiveBack's page script.
+    implementation "androidx.webkit:webkit:$androidxWebkitVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

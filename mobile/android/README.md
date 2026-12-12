@@ -8,12 +8,15 @@ The Capacitor shell's Android app. Its WebView opens the site (`server.url` in `
   - `startMatch` / `updateMatch` / `endMatch`
 - **Live match** (`LiveMatch.kt`): an Android 16 Live Update, meaning a promoted ongoing notification.
   - It has a `ProgressStyle` bar, a turn timer and a "Sua vez" chip in the status bar.
-  - Before Android 16 it is a plain ongoing notification.
-- **Widgets**: "Amigo oculto" (`SantaWidget.kt`) and "Partida" (`MatchWidget.kt`), both classic `AppWidgetProvider` + `RemoteViews`. They draw from the snapshot in `Widgets.kt`.
+- **Widgets**: "Amigo oculto" (`SantaWidget.kt`) and "Partida" (`MatchWidget.kt`), both classic `AppWidgetProvider` + `RemoteViews`. They draw from the snapshot in `Widgets.kt`. The picker shows previews the app generates from sample data (`WidgetPreviews.kt`).
+- **Launcher shortcuts** (`Shortcuts.kt`, `res/xml/shortcuts.xml`): long-press the icon.
+- **Predictive back** (`PredictiveBack.kt`, `res/raw/predictive_back.js`): Android's back-to-home animation where the site has nothing to go back to.
 - **Deep links**: https://gamesnight.nelsul.com/{convite,sala,amigo-oculto}/… (App Links, `autoVerify`) and `gamesnight://`. The App plugin hands both to the web as `appUrlOpen`.
 - **Push**: `@capacitor/push-notifications` (FCM). The app creates the notification channels at start (`Notifications.kt`).
 
 Text people read is pt-BR. Code and docs are English.
+
+**Android 16 is the floor** (`minSdkVersion = 36`, compile and target 37, in `variables.gradle`), as in Albums: older phones use the site. Code checks versions only to tell 16.0 (36) from 16 QPR2 (36.1), e.g. for `setRequestPromotedOngoing`.
 
 ## Build and run
 
@@ -21,7 +24,7 @@ Text people read is pt-BR. Code and docs are English.
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 cd mobile
 GN_APP_URL=http://localhost:5173 npx cap sync android   # or no GN_APP_URL for the live site
-cd android && ./gradlew assembleDebug testDebugUnitTest
+cd android && ./gradlew assembleDebug testDebugUnitTest lintDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb reverse tcp:5173 tcp:5173 && adb reverse tcp:8092 tcp:8092   # the emulator reaches the Mac's dev servers
 ```
@@ -29,6 +32,7 @@ adb reverse tcp:5173 tcp:5173 && adb reverse tcp:8092 tcp:8092   # the emulator 
 - `GN_APP_URL=http://…` makes the Capacitor CLI allow cleartext: it adds `network_security_config.xml` and the manifest reference.
 - A sync without it removes both. **Sync without `GN_APP_URL` before committing**, so the committed manifest doesn't allow plain HTTP.
 - Release: `./gradlew assembleRelease` (minified). It is signed with `keystore.properties` when that file exists, otherwise with this Mac's debug key, as Albums does.
+- Lint writes text, HTML and XML reports but no SARIF (`app/build.gradle`): its SARIF writer crashes on a warning it repeats inside the generated `capacitor.build.gradle`.
 
 `keystore.properties` and the keystore are git-ignored:
 
@@ -69,7 +73,8 @@ The small icon is `drawable/ic_notification`, the GN in one color.
 ## Behavior worth knowing
 
 **Live match**
-- `startMatch` asks for the notification permission the first time (Android 13+), since iOS shows Live Activities without asking. After a refusal it returns `started: false`.
+- `startMatch` asks for the notification permission the first time, since iOS shows Live Activities without asking. After a refusal it returns `started: false`.
+- Android 16.0 gets the promotion request through the notification extra; `setRequestPromotedOngoing` only exists from 16 QPR2 (36.1).
 - Swiping the live match away ends it, as on iOS. Later `updateMatch` calls for that room stay quiet until the next `startMatch`.
 - `endMatch` with a state shows that final state for 30 minutes. The notification is no longer ongoing then, so it can be swiped away.
 - On Android it only updates while the app runs. Live Activity pushes are iOS only.
@@ -79,10 +84,23 @@ The small icon is `drawable/ic_notification`, the GN in one color.
 - `WidgetClock` redraws them just after local midnight, using a non-waking alarm with a 10-minute window. It also redraws when the clock or the time zone changes.
 - A match snapshot older than 12 hours isn't shown: the app hasn't been opened to say whether the match is over.
 - Tapping opens `gamesnight://amigo-oculto/<id>`, `gamesnight://sala/<room>`, or `gamesnight://` (the home page).
+- The picker's previews are generated (`setWidgetPreview`): the widgets' own drawing code with sample data ("Natal da turma", "Faltam 12 dias"; "Banco Manaux", "Sua vez"). The system allows about two calls an hour per widget and drops generated previews when the app is updated, so the app publishes them once per installed build (version code and install time, in prefs) and tries again on the next start if refused. The layouts' sample texts (`previewLayout`) are the fallback.
+
+**Shortcuts**
+- Static, in `res/xml/shortcuts.xml`: "Entrar com código" (`/codigo`) and "Amigo oculto" (`/amigo-oculto`).
+- Dynamic, rebuilt with the widgets (each `setWidgetData`, app start, midnight): "Partida: <game>" (`/sala/<room>`; "Sala: <game>" in the lobby) while there is a fresh match, and the next Secret Santa by name (`/amigo-oculto/<id>`) until its exchange day. `Shortcuts.plan` decides them; the empty snapshot of a sign-out removes both. Unchanged plans aren't published again, since background changes count against a daily limit.
+- Each opens `gamesnight://<path>` in `MainActivity`, as the widgets do, with the shortcut's id as an extra so `MainActivity` can call `reportShortcutUsed`.
+- Android starts static shortcuts with `CLEAR_TASK`, so one opened while the app runs reloads the site, then opens the page. Dynamic ones reach the running app (`appUrlOpen`) without a reload.
+
+**Back**
+- The App plugin's back callback hands every back to the site (`web/src/lib/app-shell.ts`: close a sheet, else `history.back()` unless on the home page, else minimize). While it is on, Android can't preview the gesture.
+- So `PredictiveBack` keeps it on only while the site would stay: an open sheet (`[aria-modal="true"], dialog[open]`), or WebView history to go back to away from `/`. `res/raw/predictive_back.js` runs at the start of every page and reports the sheet, the home page and each new history entry as `gnBack` messages; `WebView.canGoBack()` is read natively, since it is the value the site gets. Chromium skips history entries added without a user gesture (a deep link's `goto`), so the Navigation API's `canGoBack` can't stand in for it.
+- The rest of the time Android takes the back: the back-to-home animation, and the app goes to the background.
+- `adb logcat -s GamesNight` shows each change ("back handled by the site: …").
 
 ## Testing
 
-- Unit tests: `./gradlew testDebugUnitTest` (countdown, dates, deep links, stale matches).
+- Unit tests: `./gradlew testDebugUnitTest` (countdown, dates, deep links, stale matches, the shortcuts' plan, the previews' sample).
 - Debug builds can pin a widget without the picker:
   `adb shell am start -n com.nelsul.gamesnight/.PinWidgetActivity --es widget santa` (or `match`).
 - The WebView is inspectable in debug builds, through chrome://inspect or the DevTools protocol:
@@ -90,6 +108,8 @@ The small icon is `drawable/ic_notification`, the GN in one color.
   From there, `Capacitor.nativePromise('GamesNight', 'info', {})` calls the plugin.
 - Deep link test:
   `adb shell am start -a android.intent.action.VIEW -d "gamesnight://sala/WJT2" com.nelsul.gamesnight`.
+- Shortcuts: `adb shell dumpsys shortcut` (search for the package) lists them; long-press the icon in the app drawer (`adb shell input keyevent 284` opens it). Without a signed-in site, `Capacitor.nativePromise('GamesNight', 'setWidgetData', {data: …})` from DevTools saves a snapshot.
+- Back: hold an edge swipe halfway to see the preview, e.g. `adb shell "input motionevent DOWN 2 1300; input motionevent MOVE 320 1310"`, take a screenshot, then `input motionevent UP 360 1310`.
 
 ## Icon
 

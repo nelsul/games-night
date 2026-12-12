@@ -7,6 +7,9 @@ class AppDelegate: NSObject, UIApplicationDelegate {
 		// Capacitor's notification delegate comes with the web view, after launch: until then this one
 		// holds a push tapped while the app was closed (BridgeViewController hands it on).
 		UNUserNotificationCenter.current().delegate = LaunchNotification.shared
+		// A match's Live Activity the server started by push: iOS may have launched the app (in the background)
+		// just so it reports the activity's token.
+		StartedActivities.shared.start()
 		return true
 	}
 

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-pressing the app icon. Each opens a page through the deep link the widgets use (gamesnight://codigo is
+     /codigo), so the site gets it as appUrlOpen. The extra lets MainActivity report the use (Shortcuts.EXTRA).
+     Shortcuts.kt adds the dynamic ones: the current match and the next Secret Santa. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+	<shortcut
+		android:shortcutId="codigo"
+		android:icon="@drawable/ic_shortcut_code"
+		android:shortcutShortLabel="@string/shortcut_code_short"
+		android:shortcutLongLabel="@string/shortcut_code_long">
+		<intent
+			android:action="android.intent.action.VIEW"
+			android:data="gamesnight://codigo"
+			android:targetClass="com.nelsul.gamesnight.MainActivity"
+			android:targetPackage="com.nelsul.gamesnight">
+			<extra android:name="com.nelsul.gamesnight.SHORTCUT" android:value="codigo" />
+		</intent>
+	</shortcut>
+	<shortcut
+		android:shortcutId="amigo-oculto"
+		android:icon="@drawable/ic_shortcut_santa"
+		android:shortcutShortLabel="@string/shortcut_santa_short"
+		android:shortcutLongLabel="@string/shortcut_santa_long">
+		<intent
+			android:action="android.intent.action.VIEW"
+			android:data="gamesnight://amigo-oculto"
+			android:targetClass="com.nelsul.gamesnight.MainActivity"
+			android:targetPackage="com.nelsul.gamesnight">
+			<extra android:name="com.nelsul.gamesnight.SHORTCUT" android:value="amigo-oculto" />
+		</intent>
+	</shortcut>
+</shortcuts>

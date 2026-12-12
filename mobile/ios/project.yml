@@ -12,8 +12,9 @@
 name: App
 options:
   bundleIdPrefix: com.nelsul.gamesnight
+  # The same floor as Albums: older phones use the site, which covers everything the app does.
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "26.0"
   createIntermediateGroups: true
   developmentLanguage: pt-BR
   xcodeVersion: "27.2"
@@ -55,9 +56,7 @@ targets:
       - target: GamesNightWidgets
       - package: CapApp-SPM
         product: CapApp-SPM
-      # Live Activities start at iOS 16.1; weak, so the app still opens on 16.0.
       - sdk: ActivityKit.framework
-        weak: true
       - sdk: WidgetKit.framework
     info:
       path: App/App/Info.plist
@@ -111,9 +110,6 @@ targets:
     # Shared/ (the widget snapshot and the Live Activity's shape) is compiled into the app too.
     type: app-extension
     platform: iOS
-    # The Live Activity APIs the app uses (ActivityContent) start at 16.2; on older phones the app
-    # runs without its widgets.
-    deploymentTarget: "16.2"
     sources:
       - path: GamesNightWidgets
       - path: Shared
@@ -138,16 +134,16 @@ targets:
         SKIP_INSTALL: YES
   AppTests:
     # The JSON contract's Swift side (Shared/): the server's Live Activity pushes and the widget
-    # snapshot decode as the widgets expect. Plus the app's few files that need no Capacitor.
+    # snapshot decode as the widgets expect, and the pages the intents open. Plus the app's few files
+    # that need no Capacitor.
     # No host app: `xcodebuild test -scheme App`.
     type: bundle.unit-test
     platform: iOS
-    # Swift Testing needs iOS 17; the app keeps its iOS 16 floor.
-    deploymentTarget: "17.0"
     sources:
       - path: AppTests
       - path: Shared
       - path: App/App/CancelledNavigationFilter.swift
+      - path: App/App/StartedActivities.swift
     dependencies:
       # Linked so Xcode's App Intents metadata step finds it instead of warning on every test run.
       - sdk: AppIntents.framework
