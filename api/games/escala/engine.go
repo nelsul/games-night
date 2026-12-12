@@ -63,6 +63,14 @@ type Result struct {
 	OK    bool  `json:"ok"`
 }
 
+// Reveal is one round's line as the table saw it once the numbers were turned over, so
+// it is public from then on. The state keeps every round's for achievements; phones
+// never get it (they only see the current line).
+type Reveal struct {
+	Line    []string `json:"line"`
+	Numbers []int    `json:"numbers"` // Numbers[i] is Line[i]'s number
+}
+
 // SwapVote is an open vote to change the round's theme. The proposer's vote is a yes.
 type SwapVote struct {
 	Proposer string          `json:"proposer"`
@@ -85,6 +93,8 @@ type State struct {
 	Swaps   int               `json:"swaps"`          // proposals made this round
 	SwapSeq int               `json:"swap_seq"`       // counts closed votes, so phones can announce them
 	SwapOK  bool              `json:"swap_ok"`        // how the last closed vote ended
+	// History is every round's revealed line, oldest first.
+	History []Reveal `json:"history,omitempty"`
 }
 
 // Action is what a player sends.
@@ -186,6 +196,7 @@ func Apply(s *State, user string, a Action, rng *rand.Rand) error {
 			return ruleErr("Todo mundo precisa colocar sua carta antes.")
 		}
 		s.Results = append(s.Results, Result{Theme: s.Theme, OK: s.sorted()})
+		s.History = append(s.History, s.reveal())
 		s.Phase = PhaseReveal
 	case "swap_propose":
 		if s.Phase != PhaseClues && s.Phase != PhaseOrder {
@@ -260,6 +271,15 @@ func (s *State) Score() int {
 		}
 	}
 	return n
+}
+
+// reveal is the current line with its numbers, as the reveal shows it.
+func (s *State) reveal() Reveal {
+	r := Reveal{Line: slices.Clone(s.Line), Numbers: make([]int, len(s.Line))}
+	for i, p := range s.Line {
+		r.Numbers[i] = s.Numbers[p]
+	}
+	return r
 }
 
 // sorted reports whether the line runs from the smallest number to the largest.
