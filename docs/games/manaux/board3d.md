@@ -66,7 +66,7 @@ On the CSS board the thuds follow the 2D dice's beat, and the coins fly between 
 
 ## Size
 
-The 3D chunk is about 820 KB (217 KB gzipped). Threlte's `<T>` builds a proxy over `import * as THREE`, so the whole of three.js stays in the chunk even though the board doesn't use `<T>`. A hub build setting that lets Rollup drop that module brings the chunk to about 164 KB gzipped:
+The 3D chunk is about 164 KB gzipped. Threlte's `<T>` builds a proxy over `import * as THREE`, which would keep the whole of three.js in it (217 KB gzipped) even though the board doesn't use `<T>`, so the hub's build marks that one module side-effect free (`web/vite.config.ts`) and Rollup drops the unused classes:
 
 ```js
 treeshake: { moduleSideEffects: (id) => !id.includes('@threlte/core/dist/components/T/T.js') }
