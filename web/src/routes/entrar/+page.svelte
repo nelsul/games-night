@@ -1,22 +1,46 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { onMount } from 'svelte';
 	import { accounts, api, ApiError, type Me } from '$lib/api';
 	import { session } from '$lib/session.svelte';
+	import { arrive, claimInvite, forgetCode, nextPath, pendingCode, rememberCode, signedInAs } from '$lib/invite-links';
 	import Logo from '$lib/components/Logo.svelte';
+	import InviteNote from '$lib/components/InviteNote.svelte';
 
 	let step = $state<'email' | 'code'>('email');
 	let email = $state('');
 	let code = $state('');
 	let error = $state('');
+	let info = $state('');
 	let busy = $state(false);
 
-	async function sendCode(e: SubmitEvent) {
-		e.preventDefault();
+	// Where to go afterwards: the page in ?next=, or the one kept on the phone (an invite
+	// opened before the browser was closed).
+	const next = $derived(nextPath(page.url.searchParams.get('next')));
+	// Someone arriving through an invite is most likely new here.
+	const invited = $derived(!!next && (next.startsWith('/convite/') || next.startsWith('/sala/')));
+
+	// A code sent less than 10 minutes ago: back to the code screen, even after the browser
+	// was closed to read the e-mail.
+	onMount(() => {
+		const sent = pendingCode();
+		if (sent) {
+			email = sent.email;
+			step = 'code';
+		}
+	});
+
+	async function sendCode(e?: SubmitEvent) {
+		e?.preventDefault();
 		error = '';
+		info = '';
 		busy = true;
 		try {
 			await accounts.post('/auth/request-code', { email, app: 'gamesnight' });
+			rememberCode(email);
+			claimInvite(email);
+			if (step === 'code') info = 'Mandamos um código novo.';
 			step = 'code';
 			code = '';
 		} catch (err) {
@@ -30,20 +54,36 @@
 		e?.preventDefault();
 		if (busy) return;
 		error = '';
+		info = '';
 		busy = true;
 		try {
 			// The account service logs you in to every nelsul.com app; Games Night then
 			// links (or creates) your local profile.
 			await accounts.post('/auth/verify', { email, code });
+			forgetCode();
 			session.me = await api.post<Me>('/me/sync');
 			session.loaded = true;
-			const next = page.url.searchParams.get('next');
-			const safe = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
-			await goto(session.me.onboarded ? safe : `/bem-vindo?next=${encodeURIComponent(safe)}`, { replaceState: true });
 		} catch (err) {
 			error = err instanceof ApiError ? err.message : 'Algo deu errado.';
 			busy = false;
+			return;
 		}
+		const me = session.me;
+		signedInAs(me.email);
+		const to = nextPath(page.url.searchParams.get('next'));
+		if (me.onboarded) {
+			arrive(to ?? '/');
+			await goto(to ?? '/', { replaceState: true }).catch(() => goto('/', { replaceState: true }));
+		} else {
+			await goto(to ? `/bem-vindo?next=${encodeURIComponent(to)}` : '/bem-vindo', { replaceState: true });
+		}
+	}
+
+	function otherEmail() {
+		forgetCode();
+		step = 'email';
+		error = '';
+		info = '';
 	}
 
 	function onCodeInput() {
@@ -58,9 +98,15 @@
 	<header><Logo size={34} /></header>
 
 	<div class="card">
+		<InviteNote path={next} />
 		{#if step === 'email'}
-			<h1>Entrar</h1>
-			<p class="muted">Mandamos um código para o seu e-mail. Sem senha.</p>
+			{#if invited}
+				<h1>Criar conta</h1>
+				<p class="muted">Só precisa do seu e-mail: mandamos um código, sem senha. Já tem conta no Games Night ou no Cotinha? Use o mesmo e-mail.</p>
+			{:else}
+				<h1>Entrar</h1>
+				<p class="muted">Mandamos um código para o seu e-mail. Sem senha.</p>
+			{/if}
 			<form onsubmit={sendCode}>
 				<div class="field">
 					<label for="email">E-mail</label>
@@ -79,7 +125,7 @@
 			</form>
 		{:else}
 			<h1>Digite o código</h1>
-			<p class="muted">Enviamos 6 números para <strong class="email">{email}</strong>.</p>
+			<p class="muted">Enviamos 6 números para <strong class="email">{email}</strong>. Pode fechar o navegador para ver o e-mail: quando voltar, é só digitar o código.</p>
 			<form onsubmit={verify}>
 				<div class="field">
 					<label for="code">Código</label>
@@ -96,8 +142,12 @@
 					/>
 				</div>
 				{#if error}<p class="error" role="alert">{error}</p>{/if}
+				{#if info}<p class="info" role="status">{info}</p>{/if}
 				<button class="btn btn-brand btn-block" disabled={busy || code.length !== 6}>{busy ? 'Entrando…' : 'Entrar'}</button>
-				<button type="button" class="link" onclick={() => ((step = 'email'), (error = ''))}>Usar outro e-mail</button>
+				<div class="links">
+					<button type="button" class="link" onclick={() => sendCode()} disabled={busy}>Mandar outro código</button>
+					<button type="button" class="link" onclick={otherEmail}>Usar outro e-mail</button>
+				</div>
 			</form>
 		{/if}
 	</div>
@@ -148,6 +198,15 @@
 	.btn-brand {
 		background: var(--brand);
 		color: #fff;
+	}
+	.links {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.info {
+		margin: 0;
+		color: var(--ok);
 	}
 	.link {
 		background: none;
