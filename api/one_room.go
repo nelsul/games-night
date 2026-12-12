@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // One room at a time: a person is in at most one open room (lobby, playing or finished).
@@ -19,7 +20,9 @@ import (
 // asks to switch ({"switch": true}). Switching leaves the old room exactly as
 // POST /rooms/{code}/leave does, in the same transaction as the join or create. One person's
 // joins and creates run one at a time (their users row is locked first), so two tabs can't
-// put them in two rooms. Going back into your own room is always fine.
+// put them in two rooms. Then every room involved (the one they go into and the ones they are
+// in) is locked at once, in one order, so two people switching into each other's rooms wait
+// for each other instead of deadlocking. Going back into your own room is always fine.
 //
 // A match being played can't be left: the host ends it first. The escape is a stale match,
 // one nobody has made a move in for an hour (rooms.updated_at, which every player's and bot's
@@ -104,18 +107,51 @@ func roomsOf(ctx context.Context, q rowsQuerier, uid, except string) ([]heldRoom
 }
 
 // lockPerson locks uid's users row for the rest of tx, so one person's joins and creates run
-// one at a time, and says whether uid is a bot. Lock it before any room, always in that order.
+// one at a time, and says whether uid is a bot. Lock it before any room (lockRooms), always in
+// that order. FOR NO KEY UPDATE keeps rows that only point at the person (an invite to them,
+// say) from waiting on it.
 func lockPerson(ctx context.Context, tx pgx.Tx, uid string) (bool, error) {
 	var bot bool
-	err := tx.QueryRow(ctx, `SELECT is_bot FROM users WHERE id = $1 FOR UPDATE`, uid).Scan(&bot)
+	err := tx.QueryRow(ctx, `SELECT is_bot FROM users WHERE id = $1 FOR NO KEY UPDATE`, uid).Scan(&bot)
 	return bot, err
 }
 
-// clearWay gets uid, already locked with lockPerson, ready to go into another room (except,
-// or "" for a room about to be created). Someone in no other room is ready. Someone in one gets
-// a conflict, unless switching: then they leave it, or every one of them for someone from
-// before the rule. A room they can't leave (a match being played) is a conflict too, and the
-// caller must roll tx back, since rooms before it may have been left already. left is for
+// lockRooms locks every room a join or create may touch, all at once and in one order (by id):
+// target, the room uid goes into (an id, or "" for one about to be created), and every open
+// room uid is in, which switching leaves (none for a bot: bots are in any number of rooms).
+// Locking one room at a time, the new one and then the old, let two people switching into each
+// other's rooms each hold the room the other one needed. uid must be locked first (lockPerson),
+// so no room joins the list meanwhile. A room can change while waiting for its lock: read it
+// again afterwards.
+func lockRooms(ctx context.Context, tx pgx.Tx, uid, target string, bot bool) error {
+	_, err := tx.Exec(ctx, `
+		SELECT id FROM rooms
+		WHERE id = NULLIF($2, '')::uuid
+			OR (NOT $3 AND status IN ('lobby', 'playing', 'finished') AND id IN (SELECT room_id FROM room_players WHERE user_id = $1))
+		ORDER BY id FOR UPDATE`, uid, target, bot)
+	return err
+}
+
+// inTx runs fn in a transaction, and again (three tries in all) if Postgres ends it to break a
+// deadlock. Rooms are locked in one order (lockRooms), so that is only a safety net. fn must
+// start from scratch each time.
+func (a *App) inTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
+	for try := 1; ; try++ {
+		err := pgx.BeginFunc(ctx, a.db, fn)
+		var pgErr *pgconn.PgError
+		if try < 3 && errors.As(err, &pgErr) && pgErr.Code == "40P01" {
+			a.log.Warn("deadlock, trying again", "try", try)
+			continue
+		}
+		return err
+	}
+}
+
+// clearWay gets uid, already locked with lockPerson and lockRooms, ready to go into another room
+// (except, or "" for a room about to be created). Someone in no other room is ready. Someone in
+// one gets a conflict, unless switching: then they leave it, or every one of them for someone
+// from before the rule. A room they can't leave (a match being played) is a conflict too, and
+// the caller must roll tx back, since rooms before it may have been left already. left is for
 // afterLeave once tx commits.
 func (a *App) clearWay(ctx context.Context, tx pgx.Tx, uid, except string, switching bool) (*roomConflict, []leftRoom, error) {
 	held, err := roomsOf(ctx, tx, uid, except)

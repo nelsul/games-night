@@ -74,11 +74,8 @@ type roomRow struct {
 }
 
 // openRoom finds a room that is still in the lobby or being played.
-func (a *App) openRoom(ctx context.Context, q pgx.Tx, code string, forUpdate bool) (roomRow, error) {
+func (a *App) openRoom(ctx context.Context, q pgx.Tx, code string) (roomRow, error) {
 	sql := `SELECT id, code, game, status, host_id FROM rooms WHERE code = $1 AND status IN ('lobby', 'playing', 'finished')`
-	if forUpdate {
-		sql += ` FOR UPDATE`
-	}
 	var rr roomRow
 	var err error
 	if q != nil {
@@ -86,6 +83,14 @@ func (a *App) openRoom(ctx context.Context, q pgx.Tx, code string, forUpdate boo
 	} else {
 		err = a.db.QueryRow(ctx, sql, code).Scan(&rr.ID, &rr.Code, &rr.GameID, &rr.Status, &rr.HostID)
 	}
+	return rr, err
+}
+
+// openRoomByID reads a room by id inside tx, as long as it is open; pgx.ErrNoRows otherwise.
+func openRoomByID(ctx context.Context, tx pgx.Tx, id string) (roomRow, error) {
+	var rr roomRow
+	err := tx.QueryRow(ctx, `SELECT id, code, game, status, host_id FROM rooms WHERE id = $1 AND status IN ('lobby', 'playing', 'finished')`, id).
+		Scan(&rr.ID, &rr.Code, &rr.GameID, &rr.Status, &rr.HostID)
 	return rr, err
 }
 
@@ -249,12 +254,16 @@ func (a *App) createRoom(ctx context.Context, code, game, hostID string, switchi
 	var id string
 	var conflict *roomConflict
 	var left []leftRoom
-	err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
+	err := a.inTx(ctx, func(tx pgx.Tx) error {
+		id, conflict, left = "", nil, nil
 		bot, err := lockPerson(ctx, tx, hostID)
 		if err != nil {
 			return err
 		}
 		if !bot {
+			if err := lockRooms(ctx, tx, hostID, "", false); err != nil {
+				return err
+			}
 			conflict, left, err = a.clearWay(ctx, tx, hostID, "", switching)
 			if err != nil {
 				return err
@@ -325,7 +334,7 @@ func (a *App) roomFromPath(w http.ResponseWriter, r *http.Request) (roomRow, boo
 		writeError(w, 404, "Não encontramos uma sala com esse código.")
 		return roomRow{}, false
 	}
-	rr, err := a.openRoom(r.Context(), nil, code, false)
+	rr, err := a.openRoom(r.Context(), nil, code)
 	if isNoRows(err) {
 		writeError(w, 404, "Não encontramos uma sala com esse código.")
 		return rr, false
@@ -363,7 +372,7 @@ func (a *App) handleJoinRoom(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	uid := currentUser(ctx)
-	res, err := a.joinRoom(ctx, uid, switching, func(tx pgx.Tx) (roomRow, error) { return a.openRoom(ctx, tx, code, true) })
+	res, err := a.joinRoom(ctx, uid, switching, func(tx pgx.Tx) (roomRow, error) { return a.openRoom(ctx, tx, code) })
 	if isNoRows(err) {
 		writeError(w, 404, "Não encontramos uma sala com esse código.")
 		return
@@ -404,22 +413,31 @@ func (res joinResult) refused(w http.ResponseWriter) bool {
 	return true
 }
 
-// joinRoom adds uid to the room that find loads and locks in the transaction (by code from
-// the room page, by id from an invite link). Someone already in the room just gets it back;
-// anyone else only gets in while the room is in the lobby and has a free seat, and only out of
-// any other room: switching leaves it on the way (clearWay), otherwise it is a conflict. A room
-// find doesn't see is pgx.ErrNoRows.
+// joinRoom adds uid to the room that find loads in the transaction (by code from the room page,
+// by id from an invite link). Someone already in the room just gets it back; anyone else only
+// gets in while the room is in the lobby and has a free seat, and only out of any other room:
+// switching leaves it on the way (clearWay), otherwise it is a conflict. A room find doesn't
+// see, or that closed meanwhile, is pgx.ErrNoRows.
 func (a *App) joinRoom(ctx context.Context, uid string, switching bool, find func(tx pgx.Tx) (roomRow, error)) (joinResult, error) {
 	var res joinResult
 	var left []leftRoom
 	joined := false
-	err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
+	err := a.inTx(ctx, func(tx pgx.Tx) error {
+		res, left, joined = joinResult{}, nil, false
 		bot, err := lockPerson(ctx, tx, uid)
 		if err != nil {
 			return err
 		}
 		rr, err := find(tx)
 		if err != nil {
+			return err
+		}
+		// This room and the ones uid is in, all at once (see lockRooms); then the room as it is
+		// now, since it may have changed (or closed) while waiting.
+		if err := lockRooms(ctx, tx, uid, rr.ID, bot); err != nil {
+			return err
+		}
+		if rr, err = openRoomByID(ctx, tx, rr.ID); err != nil {
 			return err
 		}
 		res.room = rr

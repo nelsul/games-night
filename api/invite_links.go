@@ -288,12 +288,7 @@ func (a *App) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if l.roomID != nil {
-		res, err := a.joinRoom(ctx, me, switching, func(tx pgx.Tx) (roomRow, error) {
-			var rr roomRow
-			err := tx.QueryRow(ctx, `SELECT id, code, game, status, host_id FROM rooms WHERE id = $1 AND status IN ('lobby', 'playing', 'finished') FOR UPDATE`, *l.roomID).
-				Scan(&rr.ID, &rr.Code, &rr.GameID, &rr.Status, &rr.HostID)
-			return rr, err
-		})
+		res, err := a.joinRoom(ctx, me, switching, func(tx pgx.Tx) (roomRow, error) { return openRoomByID(ctx, tx, *l.roomID) })
 		if isNoRows(err) {
 			writeError(w, 410, inviteRoomClosed)
 			return

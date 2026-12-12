@@ -344,3 +344,87 @@ func TestOneRoomRace(t *testing.T) {
 		t.Fatalf("ana is in %d rooms", n)
 	}
 }
+
+// Two people switching into each other's rooms at once (Ana from A to B, Bia from B to A): the
+// rooms are locked in one order, so neither waits on the other (Postgres would end that as a
+// deadlock, a 500), and each ends up in exactly one room.
+func TestCrossSwitch(t *testing.T) {
+	st := newSantaTest(t, false)
+	a, b := st.room("ana"), st.room("bia")
+	// Caio and Duda keep the rooms open, so both switches go through.
+	st.do("POST", "/api/rooms/"+a.Code+"/join", "caio", "", 200)
+	st.do("POST", "/api/rooms/"+b.Code+"/join", "duda", "", 200)
+	in := map[string]string{"ana": a.Code, "bia": b.Code}
+	cross := func() map[string]int {
+		to := map[string]string{"ana": in["bia"], "bia": in["ana"]}
+		got := map[string]int{}
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+		for _, who := range []string{"ana", "bia"} {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				status, out := st.call("POST", "/api/rooms/"+to[who]+"/join", who, `{"switch":true}`)
+				if status == 500 {
+					t.Errorf("%s switching to %s: %d %s", who, to[who], status, out)
+				}
+				mu.Lock()
+				got[who] = status
+				mu.Unlock()
+			}()
+		}
+		wg.Wait()
+		for _, who := range []string{"ana", "bia"} {
+			rooms := decodeAs[[]RoomSummary](t, st.do("GET", "/api/rooms", who, "", 200))
+			if len(rooms) != 1 {
+				t.Fatalf("%s is in %d rooms: %+v", who, len(rooms), rooms)
+			}
+			in[who] = rooms[0].Code
+		}
+		return got
+	}
+	for round := range 10 {
+		before := map[string]string{"ana": in["ana"], "bia": in["bia"]}
+		if got := cross(); got["ana"] != 200 || got["bia"] != 200 || in["ana"] != before["bia"] || in["bia"] != before["ana"] {
+			t.Fatalf("round %d: answers %v, ana in %s, bia in %s", round, got, in["ana"], in["bia"])
+		}
+	}
+
+	// Alone in their rooms, whoever goes first closes their room on the way out: the other one's
+	// switch finds it gone, and they end up together.
+	st.do("POST", "/api/rooms/"+in["ana"]+"/leave", "caio", "", 200)
+	st.do("POST", "/api/rooms/"+in["bia"]+"/leave", "duda", "", 200)
+	got := cross()
+	answers := []int{got["ana"], got["bia"]}
+	slices.Sort(answers)
+	if !slices.Equal(answers, []int{200, 404}) || in["ana"] != in["bia"] {
+		t.Fatalf("answers %v, ana in %s, bia in %s", got, in["ana"], in["bia"])
+	}
+}
+
+// The lock a join takes on the person doesn't hold up rows that only point at them, such as an
+// invite to them (its foreign key checks their users row).
+func TestPersonLockLetsInvitesThrough(t *testing.T) {
+	st := newSantaTest(t, false)
+	a := st.room("ana")
+	ctx := context.Background()
+	tx, err := st.app.db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := lockPerson(ctx, tx, st.ids["bia"]); err != nil {
+		t.Fatal(err)
+	}
+	err = pgx.BeginFunc(ctx, st.app.db, func(other pgx.Tx) error {
+		if _, err := other.Exec(ctx, `SET LOCAL lock_timeout = '1s'`); err != nil {
+			return err
+		}
+		_, err := other.Exec(ctx, `INSERT INTO room_invites (room_id, from_id, to_id) SELECT id, $2, $3 FROM rooms WHERE code = $1 AND status = 'lobby'`,
+			a.Code, st.ids["ana"], st.ids["bia"])
+		return err
+	})
+	if err != nil {
+		t.Fatalf("inviting someone whose join is under way: %v", err)
+	}
+}
