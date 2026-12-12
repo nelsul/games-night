@@ -23,10 +23,10 @@ Text people read is pt-BR. Code and docs are English.
 ```sh
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 cd mobile
-GN_APP_URL=http://localhost:5173 npx cap sync android   # or no GN_APP_URL for the live site
+GN_APP_URL=http://localhost:5175 npx cap sync android   # or no GN_APP_URL for the live site
 cd android && ./gradlew assembleDebug testDebugUnitTest lintDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb reverse tcp:5173 tcp:5173 && adb reverse tcp:8092 tcp:8092   # the emulator reaches the Mac's dev servers
+adb reverse tcp:5175 tcp:5175 && adb reverse tcp:8092 tcp:8092   # the emulator reaches the Mac's dev servers
 ```
 
 - `GN_APP_URL=http://…` makes the Capacitor CLI allow cleartext: it adds `network_security_config.xml` and the manifest reference.

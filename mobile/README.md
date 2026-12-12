@@ -21,7 +21,7 @@ The site finds out it runs in the app with `Capacitor.isNativePlatform()` and ca
 
 ## Run it on a simulator or emulator, against the local site
 
-Start the local stack first (root `AGENTS.md` → Test locally first): the API, `npm run dev` in `web/` (http://localhost:5173) and the dev accounts service (8092). Then, once:
+Start the local stack first (root `AGENTS.md` → Test locally first): the API, `npm run dev` in `web/` (http://localhost:5175) and the dev accounts service (8092). Then, once:
 
 ```bash
 brew install xcodegen
@@ -34,7 +34,7 @@ cd mobile && npm ci
 
 ```bash
 cd mobile/ios/App && xcodegen generate     # after pulling, or after changing ios/project.yml
-cd ../.. && GN_APP_URL=http://localhost:5173 npx cap sync ios
+cd ../.. && GN_APP_URL=http://localhost:5175 npx cap sync ios
 cd ios/App && xcodebuild -project App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' build
 xcrun simctl install booted <DerivedData>/Build/Products/Debug-iphonesimulator/App.app
 xcrun simctl launch booted com.nelsul.gamesnight
@@ -44,7 +44,7 @@ Or open `ios/App/App.xcodeproj` in Xcode and run the `App` scheme.
 
 - **Order matters:** generate the project before `cap sync ios`. The CLI reads the deployment target from `App.xcodeproj`, and on a fresh clone the sync fails without it. Generate from `ios/App/`: `ios/App/project.yml` only includes `../project.yml`, so `App.xcodeproj` lands where Capacitor looks for it. (`xcodegen generate --project App` from `ios/` gets the `public/` folder reference wrong.)
 - **Signing:** simulator builds need no team. Xcode signs them ad hoc ("Sign to Run Locally") and embeds the entitlements, so the App Group, the widgets, Live Activities with push tokens, and a push token all work in the simulator. No `CODE_SIGN_IDENTITY` override is needed.
-- **Signed in on the simulator:** the site's own login (codes are in `docker compose -f accounts.dev.yml logs accounts`), or the cookie of a test person (`nelsul_session=tok-ana`). Cookies belong to the host, not the port, so a page on any `localhost` port that sets it signs the app in on `localhost:5173` too. Never log those sessions out.
+- **Signed in on the simulator:** the site's own login (codes are in `docker compose -f accounts.dev.yml logs accounts`), or the cookie of a test person (`nelsul_session=tok-ana`). Cookies belong to the host, not the port, so a page on any `localhost` port that sets it signs the app in on `localhost:5175` too. Never log those sessions out.
 - **Push:** `xcrun simctl push booted com.nelsul.gamesnight payload.json` with the server's shape, e.g. `{"aps": {"alert": {"title": "Sua vez!", "body": "Banco Manaux · sala WJT2"}, "sound": "default", "thread-id": "WJT2"}, "path": "/sala/WJT2"}`. The site has to have asked for permission first. Tapping it gives the site `pushNotificationActionPerformed` with `notification.data.path`. `simctl` can't send Live Activity pushes ("Failed to allocate UNNotificationRequest"); `AppTests` checks that the server's content-state decodes instead.
 - **Deep links:** `xcrun simctl openurl booted gamesnight://sala/WJT2`. iOS asks "Open in Games Night?" when the app isn't in front. Universal links (`https://gamesnight.nelsul.com/sala/…`) need the real domain's `apple-app-site-association` and a signed build.
 - **Widgets:** long-press the home screen › Edit › Add Widget › Games Night; on the lock screen, long-press › Customize › Lock Screen › the widget slots. Until the site has saved a snapshot they show their empty state; the gallery shows a sample.
@@ -54,8 +54,8 @@ Or open `ios/App/App.xcodeproj` in Xcode and run the `App` scheme.
 
 ```bash
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-adb reverse tcp:5173 tcp:5173 && adb reverse tcp:8092 tcp:8092   # the emulator's localhost is itself
-cd mobile && GN_APP_URL=http://localhost:5173 npx cap sync android
+adb reverse tcp:5175 tcp:5175 && adb reverse tcp:8092 tcp:8092   # the emulator's localhost is itself
+cd mobile && GN_APP_URL=http://localhost:5175 npx cap sync android
 cd android && ./gradlew installDebug
 ```
 

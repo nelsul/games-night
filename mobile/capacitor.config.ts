@@ -6,8 +6,8 @@ import { writeFileSync } from 'node:fs';
 // every site deploy reaches the app at once. Native code adds what a browser can't do:
 // haptics, push, widgets and Live Activities (see mobile/README.md).
 //
-// GN_APP_URL points a dev build at a local site, e.g. http://localhost:5173 (on Android, with
-// `adb reverse tcp:5173 tcp:5173` and tcp:8092 for the dev accounts service).
+// GN_APP_URL points a dev build at a local site, e.g. http://localhost:5175 (on Android, with
+// `adb reverse tcp:5175 tcp:5175` and tcp:8092 for the dev accounts service).
 const url = process.env.GN_APP_URL || 'https://gamesnight.nelsul.com';
 const local = url.startsWith('http://');
 
