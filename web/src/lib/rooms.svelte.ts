@@ -1,7 +1,9 @@
 // One room at a time: someone already in a room who creates or joins another is asked first
 // (RoomSwitchSheet, in the root layout). "Sair e entrar" leaves that room on the way in; the
-// server refuses while its match is being played (unless nobody has moved for an hour).
+// server refuses while its match is being played (unless nobody has moved for an hour). The
+// question belongs to the page that asked: going to another page drops it.
 import { goto } from '$app/navigation';
+import { page } from '$app/state';
 import { api, ApiError, type CurrentRoom, type RoomStatus } from './api';
 
 /**
@@ -53,23 +55,40 @@ export const roomSwitch = $state<{
 	busy: boolean;
 }>({ current: null, others: [], creating: false, error: '', busy: false });
 
-let pending: { attempt: (switching: boolean) => Promise<unknown>; resolve: (v: unknown) => void } | null = null;
+let pending: {
+	attempt: (switching: boolean) => Promise<unknown>;
+	resolve: (v: unknown) => void;
+	/** Where the room attempt gets into is. */
+	roomPath: (r: unknown) => string;
+	/** The page that asked (its path). */
+	from: string;
+} | null = null;
+
+/** The page shown now, by path: a question is its page's own. */
+const here = () => page.url.pathname;
 
 /**
  * Creates or joins a room with attempt (switching false at first, unless the person already
  * agreed to leave their room). If they are in another room, the sheet asks: "Sair e entrar" runs
  * attempt(true); "Voltar para a sala" goes back there. Resolves to attempt's result, or null when
- * they didn't switch. Any other error is thrown as usual.
+ * they didn't switch, or went to another page meanwhile. Any other error is thrown as usual.
+ * roomPath says where the room is, for when the person left the page while switching: they are
+ * taken there, since they are in it now.
  */
-export async function enterRoom<T>(attempt: (switching: boolean) => Promise<T>, opts: { creating?: boolean; switching?: boolean } = {}): Promise<T | null> {
+export async function enterRoom<T>(
+	attempt: (switching: boolean) => Promise<T>,
+	opts: { roomPath: (r: T) => string; creating?: boolean; switching?: boolean }
+): Promise<T | null> {
+	const from = here();
 	try {
 		return await attempt(!!opts.switching);
 	} catch (err) {
 		const held = roomConflict(err);
 		if (!held) throw err;
+		if (here() !== from) return null; // the page that would ask is gone
 		pending?.resolve(null); // one question at a time: an older one counts as declined
 		return new Promise<T | null>((resolve) => {
-			pending = { attempt, resolve: resolve as (v: unknown) => void };
+			pending = { attempt, resolve: resolve as (v: unknown) => void, roomPath: opts.roomPath as (r: unknown) => string, from };
 			roomSwitch.current = held.current;
 			roomSwitch.others = held.others;
 			roomSwitch.creating = !!opts.creating;
@@ -88,17 +107,29 @@ function settle(v: unknown) {
 	p?.resolve(v);
 }
 
+/**
+ * Another page is shown (RoomSwitchSheet calls it after each navigation: the back button, a link,
+ * a notification that opened the app). The question of the page left behind is dropped, as if
+ * declined, so "Sair e entrar" never switches for a page nobody sees. One already switching
+ * carries on: switchRooms then takes the person to the room they got into.
+ */
+export function pageChanged(): void {
+	if (pending && !roomSwitch.busy && here() !== pending.from) settle(null);
+}
+
 /** "Sair e entrar": tries again, leaving the current room on the way. */
 export async function switchRooms(): Promise<void> {
 	const p = pending;
 	if (!p || roomSwitch.busy) return;
 	roomSwitch.busy = true;
 	roomSwitch.error = '';
+	let r: unknown;
 	try {
-		const r = await p.attempt(true);
-		if (pending === p) settle(r);
+		r = await p.attempt(true);
 	} catch (err) {
 		if (pending !== p) return;
+		// The page that asked is gone, and nothing changed: just close.
+		if (here() !== p.from) return settle(null);
 		const again = roomConflict(err);
 		if (again) {
 			// A match being played (in one of them): stay there.
@@ -107,7 +138,14 @@ export async function switchRooms(): Promise<void> {
 		}
 		roomSwitch.error = err instanceof ApiError ? err.message : 'Algo deu errado.';
 		roomSwitch.busy = false;
+		return;
 	}
+	if (pending !== p) return; // a newer question took its place
+	if (here() === p.from) return settle(r);
+	// The person went to another page while switching: nobody is left to use the result, but they
+	// are in that room now, so they go there.
+	settle(null);
+	await goto(p.roomPath(r)).catch(() => {});
 }
 
 /** "Voltar para a sala XXXX": there first, then the page that asked hears it was declined. */

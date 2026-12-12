@@ -193,7 +193,7 @@
 			toast = cardFor = null;
 			clearTimeout(toastTimer);
 			// Someone in another room is asked first whether to leave it (RoomSwitchSheet).
-			enterRoom((switching) => api.post<Room>(`/rooms/${c}/join`, { switch: switching })).then(
+			enterRoom((switching) => api.post<Room>(`/rooms/${c}/join`, { switch: switching }), { roomPath: (r) => `/sala/${r.code}` }).then(
 				(joined) => {
 					if (done) return;
 					if (!joined) {

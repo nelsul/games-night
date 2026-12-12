@@ -89,7 +89,10 @@ export const gameList: GameModule[] = Object.values(games).sort((a, b) => a.info
  * time); false when they kept their room.
  */
 export async function createRoom(game: string): Promise<boolean> {
-	const room = await enterRoom((switching) => api.post<Room>('/rooms', { game, switch: switching }), { creating: true });
+	const room = await enterRoom((switching) => api.post<Room>('/rooms', { game, switch: switching }), {
+		creating: true,
+		roomPath: (r) => `/sala/${r.code}`
+	});
 	if (!room) return false;
 	await goto(`/sala/${room.code}`);
 	return true;

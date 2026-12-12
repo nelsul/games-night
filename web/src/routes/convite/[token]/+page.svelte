@@ -107,7 +107,10 @@
 		error = '';
 		busy = true;
 		try {
-			const r = await enterRoom((sw) => api.post<{ path: string }>(`/links/${want}/accept`, { switch: sw }), { switching });
+			const r = await enterRoom((sw) => api.post<{ path: string }>(`/links/${want}/accept`, { switch: sw }), {
+				switching,
+				roomPath: (r) => r.path
+			});
 			if (want !== token) return; // another invite opened meanwhile
 			if (!r) {
 				busy = false; // kept their room

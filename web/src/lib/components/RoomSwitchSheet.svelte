@@ -3,10 +3,14 @@
 	// (enterRoom in lib/rooms.svelte.ts). Lives once, in the root layout. Someone in several rooms
 	// from before the rule hears that switching leaves all of them, by code.
 	import { fly } from 'svelte/transition';
+	import { afterNavigate } from '$app/navigation';
 	import { dialog } from '$lib/dialog';
 	import { ms } from '$lib/feel.svelte';
-	import { backToCurrentRoom, codeList, keepCurrentRoom, roomSwitch, staleWarning, switchRooms } from '$lib/rooms.svelte';
+	import { backToCurrentRoom, codeList, keepCurrentRoom, pageChanged, roomSwitch, staleWarning, switchRooms } from '$lib/rooms.svelte';
 	import Icon from './Icon.svelte';
+
+	// The question belongs to the page that asked: leaving that page drops it.
+	afterNavigate(pageChanged);
 </script>
 
 {#if roomSwitch.current}
