@@ -3,6 +3,8 @@
 	// may take, and the rules the host picked for this match.
 	import { fade, fly } from 'svelte/transition';
 	import { ms } from '$lib/feel.svelte';
+	import Icon from '$lib/components/Icon.svelte';
+	import ActionIcon from './art/ActionIcon.svelte';
 	import RoleCard from './art/RoleCard.svelte';
 	import { kindInfo, roleInfo, roles, type Options } from './types';
 
@@ -19,7 +21,10 @@
 <div class="veil" role="dialog" aria-modal="true" aria-labelledby="ct-ref-title" transition:fade={{ duration: ms(150) }}>
 	<button class="close-area" aria-label="Fechar" onclick={onclose}></button>
 	<div class="sheet" in:fly={{ y: 60, duration: ms(240) }}>
-		<h2 id="ct-ref-title">Personagens</h2>
+		<div class="head">
+			<h2 id="ct-ref-title">Personagens</h2>
+			<button class="x" onclick={onclose} aria-label="Fechar"><Icon name="close" size={20} /></button>
+		</div>
 		<p class="muted">{copies} cartas de cada personagem no jogo.</p>
 		<ul class="roles">
 			{#each roles as r (r)}
@@ -34,15 +39,18 @@
 			{/each}
 		</ul>
 		<h3>Qualquer lorde</h3>
-		<ul class="plain">
-			<li><strong>{kindInfo.income.name}:</strong> {kindInfo.income.text}</li>
-			<li><strong>{kindInfo.aid.name}:</strong> {kindInfo.aid.text}</li>
+		<ul class="plain acts">
+			<li><span class="ai"><ActionIcon kind="income" size={18} /></span><span><strong>{kindInfo.income.name}:</strong> {kindInfo.income.text}</span></li>
+			<li><span class="ai"><ActionIcon kind="aid" size={18} /></span><span><strong>{kindInfo.aid.name}:</strong> {kindInfo.aid.text}</span></li>
 			<li>
+				<span class="ai"><ActionIcon kind="siege" size={18} /></span>
+				<span>
 				<strong>{kindInfo.siege.name}:</strong>
 				{options.siege_guess
 					? 'paga 7 e nomeia um personagem do alvo. Se ele tiver, perde aquela carta; se não, as moedas se perdem.'
 					: 'paga 7 e o alvo escolhe qual carta perde.'}
 				{#if options.forced_siege}Obrigatório com 10 moedas.{/if}
+				</span>
 			</li>
 		</ul>
 		<h3>Regras desta partida</h3>
@@ -124,6 +132,32 @@
 	}
 	.block {
 		color: #bba886;
+	}
+	.head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin: -6px -8px 0 0;
+	}
+	.x {
+		width: 44px;
+		height: 44px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border: none;
+		background: none;
+		color: #f4e6c4;
+	}
+	.acts li {
+		display: flex;
+		gap: 8px;
+		align-items: flex-start;
+	}
+	.ai {
+		flex: none;
+		color: #f0c96a;
+		padding-top: 1px;
 	}
 	.plain li {
 		font-size: 14px;
