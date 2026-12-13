@@ -74,7 +74,10 @@ ITENS = {
     'lanca': [(thick(3, 22, 17, 8, 1.8), 'madeira'), (poly([(15, 9), (20, 2), (22, 2), (22, 4), (16, 10)]), 'aco'), (thick(14, 11, 16, 9, 2.6), 'ouro')],
     'arco': [(poly([(5, 2), (9, 3), (13, 7), (15, 12), (13, 17), (9, 21), (5, 22), (7, 19), (10, 16), (11, 12), (10, 8), (7, 5)]), 'madeira'),
              ({(6, y) for y in range(4, 21)}, '#efe6d2', True), (rect(12, 10, 15, 14), 'couro')],
-    'machado': [(thick(5, 22, 15, 7, 2.2), 'madeira'), (poly([(12, 4), (17, 1), (22, 4), (22, 10), (18, 12), (13, 8)]), 'aco')],
+    # A long haft and a wide crescent blade on one side, a short spike on the other, so it can't read as a shovel.
+    'machado': [(thick(7, 23, 13, 2, 2.4), 'madeira'), (poly([(11.5, 5), (15, 3), (18, 0.5), (21, 1.5), (23, 6.5), (21, 11.5), (18, 12.5), (15, 10), (11.5, 8)]), 'aco'),
+                ({(21, 3), (21, 4), (22, 5), (22, 6), (22, 7), (22, 8), (21, 9), (21, 10)}, '#ffffff', True),
+                (poly([(11, 5), (7, 6), (6, 7.5), (11, 8)]), 'aco'), (thick(11.5, 4, 12.5, 9, 2), 'escuro')],
     'cajado': [(thick(5, 22, 15, 9, 2.2), 'madeira'), (circ(17, 6.5, 4), 'cristal'), (thick(13, 10, 15, 6, 1.4), 'ouro'), (thick(17, 11, 20, 8, 1.4), 'ouro')],
     'tomo_fogo': book('vermelho', 'chama'), 'tomo_gelo': book('azul', 'cristal'), 'tomo_sombra': book('roxo', 'carmim'),
     'pocao_vida': potion('vermelho'), 'pocao_mana': potion('azul'), 'elixir': potion('verde'),
@@ -98,6 +101,12 @@ ITENS = {
             (thick(12, 9, 14, 15, 1), M['pao'][2], True), (thick(16, 10, 17, 14, 1), M['pao'][2], True)],
     'erva': [(thick(12, 22, 12, 6, 1.2), 'verde'), (poly([(12, 9), (6, 5), (5, 9), (11, 12)]), 'verde'), (poly([(12, 13), (19, 9), (19, 14), (13, 16)]), 'verde'),
              (poly([(12, 16), (6, 14), (6, 18), (11, 19)]), 'verde')],
+    # The cult's gray porcelain mask: an oval face with a cracked crown motif and violet eye slits.
+    'mascara_cinzenta': [(poly([(6, 4), (12, 2), (18, 4), (20, 10), (18, 18), (12, 22), (6, 18), (4, 10)]), 'escuro'),
+                         (poly([(7, 5), (12, 3.5), (17, 5), (18.5, 10), (17, 17), (12, 20.5), (7, 17), (5.5, 10)]), '#b4b4c0'),
+                         (rect(7, 10, 11, 12), 'roxo', True), (rect(13, 10, 17, 12), 'roxo', True),
+                         ({(9, 5), (10, 6), (12, 4), (12, 5), (14, 6), (15, 5), (12, 6), (12, 7), (11, 8)}, '#5a5a6a', True),
+                         ({(15, 13), (16, 14), (16, 15), (17, 16)}, '#5a5a6a', True)],
     'cristal': [(poly([(9, 21), (8, 9), (11, 3), (14, 9), (14, 21)]), 'cristal'), (poly([(13, 21), (15, 12), (18, 9), (20, 13), (18, 21)]), 'cristal'),
                 (poly([(4, 21), (5, 14), (7, 12), (9, 15), (8, 21)]), 'cristal')],
 }

@@ -31,10 +31,13 @@
       "estados": [
         "sorriso",
         "bravo",
-        "surpreso"
+        "triste",
+        "surpreso",
+        "determinado"
       ],
-      "desc": "a confident male student-knight with dark brown skin, short copper-orange locs tied back, amber eyes, a warm grin, a black academy coat with orange trim and a gold flame emblem on the chest",
-      "alt": "a friendly male academy cadet with dark brown skin, copper locs tied back, amber eyes, a black and orange uniform"
+      "desc": "a confident male student-knight with dark brown skin, copper-orange dreadlocks (locs) gathered in a ponytail behind his head, warm amber-brown eyes with dark pupils, a confident closed-mouth smile, a black academy coat with orange trim and a gold flame emblem on the chest",
+      "alt": "a friendly male academy cadet with dark brown skin, copper-orange dreadlocks tied back, amber-brown eyes, a closed-mouth smile, a black and orange uniform",
+      "manter": "Keep his copper-orange dreadlocks and his amber-brown eyes with dark pupils."
     },
     {
       "id": "isadora",
@@ -106,7 +109,8 @@
         "sorriso",
         "bravo",
         "triste",
-        "surpreso"
+        "surpreso",
+        "determinado"
       ],
       "desc": "a woman magic professor in her thirties, long straight black hair with one silver streak, violet eyes, dark violet high-collared mage robe with silver runes"
     },
@@ -129,7 +133,9 @@
       "estados": [
         "sorriso",
         "triste",
-        "surpreso"
+        "surpreso",
+        "bravo",
+        "determinado"
       ],
       "desc": "the headmistress of a magic academy, a dignified woman with silver-white hair in a braided crown, calm gray eyes, deep blue high-collared robe with white trim and gold embroidery",
       "alt": "a dignified academy headmistress with long silver hair pinned up, calm gray eyes, a royal-blue wizard robe with a tall white collar and gold embroidery"
@@ -145,7 +151,8 @@
         "determinado",
         "desperta"
       ],
-      "desc": "a quiet teenage girl with long white hair, pale glowing golden eyes, a simple white hooded cloak with a faint golden rune on the hood"
+      "desc": "a quiet teenage girl with pale skin, long straight white hair, large clearly open almond-shaped eyes with bright golden-yellow irises and dark pupils, a small closed mouth with soft pink lips, a simple white hooded cloak with the hood down and a faint golden rune embroidered on it",
+      "manter": "Keep her eyes clearly open with bright golden-yellow irises and dark pupils, and keep her mouth visible."
     },
     {
       "id": "odo",
@@ -154,10 +161,12 @@
       "estados": [
         "sorriso",
         "surpreso",
-        "triste"
+        "triste",
+        "bravo"
       ],
       "desc": "a kindly librarian with a bald head, white hair on the sides, round spectacles, a long white beard, a brown scholar robe",
-      "alt": "a kindly bearded librarian wearing round spectacles and a brown scholar robe with a quill tucked in the collar"
+      "alt": "a kindly bearded librarian wearing round spectacles and a brown scholar robe with a quill tucked in the collar",
+      "manter": "Keep his round spectacles and white beard."
     },
     {
       "id": "vharos",
@@ -165,9 +174,14 @@
       "papel": "nobre patrono, antagonista oculto",
       "estados": [
         "sorriso",
-        "surpreso"
+        "surpreso",
+        "bravo",
+        "triste"
       ],
-      "desc": "a handsome noble in his forties, slicked-back black hair with gray temples, cold pale-blue eyes, a thin mustache, a black velvet coat with a white cravat and a ruby pin"
+      "desc": "a handsome noble in his forties, slicked-back black hair with gray temples, cold pale-blue eyes, a thin mustache, a black velvet coat with a white cravat and a ruby pin",
+      "estados_desc": {
+        "triste": "shaken and defeated: brows drawn together, eyes lowered, mouth slightly open, the cold confidence gone"
+      }
     },
     {
       "id": "arauto",
@@ -181,7 +195,8 @@
       "nome": "Irmã Celine",
       "papel": "curandeira da enfermaria",
       "estados": [
-        "sorriso"
+        "sorriso",
+        "bravo"
       ],
       "desc": "a kind healer in her thirties, light-brown hair under a white veil, green eyes, a white and gold healer's habit"
     },
@@ -264,7 +279,8 @@
       "papel": "monarca do reino central",
       "estados": [
         "sorriso",
-        "triste"
+        "triste",
+        "bravo"
       ],
       "desc": "a regal queen with long auburn hair under a slim gold crown, green-gray eyes, a deep green and gold royal gown with a white fur mantle"
     },
@@ -274,7 +290,8 @@
       "papel": "capitã da guarda real",
       "estados": [
         "sorriso",
-        "surpreso"
+        "surpreso",
+        "bravo"
       ],
       "desc": "a tough female guard captain with short silver-blond hair, a scar on the chin, steel plate armor with a blue tabard and a captain's gold badge"
     },
@@ -299,14 +316,21 @@
       "estados": [
         "bravo"
       ],
-      "desc": "a stocky road-bandit leader with a black eye patch over one eye, a thick dark beard, a fur-collared brown leather vest and a small iron earring, a confident smirk"
+      "desc": "a stocky rugged mercenary captain in his thirties with tan skin, a black eye patch over his right eye held by a thin strap, his left eye dark brown, short black hair, a bushy jet-black beard, a fur-collared brown leather vest, a small iron earring, a cocky lopsided grin",
+      "alt": "a cheerful stocky pirate-style captain with a black eye patch over one eye, a bushy black beard, a fur-collared brown vest, a cocky grin",
+      "manter": "Keep the black leather eye patch over his right eye and his jet-black beard."
     },
     {
       "id": "fera",
       "nome": "Fera sombria",
       "papel": "monstro",
-      "estados": [],
-      "desc": "a monstrous shadow wolf head with glowing violet eyes, bared fangs, smoky black fur"
+      "estados": [
+        "triste"
+      ],
+      "desc": "a monstrous shadow wolf head with glowing violet eyes, bared fangs, smoky black fur",
+      "estados_desc": {
+        "triste": "calm and tamed: ears lowered, mouth closed with no fangs showing, eyes soft and half-closed, the violet glow dimmed"
+      }
     },
     {
       "id": "aluna_brasa",
@@ -601,7 +625,7 @@
     {
       "id": "templo_antigo",
       "nome": "Templo antigo",
-      "desc": "an ancient temple of white stone half-buried in a jungle, giant statues of robed figures, golden sunlight"
+      "desc": "an ancient temple of pale stone carved into a snowy northern mountainside, two giant statues of hooded robed figures flanking a tall doorway, snow-covered steps, dark pine trees, cold blue morning light"
     },
     {
       "id": "santuario_coroa",
@@ -641,7 +665,27 @@
     {
       "id": "sala_conselho",
       "nome": "Sala do conselho",
-      "desc": "an empty council chamber seen from the front: a round stone table in the center with exactly three tall wooden chairs around it, one chair on the left with an orange cushion, one chair in the middle behind the table with a teal cushion, one chair on the right with a plum cushion, a tall stained-glass window on the back wall"
+      "desc": "an empty council chamber seen straight from the front: a long stone table, and behind it exactly three tall high-backed wooden chairs side by side, the left chair with an orange cushion, the middle chair with a teal cushion, the right chair with a plum cushion, three matching banners on the stone wall above them, a tall stained-glass window in the center"
+    },
+    {
+      "id": "biblioteca",
+      "nome": "Biblioteca",
+      "desc": "a grand academy library by day, seen from the aisle: tall dark-wood bookshelves full of colorful books up to a stone vaulted ceiling, long wooden reading tables with candles, warm sunlight pouring through one tall arched window at the back, one old bookcase bound shut with iron chains and a glowing rune seal"
+    },
+    {
+      "id": "salao_fundadores",
+      "nome": "Salão dos fundadores",
+      "desc": "an ancient underground hall of pale carved stone, a huge wall mural of three crests side by side around a golden crown: an orange flame, a teal wave and a plum thorny rose, broken pillars, shafts of light falling from cracks in the ceiling, dust in the air"
+    },
+    {
+      "id": "acampamento_exercitos",
+      "nome": "Acampamento dos exércitos",
+      "desc": "a vast army camp on a plain below a cliff castle at dusk, three separate clusters of tents, one under orange banners, one under teal banners, one under plum banners, campfires, wooden watchtowers and palisades"
+    },
+    {
+      "id": "esconderijo_bandidos",
+      "nome": "Esconderijo dos bandidos",
+      "desc": "a bandit hideout in a forest ravine at dusk: a rough wooden palisade, tents of patched hide, crates and sacks of stolen goods, a campfire under a rocky overhang, a lookout platform in a tree"
     }
   ],
   "cenas": [
@@ -713,7 +757,67 @@
     {
       "id": "cg_coroa_final",
       "nome": "A Coroa destruída",
-      "desc": "a cutscene illustration: a golden crown above a stone altar cracking apart into glowing golden fragments, shards of light flying outward, while three young heroes in academy coats shield their eyes from the burst of light"
+      "desc": "a cutscene illustration: a golden crown above a stone altar cracking apart into glowing golden fragments, shards of light flying outward, while three different young heroes seen from behind shield their eyes: a boy in an orange coat on the left, a girl with a long braid in a teal coat in the middle, a tall boy in a plum coat on the right"
+    },
+    {
+      "id": "cg_roubo",
+      "nome": "O roubo do fragmento",
+      "desc": "a cutscene illustration: hooded riders in gray porcelain masks galloping on dark horses out of a castle's small back gate at night under a full moon, the lead rider holding up a glowing golden crown shard"
+    },
+    {
+      "id": "cg_ritual",
+      "nome": "O ritual",
+      "desc": "a cutscene illustration: gray-masked hooded cultists standing in a circle and chanting around a stone altar in a dark underground sanctuary, a white-haired girl in a white cloak lying asleep on the altar, violet runes glowing on the floor, candles"
+    },
+    {
+      "id": "cg_coroa_desperta",
+      "nome": "A Coroa desperta",
+      "desc": "a cutscene illustration: a broken golden crown pulling its pieces back together in midair above an altar in a cavern, blinding golden and violet light, a pillar of light bursting up through the cavern ceiling, rocks floating"
+    },
+    {
+      "id": "cg_guerra",
+      "nome": "A guerra",
+      "desc": "a cutscene illustration: three armies under orange, teal and plum banners charging at each other across a muddy battlefield under a stormy sky, smoke and fire, seen from far away on a hill"
+    },
+    {
+      "id": "cg_paz_reinos",
+      "nome": "A paz dos reinos",
+      "desc": "a cutscene illustration: a sunlit palace hall where three long banners hang side by side, an orange banner with a flame, a teal banner with a wave and a plum banner with a thorny rose, and three nobles dressed in those colors shake hands over a long table"
+    },
+    {
+      "id": "cg_tres_guardioes",
+      "nome": "Os Três Guardiões",
+      "desc": "a cutscene illustration: a golden crown splitting into three glowing pieces that float apart above a stone altar, each piece drifting down into the open hands of a different young student: one in an orange coat, one in a teal coat, one in a plum coat"
+    },
+    {
+      "id": "cg_elara_apaga",
+      "nome": "Elara se apaga",
+      "desc": "a cutscene illustration: a white-haired girl in a white cloak kneeling and smiling peacefully with closed eyes as her body dissolves into drifting golden motes of light above a shattered crown, soft warm light in a dark chamber"
+    },
+    {
+      "id": "cg_vel_aster_reconstruida",
+      "nome": "Vel Aster reconstruída",
+      "desc": "a cutscene illustration: a castle academy on a cliff being rebuilt on a bright morning, wooden scaffolding on its towers, students carrying stones, a new banner with three stripes in orange, teal and plum flying over the new gate"
+    },
+    {
+      "id": "cg_selo_renovado",
+      "nome": "O selo renovado",
+      "desc": "a cutscene illustration: an intact golden crown resting on a stone altar inside a glowing dome of blue-white runes and chains of light, a white-haired girl in a white cloak standing beside it with one hand on the seal, calm and serene"
+    },
+    {
+      "id": "cg_novo_soberano",
+      "nome": "O Novo Soberano",
+      "desc": "a cutscene illustration: a young ruler in a long dark cloak seen from behind, seated on a high stone throne and wearing a glowing golden crown, while knights in orange, teal and plum tabards kneel before the throne in a vast hall"
+    },
+    {
+      "id": "cg_era_dourada",
+      "nome": "A Era Dourada",
+      "desc": "a cutscene illustration: on a palace balcony above a city under a strange golden sky, a hooded sorcerer in tattered gray robes lifts a whole glowing golden crown onto his head while a cracked gray porcelain mask falls away from his face, revealing a bald old scholar with a long white beard and round spectacles"
+    },
+    {
+      "id": "cg_noite_sem_fim",
+      "nome": "A Noite sem Fim",
+      "desc": "a cutscene illustration: a few survivors in cloaks huddled around a small campfire on a hilltop under a pitch-black starless sky split by violet cracks, a distant dark fortress with a faint golden glow on the horizon"
     }
   ]
 }
