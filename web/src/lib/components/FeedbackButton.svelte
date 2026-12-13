@@ -130,4 +130,17 @@
 	p {
 		margin: 0;
 	}
+	/* On desktop the sheet becomes a dialog in the middle of the screen. */
+	@media (min-width: 900px) {
+		.fb-sheet {
+			align-items: center;
+			padding: 24px;
+		}
+		.card {
+			max-height: calc(100dvh - 48px);
+			border-radius: 18px;
+			padding: 20px 24px 24px;
+			border: 1px solid var(--line);
+		}
+	}
 </style>

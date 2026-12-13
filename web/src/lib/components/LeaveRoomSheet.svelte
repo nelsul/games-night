@@ -59,6 +59,8 @@
 	}
 </script>
 
+<svelte:window onkeydown={(e) => e.key === 'Escape' && close()} />
+
 <div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && close()}>
 	<div
 		class="sheet-card"
@@ -112,5 +114,17 @@
 	}
 	strong {
 		color: var(--text);
+	}
+	/* On desktop the sheet becomes a dialog in the middle of the screen. */
+	@media (min-width: 900px) {
+		.sheet {
+			align-items: center;
+			padding: 24px;
+		}
+		.sheet-card {
+			max-width: 460px;
+			border-radius: 16px;
+			padding-bottom: 24px;
+		}
 	}
 </style>

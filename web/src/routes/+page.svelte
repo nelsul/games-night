@@ -60,6 +60,10 @@
 		return () => clearInterval(t);
 	});
 
+	// On a desktop screen the billboard puts the art beside the text, with a bigger title.
+	let width = $state(0);
+	const desktop = $derived(width >= 900);
+
 	let rooms = $state<RoomSummary[]>([]);
 	let error = $state('');
 	let creating = $state('');
@@ -109,8 +113,9 @@
 </script>
 
 <svelte:head><title>Games Night</title></svelte:head>
+<svelte:window bind:innerWidth={width} />
 
-<main class="page home">
+<main class="page wide home">
 	<header>
 		<Logo />
 		{#if session.me}
@@ -165,34 +170,57 @@
 			{#if rooms.length > 1}
 				<p class="muted note">Agora é uma sala por vez. Saia das que você não vai usar.</p>
 			{/if}
-			{#each rooms as room (room.code)}
-				<RoomCard {room} onleft={(code) => (rooms = rooms.filter((r) => r.code !== code))} />
-			{/each}
+			<div class="room-list">
+				{#each rooms as room (room.code)}
+					<RoomCard {room} onleft={(code) => (rooms = rooms.filter((r) => r.code !== code))} />
+				{/each}
+			</div>
 		</section>
 	{/if}
 
 	{#if gameList.length}
 		<section class="billboard" aria-roledescription="carrossel" aria-label="Jogos em destaque">
-			<div
-				class="track"
-				bind:this={track}
-				onscroll={onScroll}
-			>
-				{#each gameList as g, i (g.info.id)}
-					<div class="slide" role="group" aria-roledescription="slide" aria-label="{i + 1} de {gameList.length}: {g.info.name}" inert={i !== current}>
-						<a href="/jogos/{g.info.id}" aria-label="Ver o {g.info.name}" class="art"><g.KeyArt /></a>
-						<div class="info">
-							<g.Title />
-							<span class="tags">{g.info.tags} · {g.info.players}</span>
-							<div class="actions">
-								<button class="btn btn-primary" onclick={() => create(g.info.id)} disabled={!!creating}>
-									<Icon name="play" size={18} />{creating === g.info.id ? 'Criando…' : 'Criar sala'}
-								</button>
-								<a class="btn btn-secondary" href="/codigo"><Icon name="plus" size={18} />Código</a>
+			<div class="stage">
+				<div
+					class="track"
+					bind:this={track}
+					onscroll={onScroll}
+				>
+					{#each gameList as g, i (g.info.id)}
+						<div class="slide" role="group" aria-roledescription="slide" aria-label="{i + 1} de {gameList.length}: {g.info.name}" inert={i !== current}>
+							<a href="/jogos/{g.info.id}" aria-label="Ver o {g.info.name}" class="art"><g.KeyArt /></a>
+							<div class="info">
+								<span class="bb-title"><g.Title size={desktop ? 72 : undefined} /></span>
+								<span class="tags">{g.info.tags} · {g.info.players}</span>
+								<p class="synopsis">{g.info.synopsis}</p>
+								<div class="actions">
+									<button class="btn btn-primary" onclick={() => create(g.info.id)} disabled={!!creating}>
+										<Icon name="play" size={18} />{creating === g.info.id ? 'Criando…' : 'Criar sala'}
+									</button>
+									<a class="btn btn-secondary" href="/codigo"><Icon name="plus" size={18} />Código</a>
+								</div>
 							</div>
 						</div>
-					</div>
-				{/each}
+					{/each}
+				</div>
+				{#if gameList.length > 1}
+					<button
+						class="arrow prev"
+						aria-label="Jogo anterior"
+						onclick={() => {
+							touched = true;
+							go(current - 1);
+						}}><Icon name="back" size={26} /></button
+					>
+					<button
+						class="arrow next"
+						aria-label="Próximo jogo"
+						onclick={() => {
+							touched = true;
+							go(current + 1);
+						}}><Icon name="next" size={26} /></button
+					>
+				{/if}
 			</div>
 			{#if gameList.length > 1}
 				<div class="dots">
@@ -231,7 +259,7 @@
 
 	<section class="row">
 		<h2 class="row-title">Jogos</h2>
-		<div class="scroller">
+		<div class="scroller posters">
 			{#each gameList as g (g.info.id)}
 				<a class="poster" href="/jogos/{g.info.id}">
 					<span class="poster-art"><g.KeyArt height={200} /><span class="poster-title"><g.Title size={30} /></span></span>
@@ -393,6 +421,11 @@
 		gap: 10px;
 		text-align: center;
 	}
+	.bb-title {
+		display: flex;
+		justify-content: center;
+		max-width: 100%;
+	}
 	.tags {
 		font-size: 13px;
 		color: #d6d6d6;
@@ -539,11 +572,164 @@
 		gap: 2px;
 		color: #e3b341;
 	}
+	.synopsis,
+	.arrow {
+		display: none;
+	}
+	.stage {
+		position: relative;
+	}
+	.room-list {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
 	.soon .poster-art {
 		background: var(--surface);
 		color: #8c8c8c;
 		border: 2px dashed var(--line-strong);
 		border-bottom: none;
 		border-radius: var(--radius) var(--radius) 0 0;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.poster:not(.soon) {
+			transition:
+				transform 0.2s ease,
+				box-shadow 0.2s ease;
+		}
+		.poster:not(.soon):hover {
+			transform: translateY(-4px);
+			box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+		}
+		.talk:hover {
+			background: var(--surface-2);
+		}
+	}
+
+	@media (min-width: 900px) {
+		.home {
+			gap: 36px;
+		}
+		/* The top bar already has the logo and the profile. */
+		.home > header {
+			display: none;
+		}
+		.invites {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+		}
+		/* The art on the left, the title, synopsis and buttons on the right. */
+		.slide {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			min-height: 420px;
+		}
+		.slide .art {
+			min-height: 0;
+		}
+		/* The same space on both sides of the text, which fills the column. */
+		.info {
+			margin: 0;
+			padding: 40px clamp(28px, 4vw, 56px);
+			align-items: stretch;
+			justify-content: center;
+			text-align: left;
+			gap: 14px;
+		}
+		.bb-title {
+			justify-content: flex-start;
+		}
+		.tags {
+			font-size: 15px;
+		}
+		.synopsis {
+			display: -webkit-box;
+			-webkit-line-clamp: 5;
+			line-clamp: 5;
+			-webkit-box-orient: vertical;
+			overflow: hidden;
+			margin: 0;
+			font-size: 16px;
+			line-height: 1.5;
+			color: var(--text-2);
+		}
+		.actions {
+			margin-top: 6px;
+		}
+		.actions .btn {
+			height: 48px;
+			padding: 0 20px;
+		}
+		.arrow {
+			position: absolute;
+			top: 50%;
+			transform: translateY(-50%);
+			width: 44px;
+			height: 44px;
+			border-radius: 50%;
+			border: 1px solid rgba(255, 255, 255, 0.2);
+			background: rgba(20, 20, 20, 0.7);
+			color: #fff;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			cursor: pointer;
+			opacity: 0;
+			transition:
+				opacity 0.2s ease,
+				background-color 0.15s ease;
+		}
+		.arrow.prev {
+			left: 12px;
+		}
+		.arrow.next {
+			right: 12px;
+		}
+		.stage:hover .arrow,
+		.arrow:focus-visible {
+			opacity: 1;
+		}
+		.arrow:hover {
+			background: rgba(50, 50, 50, 0.9);
+		}
+		.arrow:active {
+			transform: translateY(-50%) scale(0.94);
+		}
+		/* Rows wrap into a grid: a mouse can't swipe sideways. */
+		.scroller {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+			gap: 16px;
+			margin: 0;
+			padding: 0;
+			overflow: visible;
+		}
+		/* A room card in a column, not across the whole screen. */
+		.room-list {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+			gap: 16px;
+		}
+		.poster {
+			width: auto;
+		}
+		.poster-art {
+			height: 240px;
+		}
+		.poster-caption {
+			font-size: 13px;
+			padding: 10px;
+		}
+		.santa,
+		.talk {
+			max-width: 560px;
+		}
+	}
+	@media (min-width: 1200px) {
+		.slide {
+			grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+			min-height: 460px;
+		}
 	}
 </style>

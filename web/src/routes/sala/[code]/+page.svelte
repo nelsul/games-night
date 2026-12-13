@@ -333,7 +333,16 @@
 		}
 		await afterLeft(c, l);
 	}
+
+	// Esc closes the room's own dialogs (the chat and the player card close themselves).
+	function onKey(e: KeyboardEvent) {
+		if (e.key !== 'Escape') return;
+		showInvite = false;
+		showQR = false;
+	}
 </script>
+
+<svelte:window onkeydown={onKey} />
 
 <svelte:head><title>Sala {code} · Games Night</title></svelte:head>
 
@@ -412,59 +421,62 @@
 			{/if}
 		</ul>
 
-		{#if isHost && room.status === 'lobby'}
-			<section class="bots" aria-labelledby="bots-title">
-				<div class="bots-text">
-					<h2 id="bots-title">Bots</h2>
-					<p class="muted">Completam a mesa e jogam sozinhos, com uma estratégia simples.</p>
-				</div>
-				<div class="bots-actions">
-					{#if missing > 0}
-						<button class="btn btn-primary" onclick={() => addBots(missing)} disabled={botsBusy}>
-							Completar com {missing} {missing === 1 ? 'bot' : 'bots'}
-						</button>
-					{/if}
-					<button class="btn btn-ghost" onclick={() => addBots(1)} disabled={botsBusy || full}>+ 1 bot</button>
-					{#if room.players.some((p) => p.is_bot)}
-						<button class="btn btn-ghost" onclick={() => removeBots()} disabled={botsBusy}>Tirar bots</button>
-					{/if}
-				</div>
-				{#if botsError}<p class="error" role="alert">{botsError}</p>{/if}
-			</section>
-		{/if}
-
-		{#if game?.LobbyOptions}
-			<game.LobbyOptions {room} {isHost} onchange={took} />
-		{/if}
-
-		<div class="bottom">
-			<p class="muted center">
-				{room.players.length} de {room.game.max_players} ·
-				{#if missing > 0}
-					{missing === 1 ? 'falta 1 pessoa' : `faltam ${missing} pessoas`} para começar
-				{:else if notReady}
-					{notReady}
-				{:else if room.status === 'playing'}
-					carregando a partida…
-				{:else if isHost}
-					tudo pronto
-				{:else}
-					esperando o host começar
-				{/if}
-			</p>
-			{#if startError}<p class="error center" role="alert">{startError}</p>{/if}
-			{#if isHost}
-				<button
-					class="btn btn-primary btn-block"
-					disabled={missing > 0 || !!notReady || !room.game.available || starting}
-					onclick={start}
-				>
-					<Icon name="play" size={18} />{starting ? 'Distribuindo crachás…' : 'Começar partida'}
-				</button>
+		<!-- On phones these follow the players; on desktop they make a column on the right. -->
+		<div class="side">
+			{#if isHost && room.status === 'lobby'}
+				<section class="bots" aria-labelledby="bots-title">
+					<div class="bots-text">
+						<h2 id="bots-title">Bots</h2>
+						<p class="muted">Completam a mesa e jogam sozinhos, com uma estratégia simples.</p>
+					</div>
+					<div class="bots-actions">
+						{#if missing > 0}
+							<button class="btn btn-primary" onclick={() => addBots(missing)} disabled={botsBusy}>
+								Completar com {missing} {missing === 1 ? 'bot' : 'bots'}
+							</button>
+						{/if}
+						<button class="btn btn-ghost" onclick={() => addBots(1)} disabled={botsBusy || full}>+ 1 bot</button>
+						{#if room.players.some((p) => p.is_bot)}
+							<button class="btn btn-ghost" onclick={() => removeBots()} disabled={botsBusy}>Tirar bots</button>
+						{/if}
+					</div>
+					{#if botsError}<p class="error" role="alert">{botsError}</p>{/if}
+				</section>
 			{/if}
-			<button class="btn btn-danger-ghost btn-block" onclick={() => (leaving = { code, live })}>
-				<Icon name="door" size={18} />Sair da sala
-			</button>
+
+			{#if game?.LobbyOptions}
+				<game.LobbyOptions {room} {isHost} onchange={took} />
+			{/if}
+
+			<div class="bottom">
+				<p class="muted center">
+					{room.players.length} de {room.game.max_players} ·
+					{#if missing > 0}
+						{missing === 1 ? 'falta 1 pessoa' : `faltam ${missing} pessoas`} para começar
+					{:else if notReady}
+						{notReady}
+					{:else if room.status === 'playing'}
+						carregando a partida…
+					{:else if isHost}
+						tudo pronto
+					{:else}
+						esperando o host começar
+					{/if}
+				</p>
+				{#if startError}<p class="error center" role="alert">{startError}</p>{/if}
+				{#if isHost}
+					<button
+						class="btn btn-primary btn-block"
+						disabled={missing > 0 || !!notReady || !room.game.available || starting}
+						onclick={start}
+					>
+						<Icon name="play" size={18} />{starting ? 'Distribuindo crachás…' : 'Começar partida'}
+					</button>
+				{/if}
+				<button class="btn btn-danger-ghost btn-block" onclick={() => (leaving = { code, live })}>
+					<Icon name="door" size={18} />Sair da sala
+				</button>
+			</div>
 		</div>
 	{/if}
 </main>
@@ -914,5 +926,75 @@
 	}
 	.sheet-card .muted {
 		margin: 0;
+	}
+	.side {
+		display: contents;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		header a:hover,
+		.icon-btn:hover {
+			background: var(--surface);
+			border-radius: 50%;
+		}
+		.code:hover,
+		.invite:hover {
+			border-color: #fff;
+		}
+	}
+	@media (min-width: 900px) {
+		/* Two columns: who is in the room on the left, what to do about it on the right. */
+		.lobby {
+			max-width: 1080px;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 360px;
+			grid-template-rows: auto auto 1fr;
+			align-content: start;
+			gap: 28px 56px;
+			padding-bottom: 48px;
+		}
+		header,
+		.problem,
+		.lobby > .center {
+			grid-column: 1 / -1;
+		}
+		.top,
+		.players {
+			grid-column: 1;
+		}
+		.top {
+			margin-top: 12px;
+			align-items: flex-start;
+		}
+		h1 {
+			font-size: 32px;
+		}
+		.players {
+			grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+			align-content: start;
+			gap: 28px 16px;
+		}
+		.side {
+			grid-column: 2;
+			grid-row: 2 / span 2;
+			align-self: start;
+			position: sticky;
+			top: 24px;
+			display: flex;
+			flex-direction: column;
+			gap: 20px;
+		}
+		.bottom {
+			margin-top: 0;
+		}
+		/* Bottom sheets become dialogs in the middle of the screen. */
+		.sheet {
+			align-items: center;
+			padding: 24px;
+		}
+		.sheet-card {
+			max-width: 440px;
+			border-radius: 16px;
+			padding: 28px 24px 24px;
+		}
 	}
 </style>
