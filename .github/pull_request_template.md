@@ -14,7 +14,7 @@ Title: start with "hub: " for a hub change, or "<game id>: " for a change to one
 
 ## Tested locally
 
-<!-- How you ran it (local Postgres, test users at @example.test, bots), and screenshots at ~390 px for anything visual. -->
+<!-- How you ran it (local Postgres, test users at @example.test, bots), and screenshots at ~390 px for anything visual (and ~1440 px for hub pages). -->
 
 - [ ] `go test ./...` and `npm run check` pass
 - [ ] Migrations are new files only (none edited)
