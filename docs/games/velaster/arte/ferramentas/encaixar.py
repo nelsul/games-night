@@ -76,13 +76,16 @@ def bg_mask(w, h, rows, tol=34):
                     for x, y in comp: mask[y][x] = True
     return mask, ref
 
-# Expressions that bring colours the neutral face doesn't have (Elara's glowing eyes and runes).
-NOVAS_CORES = {'desperta'}
+# Expressions that bring colours the neutral face doesn't have: a state for everyone (Elara's glowing eyes
+# and runes) or one portrait's face, '<id>_<state>' (teeth on a face whose neutral mouth is closed).
+NOVAS_CORES = {'desperta',
+               # Dario's base palette has no white: eye whites and teeth came out amber.
+               'dario', 'dario_sorriso', 'dario_bravo', 'dario_triste', 'dario_surpreso', 'dario_determinado'}
 
-def extra(estado, w, h, rows, mask, pal, ref, far=45, n=3):
+def extra(estado, w, h, rows, mask, pal, ref, far=45, n=3, nome=''):
     """Up to n colours of this expression that the character's palette can't show (never the
     backdrop's own tint, which lingers on the silhouette's edge)."""
-    if estado not in NOVAS_CORES: return []
+    if estado not in NOVAS_CORES and nome not in NOVAS_CORES: return []
     fg = [rows[y][x] for y in range(0, h, 2) for x in range(0, w, 2) if not mask[y][x]]
     out = [c for c in fg if min(d2(c, q) for q in pal) > far * far and not (chroma(ref) and d2(c, ref) < 150 * 150)]
     if len(out) < max(n, len(fg) // 300): return []
@@ -175,7 +178,7 @@ def main():
             if not os.path.exists(src): report['faltando'].append(f"{p['id']}_{e}"); continue
             if src != base: w, h, rows = load(src); m, r = bg_mask(w, h, rows)
             else: m, r = mask, ref
-            img = outline(defringe(snap(rows, box, 96, 80, pal + extra(e, w, h, rows, m, pal, r), m), r))
+            img = outline(defringe(snap(rows, box, 96, 80, pal + extra(e, w, h, rows, m, pal, r, nome=f"{p['id']}_{e}"), m), r))
             name = p['id'] if e == 'neutro' else f"{p['id']}_{e}"
             save(os.path.join(OUT, 'retratos', f'{name}.png'), img)
             report['retratos'].append(name); line.append(img)
