@@ -1,0 +1,161 @@
+/*
+ * Castles style guide: "Iluminura". Flat cut-paper shapes on a night-ink ground, with
+ * parchment for whatever tells the story (the moment at hand, sheets, tips).
+ * docs/games/castles/style.md explains the rules; these are the tokens and the few
+ * shared pieces. Everything is namespaced: .ct-theme on a root, ctx-* for the pieces.
+ *
+ * The one rule people rely on: anything raised (a solid edge under it that sinks when
+ * pressed) can be tapped. Flat things are information. Disabled things go flat, dashed
+ * and faded.
+ */
+
+.ct-theme {
+	/* Palette */
+	--ink-900: #14121b;
+	--ink-800: #1d1a27;
+	--ink-700: #2a2636;
+	--ink-600: #3b3549;
+	--ink-500: #564e68;
+	--vellum: #efe3c6;
+	--vellum-hi: #f8f0dc;
+	--vellum-lo: #d9c69c;
+	--sepia: #2b2219;
+	--sepia-soft: #6e5c45;
+	--gilt: #e8b54d;
+	--gilt-hi: #f6d58a;
+	--gilt-deep: #96661a;
+	--crimson: #c0453a;
+	--crimson-deep: #6e1f17;
+	--royal: #4a6fa5;
+	--royal-deep: #233b63;
+	--moss: #7f9c55;
+
+	/* Type */
+	--display: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, 'Times New Roman', serif;
+
+	/* Shape */
+	--r-sm: 6px;
+	--r-md: 10px;
+	--r-lg: 16px;
+	--edge: 4px; /* how far a raised thing stands up */
+
+	/* Semantic colors, for the dark ground. .ct-vellum swaps them for parchment. */
+	--fg: #f3ead6;
+	--fg-soft: #a99f8c;
+	--line: var(--ink-500);
+	--tile: var(--ink-700);
+	--tile-hi: var(--ink-600);
+	--tile-edge: #0a0910;
+	--warn: #ff9f92;
+	--accent-fg: var(--gilt); /* gold text that stays legible on the ground */
+
+	color: var(--fg);
+}
+
+/* Parchment: the story's surfaces. Text turns to ink, tiles to light paper. */
+.ct-theme .ct-vellum,
+.ct-vellum.ct-theme {
+	--fg: var(--sepia);
+	--fg-soft: var(--sepia-soft);
+	--line: #4a3b2a;
+	--tile: var(--vellum-hi);
+	--tile-hi: #fffaf0;
+	--tile-edge: #a68d5c;
+	--warn: var(--crimson-deep);
+	--accent-fg: #85500f;
+	background: var(--vellum);
+	color: var(--fg);
+	/* A faint laid-paper grain. */
+	background-image:
+		repeating-linear-gradient(0deg, rgba(90, 60, 20, 0.05) 0 1px, transparent 1px 5px),
+		radial-gradient(120% 90% at 50% 0%, rgba(255, 250, 235, 0.6), transparent 70%);
+}
+
+/* ---- Buttons: raised, with an edge that sinks when pressed ---- */
+
+.ct-theme .ctx-btn {
+	--b-bg: var(--tile);
+	--b-fg: var(--fg);
+	--b-line: var(--line);
+	--b-edge: var(--tile-edge);
+	position: relative;
+	width: 100%;
+	min-height: 48px;
+	padding: 0 14px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	border-radius: var(--r-md);
+	border: 2px solid var(--b-line);
+	background: var(--b-bg);
+	color: var(--b-fg);
+	font: inherit;
+	font-weight: 800;
+	font-size: 15px;
+	letter-spacing: 0.01em;
+	box-shadow: 0 var(--edge) 0 var(--b-edge);
+	margin-bottom: var(--edge);
+	cursor: pointer;
+	transition:
+		transform 80ms ease,
+		box-shadow 80ms ease,
+		background-color 120ms ease;
+	-webkit-tap-highlight-color: transparent;
+}
+.ct-theme .ctx-btn:active:not(:disabled) {
+	transform: translateY(calc(var(--edge) - 1px));
+	box-shadow: 0 1px 0 var(--b-edge);
+}
+.ct-theme .ctx-btn:disabled {
+	cursor: default;
+	box-shadow: none;
+	transform: translateY(var(--edge));
+	border-style: dashed;
+	opacity: 0.5;
+}
+.ct-theme .ctx-gold {
+	--b-bg: var(--gilt);
+	--b-fg: var(--sepia);
+	--b-line: var(--gilt-deep);
+	--b-edge: var(--gilt-deep);
+}
+.ct-theme .ctx-danger {
+	--b-bg: var(--crimson);
+	--b-fg: #fff6ec;
+	--b-line: var(--crimson-deep);
+	--b-edge: var(--crimson-deep);
+}
+.ct-theme .ctx-block {
+	--b-bg: var(--royal);
+	--b-fg: #f4f7ff;
+	--b-line: var(--royal-deep);
+	--b-edge: var(--royal-deep);
+}
+/* Secondary: the tile color, still raised, so it never reads as a label. */
+.ct-theme .ctx-ghost {
+	--b-bg: var(--tile);
+}
+
+/* Focus shows on every tappable thing, on both grounds. */
+.ct-theme button:focus-visible,
+.ct-theme a:focus-visible,
+.ct-theme input:focus-visible {
+	outline: 3px solid var(--gilt);
+	outline-offset: 2px;
+}
+
+/* A small-caps label for section heads: information, never tappable. */
+.ct-theme .ctx-label {
+	font-family: var(--display);
+	font-variant: small-caps;
+	letter-spacing: 0.08em;
+	font-weight: 700;
+	font-size: 15px;
+	color: var(--fg-soft);
+}
+.ct-theme .ctx-display {
+	font-family: var(--display);
+	font-weight: 700;
+	letter-spacing: 0.01em;
+}

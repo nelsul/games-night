@@ -3,7 +3,7 @@
 	// this file never decides a rule. It runs the reaction countdown on the phone, asks
 	// the server to close the window once it ends, and shows the beginner tips.
 	import { onDestroy, untrack } from 'svelte';
-	import { fade, fly } from 'svelte/transition';
+	import { fade, fly, slide } from 'svelte/transition';
 	import { feel, haptic, ms, saveFeel, sound } from '$lib/feel.svelte';
 	import { api, ApiError, type Room, type RoomPlayer } from '$lib/api';
 	import Avatar from '$lib/components/Avatar.svelte';
@@ -14,6 +14,8 @@
 	import RoleArt from './art/RoleArt.svelte';
 	import RoleCard from './art/RoleCard.svelte';
 	import ActionIcon from './art/ActionIcon.svelte';
+	import Scenery from './art/Scenery.svelte';
+	import './theme.css';
 	import Intro from './Intro.svelte';
 	import Reference from './Reference.svelte';
 	import Tip from './Tip.svelte';
@@ -229,6 +231,12 @@
 		if (can.has('lose')) flipped = [];
 	});
 	const actsOf = (r: Role) => kinds.filter((k) => kindInfo[k].claim === r);
+	// The action tiles: what everyone may do first, then what each character does.
+	const everyoneKinds = kinds.filter((k) => !kindInfo[k].claim);
+	const roleKinds = kinds.filter((k) => !!kindInfo[k].claim);
+	// Whether an action brings coins in or costs them (the exchange does neither).
+	const coinFlow = (k: Kind): 'gain' | 'spend' | null =>
+		kindInfo[k].short.startsWith('+') ? 'gain' : kindInfo[k].short.startsWith('-') ? 'spend' : null;
 
 	// Which characters I really hold, so the actions and blocks can say "truth" or "bluff".
 	const held = $derived(new Set(standing.map((c) => c.role)));
@@ -237,7 +245,7 @@
 		if (!myTurn || can.has(k)) return '';
 		const coins = mine?.coins ?? 0;
 		const cost = kindInfo[k].cost ?? 0;
-		if (coins < cost) return `faltam ${cost - coins}`;
+		if (coins < cost) return '';
 		if (k !== 'siege' && match.options.forced_siege && coins >= 10) return 'só o Cerco';
 		return '';
 	}
@@ -304,6 +312,42 @@
 		return '';
 	}
 	const story = $derived(match.events.slice(-6).reverse());
+	// Each player has a color, by seat, so their moves are easy to tell apart. Seven hues
+	// spread around the wheel, all light enough to read on the night ground; gold is left
+	// out, since it means "now".
+	const seatColors = ['#ff8f7a', '#ffb35c', '#a8d672', '#5fd4b8', '#6fb6ff', '#b79cff', '#ff8fc8'];
+	const colorOf = (id?: string) => {
+		const i = match.players.findIndex((p) => p.id === id);
+		return i < 0 ? 'inherit' : seatColors[i % seatColors.length];
+	};
+	// A history line split around the name of who made the move, to color only that name.
+	function storyLine(e: GameEvent): { pre: string; who: string; post: string } {
+		const t = eventText(e);
+		for (const n of [Name(e.player), name(e.player), 'Seu']) {
+			const i = e.player ? t.indexOf(n) : -1;
+			if (i >= 0) return { pre: t.slice(0, i), who: n, post: t.slice(i + n.length) };
+		}
+		return { pre: t, who: '', post: '' };
+	}
+	// Some people would rather not follow every move: the history hides, and this phone
+	// remembers the choice.
+	const STORY = 'castles.story.hidden';
+	let storyHidden = $state(false);
+	untrack(() => {
+		try {
+			storyHidden = localStorage.getItem(STORY) === '1';
+		} catch {
+			/* private windows may refuse storage */
+		}
+	});
+	function toggleStory() {
+		storyHidden = !storyHidden;
+		try {
+			localStorage.setItem(STORY, storyHidden ? '1' : '0');
+		} catch {
+			/* private windows may refuse storage */
+		}
+	}
 
 	// A sound and a buzz for the moments that matter to me.
 	let lastSeq = $state(-1);
@@ -386,7 +430,8 @@
 	const handOf = (id: string): Card[] => match.hands?.[id] ?? [];
 </script>
 
-<div class="ct">
+<div class="ct ct-theme">
+	<Scenery />
 	<header class="bar">
 		<a href="/" aria-label="Voltar ao início"><Icon name="back" /></a>
 		<Title size={20} />
@@ -412,7 +457,7 @@
 					aria-label="{Name(p.id)}: {p.out ? 'fora' : `${p.standing} ${p.standing === 1 ? 'carta' : 'cartas'}, ${p.coins} moedas`}"
 				>
 					<Avatar user={people[p.id] ?? fallbackUser(p.id)} size={40} radius={20} online={people[p.id]?.online} />
-					<span class="who">{p.id === me ? 'Você' : name(p.id)}</span>
+					<span class="who" style="color: {colorOf(p.id)}">{p.id === me ? 'Você' : name(p.id)}</span>
 					<span class="coins"><span class="coin" aria-hidden="true"></span>{p.coins}</span>
 				</button>
 				<span class="keep" data-tip={p.id === firstRival ? 'notes' : undefined}>
@@ -464,11 +509,11 @@
 				</div>
 			{/if}
 			{#if isHost}
-				<button class="btn gold" onclick={stop}>Jogar de novo</button>
+				<button class="ctx-btn ctx-gold" onclick={stop}>Jogar de novo</button>
 			{:else}
 				<p class="muted center">Esperando o host começar outra partida.</p>
 			{/if}
-			<button class="btn ghost" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
+			<button class="ctx-btn ctx-ghost" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
 			<ol class="ranking">
 				{#each ranking as id, i (id)}
 					<li>
@@ -488,7 +533,7 @@
 		{#if match.phase === 'turn'}
 			{@render actionsBlock()}
 		{:else}
-		<section class="now" data-tip="react" aria-live="polite">
+		<section class="now ct-vellum" data-tip="react" aria-live="polite">
 			{#if match.phase === 'lose'}
 				<p class="headline">
 					{match.loser === me ? 'Escolha qual das suas cartas perder.' : `${Name(match.loser)} escolhe qual carta perder.`}
@@ -506,15 +551,15 @@
 				{#if can.has('pass')}
 					<div class="reacts">
 						{#if can.has('challenge')}
-							<button class="btn danger" disabled={busy} onclick={() => act({ type: 'challenge' })}>Duvidar</button>
+							<button class="ctx-btn ctx-danger" disabled={busy} onclick={() => act({ type: 'challenge' })}>Duvidar</button>
 						{/if}
 						{#each blocks as r (r)}
-							<button class="btn block" disabled={busy} onclick={() => act({ type: 'block', claim: r })}>
+							<button class="ctx-btn ctx-block" disabled={busy} onclick={() => act({ type: 'block', claim: r })}>
 								<RoleArt role={r} size={22} />Bloquear como {roleName(r)}
 								<span class="tag" class:truth={held.has(r)}>{held.has(r) ? 'você tem' : 'blefe'}</span>
 							</button>
 						{/each}
-						<button class="btn ghost" disabled={busy} onclick={() => act({ type: 'pass' })}>Deixar passar</button>
+						<button class="ctx-btn ctx-ghost" disabled={busy} onclick={() => act({ type: 'pass' })}>Deixar passar</button>
 					</div>
 				{:else if pd.waiting.length}
 					<p class="muted small">Esperando {pd.waiting.map((id) => name(id)).join(', ')}.</p>
@@ -526,33 +571,39 @@
 		<!-- My cards -->
 		<section class="mine" data-tip="hand" aria-label="Suas cartas">
 			<div class="mine-head">
-				<span>{match.me.out ? 'Você perdeu suas cartas' : 'Suas cartas'}</span>
-				<span class="coins big" data-tip="coins"><span class="coin" aria-hidden="true"></span>{mine?.coins ?? 0}</span>
+				<span class="ctx-label">{match.me.out ? 'Você perdeu suas cartas' : 'Suas cartas'}</span>
 			</div>
 			{#if can.has('keep')}
 				<p class="muted small">Fique com {match.me.keep} {match.me.keep === 1 ? 'carta' : 'cartas'}.</p>
 				<div class="cards">
 					{#each [...standing, ...match.me.drawn] as c (c.id)}
-						<button class="card" class:sel={keep.includes(c.id)} onclick={() => toggleKeep(c.id)} aria-pressed={keep.includes(c.id)}>
+						<button class="card ct-vellum" class:sel={keep.includes(c.id)} onclick={() => toggleKeep(c.id)} aria-pressed={keep.includes(c.id)}>
 							<RoleCard role={c.role} size={92} />
 							<span>{roleName(c.role)}</span>
 						</button>
 					{/each}
 				</div>
-				<button class="btn gold" disabled={busy || keep.length !== match.me.keep} onclick={() => act({ type: 'keep', cards: keep })}>Ficar com essas</button>
+				<button class="ctx-btn ctx-gold" disabled={busy || keep.length !== match.me.keep} onclick={() => act({ type: 'keep', cards: keep })}>Ficar com essas</button>
 			{:else}
 				<div class="cards">
 					{#each match.me.hand as c (c.id)}
 						{@const losing = can.has('lose') && !c.lost}
-						{@const over = flipped.includes(c.id)}
+						{@const over = !c.lost && flipped.includes(c.id)}
+						<!-- A lost card is public: it stays face up and can't be turned over. -->
 						<button
-							class="card"
+							class="card ct-vellum"
 							class:lost={c.lost}
 							class:losing
-							disabled={busy && losing}
+							disabled={c.lost || (busy && losing)}
 							onclick={() => (losing ? act({ type: 'lose', card: c.id }) : flip(c.id))}
-							aria-pressed={losing ? undefined : over}
-							aria-label={losing ? `Perder ${roleName(c.role)}` : over ? 'Carta escondida: toque para mostrar' : `${roleName(c.role)}: toque para esconder`}
+							aria-pressed={losing || c.lost ? undefined : over}
+							aria-label={c.lost
+								? `${roleName(c.role)}, perdida, à vista de todos`
+								: losing
+									? `Perder ${roleName(c.role)}`
+									: over
+										? 'Carta escondida: toque para mostrar'
+										: `${roleName(c.role)}: toque para esconder`}
 						>
 							{#if c.lost}<span class="ribbon">perdida</span>{/if}
 							<span class="flip" class:over style="--flip: {ms(500)}ms">
@@ -561,7 +612,7 @@
 									<span class="front-name">{roleName(c.role)}</span>
 									<span class="acts-list">
 										{#each actsOf(c.role) as k (k)}
-											<span class="act-row" class:now={myTurn && can.has(k)}>
+											<span class="act-row" class:usable={myTurn && can.has(k)}>
 												<ActionIcon kind={k} size={16} />{kindInfo[k].name} <b>{kindInfo[k].short}</b>
 											</span>
 										{/each}
@@ -594,13 +645,22 @@
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 
 		{#if story.length}
-			<section class="story" aria-labelledby="ct-story-title">
-				<h2 id="ct-story-title" class="sec-head">Na mesa</h2>
-				<ol>
-					{#each story as e (e.seq)}
-						<li in:fade={{ duration: ms(200) }}>{eventText(e)}</li>
-					{/each}
-				</ol>
+			<section class="story" aria-label="Histórico do jogo">
+				<button class="ctx-btn ctx-ghost story-toggle" onclick={toggleStory} aria-expanded={!storyHidden}>
+					<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
+						{#if !storyHidden}<path d="M3 3l18 18" />{/if}
+					</svg>
+					{storyHidden ? 'Ver histórico do jogo' : 'Esconder histórico do jogo'}
+				</button>
+				{#if !storyHidden}
+					<ol transition:slide={{ duration: ms(200) }}>
+						{#each story as e (e.seq)}
+							{@const l = storyLine(e)}
+							<li in:fade={{ duration: ms(200) }}>{l.pre}<b style="color: {colorOf(e.player)}">{l.who}</b>{l.post}</li>
+						{/each}
+					</ol>
+				{/if}
 			</section>
 		{/if}
 
@@ -612,51 +672,65 @@
 
 {#snippet actionsBlock()}
 	{#if match.phase === 'turn'}
-		<div class="sec-head turn-head" class:mine-turn={myTurn} aria-live="polite">
+		<div class="sec-head turn-head" class:mine-turn={myTurn} class:ct-vellum={myTurn} aria-live="polite">
 			<p class="headline">{myTurn ? 'Sua vez.' : `Vez de ${name(match.turn)}.`}</p>
 			{#if !match.me.out}<span class="small muted">{myTurn ? 'escolha uma ação' : 'espere a sua'}</span>{/if}
 		</div>
-	{:else if !match.me.out}
-		<div class="sec-head">
-			<span>Ações disponíveis</span>
-			<span class="small muted">na vez de {name(match.turn)}</span>
-		</div>
 	{/if}
 	{#if !match.me.out}
+		<!-- The actions' header carries my coins, since that is what they spend and earn. -->
+		<div class="sec-head acts-head">
+			<span class="ctx-label">Ações</span>
+			<span class="coins big" data-tip="coins" aria-label="Suas moedas: {mine?.coins ?? 0}"><span class="coin" aria-hidden="true"></span>{mine?.coins ?? 0}</span>
+		</div>
+		<!-- What any player may do first, then the characters' actions, three to a row; all of
+		     them shown even when they can't be used now. -->
 		<section class="actions" data-tip="actions" aria-label="Ações">
-			{#each kinds as k (k)}
-				{@const info = kindInfo[k]}
-				{@const why = offReason(k)}
-				{@const truth = !!info.claim && held.has(info.claim)}
-				<button
-					class="act"
-					class:claim={!!info.claim}
-					data-tip="act-{k}"
-					disabled={!myTurn || !can.has(k) || busy}
-					onclick={() => choose(k)}
-					aria-label="{info.name}, {info.short}{info.claim ? `, ${roleName(info.claim)}: ${truth ? 'você tem' : 'blefe'}` : ''}{why ? `, ${why}` : ''}"
-				>
-					<span class="atop"><span class="aicon"><ActionIcon kind={k} size={20} /></span><span class="ashort">{info.short}</span></span>
-					<span class="aname">{info.name}</span>
-					{#if why}
-						<span class="aclaim why">{why}</span>
-					{:else if info.claim}
-						<span class="aclaim" class:truth>
-							{#if truth}<svg class="tick" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.6 2.5L10 3.5" /></svg>{/if}{roleName(info.claim)}
-						</span>
-					{:else}
-						<span class="aclaim free">qualquer um</span>
-					{/if}
-				</button>
-			{/each}
+			<div class="arow" role="group" aria-label="Ações de qualquer jogador">
+				{#each everyoneKinds as k (k)}{@render actTile(k)}{/each}
+			</div>
+			<div class="arow" role="group" aria-label="Ações de personagens">
+				{#each roleKinds as k (k)}{@render actTile(k)}{/each}
+			</div>
 		</section>
 	{/if}
 {/snippet}
 
+{#snippet actTile(k: Kind)}
+	{@const info = kindInfo[k]}
+	{@const why = offReason(k)}
+	{@const truth = !!info.claim && held.has(info.claim)}
+	{@const flow = coinFlow(k)}
+	<button
+		class="act"
+		class:claim={!!info.claim}
+		data-tip="act-{k}"
+		disabled={!myTurn || !can.has(k) || busy}
+		onclick={() => choose(k)}
+		aria-label="{info.name}, {info.short}{flow === 'gain' ? ' moedas' : flow === 'spend' ? ' moedas' : ''}{info.claim ? `, ${roleName(info.claim)}: ${truth ? 'você tem' : 'blefe'}` : ', qualquer jogador'}{why ? `, ${why}` : ''}"
+	>
+		{#if flow}
+			<!-- What it does to my coins: +X or -X, the same neutral look either way. -->
+			<span class="flow" aria-hidden="true">{info.short}<span class="coin"></span></span>
+		{/if}
+		<span class="aicon"><ActionIcon kind={k} size={22} /></span>
+		<span class="aname">{info.name}</span>
+		{#if why}
+			<span class="aclaim why">{why}</span>
+		{:else if info.claim}
+			<span class="aclaim" class:truth>
+				{#if truth}<svg class="tick" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.6 2.5L10 3.5" /></svg>{/if}{roleName(info.claim)}
+			</span>
+		{:else}
+			<span class="aclaim free">Qualquer jogador</span>
+		{/if}
+	</button>
+{/snippet}
+
 {#if choosing}
-	<div class="veil" role="dialog" aria-modal="true" aria-labelledby="ct-pick-title" transition:fade={{ duration: ms(150) }}>
+	<div class="veil ct-theme" role="dialog" aria-modal="true" aria-labelledby="ct-pick-title" transition:fade={{ duration: ms(150) }}>
 		<button class="close-area" aria-label="Cancelar" onclick={() => (choosing = null)}></button>
-		<div class="sheet" in:fly={{ y: 60, duration: ms(240) }}>
+		<div class="sheet ct-vellum" in:fly={{ y: 60, duration: ms(240) }}>
 			<h2 id="ct-pick-title" class="pick-title"><ActionIcon kind={choosing} size={24} />{kindInfo[choosing].name}</h2>
 			<p class="muted small">{kindInfo[choosing].text}</p>
 			<p class="label">Contra quem?</p>
@@ -687,8 +761,8 @@
 				</div>
 				<p class="muted small">Errou? As 7 moedas se perdem e o alvo fica com as cartas.</p>
 			{/if}
-			<button class="btn gold" disabled={!ready || busy} onclick={confirmAction}>Confirmar</button>
-			<button class="btn ghost" onclick={() => (choosing = null)}>Cancelar</button>
+			<button class="ctx-btn ctx-gold" disabled={!ready || busy} onclick={confirmAction}>Confirmar</button>
+			<button class="ctx-btn ctx-ghost" onclick={() => (choosing = null)}>Cancelar</button>
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
 		</div>
 	</div>
@@ -696,9 +770,9 @@
 
 {#if noting && notingSeat}
 	{@const cur = noteOf(noting.id, noting.slot)}
-	<div class="veil" role="dialog" aria-modal="true" aria-labelledby="ct-note-title" transition:fade={{ duration: ms(150) }}>
+	<div class="veil ct-theme" role="dialog" aria-modal="true" aria-labelledby="ct-note-title" transition:fade={{ duration: ms(150) }}>
 		<button class="close-area" aria-label="Fechar" onclick={() => (noting = null)}></button>
-		<div class="sheet" in:fly={{ y: 60, duration: ms(240) }}>
+		<div class="sheet ct-vellum" in:fly={{ y: 60, duration: ms(240) }}>
 			<h2 id="ct-note-title">Palpite: {name(noting.id)}</h2>
 			<p class="muted small">Quem você acha que está nas cartas de {name(noting.id)}? Só você vê. Não é obrigatório.</p>
 			<div class="note-cards">
@@ -730,7 +804,7 @@
 					<span class="small muted">limpar</span>
 				</button>
 			</div>
-			<button class="btn gold" onclick={() => (noting = null)}>Pronto</button>
+			<button class="ctx-btn ctx-gold" onclick={() => (noting = null)}>Pronto</button>
 		</div>
 	</div>
 {/if}
@@ -757,43 +831,43 @@
 {/if}
 
 {#if confirmStop}
-	<div class="veil center" role="dialog" aria-modal="true" aria-labelledby="ct-stop-title">
-		<div class="sheet small-sheet">
+	<div class="veil center ct-theme" role="dialog" aria-modal="true" aria-labelledby="ct-stop-title">
+		<div class="sheet small-sheet ct-vellum">
 			<h2 id="ct-stop-title">Encerrar a partida?</h2>
 			<p class="muted">Todo mundo volta para o lobby e a partida não conta.</p>
-			<button class="btn danger" onclick={stop}>Encerrar</button>
-			<button class="btn ghost" onclick={() => (confirmStop = false)}>Continuar jogando</button>
+			<button class="ctx-btn ctx-danger" onclick={stop}>Encerrar</button>
+			<button class="ctx-btn ctx-ghost" onclick={() => (confirmStop = false)}>Continuar jogando</button>
 		</div>
 	</div>
 {/if}
 
 <style>
-	.ct,
-	.veil {
-		--parch: #f4e6c4;
-		--gold: #f0c96a;
-		--wood: #2a1f14;
-		--edge: #8a5a22;
-		--muted-c: #bba886;
-		--blood: #c8453a;
-	}
+	/* Tokens and the shared pieces (ctx-*) live in theme.css; see docs/games/castles/style.md.
+	   Raised (an edge under it) = tappable. Flat = information. */
 	.ct {
-		background: radial-gradient(120% 60% at 50% 0%, #3a2a1a, #17110a 65%);
-		color: var(--parch);
+		position: relative;
+		background: radial-gradient(130% 70% at 70% 0%, #241f33, var(--ink-900) 60%);
 		min-height: 100dvh;
 		max-width: 560px;
 		margin: 0 auto;
-		padding: calc(8px + var(--safe-top)) 14px calc(20px + var(--safe-bottom));
+		padding: calc(8px + var(--safe-top)) 14px calc(28px + var(--safe-bottom));
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 12px;
 		overflow-x: hidden;
 	}
-	:global(body:has(.ct)) {
-		background: #17110a;
+	/* Everything sits above the scenery. */
+	.ct > * {
+		position: relative;
+		z-index: 1;
 	}
+	:global(body:has(.ct)) {
+		background: #14121b;
+	}
+
+	/* ---- Header ---- */
 	.bar {
-		height: 48px;
+		height: 52px;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -805,47 +879,61 @@
 		align-items: center;
 		justify-content: center;
 		margin-left: -10px;
-		color: var(--parch);
+		color: var(--fg);
 	}
 	.bar-actions {
 		display: flex;
-		gap: 6px;
+		gap: 8px;
 	}
 	.pill {
 		position: relative;
-		width: 40px;
+		width: 44px;
 		height: 40px;
-		border-radius: 50%;
-		border: 1px solid rgba(244, 230, 196, 0.25);
-		background: rgba(0, 0, 0, 0.25);
-		color: var(--parch);
+		border-radius: var(--r-md);
+		border: 2px solid var(--line);
+		background: var(--tile);
+		color: var(--fg);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		font: inherit;
+		font-family: var(--display);
 		font-weight: 800;
-		font-size: 17px;
+		font-size: 19px;
+		box-shadow: 0 3px 0 var(--tile-edge);
+		margin-bottom: 3px;
 		cursor: pointer;
+		transition:
+			transform 80ms ease,
+			box-shadow 80ms ease;
+	}
+	.pill:active {
+		transform: translateY(2px);
+		box-shadow: 0 1px 0 var(--tile-edge);
 	}
 	.badge {
 		position: absolute;
-		top: -4px;
-		right: -4px;
+		top: -6px;
+		right: -6px;
 		min-width: 18px;
 		height: 18px;
+		padding: 0 4px;
 		border-radius: 999px;
-		background: var(--gold);
-		color: #2a1d10;
+		background: var(--crimson);
+		color: #fff;
+		font-family: inherit;
 		font-size: 11px;
 		font-weight: 800;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 	}
+
+	/* ---- Seats: flat panels (information); the little cards in them are raised ---- */
 	.seats {
 		list-style: none;
 		margin: 0 -14px;
-		padding: 2px 14px 4px;
+		padding: 2px 14px 6px;
 		display: flex;
 		gap: 6px;
 		overflow-x: auto;
@@ -866,24 +954,43 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 4px;
-		padding: 4px 4px 6px;
-		border-radius: 10px;
-		border: 1px solid rgba(244, 230, 196, 0.12);
-		background: rgba(0, 0, 0, 0.25);
+		padding: 4px 4px 7px;
+		border-radius: var(--r-md);
+		border: 2px solid transparent;
+		background: rgba(29, 26, 39, 0.85);
 	}
+	/* Whose turn: a gilt frame and a pennant on top. */
 	.seats li.turn {
-		border-color: var(--gold);
-		box-shadow: 0 0 0 1px var(--gold) inset;
+		border-color: var(--gilt);
+		background: linear-gradient(rgba(232, 181, 77, 0.16), rgba(29, 26, 39, 0.9) 60%);
+	}
+	.seats li.turn::before {
+		content: '';
+		position: absolute;
+		top: -2px;
+		left: 50%;
+		width: 16px;
+		height: 10px;
+		margin-left: -8px;
+		background: var(--gilt);
+		clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 65%, 0 100%);
+	}
+	.seats li {
+		position: relative;
 	}
 	.seats li.out {
-		opacity: 0.45;
+		opacity: 0.4;
+		filter: grayscale(0.7);
 	}
+	/* Picking a target: the seats that can be picked stand up. */
 	.seats li.pickable {
-		border-style: dashed;
-		border-color: var(--gold);
+		border-color: var(--gilt-deep);
+		background: var(--ink-700);
+		box-shadow: 0 var(--edge) 0 var(--tile-edge);
 	}
 	.seats li.picked {
-		background: rgba(240, 201, 106, 0.25);
+		border-color: var(--gilt);
+		background: linear-gradient(rgba(232, 181, 77, 0.35), var(--ink-700));
 	}
 	.seat {
 		display: flex;
@@ -910,8 +1017,17 @@
 		background: none;
 		border-radius: 6px;
 	}
+	/* A rival's card I can note: raised a little, so it reads as a button. */
 	button.mini {
 		cursor: pointer;
+		filter: drop-shadow(0 3px 0 #08070c);
+		transition:
+			transform 80ms ease,
+			filter 80ms ease;
+	}
+	button.mini:active {
+		transform: translateY(2px);
+		filter: drop-shadow(0 1px 0 #08070c);
 	}
 	.who {
 		font-size: 12px;
@@ -926,16 +1042,24 @@
 		align-items: center;
 		gap: 4px;
 		font-size: 13px;
-		font-weight: 700;
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
 	}
 	.coins.big {
 		font-size: 18px;
+		padding: 2px 10px;
+		border-radius: 999px;
+		background: rgba(0, 0, 0, 0.3);
 	}
+	/* A flat cut-paper coin: a disc and an inner ring. */
 	.coin {
-		width: 0.85em;
-		height: 0.85em;
+		width: 0.9em;
+		height: 0.9em;
 		border-radius: 50%;
-		background: radial-gradient(circle at 35% 35%, #ffe7a0, #d9a441 60%, #8a5a22);
+		background: var(--gilt);
+		box-shadow:
+			inset 0 0 0 0.12em var(--gilt-deep),
+			inset 0 0 0 0.2em var(--gilt-hi);
 		display: inline-block;
 	}
 	.keep {
@@ -944,131 +1068,85 @@
 	}
 	.mynote {
 		font-size: 11px;
-		color: var(--gold);
+		font-weight: 700;
+		color: var(--accent-fg);
 	}
-	.note-cards {
-		display: flex;
-		gap: 10px;
-		justify-content: center;
-		padding: 4px 0;
-	}
-	.note-pick {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 4px;
-		min-width: 76px;
-		padding: 6px;
-		border-radius: 10px;
-		border: 2px solid transparent;
-		background: none;
-		color: inherit;
-		font: inherit;
-		cursor: pointer;
-	}
-	.note-pick.sel {
-		border-color: var(--gold);
-		background: rgba(240, 201, 106, 0.12);
-	}
-	.note-pick.open {
-		cursor: default;
-	}
-	.qmark {
-		height: 36px;
-		display: flex;
-		align-items: center;
-		font-size: 30px;
-		font-weight: 800;
-		color: var(--gold);
-		font-family: Georgia, 'Times New Roman', serif;
-	}
+
+	/* ---- The moment at hand: a parchment card, the focus of the screen ---- */
 	.now {
-		background: rgba(0, 0, 0, 0.3);
-		border: 1px solid rgba(244, 230, 196, 0.15);
-		border-radius: 12px;
-		padding: 12px;
+		border-radius: var(--r-lg);
+		border: 2px solid var(--sepia);
+		box-shadow:
+			0 0 0 3px rgba(239, 227, 198, 0.12),
+			0 14px 30px rgba(0, 0, 0, 0.45);
+		padding: 16px 14px 12px;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: 10px;
+		text-align: center;
 	}
 	.headline {
 		margin: 0;
-		font-size: 18px;
-		font-weight: 800;
-		color: var(--gold);
+		font-family: var(--display);
+		font-size: 21px;
+		font-weight: 700;
+		line-height: 1.2;
+		color: var(--fg);
 	}
 	.desc {
 		margin: 0;
 		font-size: 14px;
+		color: var(--fg-soft);
 	}
 	.timer {
-		height: 6px;
-		background: rgba(244, 230, 196, 0.15);
-		border-radius: 3px;
+		height: 8px;
+		background: var(--vellum-lo);
+		border-radius: 4px;
 		overflow: hidden;
 	}
 	.timer span {
 		display: block;
 		height: 100%;
-		background: var(--gold);
+		background: var(--crimson);
 		transition: width 0.2s linear;
 	}
 	.reacts {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: 4px;
+		text-align: left;
 	}
-	.btn {
-		min-height: 44px;
-		border-radius: 10px;
-		border: 1px solid transparent;
-		font: inherit;
-		font-weight: 700;
-		font-size: 15px;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 8px;
-		cursor: pointer;
-		padding: 0 12px;
-		width: 100%;
+	.tag {
+		margin-left: auto;
+		font-size: 11px;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		padding: 2px 7px;
+		border-radius: 999px;
+		background: rgba(0, 0, 0, 0.28);
+		color: #f4f7ff;
 	}
-	.btn:disabled {
-		opacity: 0.5;
-		cursor: default;
+	.tag.truth {
+		background: var(--gilt);
+		color: var(--sepia);
 	}
-	.btn.gold {
-		background: var(--gold);
-		color: #2a1d10;
-	}
-	.btn.danger {
-		background: var(--blood);
-		color: #fff;
-	}
-	.btn.block {
-		background: #3d5a80;
-		color: #fff;
-	}
-	.btn.ghost {
-		background: transparent;
-		border-color: rgba(244, 230, 196, 0.3);
-		color: var(--parch);
-	}
+
+	/* ---- My cards: parchment cards, raised, that turn over ---- */
 	.mine {
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
 	}
-	.mine-head {
+	.mine-head,
+	.acts-head {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		font-weight: 700;
 	}
 	.cards {
 		display: flex;
-		gap: 8px;
+		gap: 10px;
 		flex-wrap: wrap;
 	}
 	.card {
@@ -1079,24 +1157,30 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 2px;
-		padding: 10px 2px;
-		border-radius: 12px;
-		border: 2px solid var(--edge);
-		background: linear-gradient(#3a2a1a, #2a1f14);
-		color: var(--parch);
+		padding: 10px 4px 8px;
+		border-radius: var(--r-md);
+		border: 2px solid var(--sepia);
+		box-shadow: 0 var(--edge) 0 #08070c;
+		margin-bottom: var(--edge);
 		font: inherit;
 		font-weight: 700;
 		min-height: 44px;
+		perspective: 700px;
+		transition:
+			transform 80ms ease,
+			box-shadow 80ms ease;
+		-webkit-tap-highlight-color: transparent;
 	}
 	.card:disabled {
 		opacity: 1;
 		cursor: default;
 	}
-	.card:not(.lost):not(:disabled) {
+	.card:not(:disabled) {
 		cursor: pointer;
 	}
-	.card {
-		perspective: 700px;
+	.card:active:not(:disabled) {
+		transform: translateY(calc(var(--edge) - 1px));
+		box-shadow: 0 1px 0 #08070c;
 	}
 	.flip {
 		position: relative;
@@ -1123,26 +1207,35 @@
 		text-align: center;
 		font-size: 12px;
 	}
-	/* The back fits in the front's height, so turning a card never moves the page. */
+	/* The back fits in the front's height, so turning a card never moves the page. It is
+	   the night ground with a gilt question mark: nobody peeking learns anything. */
 	.back {
 		position: absolute;
-		inset: 0 4px;
+		inset: -4px 0;
 		transform: rotateY(180deg);
 		justify-content: center;
 		gap: 6px;
-		border-radius: 8px;
-		border: 1.5px dashed rgba(240, 201, 106, 0.55);
-		background: linear-gradient(#4a2620, #2e1712);
+		border-radius: var(--r-sm);
+		background:
+			repeating-linear-gradient(45deg, rgba(232, 181, 77, 0.07) 0 6px, transparent 6px 12px),
+			var(--ink-700);
+		box-shadow: inset 0 0 0 2px var(--gilt-deep);
+		color: var(--fg-soft);
+	}
+	.back .small {
+		color: #d9cdb2;
 	}
 	.q {
 		font-size: 56px !important;
-		font-weight: 800;
+		font-weight: 700;
 		line-height: 1;
-		color: rgba(240, 201, 106, 0.8);
-		font-family: Georgia, 'Times New Roman', serif;
+		color: var(--gilt);
+		font-family: var(--display);
 	}
 	.front-name {
-		font-size: 13px !important;
+		font-family: var(--display);
+		font-size: 15px !important;
+		font-weight: 700;
 	}
 	.acts-list {
 		display: flex;
@@ -1160,140 +1253,197 @@
 		text-align: left;
 	}
 	.act-row b {
-		color: var(--gold);
+		color: var(--accent-fg);
 	}
-	.act-row.now {
-		color: var(--gold);
+	.act-row.usable {
+		color: var(--accent-fg);
 	}
 	.act-row.block {
-		font-weight: 400;
-		color: var(--muted-c);
+		font-weight: 500;
+		color: var(--fg-soft);
 	}
-
 	.card > span:not(.ribbon) {
 		max-width: 100%;
 		text-align: center;
 		font-size: 12px;
 		letter-spacing: -0.01em;
 	}
+	/* Lost: public and settled, so flat like any other information. */
 	.card.lost {
 		border-style: dashed;
-		border-color: #5a4630;
-		color: var(--muted-c);
+		box-shadow: none;
+		transform: translateY(var(--edge));
+	}
+	.card.lost .flip {
+		filter: saturate(0.4) brightness(0.85);
 	}
 	.card.losing {
-		border-color: var(--blood);
+		border-color: var(--crimson);
+		box-shadow:
+			0 var(--edge) 0 var(--crimson-deep),
+			0 0 0 3px rgba(192, 69, 58, 0.35);
 		animation: gn-pulse 1.2s infinite;
-		cursor: pointer;
 	}
 	.card.sel {
-		border-color: var(--gold);
-		background: linear-gradient(#5a4320, #3a2a1a);
+		border-color: var(--gilt-deep);
+		box-shadow:
+			0 var(--edge) 0 var(--gilt-deep),
+			0 0 0 3px var(--gilt);
 	}
+	/* Above the turning card (its 3D layer would otherwise paint over it). */
 	.ribbon {
 		position: absolute;
-		top: 6px;
-		right: -2px;
-		background: var(--blood);
+		z-index: 2;
+		top: 8px;
+		right: -6px;
+		background: var(--crimson);
 		color: #fff;
 		font-size: 11px;
-		padding: 1px 6px;
-		border-radius: 4px 0 0 4px;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		padding: 2px 8px 2px 6px;
+		clip-path: polygon(6px 0, 100% 0, 100% 100%, 6px 100%, 0 50%);
+		padding-left: 10px;
 	}
 	.warn {
 		margin: 0;
-		color: #ffb3a8;
-		font-weight: 700;
+		color: var(--warn);
+		font-weight: 800;
+		text-align: center;
 	}
+
+	/* ---- Section heads and the turn banner ---- */
 	.sec-head {
 		display: flex;
 		justify-content: space-between;
 		align-items: baseline;
-		font-weight: 700;
 		margin-top: 2px;
 	}
-	/* On a turn the header carries whose turn it is; on mine it lights up like a seat. */
+	.sec-head .small {
+		font-size: 12px;
+	}
+	/* On a turn the header carries whose turn it is. Mine is a parchment banner; someone
+	   else's is a flat strip on the ground. */
 	.turn-head {
 		align-items: center;
 		margin: 0;
-		padding: 10px 12px;
-		border-radius: 12px;
-		border: 1px solid rgba(244, 230, 196, 0.15);
-		background: rgba(0, 0, 0, 0.3);
+		padding: 12px 14px;
+		border-radius: var(--r-lg);
+	}
+	.turn-head:not(.mine-turn) {
+		background: rgba(29, 26, 39, 0.85);
+		border: 2px solid var(--ink-600);
 	}
 	.turn-head.mine-turn {
-		border-color: var(--gold);
-		box-shadow: 0 0 0 1px var(--gold) inset;
+		border: 2px solid var(--sepia);
+		box-shadow:
+			0 0 0 3px rgba(232, 181, 77, 0.45),
+			0 12px 26px rgba(0, 0, 0, 0.45);
 	}
-	.turn-head:not(.mine-turn) .headline {
-		color: var(--parch);
+	.turn-head .muted {
+		color: var(--fg-soft);
 	}
-	/* Three to a row, the last row centered. */
+
+	/* ---- Actions: raised tiles. Everyone's three on the first row, the characters' four
+	   on the second. Usable ones share a gilt border and icon. ---- */
 	.actions {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	/* Three to a row; a short last row is centered. */
+	.arow {
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
-		gap: 6px;
+		gap: 4px 6px;
 	}
 	.act {
+		position: relative;
 		flex: 0 0 calc((100% - 12px) / 3);
 		min-width: 0;
-		min-height: 64px;
-		border-radius: 10px;
-		border: 1px solid rgba(244, 230, 196, 0.25);
-		background: rgba(0, 0, 0, 0.3);
-		color: var(--parch);
+		min-height: 68px;
+		border-radius: var(--r-md);
+		/* A quiet border: gold is kept for whose turn it is. The raised edge says "tap". */
+		border: 2px solid var(--line);
+		background: var(--tile);
+		color: var(--fg);
 		font: inherit;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
 		gap: 1px;
-		padding: 6px 4px;
+		padding: 8px 2px 6px;
+		box-shadow:
+			inset 0 1px 0 rgba(255, 255, 255, 0.07),
+			0 var(--edge) 0 var(--tile-edge);
+		margin-bottom: var(--edge);
 		cursor: pointer;
+		transition:
+			transform 80ms ease,
+			box-shadow 80ms ease;
+		-webkit-tap-highlight-color: transparent;
 	}
-	.act.claim {
-		border-color: rgba(240, 201, 106, 0.45);
+	.act:active:not(:disabled) {
+		transform: translateY(calc(var(--edge) - 1px));
+		box-shadow: 0 1px 0 var(--tile-edge);
 	}
+	/* Can't be used now: flat, dashed, faded. */
 	.act:disabled {
-		opacity: 0.35;
 		cursor: default;
+		background: rgba(20, 18, 27, 0.7);
+		border-style: dashed;
+		border-color: var(--ink-600);
+		box-shadow: none;
+		transform: translateY(var(--edge));
+		opacity: 0.55;
+	}
+	/* What the action does to my coins, pinned to the tile's top-right corner. */
+	.flow {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		height: 18px;
+		padding: 0 4px 0 6px;
+		gap: 3px;
+		border-radius: 999px;
+		display: inline-flex;
+		align-items: center;
+		background: var(--ink-900);
+		color: var(--fg);
+		font-size: 12px;
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
+		line-height: 1;
+	}
+	.flow .coin {
+		font-size: 12px;
 	}
 	.aname {
 		font-weight: 800;
 		font-size: 13px;
 		text-align: center;
 	}
-	.atop {
-		display: flex;
-		align-items: center;
-		gap: 5px;
-	}
 	.aicon {
-		color: var(--gold);
-	}
-	.act:not(.claim) .aicon {
-		color: var(--parch);
-	}
-	.ashort {
-		font-size: 15px;
-		font-weight: 800;
-		color: var(--gold);
+		display: flex;
+		color: var(--gilt);
 	}
 	.aclaim {
 		display: inline-flex;
 		align-items: center;
 		gap: 3px;
 		font-size: 11px;
-		color: var(--muted-c);
+		color: var(--fg-soft);
 	}
 	/* I hold this character: the claim is the truth. */
 	.aclaim.truth {
-		color: var(--gold);
+		color: var(--gilt);
 		font-weight: 700;
 	}
 	.aclaim.why {
-		color: #ffb3a8;
+		color: var(--warn);
 	}
 	.tick {
 		width: 11px;
@@ -1304,51 +1454,44 @@
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
-	.tag {
-		margin-left: auto;
-		font-size: 11px;
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		padding: 2px 6px;
-		border-radius: 999px;
-		background: rgba(0, 0, 0, 0.3);
-		color: #f4e6c4;
-	}
-	.tag.truth {
-		background: var(--gold);
-		color: #2a1d10;
-	}
+
+	/* ---- History ---- */
 	.story {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		margin-top: 4px;
+		margin-top: 2px;
 	}
-	.story h2 {
-		margin: 0;
-		font-size: 16px;
+	.story-toggle {
+		align-self: flex-start;
+		width: auto;
+		min-height: 44px;
+		font-size: 14px;
 	}
 	.story ol {
 		list-style: none;
 		margin: 0;
-		padding: 0 0 0 10px;
-		border-left: 2px solid rgba(244, 230, 196, 0.15);
+		padding: 0 0 0 12px;
+		border-left: 2px solid var(--ink-600);
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: 5px;
 		font-size: 13px;
-		line-height: 1.35;
-		color: var(--muted-c);
+		line-height: 1.4;
+		color: var(--fg-soft);
 	}
-	/* The newest line, on top, reads as what just happened. */
+	/* The newest line, on top, is marked by the bar; only the names are highlighted. */
+	.story li b {
+		font-weight: 800;
+	}
 	.story li:first-child {
-		color: var(--parch);
-		font-weight: 700;
-		margin-left: -12px;
-		padding-left: 10px;
-		border-left: 2px solid var(--gold);
+		color: var(--fg);
+		margin-left: -14px;
+		padding-left: 12px;
+		border-left: 2px solid var(--gilt);
 	}
+
+	/* ---- End of the match ---- */
 	.over {
 		display: flex;
 		flex-direction: column;
@@ -1362,15 +1505,16 @@
 		align-items: center;
 	}
 	.crown {
-		color: var(--gold);
+		color: var(--gilt);
 		margin-bottom: -2px;
 	}
 	.champ-av {
 		display: block;
 		border-radius: 50%;
 		box-shadow:
-			0 0 0 3px var(--gold),
-			0 0 24px rgba(240, 201, 106, 0.35);
+			0 0 0 3px var(--gilt),
+			0 0 0 6px var(--gilt-deep),
+			0 0 30px rgba(232, 181, 77, 0.35);
 	}
 	.champ-cards {
 		display: flex;
@@ -1382,18 +1526,18 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 4px;
-		color: var(--parch);
 		font-weight: 700;
 	}
 	.champ-card.lost {
-		color: var(--muted-c);
+		color: var(--fg-soft);
 		font-weight: 400;
 	}
 	.over h1 {
 		margin: 0;
 		text-align: center;
-		color: var(--gold);
-		font-size: 24px;
+		font-family: var(--display);
+		color: var(--gilt);
+		font-size: 30px;
 	}
 	.ranking {
 		list-style: none;
@@ -1408,13 +1552,17 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		background: rgba(0, 0, 0, 0.25);
-		border-radius: 10px;
+		background: rgba(29, 26, 39, 0.85);
+		border-radius: var(--r-md);
 		padding: 6px 10px;
 	}
+	.ranking li:first-child {
+		box-shadow: inset 0 0 0 2px var(--gilt-deep);
+	}
 	.place {
-		font-weight: 800;
-		width: 24px;
+		font-family: var(--display);
+		font-weight: 700;
+		width: 26px;
 	}
 	.rname {
 		flex: 1;
@@ -1424,23 +1572,27 @@
 		display: flex;
 		gap: 4px;
 	}
+
+	/* ---- Small things ---- */
 	.link {
 		background: none;
 		border: none;
-		color: var(--muted-c);
+		color: var(--fg-soft);
 		text-decoration: underline;
+		text-underline-offset: 3px;
 		font: inherit;
 		min-height: 44px;
 		align-self: center;
 		cursor: pointer;
 	}
 	.error {
-		color: #ff9b8f;
+		color: var(--warn);
 		margin: 0;
 		font-size: 14px;
+		font-weight: 700;
 	}
 	.muted {
-		color: var(--muted-c);
+		color: var(--fg-soft);
 	}
 	.small {
 		font-size: 12px;
@@ -1448,11 +1600,13 @@
 	.center {
 		text-align: center;
 	}
+
+	/* ---- Sheets: parchment rising from the bottom ---- */
 	.veil {
 		position: fixed;
 		inset: 0;
 		z-index: 30;
-		background: rgba(10, 6, 2, 0.7);
+		background: rgba(8, 7, 12, 0.72);
 		display: flex;
 		align-items: flex-end;
 		justify-content: center;
@@ -1472,73 +1626,92 @@
 		width: min(560px, 100%);
 		max-height: 92dvh;
 		overflow-y: auto;
-		background: var(--wood);
-		border-top: 2px solid var(--edge);
-		border-radius: 14px 14px 0 0;
-		padding: 16px 14px calc(14px + var(--safe-bottom));
-		color: var(--parch);
+		border-top: 3px solid var(--sepia);
+		border-radius: var(--r-lg) var(--r-lg) 0 0;
+		padding: 18px 16px calc(16px + var(--safe-bottom));
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: 10px;
+		box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.4);
 	}
 	.small-sheet {
-		border: 2px solid var(--edge);
-		border-radius: 14px;
+		border: 3px solid var(--sepia);
+		border-radius: var(--r-lg);
 		width: min(380px, 100%);
 	}
 	.sheet h2 {
 		margin: 0;
-		color: var(--gold);
+		font-family: var(--display);
+		font-size: 22px;
+		color: var(--fg);
 	}
 	.sheet p {
 		margin: 0;
 	}
 	.label {
+		font-family: var(--display);
+		font-variant: small-caps;
+		letter-spacing: 0.06em;
 		font-weight: 700;
-		font-size: 14px;
-	}
-	.targets {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-	}
-	.tgt {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		min-height: 48px;
-		padding: 6px 10px;
-		border-radius: 10px;
-		border: 1px solid rgba(244, 230, 196, 0.2);
-		background: rgba(0, 0, 0, 0.25);
-		color: inherit;
-		font: inherit;
-		cursor: pointer;
-		text-align: left;
-	}
-	.tname {
-		flex: 1;
-		font-weight: 700;
-	}
-	.tinfo {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		text-align: right;
-	}
-	.twarn {
-		color: #ffb3a8;
-		font-weight: 700;
+		font-size: 16px;
+		margin-top: 2px;
 	}
 	.pick-title {
 		display: flex;
 		align-items: center;
 		gap: 8px;
 	}
-	.tgt.sel,
-	.guess.sel {
-		border-color: var(--gold);
-		background: rgba(240, 201, 106, 0.2);
+	.targets {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	/* Paper tiles on the parchment: raised, like every button. */
+	.tgt,
+	.guess,
+	.note-pick:not(.open) {
+		border: 2px solid var(--line);
+		background: var(--tile);
+		color: inherit;
+		font: inherit;
+		box-shadow: 0 3px 0 var(--tile-edge);
+		margin-bottom: 3px;
+		cursor: pointer;
+		transition:
+			transform 80ms ease,
+			box-shadow 80ms ease,
+			background-color 120ms ease;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.tgt:active,
+	.guess:active,
+	.note-pick:not(.open):active {
+		transform: translateY(2px);
+		box-shadow: 0 1px 0 var(--tile-edge);
+	}
+	.tgt {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 52px;
+		padding: 6px 10px;
+		border-radius: var(--r-md);
+		text-align: left;
+	}
+	.tname {
+		flex: 1;
+		font-weight: 800;
+	}
+	.tinfo {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		text-align: right;
+		color: var(--fg-soft);
+	}
+	.twarn {
+		color: var(--warn);
+		font-weight: 700;
 	}
 	.guesses {
 		display: grid;
@@ -1550,15 +1723,49 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 2px;
-		padding: 6px 4px;
+		padding: 8px 4px 6px;
 		min-height: 44px;
-		border-radius: 10px;
-		border: 1px solid rgba(244, 230, 196, 0.2);
-		background: rgba(0, 0, 0, 0.25);
-		color: inherit;
-		font: inherit;
-		font-weight: 700;
+		border-radius: var(--r-md);
+		font-weight: 800;
 		font-size: 13px;
-		cursor: pointer;
+	}
+	/* Chosen: gilt, with a thicker frame. */
+	.tgt.sel,
+	.guess.sel,
+	.note-pick.sel {
+		background: var(--gilt-hi);
+		border-color: var(--gilt-deep);
+		box-shadow:
+			0 3px 0 var(--gilt-deep),
+			inset 0 0 0 1px var(--gilt-deep);
+	}
+	.note-cards {
+		display: flex;
+		gap: 10px;
+		justify-content: center;
+		padding: 4px 0;
+	}
+	.note-pick {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		min-width: 76px;
+		padding: 6px;
+		border-radius: var(--r-md);
+	}
+	.note-pick.open {
+		border: 2px dashed var(--line);
+		opacity: 0.8;
+	}
+	.qmark {
+		height: 36px;
+		display: flex;
+		align-items: center;
+		font-size: 32px;
+		font-weight: 700;
+		color: var(--accent-fg);
+		font-family: var(--display);
 	}
 </style>

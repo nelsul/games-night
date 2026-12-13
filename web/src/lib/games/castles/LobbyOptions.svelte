@@ -94,7 +94,7 @@
 		width: 22px;
 		height: 22px;
 		margin: 2px 0 0;
-		accent-color: #f0c96a;
+		accent-color: #e8b54d;
 		flex: none;
 	}
 	.txt {
@@ -132,9 +132,9 @@
 		padding: 0 4px;
 	}
 	button.on {
-		background: #f0c96a;
-		border-color: #f0c96a;
-		color: #2a1d10;
+		background: #e8b54d;
+		border-color: #96661a;
+		color: #2b2219;
 	}
 	button:disabled:not(.on) {
 		opacity: 0.6;
