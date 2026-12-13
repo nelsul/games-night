@@ -111,9 +111,15 @@ def portrait_prompts(p):
             PFX + alt + ', fully clothed, wholesome, stylized anime proportions' + sfx,
             PFX + alt + ', stylized cartoon game character' + sfx.replace(bg, 'light-gray')]
 
-def edit_prompts(expr):
+def edit_prompts(expr, manter=''):
+    """manter: a sentence naming details the edit tends to lose (an eye patch, eye color), from the catalog."""
     base = 'Edit this pixel-art portrait: keep the exact same character, face, hair, clothes, pixel style, palette, pose, framing and flat background. Change ONLY the facial expression to '
-    return [base + expr + '.', base + expr + '. Keep it wholesome and stylized.']
+    tail = f' {manter}' if manter else ''
+    return [base + expr + '.' + tail, base + expr + '. Keep it wholesome and stylized.' + tail]
+
+def expression(p, e):
+    """A portrait's own wording for a state (estados_desc) wins over the shared one, e.g. a beast's calm face."""
+    return edit_prompts(p.get('estados_desc', {}).get(e) or cat['estados'][e], p.get('manter', ''))
 
 def scene_prompts(desc, kind):
     head = 'Pixel-art cutscene illustration' if kind == 'cenas' else 'Pixel-art background'
@@ -137,7 +143,7 @@ def main():
         base = os.path.join(RAW, 'retratos', f"{p['id']}.jpg")
         if not os.path.exists(base): continue
         for e in p['estados']:
-            second.append((os.path.join(RAW, 'retratos', f"{p['id']}_{e}.jpg"), edit_prompts(cat['estados'][e]), 512, 512, base))
+            second.append((os.path.join(RAW, 'retratos', f"{p['id']}_{e}.jpg"), expression(p, e), 512, 512, base))
     with ThreadPoolExecutor(3) as ex:
         r2 = list(ex.map(lambda a: job(*a), second))
     allr = r1 + r2

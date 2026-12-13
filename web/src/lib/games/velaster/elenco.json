@@ -241,6 +241,9 @@
 		"mapa": {
 			"nome": "Mapa"
 		},
+		"mascara_cinzenta": {
+			"nome": "Máscara cinzenta"
+		},
 		"pao": {
 			"nome": "Pão",
 			"vigor": 1
@@ -407,7 +410,8 @@
 				"tipo": "f"
 			},
 			"estados": [
-				"sorriso"
+				"sorriso",
+				"bravo"
 			]
 		},
 		"chefe_bandido": {
@@ -417,7 +421,9 @@
 				"tom": 0.78,
 				"tipo": "m"
 			},
-			"estados": []
+			"estados": [
+				"bravo"
+			]
 		},
 		"cultista": {
 			"nome": "Cultista",
@@ -439,7 +445,9 @@
 			"estados": [
 				"sorriso",
 				"bravo",
-				"surpreso"
+				"surpreso",
+				"triste",
+				"determinado"
 			]
 		},
 		"elara": {
@@ -465,7 +473,9 @@
 				"tipo": "m",
 				"especial": "fera"
 			},
-			"estados": []
+			"estados": [
+				"triste"
+			]
 		},
 		"gaspar": {
 			"nome": "Gaspar",
@@ -513,7 +523,8 @@
 				"sorriso",
 				"bravo",
 				"triste",
-				"surpreso"
+				"surpreso",
+				"determinado"
 			]
 		},
 		"mago_sombrio": {
@@ -566,7 +577,8 @@
 			"estados": [
 				"sorriso",
 				"surpreso",
-				"triste"
+				"triste",
+				"bravo"
 			]
 		},
 		"rainha": {
@@ -578,7 +590,8 @@
 			},
 			"estados": [
 				"sorriso",
-				"triste"
+				"triste",
+				"bravo"
 			]
 		},
 		"reva": {
@@ -590,7 +603,8 @@
 			},
 			"estados": [
 				"sorriso",
-				"surpreso"
+				"surpreso",
+				"bravo"
 			]
 		},
 		"seraphine": {
@@ -604,7 +618,9 @@
 			"estados": [
 				"sorriso",
 				"triste",
-				"surpreso"
+				"surpreso",
+				"bravo",
+				"determinado"
 			]
 		},
 		"soldado": {
@@ -640,7 +656,9 @@
 			},
 			"estados": [
 				"sorriso",
-				"surpreso"
+				"surpreso",
+				"bravo",
+				"triste"
 			]
 		}
 	},

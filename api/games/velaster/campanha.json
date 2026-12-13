@@ -404,7 +404,9 @@
       "estados": [
         "sorriso",
         "bravo",
-        "surpreso"
+        "surpreso",
+        "triste",
+        "determinado"
       ],
       "destinos": [
         {
@@ -609,7 +611,8 @@
         "sorriso",
         "bravo",
         "triste",
-        "surpreso"
+        "surpreso",
+        "determinado"
       ],
       "destinos": [
         {
@@ -674,7 +677,9 @@
       "estados": [
         "sorriso",
         "triste",
-        "surpreso"
+        "surpreso",
+        "bravo",
+        "determinado"
       ],
       "destinos": [
         {
@@ -732,7 +737,8 @@
       "estados": [
         "sorriso",
         "surpreso",
-        "triste"
+        "triste",
+        "bravo"
       ],
       "destinos": [
         {
@@ -790,7 +796,9 @@
       },
       "estados": [
         "sorriso",
-        "surpreso"
+        "surpreso",
+        "bravo",
+        "triste"
       ],
       "destinos": [
         {
@@ -854,7 +862,8 @@
         "tipo": "f"
       },
       "estados": [
-        "sorriso"
+        "sorriso",
+        "bravo"
       ]
     },
     "gaspar": {
@@ -892,7 +901,8 @@
       },
       "estados": [
         "sorriso",
-        "triste"
+        "triste",
+        "bravo"
       ]
     },
     "reva": {
@@ -906,7 +916,8 @@
       },
       "estados": [
         "sorriso",
-        "surpreso"
+        "surpreso",
+        "bravo"
       ]
     },
     "cavaleiro_negro": {
@@ -942,7 +953,9 @@
         "tom": 0.78,
         "tipo": "m"
       },
-      "estados": []
+      "estados": [
+        "bravo"
+      ]
     },
     "bandido": {
       "nome": "Bandido",
@@ -989,7 +1002,9 @@
         "tipo": "m",
         "especial": "fera"
       },
-      "estados": []
+      "estados": [
+        "triste"
+      ]
     }
   },
   "faccoes": [
@@ -1206,6 +1221,9 @@
     },
     "cristal": {
       "nome": "Cristal"
+    },
+    "mascara_cinzenta": {
+      "nome": "Máscara cinzenta"
     }
   },
   "segredos": [
@@ -1443,7 +1461,8 @@
         "sala_aula",
         "oficina_alquimia",
         "estufa",
-        "enfermaria"
+        "enfermaria",
+        "biblioteca"
       ],
       "npcs": [
         "lys",
@@ -1633,7 +1652,8 @@
         "oficina_alquimia",
         "sala_comum_espinho",
         "catacumbas",
-        "camara_selada"
+        "camara_selada",
+        "biblioteca"
       ],
       "npcs": [
         "seraphine",
@@ -1838,7 +1858,8 @@
         "floresta_sombria",
         "ponte_suspensa",
         "lago",
-        "cemiterio"
+        "cemiterio",
+        "esconderijo_bandidos"
       ],
       "npcs": [
         "maren",
@@ -1942,6 +1963,12 @@
         }
       ],
       "abertura": [
+        {
+          "tipo": "narracao",
+          "cena": "cg_roubo",
+          "clima": "misterio",
+          "texto": "Pouco antes do amanhecer, cavaleiros de máscara cinzenta saem a galope pelo portão dos fundos. Um deles leva algo que brilha."
+        },
         {
           "tipo": "narracao",
           "texto": "Vocês acordam com sinos. No Salão Principal, todo mundo fala ao mesmo tempo: a estante selada da biblioteca amanheceu aberta.",
@@ -2112,14 +2139,15 @@
       "abertura": [
         {
           "tipo": "narracao",
-          "cenario": "arena_torneio",
           "clima": "epico",
-          "texto": "As arquibancadas transbordam de estandartes laranja, azul-petróleo e ameixa. É o dia do torneio das casas."
+          "texto": "As arquibancadas transbordam de estandartes laranja, azul-petróleo e ameixa. É o dia do torneio das casas.",
+          "cena": "cg_torneio"
         },
         {
           "tipo": "fala",
           "quem": "bram",
           "estado": "bravo",
+          "cenario": "arena_torneio",
           "entra": [
             "bram"
           ],
@@ -2512,7 +2540,8 @@
         "salao_principal",
         "capela",
         "catacumbas",
-        "santuario_coroa"
+        "santuario_coroa",
+        "acampamento_exercitos"
       ],
       "npcs": [
         "seraphine",
@@ -2746,7 +2775,8 @@
           "batidas": [
             {
               "tipo": "narracao",
-              "texto": "A guerra já foi declarada. O cerco é só o primeiro movimento."
+              "texto": "A guerra já foi declarada. O cerco é só o primeiro movimento.",
+              "cena": "cg_guerra"
             }
           ]
         }
@@ -3030,7 +3060,9 @@
         "ruinas",
         "templo_antigo",
         "caverna_cristal",
-        "mapa_mundo"
+        "mapa_mundo",
+        "salao_fundadores",
+        "esconderijo_bandidos"
       ],
       "npcs": [
         "elara",
@@ -3163,6 +3195,11 @@
           "texto": "Ao amanhecer, a estrada para o norte some entre árvores cada vez mais escuras. Vel Aster ficou para trás.",
           "cena": "cg_partida",
           "clima": "misterio"
+        },
+        {
+          "tipo": "narracao",
+          "cena": "cg_elara",
+          "texto": "Quando a estrada alcança as primeiras pedras dos fundadores, Elara se ergue do chão, envolta em runas douradas."
         },
         {
           "tipo": "fala",
@@ -3459,7 +3496,7 @@
             {
               "tipo": "narracao",
               "texto": "Não há mais tempo para planos. A Coroa despertou, e o chamado dela arrasta vocês até o santuário sob a fortaleza do Arauto.",
-              "cena": "cg_arauto",
+              "cena": "cg_coroa_desperta",
               "clima": "epico",
               "efeito": "tremer"
             },
@@ -3485,6 +3522,11 @@
               "texto": "Na fortaleza do Arauto, um canto grave sobe das profundezas. Em algum lugar lá embaixo, Elara está acorrentada no centro do ritual.",
               "cenario": "fortaleza_inimiga",
               "clima": "tensao"
+            },
+            {
+              "tipo": "narracao",
+              "cena": "cg_ritual",
+              "texto": "Lá embaixo, à luz de runas violeta, cultistas de máscara cinzenta cantam em roda em volta do altar."
             },
             {
               "tipo": "fala",
@@ -3535,7 +3577,8 @@
           "batidas": [
             {
               "tipo": "narracao",
-              "texto": "Vocês carregam o segredo das ruínas: juntas, as três casas podem dividir com Elara o peso do selo."
+              "texto": "Vocês carregam o segredo das ruínas: juntas, as três casas podem dividir com Elara o peso do selo.",
+              "cena": "cg_juramento"
             }
           ]
         },
@@ -3581,7 +3624,7 @@
         },
         {
           "tipo": "narracao",
-          "cena": "cg_final",
+          "cena": "cg_vel_aster_reconstruida",
           "texto": "Meses depois, Vel Aster é reconstruída. Sobre o novo portão tremula um estandarte com as três cores juntas, e Elara é a primeira aluna sem casa, ou de todas elas."
         }
       ]
@@ -3595,7 +3638,7 @@
         {
           "tipo": "narracao",
           "texto": "A Coroa se parte em três, e cada pedaço apaga a própria luz ao tocar a mão de uma casa diferente. Elara respira fundo, livre pela primeira vez.",
-          "cena": "cg_juramento",
+          "cena": "cg_tres_guardioes",
           "clima": "vitoria"
         },
         {
@@ -3613,7 +3656,7 @@
       "batidas": [
         {
           "tipo": "narracao",
-          "cena": "cg_coroa_final",
+          "cena": "cg_elara_apaga",
           "clima": "triste",
           "texto": "A Coroa se desfaz em luz, e Elara se desfaz com ela, sorrindo, como quem finalmente descansa."
         },
@@ -3632,13 +3675,13 @@
       "batidas": [
         {
           "tipo": "narracao",
-          "cena": "cg_coroa",
+          "cena": "cg_selo_renovado",
           "clima": "misterio",
           "texto": "A Coroa volta a dormir, inteira, sob um selo mais forte do que o primeiro. Elara aceita ser sua guardiã."
         },
         {
           "tipo": "narracao",
-          "cena": "cg_final",
+          "cena": "cg_vel_aster_reconstruida",
           "clima": "calma",
           "texto": "Vel Aster se reergue sobre o santuário. Às vezes os alunos novos ouvem um som grave vindo de baixo, e aprendem a não ter medo dele. Por enquanto."
         }
@@ -3653,9 +3696,9 @@
       "batidas": [
         {
           "tipo": "narracao",
-          "cenario": "sala_trono",
           "clima": "tensao",
-          "texto": "A Coroa se fecha sobre uma nova cabeça. Os três reinos se ajoelham, e a guerra acaba de um dia para o outro."
+          "texto": "A Coroa se fecha sobre uma nova cabeça. Os três reinos se ajoelham, e a guerra acaba de um dia para o outro.",
+          "cena": "cg_novo_soberano"
         },
         {
           "tipo": "narracao",
@@ -3673,7 +3716,7 @@
         {
           "tipo": "narracao",
           "texto": "O Arauto ergue a Coroa inteira e a põe sobre a própria cabeça. A máscara cinzenta cai, e por baixo dela sorri Mestre Odo, finalmente ouvindo uma voz só.",
-          "cena": "cg_arauto",
+          "cena": "cg_era_dourada",
           "clima": "triste"
         },
         {
@@ -3684,7 +3727,7 @@
         {
           "tipo": "narracao",
           "texto": "Longe dali, uns poucos ainda se lembram de Vel Aster. Enquanto lembrarem, a história não acabou.",
-          "cenario": "acampamento"
+          "cena": "cg_queda"
         }
       ]
     },
@@ -3703,8 +3746,8 @@
         },
         {
           "tipo": "narracao",
-          "cenario": "acampamento",
-          "texto": "Longe dali, os sobreviventes acendem uma fogueira. Enquanto alguém se lembrar de Vel Aster, a história não acabou."
+          "texto": "Longe dali, os sobreviventes acendem uma fogueira. Enquanto alguém se lembrar de Vel Aster, a história não acabou.",
+          "cena": "cg_noite_sem_fim"
         }
       ]
     },
@@ -3731,8 +3774,8 @@
         {
           "tipo": "narracao",
           "texto": "Pela primeira vez em um século, os estandartes das três casas pendem lado a lado no salão de um palácio, e não num campo de batalha.",
-          "cenario": "palacio_trono",
-          "clima": "calma"
+          "clima": "calma",
+          "cena": "cg_paz_reinos"
         }
       ]
     },
@@ -3748,8 +3791,8 @@
         {
           "tipo": "narracao",
           "texto": "Pela primeira vez em um século, os estandartes das três casas pendem lado a lado no salão de um palácio, e não num campo de batalha.",
-          "cenario": "palacio_trono",
-          "clima": "calma"
+          "clima": "calma",
+          "cena": "cg_paz_reinos"
         }
       ]
     },
@@ -3762,8 +3805,8 @@
         {
           "tipo": "narracao",
           "texto": "Mas a guerra entre os reinos, uma vez começada, não terminou com a Coroa. Vocês ainda verão muitas batalhas, de lados que talvez não tenham escolhido.",
-          "cenario": "campo_batalha",
-          "clima": "triste"
+          "clima": "triste",
+          "cena": "cg_guerra"
         }
       ]
     },

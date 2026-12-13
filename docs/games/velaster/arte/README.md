@@ -29,7 +29,17 @@ Pixel art in the style of 32-bit handheld tactics RPGs. Every picture the game s
 
    Stand-ins use the final file names. Once the AI makes a file, the code never overwrites it again; the review folder keeps the list of what is still a stand-in.
 
-   On 2026-12-11 every picture the campaign uses is AI art. The bandit chief's angry face is left out of the game: the model kept dropping his eye patch. It is still in the catalog, so the next run makes it again; add `bravo` back to his faces in `campanha.json` once it looks right.
+   On 2026-12-13 every portrait, face, place and cutscene the campaign uses is AI art, the bandit chief's angry face included.
+
+## Details the edits lose
+
+An expression is an edit of the base portrait, and the model sometimes drops a detail on the way (an eye patch, eye color). Two optional catalog fields help:
+- `manter`: a sentence appended to every edit of that portrait, like "Keep the black leather eye patch over his right eye."
+- `estados_desc`: that portrait's own wording for a state, which wins over the shared one in `estados`. The beast's `triste` is "calm and tamed", for example.
+
+When the model won't draw a detail from text at all, edit the picture it did make. The bandit chief always came out in sunglasses; an edit asking to swap them for an eye patch worked on the first try.
+
+It also helps to ask for two or three versions of a hard picture and keep the best: three heroes in three house colors, three chairs, a crest mural.
 
 ## The content filter
 
