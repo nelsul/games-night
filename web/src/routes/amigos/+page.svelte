@@ -309,4 +309,16 @@
 		background: var(--brand);
 		color: #fff;
 	}
+	/* On desktop the sheet becomes a dialog in the middle of the screen. */
+	@media (min-width: 900px) {
+		.sheet {
+			align-items: center;
+			padding: 24px;
+		}
+		.sheet-card {
+			max-width: 460px;
+			border-radius: 16px;
+			padding-bottom: 24px;
+		}
+	}
 </style>

@@ -73,6 +73,24 @@ textarea {
 	min-height: 100dvh;
 }
 
+/* Desktop. From 900px wide the tab bar moves to the top of the screen (TabBar.svelte)
+   and pages may spread out: a .page.wide page takes up to 1200px. Components use the
+   same 900px breakpoint for their desktop layout. */
+@media (min-width: 900px) {
+	.page {
+		padding: 32px 24px 64px;
+	}
+	.page.wide {
+		max-width: 1200px;
+		padding-left: 32px;
+		padding-right: 32px;
+	}
+	/* The top bar (64px) sits above the page instead of over it. */
+	.tabbar ~ .page {
+		min-height: calc(100dvh - 64px);
+	}
+}
+
 .btn {
 	height: 48px;
 	border-radius: var(--radius);
@@ -183,6 +201,20 @@ a.btn {
 button:not(:disabled):active,
 a.btn:active {
 	transform: scale(0.96);
+}
+
+/* A mouse gets hover states: buttons light up under the pointer. */
+@media (hover: hover) and (pointer: fine) {
+	.btn-primary:not(:disabled):hover {
+		background: #dcdcdc;
+	}
+	.btn-secondary:not(:disabled):hover {
+		background: rgba(109, 109, 110, 0.45);
+	}
+	.btn-ghost:not(:disabled):hover {
+		border-color: #fff;
+		background: rgba(255, 255, 255, 0.06);
+	}
 }
 
 @keyframes gn-pop {

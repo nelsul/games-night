@@ -162,4 +162,16 @@
 	.status.muted {
 		color: var(--muted);
 	}
+	/* On desktop the sheet becomes a dialog in the middle of the screen. */
+	@media (min-width: 900px) {
+		.backdrop {
+			align-items: center;
+			padding: 24px;
+		}
+		.card {
+			max-width: 420px;
+			border-radius: 18px;
+			padding-bottom: 24px;
+		}
+	}
 </style>

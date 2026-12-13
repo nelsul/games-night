@@ -65,7 +65,13 @@
 			send();
 		}
 	}
+
+	function onWindowKey(e: KeyboardEvent) {
+		if (e.key === 'Escape') onclose();
+	}
 </script>
+
+<svelte:window onkeydown={onWindowKey} />
 
 <div class="backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
 	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="chat-title" tabindex="-1">
@@ -317,5 +323,21 @@
 	}
 	.send:disabled {
 		opacity: 0.4;
+	}
+	/* On desktop the chat slides in as a panel on the right, full height, so the game
+	   or the lobby stays in view beside it. */
+	@media (min-width: 900px) {
+		.backdrop {
+			justify-content: flex-end;
+			align-items: stretch;
+			background: rgba(0, 0, 0, 0.35);
+		}
+		.sheet {
+			max-width: 400px;
+			height: 100dvh;
+			border-radius: 0;
+			border-left: 1px solid var(--line);
+			padding-bottom: 0;
+		}
 	}
 </style>

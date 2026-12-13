@@ -525,4 +525,15 @@
 	.sheet-card h2 {
 		font-size: 20px;
 	}
+	/* On desktop the sheet becomes a dialog in the middle of the screen. */
+	@media (min-width: 900px) {
+		.sheet {
+			align-items: center;
+			padding: 24px;
+		}
+		.sheet-card {
+			border-radius: 16px;
+			padding-bottom: 24px;
+		}
+	}
 </style>

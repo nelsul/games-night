@@ -339,4 +339,16 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 10px;
 	}
+	/* On desktop the sheet becomes a dialog in the middle of the screen. */
+	@media (min-width: 900px) {
+		.backdrop {
+			align-items: center;
+			padding: 24px;
+		}
+		.sheet {
+			max-width: 460px;
+			border-radius: 16px;
+			padding-bottom: 22px;
+		}
+	}
 </style>

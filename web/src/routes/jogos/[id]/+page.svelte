@@ -419,4 +419,77 @@
 		font-weight: 700;
 		font-size: 14px;
 	}
+	@media (hover: hover) and (pointer: fine) {
+		.close:hover {
+			background: rgba(50, 50, 50, 0.9);
+		}
+		.btn-dark:hover {
+			background: #3a3a3a;
+		}
+		.tabs button:hover {
+			color: #fff;
+		}
+		.shot img {
+			transition: transform 0.2s ease;
+		}
+		.shot:hover img {
+			transform: translateY(-4px);
+		}
+	}
+	@media (min-width: 900px) {
+		/* The poster on the left stays put while the details scroll on the right. */
+		.detail {
+			max-width: 1120px;
+			padding: 40px 32px 64px;
+			display: grid;
+			grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+			gap: 48px;
+			align-items: start;
+		}
+		.hero {
+			position: sticky;
+			top: 40px;
+			aspect-ratio: 358 / 290;
+			border-radius: 12px;
+			overflow: hidden;
+			box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+		}
+		.hero > :global(svg) {
+			height: 100%;
+		}
+		.close {
+			top: 12px;
+		}
+		.body {
+			margin: 0;
+			padding: 0;
+			gap: 14px;
+		}
+		.body > .btn {
+			width: auto;
+			align-self: flex-start;
+			min-width: 280px;
+		}
+		.tabs {
+			margin: 8px 0 0;
+			padding: 0;
+		}
+		.roles {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 20px 24px;
+		}
+		.shots {
+			flex-wrap: wrap;
+			overflow: visible;
+			margin: 0;
+			padding: 0;
+		}
+		.shot {
+			width: 160px;
+		}
+		.shot img {
+			width: 160px;
+		}
+	}
 </style>

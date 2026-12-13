@@ -97,10 +97,11 @@
 <div class="statusbar" aria-hidden="true"></div>
 <ForcedDarkNotice />
 {#if ready}
-	{@render children()}
+	<!-- Before the page: on desktop the bar sits at the top, in the flow. -->
 	{#if session.me?.onboarded && tabPaths.includes(page.url.pathname)}
 		<TabBar />
 	{/if}
+	{@render children()}
 	<RoomSwitchSheet />
 	<RoomNote />
 {/if}
