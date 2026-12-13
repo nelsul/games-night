@@ -61,6 +61,7 @@ Use the terms in [GLOSSARY.md](GLOSSARY.md) (room, host, lobby, match, squad, sp
 - The hub's look: tokens in `web/src/app.css`, icons in `web/src/lib/components/Icon.svelte`. Each game's art lives in its own folder (for example `web/src/lib/games/backdoor/art/`). No emoji in the UI.
 - Games are original: no real companies' names, logos or exact brand colors, and no copied names, characters or text from existing games.
 - Mobile first: check at ~390 px, and on a short phone too (an iPhone SE in Safari leaves 375×547 for the page); nothing should scroll sideways, and a screen's main button should be reachable without scrolling. Buttons at least 44 px.
+- The hub also has a desktop layout from **900 px** wide (the one breakpoint; check at ~1440 px too): the tab bar moves to the top (`TabBar.svelte`), `.page.wide` pages go up to 1200 px, bottom sheets become centered dialogs that Esc closes, and the room chat is a panel on the right. A new hub sheet or page follows the same pattern (a `@media (min-width: 900px)` block in its own styles); hover styles go under `@media (hover: hover) and (pointer: fine)` so touch screens never get them. Match screens are each game's own (a game PR).
 
 ## Agent skills
 

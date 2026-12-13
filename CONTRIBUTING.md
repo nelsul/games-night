@@ -14,7 +14,7 @@ Thanks for helping build Games Night! 🎲
    - API: `gofmt -l .` (must print nothing), `go vet ./...` and `go test ./...` in `api/`. The database isolation tests run when `TEST_DATABASE_URL` points at a Postgres where you may create databases, for example the dev one: `TEST_DATABASE_URL=postgres://gamesnight:gamesnight@127.0.0.1:5435/gamesnight go test ./...`
    - website: `npm run check` and `npm run build` in `web/`
    - apps: the tests in [mobile/README.md](mobile/README.md) (CI doesn't build the apps)
-4. Open a pull request with a short description in English, following the template. Add screenshots for anything visual, at phone size (about 390 px wide).
+4. Open a pull request with a short description in English, following the template. Add screenshots for anything visual, at phone size (about 390 px wide), and for hub pages at desktop size too (about 1440 px wide).
 5. CI runs two required checks: **`check`** (format, vet, tests, builds) and **`scope`** (below). Nelson reviews; once approved and green, he merges, and the Deploy workflow ships it. Watch it in the Actions tab.
 
 **Pull requests merge by rebase** (the only option; `main` keeps a linear history). Your commits land on `main` one by one, as you wrote them, so:
@@ -128,6 +128,7 @@ cd web && npm install && npm run dev              # site on http://localhost:517
 ## Guidelines
 
 - **Mobile first.** People play in the living room, each on their own phone, on Safari and Chrome. Check 390 px width; nothing should scroll sideways. Buttons at least 44 px. Inputs at least 16 px so iOS doesn't zoom.
+- **Desktop too, for the hub.** From 900 px wide (the one breakpoint, noted in `web/src/app.css`) the hub has a desktop layout: the tab bar moves to the top, pages with `class="page wide"` go up to 1200 px, the lobby has two columns, bottom sheets become centered dialogs that Esc closes, and the chat is a panel on the right. A new hub page or sheet gets the same treatment in a `@media (min-width: 900px)` block of its own styles; hover effects go under `@media (hover: hover) and (pointer: fine)`. Check 1440 px and 1024 px as well as 390 px. A game's match screen may stay a centered phone layout; making it use a big screen is up to the game.
 - **Portuguese UI** (pt-BR) for everything people see, including API error messages and `aria-label`s. Code, comments, commits, issues, PRs and docs are in English.
 - **Two looks:** the hub has a streaming-style look (near-black, red accent, Bebas Neue titles), with tokens in `web/src/app.css`. Each game has its own look; Backdoor's is inspired by phone settings screens and code review tools (dark, green and red status colors, monospace details). Don't use real companies' names, logos or exact brand colors: the game's companies are the made-up **Cudia** and **Samgung**.
 - **Original games only.** Mechanics can be familiar, but names, characters, art and text are ours.

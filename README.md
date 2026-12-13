@@ -2,7 +2,7 @@
 
 A hub of party games to play with friends, each person on their own phone. Someone creates a room, the others join with a 4-letter code, a link or a QR code, and the game runs live on everyone's screen.
 
-Live at **https://gamesnight.nelsul.com**. Mobile first (Safari and Chrome), dark only. The site is in Brazilian Portuguese; code and docs are in English.
+Live at **https://gamesnight.nelsul.com**. Mobile first (Safari and Chrome), with a [desktop layout](#on-a-computer) for bigger screens; dark only. The site is in Brazilian Portuguese; code and docs are in English.
 
 <table>
   <tr>
@@ -24,6 +24,7 @@ Live at **https://gamesnight.nelsul.com**. Mobile first (Safari and Chrome), dar
 - [Games](#games)
 - [The hub](#the-hub)
   - [Rooms and playing](#rooms-and-playing)
+  - [On a computer](#on-a-computer)
   - [Friends, invites and notifications](#friends-invites-and-notifications)
   - [History, rankings and achievements](#history-rankings-and-achievements)
   - [Amigo oculto](#amigo-oculto)
@@ -96,6 +97,39 @@ What every game gets for free, plus a few things outside the games. Sign-in and 
   <tr>
     <td align="center"><b>Sair da sala</b><br>A labeled button in the lobby</td>
     <td align="center"><b>Trocar de sala</b><br>One room at a time asks first</td>
+  </tr>
+</table>
+
+### On a computer
+
+The same site, laid out for a bigger screen from 900 px wide.
+
+- The tabs move to a bar across the top, with the logo.
+- The home page spreads out: the carousel puts the art beside the title, synopsis and buttons (with arrows to change games), and the games and your room sit in grids instead of rows to swipe.
+- The lobby has two columns: who is in the room on the left; bots, the game's options and the start and leave buttons on the right.
+- The chat opens as a panel on the right, so the lobby or the match stays in view.
+- Sheets (inviting, the QR code, a player's card, leaving or switching rooms…) open as dialogs in the middle of the screen, and Esc closes them.
+- A game's page keeps its poster on the left while the details scroll on the right.
+- Buttons, posters and links light up under a mouse.
+
+Match screens are each game's own: most keep their phone layout, centered.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/desktop/inicio.jpg" alt="Início on a computer: the tabs in a bar across the top, your room, and the carousel with Escala's art beside its title, synopsis and buttons" width="400"></td>
+    <td><img src="docs/screenshots/desktop/sala.jpg" alt="A lobby on a computer: the players on the left; bots, Língua Presa's rules, Começar partida and Sair da sala on the right" width="400"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Início</b><br>The carousel beside its text</td>
+    <td align="center"><b>Sala</b><br>Two columns</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/desktop/chat.jpg" alt="The room chat as a panel on the right of the lobby" width="400"></td>
+    <td><img src="docs/screenshots/desktop/jogo.jpg" alt="Língua Presa's page on a computer: the poster on the left, the synopsis, creator and characters on the right" width="400"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Chat</b><br>A panel on the right</td>
+    <td align="center"><b>Página do jogo</b><br>The poster stays put</td>
   </tr>
 </table>
 
