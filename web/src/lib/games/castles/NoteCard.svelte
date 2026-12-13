@@ -34,8 +34,10 @@
 		align-items: center;
 		justify-content: center;
 		border-radius: 5px;
-		border: 1.5px dashed rgba(240, 201, 106, 0.55);
-		background: linear-gradient(#4a2620, #2e1712);
+		border: 1.5px dashed var(--gilt-deep, #96661a);
+		background:
+			repeating-linear-gradient(45deg, rgba(232, 181, 77, 0.08) 0 4px, transparent 4px 8px),
+			var(--ink-700, #2a2636);
 		box-sizing: border-box;
 		backface-visibility: visible;
 	}
@@ -50,14 +52,14 @@
 		content: '';
 		position: absolute;
 		inset: -2px;
-		border: 1.5px dashed rgba(240, 201, 106, 0.9);
+		border: 1.5px dashed var(--gilt, #e8b54d);
 		border-radius: 6px;
 		pointer-events: none;
 	}
 	.q {
 		font-weight: 800;
 		line-height: 1;
-		color: rgba(240, 201, 106, 0.75);
-		font-family: Georgia, 'Times New Roman', serif;
+		color: var(--gilt, #e8b54d);
+		font-family: var(--display, Georgia, serif);
 	}
 </style>

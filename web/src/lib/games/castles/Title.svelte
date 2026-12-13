@@ -14,7 +14,7 @@
 	.ct-title {
 		font-family: 'Cinzel Decorative', Georgia, serif;
 		font-weight: 700;
-		color: #f0c96a;
+		color: #e8b54d;
 		-webkit-text-stroke: 0.04em #3a2610;
 		paint-order: stroke fill;
 		letter-spacing: 0.04em;
@@ -27,7 +27,7 @@
 	.tick {
 		width: 0.28em;
 		height: 0.42em;
-		background: #c8453a;
+		background: #c0453a;
 		clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
 	}
 </style>

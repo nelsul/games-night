@@ -37,8 +37,8 @@
 	const last = $derived(i === steps.length - 1);
 </script>
 
-<div class="veil" role="dialog" aria-modal="true" aria-labelledby="ct-intro-title" transition:fade={{ duration: ms(150) }}>
-	<div class="card">
+<div class="veil ct-theme" role="dialog" aria-modal="true" aria-labelledby="ct-intro-title" transition:fade={{ duration: ms(150) }}>
+	<div class="card ct-vellum">
 		{#key i}
 			<div class="step" in:fly={{ x: 30, duration: ms(220) }}>
 				<span class="art">
@@ -57,10 +57,10 @@
 		</div>
 		<div class="row">
 			{#if !last}
-				<button class="ghost" onclick={onclose}>Pular</button>
-				<button class="go" onclick={() => i++}>Próximo</button>
+				<button class="ctx-btn ctx-ghost" onclick={onclose}>Pular</button>
+				<button class="ctx-btn ctx-gold" onclick={() => i++}>Próximo</button>
 			{:else}
-				<button class="go wide" onclick={onclose}>Entendi, vamos jogar!</button>
+				<button class="ctx-btn ctx-gold" onclick={onclose}>Entendi, vamos jogar!</button>
 			{/if}
 		</div>
 	</div>
@@ -71,19 +71,22 @@
 		position: fixed;
 		inset: 0;
 		z-index: 50;
-		background: rgba(10, 6, 2, 0.75);
+		background: rgba(8, 7, 12, 0.78);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		padding: 16px;
 	}
+	/* A parchment page with an inked frame. */
 	.card {
 		width: min(380px, 100%);
-		background: #2a1f14;
-		border: 2px solid #8a5a22;
-		border-radius: 12px;
-		padding: 20px;
-		color: #f4e6c4;
+		border: 3px solid var(--sepia);
+		border-radius: var(--r-lg);
+		box-shadow:
+			inset 0 0 0 5px var(--vellum),
+			inset 0 0 0 6px rgba(43, 34, 25, 0.35),
+			0 18px 40px rgba(0, 0, 0, 0.5);
+		padding: 22px 20px 16px;
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
@@ -96,14 +99,18 @@
 		gap: 8px;
 		min-height: 210px;
 	}
+	.art {
+		filter: drop-shadow(0 4px 0 rgba(43, 34, 25, 0.35));
+	}
 	h2 {
 		margin: 0;
-		font-size: 20px;
-		color: #f0c96a;
+		font-family: var(--display);
+		font-size: 24px;
+		color: var(--fg);
 	}
 	p {
 		margin: 0;
-		line-height: 1.4;
+		line-height: 1.45;
 		font-size: 15px;
 	}
 	.dots {
@@ -115,31 +122,18 @@
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;
-		background: #5a4630;
+		background: var(--vellum-lo);
 	}
 	.dots span.on {
-		background: #f0c96a;
+		width: 20px;
+		border-radius: 4px;
+		background: var(--sepia);
 	}
 	.row {
 		display: flex;
 		gap: 8px;
 	}
-	button {
+	.row :global(.ctx-btn) {
 		flex: 1;
-		min-height: 44px;
-		border-radius: 8px;
-		font: inherit;
-		font-weight: 700;
-		cursor: pointer;
-	}
-	.ghost {
-		background: none;
-		border: 1px solid #5a4630;
-		color: #f4e6c4;
-	}
-	.go {
-		background: #f0c96a;
-		border: none;
-		color: #2a1d10;
 	}
 </style>

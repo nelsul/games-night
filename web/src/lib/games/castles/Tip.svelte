@@ -56,7 +56,7 @@
 </script>
 
 <div
-	class="tip"
+	class="tip ct-theme ct-vellum"
 	class:below={pos.below}
 	class:ready={pos.ready}
 	bind:this={box}
@@ -70,21 +70,22 @@
 	<p>{tip.text}</p>
 	<div class="row">
 		<button class="off" onclick={onoff}>Não mostrar mais dicas</button>
-		<button class="ok" onclick={onok}>Entendi</button>
+		<button class="ctx-btn ctx-gold" onclick={onok}>Entendi</button>
 	</div>
 </div>
 
 <style>
+	/* A parchment note pinned to the thing it explains. */
 	.tip {
 		position: fixed;
 		z-index: 40;
 		width: min(320px, calc(100vw - 24px));
-		background: #f4e6c4;
-		color: #2a1d10;
-		border: 2px solid #8a5a22;
-		border-radius: 10px;
-		padding: 12px 14px 10px;
-		box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+		border: 2px solid var(--sepia);
+		border-radius: var(--r-md);
+		padding: 12px 14px 8px;
+		box-shadow:
+			0 0 0 3px rgba(232, 181, 77, 0.55),
+			0 12px 30px rgba(0, 0, 0, 0.55);
 		opacity: 0;
 	}
 	.tip.ready {
@@ -92,52 +93,51 @@
 	}
 	strong {
 		display: block;
-		font-size: 15px;
+		font-family: var(--display);
+		font-size: 17px;
 		margin-bottom: 4px;
 	}
 	p {
 		margin: 0 0 8px;
 		font-size: 14px;
-		line-height: 1.35;
+		line-height: 1.4;
 	}
 	.row {
 		display: flex;
 		justify-content: space-between;
+		align-items: center;
 		gap: 8px;
 	}
-	button {
-		min-height: 44px;
-		border-radius: 8px;
-		font: inherit;
-		font-size: 14px;
-		font-weight: 600;
-		cursor: pointer;
-	}
 	.off {
+		min-height: 44px;
 		background: none;
 		border: none;
-		color: #6b4a22;
+		color: var(--fg-soft);
+		font: inherit;
+		font-size: 13px;
 		text-decoration: underline;
+		text-underline-offset: 3px;
 		padding: 0 4px;
+		cursor: pointer;
 	}
-	.ok {
-		background: #8a5a22;
-		color: #f4e6c4;
-		border: none;
-		padding: 0 18px;
+	.row :global(.ctx-btn) {
+		width: auto;
+		min-height: 44px;
+		padding: 0 20px;
+		font-size: 14px;
 	}
 	.arrow {
 		position: absolute;
 		left: calc(var(--arrow) - 9px);
-		bottom: -10px;
+		bottom: -11px;
 		width: 18px;
 		height: 10px;
-		background: #8a5a22;
+		background: var(--sepia);
 		clip-path: polygon(0 0, 100% 0, 50% 100%);
 	}
 	.below .arrow {
 		bottom: auto;
-		top: -10px;
+		top: -11px;
 		clip-path: polygon(50% 0, 100% 100%, 0 100%);
 	}
 </style>
