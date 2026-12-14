@@ -1167,7 +1167,8 @@
     "palacio_trono",
     "templo_antigo",
     "navio",
-    "estabulo"
+    "estabulo",
+    "biblioteca"
   ],
   "itens": {
     "espada": {
@@ -1273,7 +1274,7 @@
         "sala_comum_espinho",
         "refeitorio",
         "corredor",
-        "biblioteca_noite",
+        "biblioteca",
         "dormitorio",
         "patio_treino"
       ],
@@ -1518,15 +1519,14 @@
       "resumo": "Atrás da estante, uma escada desce às catacumbas. Lá embaixo, cultistas de máscara cinzenta tentam quebrar o selo de uma câmara antiga, onde descansa um fragmento da Coroa. A Professora Lys aparece com respostas demais; Mestre Odo, com respostas de menos.",
       "objetivo": "Seguir a passagem até as catacumbas e chegar ao fragmento antes dos cultistas.",
       "cenarios": [
-        "biblioteca_noite",
+        "biblioteca",
         "corredor",
         "catacumbas",
         "camara_selada",
         "sala_aula",
         "oficina_alquimia",
         "estufa",
-        "enfermaria",
-        "biblioteca"
+        "enfermaria"
       ],
       "npcs": [
         "lys",
@@ -1740,14 +1740,13 @@
         "corredor",
         "sala_aula",
         "observatorio",
-        "biblioteca_noite",
+        "biblioteca",
         "dormitorio",
         "estufa",
         "oficina_alquimia",
         "sala_comum_espinho",
         "catacumbas",
-        "camara_selada",
-        "biblioteca"
+        "camara_selada"
       ],
       "npcs": [
         "seraphine",
@@ -1965,7 +1964,7 @@
       "objetivo": "Seguir a trilha dos ladrões, encontrar Tomás e recuperar o fragmento antes que chegue ao culto.",
       "cenarios": [
         "salao_principal",
-        "biblioteca_noite",
+        "biblioteca",
         "vila_mercado",
         "taverna",
         "estabulo",
