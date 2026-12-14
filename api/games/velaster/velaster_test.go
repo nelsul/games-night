@@ -1263,6 +1263,21 @@ func TestASavedMatchReadsTheHourFromTheStory(t *testing.T) {
 	}
 }
 
+// A night the party slept through ends in the dormitory, at night, even when the round's
+// narration already showed the morning somewhere else.
+func TestALostNightEndsInTheDormitory(t *testing.T) {
+	s := started(t)
+	s.add(Batida{Tipo: "narracao", Hora: "dia", Cenario: "refeitorio", Texto: "Amanhece."})
+	s.Flags = []string{"noite_perdida"}
+	from := len(s.Batidas)
+	s.fecharRodada()
+	f, _ := C.Capitulos[0].flag("noite_perdida")
+	i := slices.IndexFunc(s.Batidas[from:], func(b Batida) bool { return b.Texto == f.Fecho[0].Texto })
+	if i < 0 || s.Batidas[from+i].Cenario != C.figura("dormitorio", "noite") || s.Batidas[from+i].Hora != "noite" {
+		t.Fatalf("the lost night: %+v", s.Batidas[from:])
+	}
+}
+
 // A chapter that doesn't say the hour opens in the one the last chapter ended in.
 func TestTheNextChapterKeepsTheHour(t *testing.T) {
 	for hora, cenario := range map[string]string{"dia": "biblioteca", "noite": "biblioteca_noite"} {

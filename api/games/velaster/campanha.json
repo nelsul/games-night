@@ -1403,6 +1403,8 @@
           "fecho": [
             {
               "tipo": "narracao",
+              "cenario": "dormitorio",
+              "hora": "noite",
               "clima": "misterio",
               "texto": "O som grave se cala antes do fim da noite, e o sono vence a curiosidade. Enquanto Vel Aster dorme, alguém aproveita o silêncio."
             }
