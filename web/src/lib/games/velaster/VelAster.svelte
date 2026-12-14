@@ -610,9 +610,10 @@
 		flex-direction: column;
 		gap: 10px;
 	}
+	/* The round's question can run to a few lines: the text face, not the pixel one. */
 	.gancho {
 		margin: 0;
-		font: 16px/1.4 'Pixelify Sans', monospace;
+		font: 500 16px/1.45 var(--sans);
 		color: var(--vel-gold);
 	}
 	.ideias {

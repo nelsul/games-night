@@ -643,8 +643,9 @@
 	.caixa {
 		position: relative;
 		margin-top: -4px;
-		/* Four lines of text: the box keeps one size from beat to beat. */
-		min-height: calc(4 * 1.45 * 17px + 54px);
+		/* Four lines of text, plus the padding and borders: the box keeps one size from beat to
+		   beat. */
+		min-height: calc(4 * 1.5 * 17px + 54px);
 		padding: 18px 14px 30px;
 		background: #f6eedb;
 		color: #2a1a10;
@@ -655,9 +656,11 @@
 		border-radius: 0 0 6px 6px;
 		cursor: pointer;
 	}
+	/* Narration reads apart from speech by a softer ink and weight, not a slant: the pixel
+	   face has no italic, and a slanted one is the hardest to read. */
 	.caixa.narracao .texto {
-		font-style: italic;
 		color: #4a3424;
+		font-weight: 400;
 	}
 	.placa {
 		position: absolute;
@@ -676,9 +679,11 @@
 	.placa.dir {
 		right: 12px;
 	}
+	/* The story is whole paragraphs, so it's set in the hub's text face; the pixel face stays
+	   on the short labels (the name plate, the chapter card, the buttons, the dice). */
 	.texto {
 		margin: 0;
-		font: 17px/1.45 'Pixelify Sans', 'Inter', system-ui, sans-serif;
+		font: 500 17px/1.5 var(--sans);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
@@ -768,14 +773,16 @@
 			transform: translateY(3px);
 		}
 	}
-	/* A computer gives the stage a wide box: a bigger hand, still four lines tall. */
+	/* A computer gives the stage a wide box: a bigger hand, still four lines tall, and lines
+	   kept to about 80 characters, which the eye follows without losing its place. */
 	@media (min-width: 900px) {
 		.caixa {
-			min-height: calc(4 * 1.45 * 20px + 54px);
+			min-height: calc(4 * 1.5 * 20px + 58px);
 			padding: 20px 20px 32px;
 		}
 		.texto {
 			font-size: 20px;
+			max-width: 40em;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
