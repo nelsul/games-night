@@ -1229,6 +1229,40 @@ func TestARealMorningShowsTheDayPictures(t *testing.T) {
 	}
 }
 
+// A match saved before the stage kept the hour reads it from the story before the picture:
+// the latest narration that turned it, or the hour the latest chapter's opening set.
+func TestASavedMatchReadsTheHourFromTheStory(t *testing.T) {
+	titulo := func(n, id string) Batida {
+		return Batida{Tipo: "capitulo", Texto: "Capítulo " + n + ": " + C.Capitulos[C.capitulo(id)].Titulo}
+	}
+	narra := func(texto string) Batida { return Batida{Tipo: "narracao", Texto: texto} }
+	// A real match, saved in the morning library it kept calling biblioteca_noite.
+	manha := []Batida{titulo("1", "chegada"),
+		narra("Naquela noite, perto da meia-noite, um som grave atravessa as paredes de pedra."),
+		narra("A noite passa sem mais interrupções mágicas. Os primeiros raios de sol dourado cortam as janelas em ogiva de Vel Aster."),
+		narra("O sol da manhã banha os arcos de pedra de Vel Aster com uma luz fria."),
+		{Tipo: "fala", Quem: "j1", Texto: "Amanhã eu continuo. Hoje à noite, não."},
+		narra("Kael atravessa os pátios desertos de manhã e empurra a pesada porta de carvalho da biblioteca."),
+	}
+	for _, c := range []struct {
+		nome    string
+		batidas []Batida
+		cenario string
+		hora    string
+	}{
+		{"the latest narration that turned the hour", manha, "biblioteca_noite", "dia"},
+		{"an opening that names no hour keeps the one before", append(slices.Clone(manha), titulo("2", "selo"), narra("Hoje Mestre Odo chegou primeiro à biblioteca.")), "biblioteca_noite", "dia"},
+		{"an opening that names it", append(slices.Clone(manha), narra("Naquela noite, as runas se acendem."), titulo("2", "roubo")), "biblioteca_noite", "dia"},
+		{"a mention of the morning", []Batida{narra("Odo manda Kael voltar para a cama e só aparecer de manhã.")}, "biblioteca_noite", "noite"},
+		{"a story that never told it", []Batida{narra("A estante range.")}, "refeitorio", "dia"},
+	} {
+		s := &State{Palco: Palco{Cenario: c.cenario}, Batidas: c.batidas}
+		if got := s.hora(); got != c.hora {
+			t.Errorf("%s: %s, want %s", c.nome, got, c.hora)
+		}
+	}
+}
+
 // A chapter that doesn't say the hour opens in the one the last chapter ended in.
 func TestTheNextChapterKeepsTheHour(t *testing.T) {
 	for hora, cenario := range map[string]string{"dia": "biblioteca", "noite": "biblioteca_noite"} {

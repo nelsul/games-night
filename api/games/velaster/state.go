@@ -551,10 +551,29 @@ func (s *State) add(b Batida) {
 }
 
 // hora is the time of day on stage, "dia" or "noite". A match saved before the stage kept
-// the hour guesses it from the picture.
+// the hour reads it from the story first, since back then the master picked pictures by
+// name, night ones in the morning too: the latest narration that turned the hour, or the
+// hour the latest chapter's opening set (an opening that names none kept the hour before
+// it). Only a story that never told it falls back to the picture.
 func (s *State) hora() string {
 	if s.Palco.Hora != "" {
 		return s.Palco.Hora
+	}
+	for _, b := range slices.Backward(s.Batidas) {
+		h := b.Hora
+		switch b.Tipo {
+		case "narracao":
+			h = cmp.Or(h, horaDoTexto(b.Texto))
+		case "capitulo":
+			if i := slices.IndexFunc(C.Capitulos, func(k Capitulo) bool { return strings.HasSuffix(b.Texto, ": "+k.Titulo) }); i >= 0 {
+				for _, a := range C.Capitulos[i].Abertura {
+					h = cmp.Or(a.Hora, h)
+				}
+			}
+		}
+		if h != "" {
+			return h
+		}
 	}
 	if strings.HasSuffix(s.Palco.Cenario, "_noite") || slices.Contains(C.SoNoite, s.Palco.Cenario) {
 		return "noite"
