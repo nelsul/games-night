@@ -447,6 +447,31 @@ func TestAChapterClosesWhereItEnds(t *testing.T) {
 	}
 }
 
+// The party may have slipped out of Vel Aster in the night. What the director told them
+// before they left is told as already said, so it fits every way out, and she never steps on
+// stage at a gate that is behind them.
+func TestSeraphinesWordFitsEveryWayOut(t *testing.T) {
+	for _, para := range []string{"capital", "ruinas"} {
+		for _, de := range []string{"baile", "cerco"} {
+			s := at(t, de)
+			s.Destinos["seraphine"] = "salva"
+			s.Flags = []string{"fuga_com_elara"}
+			from := len(s.Batidas)
+			s.fecharRodada()
+			_ = Apply(s, "id-bia", Action{Type: "votar", Rumo: para}, false, rng())
+			_ = Apply(s, "id-ana", Action{Type: "votar", Rumo: para}, true, rng())
+			if C.Capitulos[s.Capitulo].ID != para {
+				t.Fatalf("%s → %s: the party is in %s", de, para, C.Capitulos[s.Capitulo].ID)
+			}
+			if !said(s, from, "Antes da partida, Seraphine chamou vocês num canto") || slices.ContainsFunc(s.Batidas[from:], func(b Batida) bool {
+				return b.Quem == "seraphine" || slices.Contains(b.Entra, "seraphine")
+			}) {
+				t.Errorf("%s → %s: Seraphine after the escape: %+v", de, para, s.Batidas[from:])
+			}
+		}
+	}
+}
+
 // Without a model, a chapter still has room to breathe: the stand-in closes it from its 4th
 // round, with the flag's own closing beats instead of a line that fits any ending.
 func TestTheStandInGivesAChapterRoom(t *testing.T) {
