@@ -141,9 +141,14 @@
 	// phone stopped, not the 0 before it.
 	$effect(() => onvisto?.(visto));
 
-	// New beats arrive: play them.
+	// New beats arrive: play them. With Auto off, dice that have landed wait for a tap like
+	// any beat does: the master's beats come a moment after them and mustn't sweep the result
+	// away.
 	$effect(() => {
-		if (iniciado && !tocando && lastSeq > visto) proxima();
+		if (iniciado && !tocando && lastSeq > visto) {
+			if (dado && !dado.rolando && !auto) tocando = true;
+			else proxima();
+		}
 		onidle?.(!tocando && lastSeq <= visto);
 	});
 
