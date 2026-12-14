@@ -1078,6 +1078,9 @@
             "efeito": "tremer"
           },
           {
+            "se": [
+              "!elara_capturada"
+            ],
             "tipo": "fala",
             "quem": "elara",
             "estado": "desperta",
@@ -2627,7 +2630,10 @@
             {
               "tipo": "narracao",
               "clima": "triste",
-              "texto": "Quando a poeira baixa, Vel Aster está em silêncio: taças quebradas no salão, portas arrombadas, máscaras partidas pelo chão. Os mascarados se foram, e Elara já não está entre vocês."
+              "texto": "Quando a poeira baixa, Vel Aster está em silêncio: taças quebradas no salão, portas arrombadas, máscaras partidas pelo chão. Os mascarados se foram, e Elara já não está entre vocês.",
+              "sai": [
+                "elara"
+              ]
             },
             {
               "tipo": "narracao",
@@ -2898,7 +2904,10 @@
             {
               "tipo": "narracao",
               "clima": "triste",
-              "texto": "Quando a confusão enfim passa, sobram flechas no chão, escudos caídos e um lugar vazio no meio do grupo: Elara não está mais entre vocês. Alguém a levou enquanto todos olhavam para o portão."
+              "texto": "Quando a confusão enfim passa, sobram flechas no chão, escudos caídos e um lugar vazio no meio do grupo: Elara não está mais entre vocês. Alguém a levou enquanto todos olhavam para o portão.",
+              "sai": [
+                "elara"
+              ]
             },
             {
               "tipo": "narracao",
@@ -3767,6 +3776,36 @@
         }
       ],
       "aberturas": [
+        {
+          "se": [
+            "coroa_desperta",
+            "elara_capturada"
+          ],
+          "batidas": [
+            {
+              "tipo": "narracao",
+              "texto": "Não há mais tempo para planos. A Coroa despertou, e o chamado dela arrasta vocês até a fortaleza do Arauto.",
+              "cena": "cg_coroa_desperta",
+              "clima": "epico",
+              "efeito": "tremer"
+            },
+            {
+              "tipo": "narracao",
+              "texto": "Um canto grave sobe das profundezas. Em algum lugar lá embaixo, Elara está acorrentada no centro do ritual.",
+              "cenario": "fortaleza_inimiga",
+              "clima": "tensao"
+            },
+            {
+              "tipo": "fala",
+              "quem": "maren",
+              "estado": "determinado",
+              "texto": "Se o ritual terminar, nós a perdemos para sempre. Entramos, achamos Elara e saímos.",
+              "entra": [
+                "maren"
+              ]
+            }
+          ]
+        },
         {
           "se": [
             "coroa_desperta"

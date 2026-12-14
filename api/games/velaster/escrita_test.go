@@ -447,6 +447,37 @@ func TestAChapterClosesWhereItEnds(t *testing.T) {
 	}
 }
 
+// The Arauto's people take Elara, and that fills the Crown's clock: the capture is told, the
+// Crown wakes, and the fortress opens with her in chains. After the story said she was gone,
+// she neither speaks nor stands with the party.
+func TestACapturedElaraStaysOffStage(t *testing.T) {
+	for _, de := range []string{"baile", "cerco"} {
+		s := at(t, de)
+		s.comecarCapitulo(s.Capitulo)
+		s.conhecer("elara")
+		s.add(Batida{Tipo: "fala", Quem: "elara", Texto: "Fiquem perto de mim."})
+		s.Relogios["despertar"] = 7
+		s.aplicar(Resposta{Batidas: []Batida{{Tipo: "narracao", Texto: "Mãos enluvadas arrastam alguém para a escuridão."}}, Flags: []string{"elara_capturada"}})
+		from := len(s.Batidas)
+		s.fecharRodada()
+		f, _ := C.Capitulos[C.capitulo(de)].flag("elara_capturada")
+		novas := s.Batidas[from:]
+		em := func(texto string) int {
+			return slices.IndexFunc(novas, func(b Batida) bool { return strings.Contains(b.Texto, texto) })
+		}
+		fecho, coroa, titulo, abertura := em(f.Fecho[0].Texto), em("despertou antes da hora"), em("O santuário da Coroa"), em("arrasta vocês até a fortaleza do Arauto.")
+		if fecho < 0 || coroa < fecho || titulo < coroa || abertura < titulo || C.Capitulos[s.Capitulo].ID != "santuario" {
+			t.Fatalf("%s: the capture, the Crown and the fortress, out of order: %+v", de, novas)
+		}
+		if !slices.Contains(novas[fecho].Sai, "elara") {
+			t.Errorf("%s: Elara stays on stage as the capture is told: %+v", de, novas[fecho])
+		}
+		if i := slices.IndexFunc(novas, func(b Batida) bool { return b.Quem == "elara" || slices.Contains(b.Entra, "elara") }); i >= 0 || s.presente("elara") {
+			t.Errorf("%s: Elara is back after the capture: %+v", de, novas)
+		}
+	}
+}
+
 // The party may have slipped out of Vel Aster in the night. What the director told them
 // before they left is told as already said, so it fits every way out, and she never steps on
 // stage at a gate that is behind them.

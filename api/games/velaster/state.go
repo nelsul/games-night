@@ -995,8 +995,8 @@ func (s *State) fechar(fim string) {
 	}
 }
 
-// dispararRelogios fires every full clock once: its flag, its beats. It returns the chapter
-// a fired threat drags the story to, or −1.
+// dispararRelogios fires every full clock once: its flag, its beats (those whose conditions
+// hold). It returns the chapter a fired threat drags the story to, or −1.
 func (s *State) dispararRelogios() int {
 	salto := -1
 	for _, r := range C.Relogios {
@@ -1008,7 +1008,9 @@ func (s *State) dispararRelogios() int {
 			s.Flags = append(s.Flags, r.AoEncher.Flag)
 		}
 		for _, b := range r.AoEncher.Batidas {
-			s.add(b)
+			if s.conds(b.Se) {
+				s.add(b.Batida)
+			}
 		}
 		if n := C.capitulo(r.AoEncher.Capitulo); n >= 0 && n != s.Capitulo && !C.Capitulos[s.Capitulo].Final && salto < 0 {
 			salto = n
