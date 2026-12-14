@@ -172,6 +172,17 @@ func TestANewcomerIsSeenAfterACutscene(t *testing.T) {
 	if !apresentado(s, from, "arauto") || C.lugar(s.Batidas[from].Cenario) != "salao_baile" || s.Palco.Cena != "" || !s.presente("vharos") {
 		t.Errorf("the Arauto was introduced behind the cutscene: %+v, stage %+v", s.Batidas[from:], s.Palco)
 	}
+	// The master's own introduction too: the narration that names him brings the hall back.
+	s = at(t, "baile")
+	s.comecarCapitulo(s.Capitulo)
+	from = len(s.Batidas)
+	s.aplicar(Resposta{Batidas: []Batida{
+		{Tipo: "narracao", Entra: []string{"arauto"}, Texto: "Uma figura de capuz escuro, de máscara cinzenta e rachada, avança entre os mascarados: o Arauto Cinzento."},
+		{Tipo: "narracao", Texto: "Ninguém ousa se mexer."},
+	}})
+	if n := s.Batidas[from:]; len(n) != 2 || C.lugar(n[0].Cenario) != "salao_baile" || n[1].Cenario != "" || s.Palco.Cena != "" || !s.presente("arauto") || !s.presente("vharos") {
+		t.Errorf("the master's Arauto came in behind the cutscene: %+v, stage %+v", n, s.Palco)
+	}
 	// A threat's cutscene too: the Crown wakes, and Elara, never met, speaks.
 	s = started(t)
 	s.Relogios["despertar"] = 8

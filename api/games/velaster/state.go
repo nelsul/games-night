@@ -638,6 +638,12 @@ func (s *State) apresentar(b *Batida) bool {
 	if len(novos) == 0 {
 		return false
 	}
+	// The newcomer is drawn as the story brings them in: over a cutscene, which hides whoever
+	// is on stage, a narration that brings them in brings back the place too (the same place
+	// keeps its people). The master's own introductions come this way.
+	if b.Tipo == "narracao" && b.Cenario == "" && b.Cena == "" && s.Palco.Cena != "" {
+		b.Cenario = C.lugar(s.Palco.Cenario)
+	}
 	var intros []Batida
 	for _, id := range novos {
 		s.conhecer(id) // first, so the introduction itself (which brings them in) passes through
@@ -648,8 +654,7 @@ func (s *State) apresentar(b *Batida) bool {
 	if len(intros) == 0 {
 		return false
 	}
-	// The newcomer is drawn as they are described: over a cutscene, which hides whoever is on
-	// stage, the introduction brings back the place (the same place keeps its people).
+	// So does an introduction played before a line.
 	mostrar := func(x Batida) {
 		if x.Cenario == "" && x.Cena == "" && s.Palco.Cena != "" {
 			x.Cenario = C.lugar(s.Palco.Cenario)
