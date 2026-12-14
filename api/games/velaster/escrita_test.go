@@ -212,6 +212,28 @@ func TestTheMasterKnowsWhoIsNew(t *testing.T) {
 	}
 }
 
+// A long chapter is steered to an end, and the master is told when a round is the last one
+// before the server closes the chapter itself.
+func TestTheMasterKnowsTheChapterIsEnding(t *testing.T) {
+	s := started(t)
+	for _, c := range []struct {
+		rodadas       int
+		longo, ultima bool
+	}{{0, false, false}, {5, false, false}, {6, true, false}, {MaxRodadasCapitulo - 2, true, false}, {MaxRodadasCapitulo - 1, false, true}} {
+		s.RodadasNo = c.rodadas
+		_, usuario := s.prompt()
+		if longo, ultima := strings.Contains(usuario, "O capítulo já está longo"), strings.Contains(usuario, "Esta é a última rodada do capítulo"); longo != c.longo || ultima != c.ultima {
+			t.Errorf("after %d rounds: long %v, last %v", c.rodadas, longo, ultima)
+		}
+	}
+	// It is the last indeed: the server closes the chapter after it.
+	s.RodadasNo = MaxRodadasCapitulo - 1
+	s.fecharRodada()
+	if s.Numero != 2 {
+		t.Errorf("the chapter went on after its last round")
+	}
+}
+
 // A round is a moment, but every player's action needs its beat: the master is asked for more
 // beats, and more of them play, as the party grows. Beats that are dropped don't count.
 func TestARoundFitsTheParty(t *testing.T) {
