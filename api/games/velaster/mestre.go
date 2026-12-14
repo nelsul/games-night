@@ -269,13 +269,22 @@ func (s *State) limpar(b Batida) (Batida, bool) {
 // adivinharHora fills in the hour of a model's answer that marks none, from narrations that
 // say plainly that the day breaks or the night falls. An answer that marks the hour on a beat
 // that plays is taken as it is, so a passing word never undoes the model's own call; an hour
-// on a beat limpar drops (a line put in a player's mouth, an empty one) turns nothing, so it
-// can't keep the dawn the narration tells from being read. Only the model's answers are read
+// on a beat that doesn't play (one limpar drops, a line put in a player's mouth, one past the
+// round's cap) turns nothing, so it can't keep the dawn the narration tells from being read. Only the model's answers are read
 // this way: the stand-in quotes what the players wrote, and their words never turn the hour;
 // scripted beats carry their own.
 func (s *State) adivinharHora(bs []Batida) {
-	if slices.ContainsFunc(bs, func(b Batida) bool { x, ok := s.limpar(b); return ok && x.Hora != "" }) {
-		return
+	_, cabem := s.batidasDaRodada() // as aplicar counts them: a beat past the cap never plays
+	for _, b := range bs {
+		if cabem == 0 {
+			break
+		}
+		if x, ok := s.limpar(b); ok {
+			if x.Hora != "" {
+				return
+			}
+			cabem--
+		}
 	}
 	for i, b := range bs {
 		if b.Tipo != "fala" { // what limpar keeps as narration; a line of speech never turns the hour

@@ -1152,6 +1152,16 @@ func TestTheMastersNarrationTurnsTheHour(t *testing.T) {
 			t.Errorf("an hour on a dropped beat hid the dawn: %+v", bs)
 		}
 	}
+	// Nor one past the round's cap, which aplicar cuts.
+	_, cabem := s.batidasDaRodada()
+	bs = []Batida{{Tipo: "narracao", Texto: "A noite passa. Os primeiros raios de sol entram pela janela redonda do dormitório."}}
+	for len(bs) < cabem {
+		bs = append(bs, Batida{Tipo: "narracao", Texto: "Kael se espreguiça."})
+	}
+	bs = append(bs, Batida{Tipo: "narracao", Hora: "noite", Texto: "Uma coruja pia."})
+	if s.adivinharHora(bs); bs[0].Hora != "dia" {
+		t.Errorf("an hour on a beat past the cap hid the dawn: %+v", bs[0])
+	}
 	s.add(Batida{Tipo: "narracao", Texto: "Ao amanhecer, tudo muda."})
 	if s.Palco.Hora != "noite" {
 		t.Fatal("a scripted beat's words turned the hour")
@@ -1335,10 +1345,16 @@ func TestASavedMatchReopensOnTheNightItShowed(t *testing.T) {
 	if s.antesDaHora(); s.Palco.Cenario != "dormitorio" || s.Batidas[len(s.Batidas)-1].Cenario != "dormitorio" {
 		t.Fatalf("dawn: %+v", s.Palco)
 	}
-	// The places still drawn only at night keep the id that names their one picture.
-	s = &State{Palco: Palco{Cenario: "acampamento"}, Batidas: []Batida{{Cenario: "taverna"}, {Cenario: "cemiterio"}, {Cenario: "observatorio"}}}
-	if s.antesDaHora(); s.Palco.Cenario != "acampamento" || s.Batidas[0].Cenario != "taverna" || s.Batidas[1].Cenario != "cemiterio" || s.Batidas[2].Cenario != "observatorio" {
-		t.Fatalf("a place drawn only at night: %+v", s)
+	// Every place that was drawn only at night then and has a day picture now keeps its night
+	// one; the places still drawn only at night keep the id that names their one picture.
+	s = &State{Palco: Palco{Cenario: "acampamento"}, Batidas: []Batida{{Cenario: "taverna"}, {Cenario: "cemiterio"}, {Cenario: "observatorio"}, {Cenario: "salao_baile"}}}
+	if s.antesDaHora(); s.Palco.Cenario != "acampamento_noite" || s.Batidas[0].Cenario != "taverna_noite" || s.Batidas[1].Cenario != "cemiterio_noite" || s.Batidas[2].Cenario != "observatorio_noite" || s.Batidas[3].Cenario != "salao_baile" || s.hora() != "noite" {
+		t.Fatalf("a place drawn only at night before: %+v", s)
+	}
+	for _, c := range noiteAntes {
+		if !slices.Contains(C.Noite, c) {
+			t.Errorf("%s is in noiteAntes but has no night picture of its own", c)
+		}
 	}
 }
 
