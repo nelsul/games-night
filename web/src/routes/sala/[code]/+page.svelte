@@ -423,7 +423,7 @@
 
 		<!-- On phones these follow the players; on desktop they make a column on the right. -->
 		<div class="side">
-			{#if isHost && room.status === 'lobby'}
+			{#if isHost && room.status === 'lobby' && room.game.bots}
 				<section class="bots" aria-labelledby="bots-title">
 					<div class="bots-text">
 						<h2 id="bots-title">Bots</h2>

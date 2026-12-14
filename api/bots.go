@@ -17,8 +17,12 @@ import (
 // when the game says a move takes a while to show: games.BotPacer).
 
 func (a *App) handleAddBots(w http.ResponseWriter, r *http.Request) {
-	rr, _, ok := a.hostRoom(w, r, "lobby")
+	rr, e, ok := a.hostRoom(w, r, "lobby")
 	if !ok {
+		return
+	}
+	if _, ok := e.(games.BotPlayer); !ok {
+		writeError(w, 400, "Esse jogo não tem bots.")
 		return
 	}
 	var in struct {

@@ -72,7 +72,7 @@ The hub finds the game by itself (Go `init()` registration and Vite's `import.me
 | `Glancer` (`Glance`) | After every change: the apps' lock screen (iOS Live Activity, Android live notification), the "Partida" widget, and a "sua vez" push to each player in `Waiting` who isn't looking. Without it the lock screen says "Partida em andamento". |
 | `Resulter` (`Outcome`) | When a match ends: each player's result in the match history and, for a `Ranked` match, the game's ranking. It also hands out the game's own achievements. |
 | `Achiever` (`Achievements`) | Lists the game's own achievements on its page and in *Conquistas*, next to the ones every game gets from the hub (first match, first win, veteran). |
-| `BotPlayer` (`BotStep`) | The host can fill seats with bots; the hub calls `BotStep` with a pause until no bot has anything to do. |
+| `BotPlayer` (`BotStep`) | The host can fill seats with bots; the hub calls `BotStep` with a pause until no bot has anything to do. Without it the lobby offers no bots, and a match can't start with one in the room. |
 | `BotPacer` (`BotStepPaced`) | For moves that take a while to show (dice, a pawn walking): the hub waits the pause it returns, at most `MaxBotPause`, before the next bot moves. |
 
 - **Glances and Outcomes are public to the whole table.** Anyone at the table can see a lock screen, and everyone who played sees the history. A Glance holds only what everyone sees during the match, and an Outcome only what the end screen shows everyone: never a hand, a secret word or a vote. Roles may be named in an Outcome only because a finished match reveals them anyway.

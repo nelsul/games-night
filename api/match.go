@@ -115,6 +115,16 @@ func (a *App) handleStartMatch(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		// Bots left from before a game stopped taking them would never move.
+		if _, ok := e.(games.BotPlayer); !ok {
+			var bots int
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM room_players p JOIN users u ON u.id = p.user_id WHERE p.room_id = $1 AND u.is_bot`, rr.ID).Scan(&bots); err != nil {
+				return err
+			}
+			if bots > 0 {
+				return &startError{"Esse jogo não tem bots: tire os bots da sala para começar."}
+			}
+		}
 		if err := asGame(ctx, tx, e, func() error { return e.Start(ctx, tx, rr.ID, players, options, time.Now()) }); err != nil {
 			return err
 		}
