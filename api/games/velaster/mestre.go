@@ -410,7 +410,7 @@ Ritmo:
 - Não pule o tempo nem leve o grupo a outro lugar se os jogadores não pediram (dormir, esperar, viajar, ir até lá).
 - Descreva antes de agir: quando o lugar muda, a primeira batida é uma narração que mostra o lugar. O cenário muda numa narração, nunca numa fala.
 - A história tem hora: quando amanhecer ou anoitecer, marque "hora" na batida em que isso acontece. Lugares (só de noite) não têm imagem de dia: evite-os de dia.
-- Quem está marcado NOVO ainda não foi visto pelo grupo: antes da primeira fala dessa pessoa, apresente-a numa narração com o nome, a aparência e o que ela está fazendo, com o id em "entra". O grupo só sabe o nome de quem já foi apresentado.
+- Quem está marcado NOVO ainda não foi visto pelo grupo. Antes da primeira fala dessa pessoa, apresente-a numa narração com o id dela em "entra": o nome, a aparência da apresentação listada (é como ela aparece na tela; não invente outra) e o que ela está fazendo. O grupo só sabe o nome de quem já foi apresentado.
 - Papel, jeito, segredos e destinos do elenco são anotações suas: o grupo só sabe o que as batidas mostraram. Revele os segredos aos poucos, ao longo de vários capítulos, e só quando os jogadores investigarem.
 
 Escrita:
@@ -503,22 +503,24 @@ Escreva de 3 a 6 batidas.`, C.Titulo, C.Premissa, regrasDoMestre, strings.Join(C
 			elenco = append(elenco, p.Quem)
 		}
 	}
-	// The party hasn't met whoever is marked NOVO: the game master introduces them first.
+	// The party hasn't met whoever is marked NOVO: the game master introduces them first, by
+	// the look their portrait shows. That introduction is public: the server plays it as is
+	// when the master doesn't say who they are.
 	novo := func(id, marca string) string {
 		if s.conhece(id) {
 			return ""
 		}
-		return marca
+		return fmt.Sprintf(" [%s; apresentação: %s]", marca, C.NPCs[id].Apresentacao)
 	}
 	for _, id := range elenco {
 		n := C.NPCs[id]
-		fmt.Fprintf(&b, "- %s: %s, %s; %s; rostos: %s%s%s\n", id, n.Nome, n.Papel, n.Personalidade, strings.Join(n.Estados, ", "), s.destinoTexto(id), novo(id, " [NOVO: o grupo ainda não conhece]"))
+		fmt.Fprintf(&b, "- %s: %s, %s; %s; rostos: %s%s%s\n", id, n.Nome, n.Papel, n.Personalidade, strings.Join(n.Estados, ", "), s.destinoTexto(id), novo(id, "NOVO: o grupo ainda não conhece"))
 	}
 	var outros []string
 	for _, id := range slices.Sorted(maps.Keys(C.NPCs)) {
 		if !slices.Contains(elenco, id) {
 			n := C.NPCs[id]
-			outros = append(outros, fmt.Sprintf("%s (%s, %s%s)%s", id, n.Nome, n.Papel, s.destinoTexto(id), novo(id, " [NOVO]")))
+			outros = append(outros, fmt.Sprintf("%s (%s, %s%s)%s", id, n.Nome, n.Papel, s.destinoTexto(id), novo(id, "NOVO")))
 		}
 	}
 	fmt.Fprintf(&b, "OUTROS QUE PODEM APARECER SE FIZER SENTIDO: %s\n", strings.Join(outros, "; "))
