@@ -123,6 +123,26 @@ func TestOldMatchesRememberWhoTheyMet(t *testing.T) {
 	}
 }
 
+func TestAChapterClosesOnScreen(t *testing.T) {
+	for _, k := range C.Capitulos {
+		for _, f := range k.Flags {
+			if f.Fim && !k.Final && len(f.Fecho) == 0 {
+				t.Errorf("%s ends in %s off screen", k.ID, f.ID)
+			}
+		}
+	}
+	s := at(t, "chegada")
+	s.Flags = []string{"selo_visto"}
+	from := len(s.Batidas)
+	s.fecharRodada()
+	f, _ := C.Capitulos[0].flag("selo_visto")
+	fecho := slices.IndexFunc(s.Batidas[from:], func(b Batida) bool { return b.Texto == f.Fecho[0].Texto })
+	titulo := slices.IndexFunc(s.Batidas[from:], func(b Batida) bool { return b.Texto == "Capítulo 2: O selo da biblioteca" })
+	if fecho < 0 || titulo < fecho {
+		t.Fatalf("the chapter ended off screen: %+v", s.Batidas[from:])
+	}
+}
+
 func TestEveryoneHasAnIntroduction(t *testing.T) {
 	for id, n := range C.NPCs {
 		if !n.nomeadoEm(n.Apresentacao) {

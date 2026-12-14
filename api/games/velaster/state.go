@@ -853,6 +853,13 @@ func (s *State) fecharRodada() {
 		s.Trabalho = &Trabalho{Chave: ChaveEpilogo}
 		s.Intencoes = map[string]*Intencao{}
 	default:
+		// How the chapter ended plays before anything else, so the next one never opens on
+		// an end nobody saw. (A threat's jump has its own beats; the finale, the ending.)
+		if f, ok := k.flag(s.fim()); ok {
+			for _, b := range f.Fecho {
+				s.add(b)
+			}
+		}
 		s.crescer()
 		s.proximoCapitulo()
 	}
