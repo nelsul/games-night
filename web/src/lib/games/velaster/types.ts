@@ -195,10 +195,13 @@ export const atributoNome = (id?: string) => C.atributos.find((a) => a.id === id
 /** A bonus as a roll prints it: "+ 2", "− 1", "+ 0". */
 export const bonusTexto = (n: number) => `${n < 0 ? '−' : '+'} ${Math.abs(n)}`;
 
-/** What testing an attribute rolls and what each band gives, for the action form. */
+/** The bands from the highest down, the way the rules page and the action form tell them. */
+export const faixasDeCima = [...C.teste.faixas].reverse();
+
+/** What testing an attribute rolls and what each band does, for the action form: the same
+ * words the roll's sentence on stage uses for its band. */
 export function testeDica(atributo: string, bonus: number): string {
 	if (!atributo) return 'Sem teste: sem dados. A ação acontece, mas não resolve um perigo sozinha.';
-	// From the highest band down. A failure's name hides its cost, so it says it.
-	const faixas = [...C.teste.faixas].reverse().map((f) => `${f.faixa}: ${f.nome.toLowerCase()}${f.id === 'falha' ? ', e a situação piora' : ''}.`);
+	const faixas = faixasDeCima.map((f) => `${f.faixa}: ${f.sentido}.`);
 	return `Teste de ${atributoNome(atributo)}: 2d6 ${bonusTexto(bonus)}. ${faixas.join(' ')}`;
 }

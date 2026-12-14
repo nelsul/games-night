@@ -8,7 +8,7 @@ import RoleBrasa from './art/RoleBrasa.svelte';
 import RoleMare from './art/RoleMare.svelte';
 import RoleEspinho from './art/RoleEspinho.svelte';
 import RoleArauto from './art/RoleArauto.svelte';
-import { C } from './types';
+import { C, faixasDeCima } from './types';
 
 export const info: GameInfo = {
 	id: 'velaster',
@@ -22,7 +22,8 @@ export const info: GameInfo = {
 	howTo: [
 		'Crie seu personagem: nome, uma das três casas, uma classe (que define seus atributos, vigor e itens), um dos visuais prontos da casa, o que move você e, se quiser, alguém do elenco que você já conhecia.',
 		'A cada rodada, escreva o que seu personagem faz, do jeito que quiser: lutar, convencer, enganar, estudar, se esgueirar, ir para outro lugar. Escolha o atributo que a ação testa (Força, Agilidade, Intelecto, Presença ou Arcano), ou "Sem teste" para conversar, observar ou planejar.',
-		'O servidor rola 2d6 + o atributo. 10 ou mais é sucesso; de 7 a 9, sucesso com custo; 6 ou menos, falha, e a situação piora.',
+		// The bands as the server rolls them, in the words a roll on stage uses.
+		`O servidor rola 2d6 + o atributo. ${faixasDeCima.map((f) => `${f.nome} (${f.faixa}): ${f.sentido}.`).join(' ')}`,
 		'Quando todos agem (ou o host chama), o mestre narra o que acontece. Toque na caixa de diálogo para avançar.',
 		'O mundo reage: ameaças avançam quando vocês falham ou perdem tempo (os relógios acima da cena), as casas e a rainha lembram do que vocês fizeram, e o elenco pode virar aliado, inimigo, ser preso ou morrer.',
 		'A história não é um trilho. O jeito como cada capítulo termina escolhe o próximo, e nas encruzilhadas o grupo vota para onde ir. Se uma ameaça se completar, ela muda tudo, e pode até levar direto ao confronto final.',
