@@ -321,12 +321,30 @@ func TestALossOfVigorSaysWhy(t *testing.T) {
 		"Odo, assustado, a empurra":       "Odo, assustado, a empurra.",
 		"Lis erra o feitiço":              "Lis erra o feitiço.",
 		"Seraphine não perdoa":            "Seraphine não perdoa.",
-		" ... ":                           "",
-		strings.Repeat("a queda ", 20):    strings.Repeat("a queda ", 12) + "a q…",
+		// The story's names keep their capitals, however the master wrote them; a word
+		// that only looks like one doesn't.
+		"A investida certeira de dario na arena":         "a investida certeira de Dario na arena.",
+		"o empurrão de elara e a magia da coroa":         "o empurrão de Elara e a magia da Coroa.",
+		"a coroa partida pulsa em vel aster":             "a Coroa Partida pulsa em Vel Aster.",
+		"a espada do cavaleiro negro, de aço negro":      "a espada do Cavaleiro Negro, de aço negro.",
+		"a lança de tomas e o feitiço de lis":            "a lança de Tomás e o feitiço de Lis.",
+		"a professora lys, a mestre de armas e o arauto": "a Professora Lys, a mestre de armas e o Arauto.",
+		"a fúria da casa brasa":                          "a fúria da Casa Brasa.",
+		"um cultista, o guarda e um soldado inimigo":     "um cultista, o guarda e um soldado inimigo.",
+		"vel aster treme":                                "Vel Aster treme.",
+		" ... ":                                          "",
+		strings.Repeat("a queda ", 20):                   strings.Repeat("a queda ", 12) + "a q…",
 	} {
 		if got := s.porque(motivo); got != want {
 			t.Errorf("%q → %q, want %q", motivo, got, want)
 		}
+	}
+	if sistema, _ := s.prompt(); strings.Count(sistema, "nomes próprios com maiúscula") != 2 {
+		t.Error("the master isn't told to write the reason's names with capitals")
+	}
+	s.Fichas["id-bia"].Nome = "?!" // a name with no letters names nothing
+	if got := s.porque("o golpe de lis"); got != "o golpe de lis." {
+		t.Errorf("with a character named %q: %q", s.Fichas["id-bia"].Nome, got)
 	}
 
 	// The stand-in's failures hurt, and the damage says why, after the line that tells it.
