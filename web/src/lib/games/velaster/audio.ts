@@ -86,6 +86,7 @@ class Sound {
 	private next = 0; // next beat to schedule, counted from start
 	private timer: ReturnType<typeof setInterval> | undefined;
 	private keepAwake: HTMLAudioElement | null = null;
+	private rattle: AudioBufferSourceNode[] = []; // the dice's clicks still to sound
 	music = true;
 	voices = true;
 
@@ -404,13 +405,14 @@ class Sound {
 		o.onended = () => setTimeout(() => nodes.forEach((x) => x.disconnect()), 200);
 	}
 
-	/** A dice rattle, then a chime that tells the result. */
-	dice(resultado: string) {
+	/** Dice tumbling for about a second, slowing down as they settle. diceResult lands them. */
+	dice() {
 		if (!this.voices || !this.init()) return;
 		this.unlock();
 		const ac = this.ac!;
-		const t = ac.currentTime + 0.02;
-		for (let i = 0; i < 7; i++) {
+		let at = ac.currentTime + 0.02;
+		this.rattle = [];
+		for (let i = 0; i < 13; i++) {
 			const n = ac.createBufferSource();
 			n.buffer = this.noise;
 			const bp = ac.createBiquadFilter();
@@ -418,15 +420,30 @@ class Sound {
 			bp.frequency.value = 1800 + Math.random() * 1600;
 			bp.Q.value = 3;
 			const g = ac.createGain();
-			const at = t + i * 0.07 + Math.random() * 0.03;
-			this.env(g, at, 0.25, 0.002, 0.05);
+			this.env(g, at, 0.27 - i * 0.008, 0.002, 0.05);
 			n.connect(bp).connect(g).connect(this.voiceBus!);
 			n.start(at, Math.random());
 			n.stop(at + 0.06);
 			n.onended = () => [n, bp, g].forEach((x) => x.disconnect());
+			this.rattle.push(n);
+			at += 0.04 + i * 0.01 + Math.random() * 0.02;
 		}
+	}
+
+	/** The dice land: the rattle stops (a tap can land them early) and a chime tells the result. */
+	diceResult(resultado: string) {
+		if (!this.voices || !this.init()) return;
+		for (const n of this.rattle) {
+			try {
+				n.stop();
+			} catch {
+				// already over
+			}
+		}
+		this.rattle = [];
+		const t = this.ac!.currentTime + 0.02;
 		const notes = resultado === 'sucesso' ? [72, 76, 79, 84] : resultado === 'parcial' ? [72, 76, 74] : [64, 60, 55];
-		notes.forEach((m, i) => this.voice('triangle', midiHz(m), t + 0.62 + i * 0.11, 0.5, 0.18, 0.004, 4000, true, this.voiceBus!));
+		notes.forEach((m, i) => this.voice('triangle', midiHz(m), t + i * 0.11, 0.5, 0.18, 0.004, 4000, true, this.voiceBus!));
 	}
 
 	/** A soft whoosh or crash for a stage effect. */
