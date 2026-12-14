@@ -7,7 +7,7 @@
 	import { onDestroy } from 'svelte';
 	import { fade, scale } from 'svelte/transition';
 	import { ms, reducedMotion } from '$lib/feel.svelte';
-	import { C, cenaSrc, cenarioSrc, resultadoNome, retratoSrc, visual, type Batida, type Jogador, type Palco, type Presente } from './types';
+	import { C, cenaSrc, cenarioSrc, lugar, resultadoNome, retratoSrc, visual, type Batida, type Jogador, type Palco, type Presente } from './types';
 	import type { Sound } from './audio';
 
 	let {
@@ -33,9 +33,10 @@
 	function aplicar(st: Stage, b: Batida): Stage {
 		const s: Stage = { ...st, presentes: st.presentes.map((p) => ({ ...p })) };
 		if (b.cenario) {
+			// A new place clears the stage; the same place again, by day or by night, keeps its people.
+			if (!b.cena && lugar(b.cenario) !== lugar(s.cenario)) s.presentes = [];
 			s.cenario = b.cenario;
 			s.cena = '';
-			if (!b.cena) s.presentes = [];
 		}
 		if (b.cena) s.cena = b.cena;
 		if (b.clima) s.clima = b.clima;

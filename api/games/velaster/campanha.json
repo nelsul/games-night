@@ -1170,6 +1170,16 @@
     "estabulo",
     "biblioteca"
   ],
+  "so_noite": [
+    "dormitorio",
+    "corredor",
+    "observatorio",
+    "taverna",
+    "acampamento",
+    "cemiterio",
+    "salao_baile",
+    "ceu_noite"
+  ],
   "itens": {
     "espada": {
       "nome": "Espada"
@@ -1346,9 +1356,10 @@
           "fecho": [
             {
               "tipo": "narracao",
-              "cenario": "biblioteca_noite",
+              "cenario": "biblioteca",
+              "hora": "noite",
               "clima": "misterio",
-              "texto": "Quando a biblioteca enfim fica em silêncio, as runas da estante selada se acendem uma a uma, diante dos olhos de vocês. A madeira range, como uma porta destrancada por dentro, e se abre um palmo."
+              "texto": "Naquela noite, quando a biblioteca enfim fica em silêncio, as runas da estante selada se acendem uma a uma, diante dos olhos de vocês. A madeira range, como uma porta destrancada por dentro, e se abre um palmo."
             }
           ],
           "sorte": "boa",
@@ -1416,6 +1427,7 @@
       "abertura": [
         {
           "tipo": "narracao",
+          "hora": "dia",
           "cena": "cg_chegada",
           "clima": "calma",
           "texto": "Ao amanhecer, a carroça para diante dos portões de Vel Aster. A academia ocupa o penhasco inteiro, e o vento carrega o som de sinos e de espadas de treino."
@@ -1485,6 +1497,7 @@
         },
         {
           "tipo": "narracao",
+          "hora": "noite",
           "cenario": "dormitorio",
           "clima": "misterio",
           "texto": "Naquela noite, perto da meia-noite, um som grave atravessa as paredes de pedra. Vem da direção da biblioteca."
@@ -1683,7 +1696,7 @@
       "abertura": [
         {
           "tipo": "narracao",
-          "cenario": "biblioteca_noite",
+          "cenario": "biblioteca",
           "clima": "misterio",
           "texto": "A estante selada está entreaberta. Atrás dela, uma escada estreita desce para o escuro, e o ar cheira a cera velha e a pedra molhada."
         },
@@ -2105,6 +2118,7 @@
         },
         {
           "tipo": "narracao",
+          "hora": "dia",
           "texto": "Vocês acordam com sinos. No Salão Principal, todo mundo fala ao mesmo tempo: a estante selada da biblioteca amanheceu aberta.",
           "cenario": "salao_principal",
           "clima": "tensao"
@@ -2304,6 +2318,7 @@
       "abertura": [
         {
           "tipo": "narracao",
+          "hora": "dia",
           "clima": "epico",
           "texto": "As arquibancadas transbordam de estandartes laranja, azul-petróleo e ameixa. É o dia do torneio das casas.",
           "cena": "cg_torneio"
@@ -2636,6 +2651,7 @@
       "abertura": [
         {
           "tipo": "narracao",
+          "hora": "noite",
           "cena": "cg_baile",
           "clima": "calma",
           "texto": "O Salão de Baile brilha sob os lustres. Por uma noite, as três casas dançam juntas."
@@ -2905,6 +2921,7 @@
       "abertura": [
         {
           "tipo": "narracao",
+          "hora": "noite",
           "texto": "Do alto da muralha, Vel Aster vê três fogueiras de acampamento, uma para cada reino. Os estandartes das casas, que lá dentro dividiam o mesmo salão, agora se encaram dos dois lados do fosso.",
           "cenario": "portao_academia",
           "clima": "tensao"
@@ -3205,6 +3222,7 @@
       "abertura": [
         {
           "tipo": "narracao",
+          "hora": "dia",
           "texto": "A capital nunca dorme. Sinos, gritos de mercadores, cheiro de pão e de maresia. No alto da colina, o palácio da Rainha Ysolde brilha como se nada no mundo estivesse errado.",
           "cenario": "cidade_capital",
           "clima": "calma"
@@ -3236,6 +3254,7 @@
           "batidas": [
             {
               "tipo": "narracao",
+              "hora": "dia",
               "texto": "A capital nunca dorme. Sinos, gritos de mercadores, cheiro de pão e de maresia. Ninguém aqui sabe que o mundo está por um fio.",
               "cenario": "cidade_capital",
               "clima": "tensao"
@@ -3439,6 +3458,7 @@
       "abertura": [
         {
           "tipo": "narracao",
+          "hora": "dia",
           "texto": "Ao amanhecer, a estrada para o norte some entre árvores cada vez mais escuras. Vel Aster ficou para trás.",
           "cena": "cg_partida",
           "clima": "misterio"
@@ -3476,6 +3496,7 @@
           "batidas": [
             {
               "tipo": "narracao",
+              "hora": "dia",
               "texto": "Ao amanhecer, a estrada para o norte some entre árvores cada vez mais escuras. E Elara não está com vocês.",
               "cena": "cg_partida",
               "clima": "triste"
