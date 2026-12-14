@@ -16,7 +16,8 @@
 		jogadores,
 		som,
 		chave,
-		onidle
+		onidle,
+		onvisto
 	}: {
 		batidas: Batida[];
 		palco: Palco;
@@ -24,6 +25,7 @@
 		som: Sound;
 		chave: string;
 		onidle?: (idle: boolean) => void;
+		onvisto?: (seq: number) => void;
 	} = $props();
 
 	type Stage = { cenario: string; cena: string; clima: string; presentes: Presente[] };
@@ -104,6 +106,11 @@
 		mostrados = atual?.texto.length ?? 0;
 		som.play(stage.clima);
 	});
+
+	// Which beat is on stage, so what the match screen shows beside it (the vigor bars) keeps
+	// pace with the story. Declared after the first load, so its first report is where this
+	// phone stopped, not the 0 before it.
+	$effect(() => onvisto?.(visto));
 
 	// New beats arrive: play them.
 	$effect(() => {
