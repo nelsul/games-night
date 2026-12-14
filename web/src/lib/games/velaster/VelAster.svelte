@@ -999,8 +999,8 @@
 		@media (max-width: 1199px) {
 			.vel {
 				--lado: 340px;
-				/* The threats and the party take about 130 px under the stage. */
-				--palco: calc((100dvh - 400px) * 1.5);
+				/* The threats, the party and the footer's row take about 195 px under the stage. */
+				--palco: calc((100dvh - 465px) * 1.5);
 				grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
 				grid-template-areas:
 					'bar bar'
