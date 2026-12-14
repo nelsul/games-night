@@ -1077,23 +1077,29 @@ var reacoes = []string{
 
 // quemReage is who may answer the party in a stand-in round: the cast on stage; if nobody
 // is, someone of the chapter the party already met; only then anyone of the chapter (who
-// is introduced first, like any newcomer).
+// is introduced first, like any newcomer). The lines are an ally's, so the party's enemies
+// never say them; with nobody else, nobody answers.
 func (s *State) quemReage(k Capitulo) []string {
+	fora := func(id string) bool { return s.morto(id) || slices.Contains(hostis, id) }
 	var palco []string
 	for _, p := range s.Palco.Presentes {
-		if _, ok := C.NPCs[p.Quem]; ok && !s.morto(p.Quem) {
+		if _, ok := C.NPCs[p.Quem]; ok && !fora(p.Quem) {
 			palco = append(palco, p.Quem)
 		}
 	}
 	if len(palco) > 0 {
 		return palco
 	}
-	vivos := slices.DeleteFunc(slices.Clone(k.NPCs), s.morto)
+	vivos := slices.DeleteFunc(slices.Clone(k.NPCs), fora)
 	if conhecidos := slices.DeleteFunc(slices.Clone(vivos), func(id string) bool { return !s.conhece(id) }); len(conhecidos) > 0 {
 		return conhecidos
 	}
 	return vivos
 }
+
+// hostis are the cast who stand against the party: the Arauto and those who serve him, the
+// enemy soldiers, the road's bandits, the beast, and the count who betrays the academy.
+var hostis = []string{"arauto", "cavaleiro_negro", "mago_sombrio", "cultista", "soldado", "bandido", "chefe_bandido", "fera", "vharos"}
 
 // reservaEpilogo is each character's last page without a model: what drove them, and who
 // stood by them.
