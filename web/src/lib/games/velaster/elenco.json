@@ -326,7 +326,8 @@
 		"palacio_trono",
 		"templo_antigo",
 		"navio",
-		"estabulo"
+		"estabulo",
+		"biblioteca"
 	],
 	"npcs": {
 		"arauto": {

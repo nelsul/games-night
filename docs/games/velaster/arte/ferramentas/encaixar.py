@@ -190,7 +190,7 @@ def main():
     # backgrounds and cutscenes
     for kind in ('cenarios', 'cenas'):
         tiles = []
-        items = cat[kind] + ([{'id': 'biblioteca_noite'}] if kind == 'cenarios' else [])
+        items = cat[kind] + ([{'id': n} for n in HAND_NIGHT] if kind == 'cenarios' else [])
         for s in items:
             src = os.path.join(RAW, kind, f"{s['id']}.jpg")
             if not os.path.exists(src): report['faltando'].append(s['id']); continue
@@ -198,7 +198,8 @@ def main():
             ch = min(h, round(w / 1.5)); y0 = (h - ch) // 2
             sample = [rows[random.randrange(y0, y0 + ch)][random.randrange(w)] for _ in range(12000)]
             img = snap(rows, (0, y0, w, y0 + ch), 240, 160, kmeans(sample, 32))
-            save(os.path.join(OUT, kind, f"{s['id']}.png"), img); report[kind].append(s['id']); tiles.append(img)
+            dest = 'cenarios_noite' if s['id'] in HAND_NIGHT else kind
+            save(os.path.join(OUT, dest, f"{s['id']}.png"), img); report[kind].append(s['id']); tiles.append(img)
             if kind == 'cenarios' and s['id'] in NIGHT:
                 n = night(img); save(os.path.join(OUT, 'cenarios_noite', f"{s['id']}_noite.png"), n); tiles.append(n)
                 report['cenarios'].append(s['id'] + '_noite')
@@ -206,7 +207,11 @@ def main():
     json.dump(report, open(os.path.join(REV, 'relatorio.json'), 'w'), ensure_ascii=False, indent=1)
     print({k: len(v) for k, v in report.items()}, 'faltando:', report['faltando'])
 
-NIGHT = {'salao_principal', 'patio_treino', 'sala_aula', 'vila_mercado', 'floresta', 'ruinas', 'porto', 'portao_academia', 'refeitorio', 'arena_torneio', 'cidade_capital', 'palacio_trono', 'templo_antigo', 'navio', 'estabulo'}
+NIGHT = {'salao_principal', 'patio_treino', 'sala_aula', 'vila_mercado', 'floresta', 'ruinas', 'porto', 'portao_academia', 'arena_torneio', 'cidade_capital', 'palacio_trono', 'templo_antigo', 'navio', 'estabulo'}
+# Night versions drawn as pictures of their own (raw/cenarios/<id>.jpg, not in the catalog): a candlelit hall
+# or a library lit by runes says more than a graded day scene. They land in cenarios_noite/ like the graded
+# ones, and their day places stay out of NIGHT so grading never overwrites them.
+HAND_NIGHT = ['biblioteca_noite', 'refeitorio_noite']
 random.seed(9)
 if __name__ == '__main__':
     main()
