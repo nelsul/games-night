@@ -72,7 +72,7 @@ func TestCharactersThenTheOpening(t *testing.T) {
 	if got := len(s.Batidas); got != 1+len(C.Capitulos[0].Abertura) || s.Batidas[0].Texto != "Capítulo 1: A chegada" {
 		t.Fatalf("opening beats: %d, %q", got, s.Batidas[0].Texto)
 	}
-	if s.Palco.Cenario != "dormitorio" || s.Palco.Clima != "misterio" {
+	if s.Palco.Cenario != "dormitorio_noite" || s.Palco.Clima != "misterio" {
 		t.Fatalf("stage after the opening: %+v", s.Palco)
 	}
 	f := s.Fichas["id-ana"]
@@ -1017,12 +1017,18 @@ func TestViewHidesOthersActions(t *testing.T) {
 // stage stays when only the hour turns, or when the same place is named again.
 func TestTheHourPicksThePicture(t *testing.T) {
 	s := started(t)
-	if s.Palco.Hora != "noite" || s.Palco.Cenario != "dormitorio" {
+	if s.Palco.Hora != "noite" || s.Palco.Cenario != "dormitorio_noite" {
 		t.Fatalf("after the first opening: %+v", s.Palco)
 	}
 	ultima := func() Batida { return s.Batidas[len(s.Batidas)-1] }
 	s.add(Batida{Tipo: "narracao", Hora: "dia", Texto: "Amanhece."})
-	if s.Palco.Hora != "dia" || s.Palco.Cenario != "dormitorio" || ultima().Cenario != "" {
+	if s.Palco.Hora != "dia" || s.Palco.Cenario != "dormitorio" || ultima().Cenario != "dormitorio" {
+		t.Fatalf("dawn in the dormitory: beat %+v, stage %+v", ultima(), s.Palco)
+	}
+	s.add(Batida{Tipo: "narracao", Cenario: "observatorio", Texto: "O observatório."})
+	s.add(Batida{Tipo: "narracao", Hora: "noite", Texto: "Anoitece."})
+	s.add(Batida{Tipo: "narracao", Hora: "dia", Texto: "Amanhece."})
+	if s.Palco.Hora != "dia" || s.Palco.Cenario != "observatorio" || ultima().Cenario != "" {
 		t.Fatalf("a place drawn only at night changed by day: %+v", s.Palco)
 	}
 	s.add(Batida{Tipo: "narracao", Cenario: "refeitorio", Entra: []string{"maren", "dario"}, Texto: "O refeitório."})
@@ -1054,7 +1060,7 @@ func TestTheHourPicksThePicture(t *testing.T) {
 		t.Fatalf("after the cutscene: beat %+v, stage %+v", ultima(), s.Palco)
 	}
 	// A match saved before the stage kept the hour guesses it from the picture.
-	for cenario, hora := range map[string]string{"biblioteca_noite": "noite", "dormitorio": "noite", "ceu_noite": "noite", "refeitorio": "dia", "salao_principal": "dia"} {
+	for cenario, hora := range map[string]string{"biblioteca_noite": "noite", "dormitorio_noite": "noite", "observatorio": "noite", "ceu_noite": "noite", "refeitorio": "dia", "salao_principal": "dia"} {
 		if got := (&State{Palco: Palco{Cenario: cenario}}).hora(); got != hora {
 			t.Errorf("a saved match in %s: %s", cenario, got)
 		}
@@ -1278,6 +1284,33 @@ func TestALostNightEndsInTheDormitory(t *testing.T) {
 	}
 }
 
+// Chapter 1's night ends in the dormitory, so the likeliest dawn in the game comes there, told
+// by a master that doesn't move the party nor say "hora": the room turns to its day picture,
+// and so does the corridor outside.
+func TestDawnInTheDormitoryShowsItByDay(t *testing.T) {
+	n := &fakeNarrador{answers: []string{`{"batidas":[
+		{"tipo":"narracao","texto":"Kael desiste da estante e volta para a cama.","cenario":"dormitorio"},
+		{"tipo":"narracao","texto":"A noite passa em silêncio. Os primeiros raios de sol entram pela janela redonda do dormitório."},
+		{"tipo":"narracao","texto":"Lá fora, o corredor das armaduras.","cenario":"corredor"}],
+	 "resumo":"r","gancho":"g"}`}}
+	s := roundWith(t, n)
+	runJob(s)
+	cenario := func(texto string) string {
+		i := slices.IndexFunc(s.Batidas, func(b Batida) bool { return strings.Contains(b.Texto, texto) })
+		if i < 0 {
+			t.Fatalf("no beat says %q", texto)
+		}
+		return s.Batidas[i].Cenario
+	}
+	if a, b, c := cenario("volta para a cama"), cenario("primeiros raios"), cenario("corredor das armaduras"); a != "dormitorio_noite" || b != "dormitorio" || c != "corredor" || s.Palco.Hora != "dia" {
+		t.Fatalf("pictures %q, %q, %q; stage %+v", a, b, c, s.Palco)
+	}
+	s.add(Batida{Tipo: "narracao", Hora: "noite", Texto: "Anoitece."})
+	if s.Palco.Cenario != "corredor_noite" {
+		t.Fatalf("the corridor at night: %+v", s.Palco)
+	}
+}
+
 // A chapter that doesn't say the hour opens in the one the last chapter ended in.
 func TestTheNextChapterKeepsTheHour(t *testing.T) {
 	for hora, cenario := range map[string]string{"dia": "biblioteca", "noite": "biblioteca_noite"} {
@@ -1294,7 +1327,7 @@ func TestTheNextChapterKeepsTheHour(t *testing.T) {
 func TestTheMasterReadsTheHour(t *testing.T) {
 	s := started(t)
 	_, usuario := s.prompt()
-	if !strings.Contains(usuario, "EM CENA AGORA: cenário dormitorio, de noite;") || !strings.Contains(usuario, "dormitorio (só de noite)") {
+	if !strings.Contains(usuario, "EM CENA AGORA: cenário dormitorio, de noite;") || !strings.Contains(usuario, "observatorio (só de noite)") || strings.Contains(usuario, "dormitorio (só de noite)") {
 		t.Errorf("prompt: %s", usuario)
 	}
 	for _, id := range C.Noite {

@@ -22,6 +22,8 @@ Pixel art in the style of 32-bit handheld tactics RPGs. Every picture the game s
    - The backdrop is removed by flood fill from the borders. With the green backdrop, patches of it the figure encloses and the green fringe on the silhouette's edge go too.
    - Places use 32 colors.
    - Day places listed in `NIGHT` also get a night version, color-graded in code.
+   - Places in `HAND_NIGHT` have a night picture of their own instead: its source is `raw/cenarios/<id>_noite.jpg`, outside the catalog, and the catalog describes the day picture.
+   - A place drawn only at night gets a day picture the same way: rename its source to `<id>_noite.jpg`, add that to `HAND_NIGHT`, describe the day scene in the catalog and generate it. Then move the place from `so_noite` to `noite` in `api/games/velaster/campanha.json` and run `UPDATE_WEB=1 go test ./games/velaster` in `api/`.
 4. Some art is drawn entirely in code, with no quota:
    - item icons: `ferramentas/itens.py`;
    - interface pieces and transition skies: `ferramentas/interface.py`;
