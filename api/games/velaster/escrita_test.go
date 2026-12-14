@@ -169,18 +169,19 @@ func TestTheMasterKnowsWhoIsNew(t *testing.T) {
 		return ""
 	}
 	s := started(t)
-	if !strings.Contains(linha(s, "- odo:"), "[NOVO") || strings.Contains(linha(s, "- seraphine:"), "NOVO") {
-		t.Errorf("cast: %q, %q", linha(s, "- odo:"), linha(s, "- seraphine:"))
+	// A newcomer comes with the look the portrait shows, so the master doesn't make one up.
+	if odo := linha(s, "- odo:"); !strings.Contains(odo, "[NOVO: o grupo ainda não conhece; apresentação: "+C.NPCs["odo"].Apresentacao+"]") || strings.Contains(linha(s, "- seraphine:"), "NOVO") {
+		t.Errorf("cast: %q, %q", odo, linha(s, "- seraphine:"))
 	}
-	if outros := linha(s, "OUTROS QUE PODEM APARECER"); !strings.Contains(outros, "gaspar (Gaspar, mercador da vila) [NOVO]") {
+	if outros := linha(s, "OUTROS QUE PODEM APARECER"); !strings.Contains(outros, "gaspar (Gaspar, mercador da vila) [NOVO; apresentação: "+C.NPCs["gaspar"].Apresentacao+"]") {
 		t.Errorf("others: %s", outros)
 	}
 	s.conhecer("odo")
-	if strings.Contains(linha(s, "- odo:"), "NOVO") {
+	if odo := linha(s, "- odo:"); strings.Contains(odo, "NOVO") || strings.Contains(odo, "apresentação") {
 		t.Error("Odo is still new after meeting him")
 	}
 	sistema, _ := s.prompt()
-	for _, regra := range []string{"marcado NOVO", "3 a 6 batidas", "Não pule o tempo", "No máximo uma novidade por rodada", `"motivo"`, `"hora":"dia|noite`} {
+	for _, regra := range []string{"marcado NOVO", "apresentação listada", "3 a 6 batidas", "Não pule o tempo", "No máximo uma novidade por rodada", `"motivo"`, `"hora":"dia|noite`} {
 		if !strings.Contains(sistema, regra) {
 			t.Errorf("the rules miss %q", regra)
 		}
