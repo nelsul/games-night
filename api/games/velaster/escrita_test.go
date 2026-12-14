@@ -83,6 +83,28 @@ func TestNewFacesAreIntroducedOnce(t *testing.T) {
 	if novas = s.Batidas[from:]; len(novas) != 2 || !slices.Equal(novas[0].Entra, []string{"odo"}) || !s.presente("odo") || !s.conhece("odo") {
 		t.Errorf("Odo was shown twice, or not brought in: %+v", novas)
 	}
+	// Shown, then one more narration, then his line: the description still counts.
+	s = started(t)
+	from = len(s.Batidas)
+	s.aplicar(Resposta{Batidas: []Batida{
+		{Tipo: "narracao", Texto: "Entre as estantes surge Mestre Odo, um senhor calvo de barba branca comprida, de lanterna na mão."},
+		{Tipo: "narracao", Texto: "A chama da lanterna treme."},
+		{Tipo: "fala", Quem: "odo", Texto: "Alunos fora da cama a esta hora?"},
+	}})
+	if novas = s.Batidas[from:]; len(novas) != 3 || !slices.Equal(novas[0].Entra, []string{"odo"}) || said(s, from, C.NPCs["odo"].Apresentacao) {
+		t.Errorf("Odo was shown twice after a narration in between: %+v", novas)
+	}
+	// But a look told before the scene changed was another moment: he is introduced here.
+	s = started(t)
+	from = len(s.Batidas)
+	s.aplicar(Resposta{Batidas: []Batida{
+		{Tipo: "narracao", Texto: "Entre as estantes surge Mestre Odo, um senhor calvo de barba branca comprida, de lanterna na mão."},
+		{Tipo: "narracao", Cenario: "corredor", Texto: "Mais tarde, no corredor, passos se aproximam."},
+		{Tipo: "fala", Quem: "odo", Texto: "Alunos fora da cama a esta hora?"},
+	}})
+	if !apresentado(s, from, "odo") || slices.Contains(s.Batidas[from].Entra, "odo") {
+		t.Errorf("a look from another scene stood for Odo's introduction: %+v", s.Batidas[from:])
+	}
 	// Named with a word of the look in passing is no introduction: his own follows.
 	s = started(t)
 	from = len(s.Batidas)
@@ -182,6 +204,18 @@ func TestANewcomerIsSeenAfterACutscene(t *testing.T) {
 	}})
 	if n := s.Batidas[from:]; len(n) != 2 || C.lugar(n[0].Cenario) != "salao_baile" || n[1].Cenario != "" || s.Palco.Cena != "" || !s.presente("arauto") || !s.presente("vharos") {
 		t.Errorf("the master's Arauto came in behind the cutscene: %+v, stage %+v", n, s.Palco)
+	}
+	// The master shows him in a narration without "entra", then gives him a line: that
+	// narration is his introduction, and it brings the hall back.
+	s = at(t, "baile")
+	s.comecarCapitulo(s.Capitulo)
+	from = len(s.Batidas)
+	s.aplicar(Resposta{Batidas: []Batida{
+		{Tipo: "narracao", Texto: "Uma figura de capuz escuro, de máscara cinzenta e rachada, avança entre os mascarados: o Arauto Cinzento."},
+		{Tipo: "fala", Quem: "arauto", Texto: "A Coroa chama."},
+	}})
+	if n := s.Batidas[from:]; len(n) != 2 || C.lugar(n[0].Cenario) != "salao_baile" || !slices.Contains(n[0].Entra, "arauto") || s.Palco.Cena != "" || !s.presente("vharos") {
+		t.Errorf("the master's own Arauto was told behind the cutscene: %+v, stage %+v", n, s.Palco)
 	}
 	// A threat's cutscene too: the Crown wakes, and Elara, never met, speaks.
 	s = started(t)
@@ -568,6 +602,19 @@ func TestTheStandInAnswersFromTheStage(t *testing.T) {
 		if _, ok := C.NPCs[id]; !ok {
 			t.Errorf("unknown enemy %q", id)
 		}
+	}
+	// A captured Elara is the Arauto's prisoner: she never answers, until she is freed.
+	s = at(t, "ruinas")
+	s.Flags = append(s.Flags, "elara_capturada")
+	s.conhecer("elara")
+	s.conhecer("maren")
+	s.Palco.Presentes = []Presente{{Quem: "bandido"}}
+	if got := s.quemReage(C.Capitulos[s.Capitulo]); slices.Contains(got, "elara") {
+		t.Errorf("a captured Elara may answer: %v", got)
+	}
+	s.Flags = append(s.Flags, "elara_libertada")
+	if got := s.quemReage(C.Capitulos[s.Capitulo]); !slices.Contains(got, "elara") && slices.Contains(C.Capitulos[s.Capitulo].NPCs, "elara") {
+		t.Errorf("a freed Elara is left out: %v", got)
 	}
 	// Nobody else: nobody answers.
 	s.Palco.Presentes = []Presente{{Quem: "cavaleiro_negro"}}
