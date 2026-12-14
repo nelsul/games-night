@@ -24,6 +24,7 @@ Pixel art in the style of 32-bit handheld tactics RPGs. Every picture the game s
    - Day places listed in `NIGHT` also get a night version, color-graded in code.
    - Places in `HAND_NIGHT` have a night picture of their own instead: its source is `raw/cenarios/<id>_noite.jpg`, outside the catalog, and the catalog describes the day picture.
    - A place drawn only at night gets a day picture the same way: rename its source to `<id>_noite.jpg`, add that to `HAND_NIGHT`, describe the day scene in the catalog and generate it. Then move the place from `so_noite` to `noite` in `api/games/velaster/campanha.json` and run `UPDATE_WEB=1 go test ./games/velaster` in `api/`.
+   - A morning must have nothing lit. The model lights anything named a campfire or a lantern, so describe what is there instead ("a ring of stones with cold gray ash"). Warm sunlight can also turn white clouds peach in the 32-color snap, which reads as a sunset: ask for a cloudless sky or cool daylight, and judge the snapped picture, not the source.
 4. Some art is drawn entirely in code, with no quota:
    - item icons: `ferramentas/itens.py`;
    - interface pieces and transition skies: `ferramentas/interface.py`;
