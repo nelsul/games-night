@@ -134,7 +134,7 @@ func (g *geminiAPI) Narrar(ctx context.Context, sistema, usuario string) ([]byte
 	body := map[string]any{
 		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": sistema}}},
 		"contents":          []map[string]any{{"role": "user", "parts": []map[string]string{{"text": usuario}}}},
-		"generationConfig":  map[string]any{"responseMimeType": "application/json", "temperature": 0.9, "maxOutputTokens": 4096},
+		"generationConfig":  map[string]any{"responseMimeType": "application/json", "temperature": 0.7, "maxOutputTokens": 4096},
 	}
 	out, err := postJSON(ctx, fmt.Sprintf("%s/v1beta/models/%s:generateContent", g.base, g.model), map[string]string{"x-goog-api-key": g.key}, body)
 	if err != nil {
