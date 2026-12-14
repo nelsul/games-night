@@ -352,6 +352,7 @@ func (c *Campanha) Publico() map[string]any {
 		"retratos_jogador": c.RetratosJogador, "npcs": npcs, "estados": c.Estados, "climas": c.Climas,
 		"efeitos": c.Efeitos, "noite": c.Noite, "itens": c.Itens,
 		"motivacoes": motivacoes, "lacos": c.Lacos, "faccoes": c.Faccoes, "relogios": relogios,
+		"teste": map[string]any{"sucesso": MinSucesso, "parcial": MinParcial, "faixas": Faixas},
 	}
 }
 

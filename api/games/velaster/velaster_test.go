@@ -143,11 +143,82 @@ func TestTheRoundGoesToTheMasterWhenEveryoneActs(t *testing.T) {
 	if r == nil || r.Total != r.Dados[0]+r.Dados[1]+2 {
 		t.Fatalf("roll: %+v", r)
 	}
+	// The stage plays the roll as a beat that says what it needed.
+	i := slices.IndexFunc(s.Batidas, func(b Batida) bool { return b.Tipo == "rolagem" })
+	if i < 0 {
+		t.Fatal("no roll beat")
+	}
+	b := s.Batidas[i]
+	if b.Quem != "j1" || b.Atributo != "forca" || b.Rolagem == nil || *b.Rolagem != *r {
+		t.Fatalf("roll beat: %+v", b)
+	}
+	if !strings.HasPrefix(b.Texto, "Kael testa Força: 2d6 (") || !strings.Contains(b.Texto, " + 2 = ") || !strings.Contains(b.Texto, "("+faixa(r.Resultado).Faixa+"): ") {
+		t.Fatalf("roll text: %q", b.Texto)
+	}
 	if len(s.Registro) != 1 || s.Registro[0].Alias != "j1" || s.Registro[0].Resultado != r.Resultado {
 		t.Fatalf("the chapter's record: %+v", s.Registro)
 	}
 	if err := Apply(s, "id-ana", Action{Type: "agir", Texto: "outra coisa"}, true, rng()); err == nil {
 		t.Fatal("acted while the master narrates")
+	}
+}
+
+// 2d6 plus the attribute: 6 or less fails, 7 to 9 succeeds with a cost, 10 or more succeeds.
+func TestTheDiceHaveThreeBands(t *testing.T) {
+	for total, want := range map[int]string{-1: "falha", 2: "falha", 6: "falha", 7: "parcial", 9: "parcial", 10: "sucesso", 15: "sucesso"} {
+		if got := resultado(total); got != want {
+			t.Errorf("%d gave %s, want %s", total, got, want)
+		}
+	}
+	for _, f := range Faixas {
+		if f.Nome == "" || f.Faixa == "" || f.Sentido == "" {
+			t.Errorf("band without words: %+v", f)
+		}
+	}
+	if faixa("falha").Faixa != "6 ou menos" || faixa("parcial").Faixa != "7 a 9" || faixa("sucesso").Faixa != "10 ou mais" {
+		t.Errorf("bands: %+v", Faixas)
+	}
+	// The phones draw the same bands.
+	teste, _ := C.Publico()["teste"].(map[string]any)
+	if fs, _ := teste["faixas"].([]Faixa); teste["sucesso"] != MinSucesso || teste["parcial"] != MinParcial || !slices.Equal(fs, Faixas) {
+		t.Errorf("public test rules: %+v", teste)
+	}
+}
+
+// A roll's beat says the dice, the bonus with its own sign, the total, the band and what it
+// means.
+func TestARollSaysWhatItNeeded(t *testing.T) {
+	for _, c := range []struct {
+		r    Rolagem
+		want string
+	}{
+		{Rolagem{Dados: [2]int{2, 2}, Bonus: 1, Total: 5, Resultado: "falha"},
+			"Nelsul testa Intelecto: 2d6 (2 + 2) + 1 = 5. Falha (6 ou menos): não dá certo, e a situação piora."},
+		{Rolagem{Dados: [2]int{5, 1}, Bonus: 2, Total: 8, Resultado: "parcial"},
+			"Nelsul testa Intelecto: 2d6 (5 + 1) + 2 = 8. Sucesso com custo (7 a 9): dá certo, mas com um custo."},
+		{Rolagem{Dados: [2]int{6, 5}, Bonus: -1, Total: 10, Resultado: "sucesso"},
+			"Nelsul testa Intelecto: 2d6 (6 + 5) − 1 = 10. Sucesso (10 ou mais): dá certo como queria."},
+		{Rolagem{Dados: [2]int{3, 4}, Bonus: 0, Total: 7, Resultado: "parcial"},
+			"Nelsul testa Intelecto: 2d6 (3 + 4) + 0 = 7. Sucesso com custo (7 a 9): dá certo, mas com um custo."},
+	} {
+		if got := textoRolagem("Nelsul", "Intelecto", c.r); got != c.want {
+			t.Errorf("got  %q\nwant %q", got, c.want)
+		}
+	}
+}
+
+// The game master reads each roll with what it means, as the players do, so the narration
+// can't turn a success with a cost into a clean success.
+func TestTheMasterKnowsWhatEachRollMeans(t *testing.T) {
+	s := roundWith(t, &fakeNarrador{answers: []string{"{}"}})
+	r := s.Intencoes["id-ana"].Rolagem
+	_, usuario := s.prompt()
+	f := faixa(r.Resultado)
+	if !strings.Contains(usuario, "testou Força: ") || !strings.Contains(usuario, ", "+r.Resultado+" ("+f.Faixa+"): "+f.Sentido+"; a narração precisa mostrar isso.") {
+		t.Errorf("prompt: %s", usuario)
+	}
+	if !strings.Contains(usuario, "Pergunto ao Odo sobre as runas\" — sem teste.") {
+		t.Errorf("an action without a roll: %s", usuario)
 	}
 }
 

@@ -851,5 +851,29 @@
 			]
 		}
 	],
+	"teste": {
+		"faixas": [
+			{
+				"id": "falha",
+				"nome": "Falha",
+				"faixa": "6 ou menos",
+				"sentido": "não dá certo, e a situação piora"
+			},
+			{
+				"id": "parcial",
+				"nome": "Sucesso com custo",
+				"faixa": "7 a 9",
+				"sentido": "dá certo, mas com um custo"
+			},
+			{
+				"id": "sucesso",
+				"nome": "Sucesso",
+				"faixa": "10 ou mais",
+				"sentido": "dá certo como queria"
+			}
+		],
+		"parcial": 7,
+		"sucesso": 10
+	},
 	"titulo": "Academia de Vel Aster"
 }
