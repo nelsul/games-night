@@ -451,6 +451,8 @@
 		gap: 0;
 	}
 	.palco {
+		/* Its size comes from the width and the 3:2 ratio alone, so it can be queried. */
+		container: palco / size;
 		position: relative;
 		width: 100%;
 		aspect-ratio: 3 / 2;
@@ -631,8 +633,9 @@
 	.faixas li.on.falha {
 		color: #ff9a9a;
 	}
-	/* A computer's stage is wide: bigger dice, as long as the window is tall enough for them. */
-	@media (min-width: 900px) and (min-height: 660px) {
+	/* A stage at least 280 px tall (a computer's or a tablet's) has room for bigger dice, and
+	   its 420 px of width keep the ladder on one row. */
+	@container palco (min-height: 280px) {
 		.rolagem {
 			gap: 10px;
 		}
@@ -672,6 +675,40 @@
 		.faixas li {
 			padding: 4px 10px;
 			font-size: 14px;
+		}
+	}
+	/* A very short stage (the narrowest phones): the box already says who tests what, so that
+	   line goes, and the dice and the total shrink. */
+	@container palco (max-height: 189px) {
+		.rolagem {
+			gap: 4px;
+		}
+		.quem {
+			display: none;
+		}
+		.dado {
+			width: 40px;
+			height: 40px;
+			padding: 4px;
+			border-width: 2px;
+		}
+		.dado i {
+			width: 7px;
+			height: 7px;
+		}
+		.bonus {
+			font-size: 20px;
+		}
+		.total {
+			min-height: 24px;
+			font-size: 14px;
+			line-height: 24px;
+		}
+		.total b {
+			font-size: 22px;
+		}
+		.faixas li {
+			padding: 2px 5px;
 		}
 	}
 	.titulo {
