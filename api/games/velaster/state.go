@@ -715,23 +715,37 @@ func nomeado(id string, b Batida) bool {
 	return b.Tipo == "narracao" && C.NPCs[id].nomeadoEm(b.Texto)
 }
 
-// acabaDeMostrar says the narration right before, in this round, already introduced id, who
-// is about to speak: it names them and shows the look the prompt gave for them, only without
-// them in "entra". That narration then brings them in, so their line doesn't come after a
-// second, near-identical description.
+// acabaDeMostrar says a narration just before, in this round and this scene, already
+// introduced id, who is about to speak: it names them and shows the look the prompt gave for
+// them, only without them in "entra". Models often tell the look in one narration and an
+// action in the next, so it looks back over the narrations since the last change of scene
+// (a beat with a place or a cutscene ends the search: a look told before it was another
+// moment). That narration then brings them in, so their line doesn't come after a second,
+// near-identical description. These beats are all from the answer being played, not yet sent.
 func (s *State) acabaDeMostrar(id string) bool {
-	if len(s.Batidas) == 0 {
-		return false
+	for i := len(s.Batidas) - 1; i >= 0; i-- {
+		x := &s.Batidas[i]
+		if x.Tipo != "narracao" || x.Rodada != s.Rodada {
+			return false
+		}
+		if C.NPCs[id].mostradoEm(x.Texto) {
+			x.Entra = append(slices.Clone(x.Entra), id)
+			// Told while a cutscene is up: the place comes back with them, so they are drawn as
+			// they are described (as mostrar does for the canned introduction). Palco.Cenario is
+			// already the picture for the hour, and the same place keeps who is there.
+			if x.Cenario == "" && x.Cena == "" && s.Palco.Cena != "" {
+				x.Cenario, s.Palco.Cena = s.Palco.Cenario, ""
+			}
+			if !s.presente(id) {
+				s.Palco.Presentes = append(s.Palco.Presentes, Presente{Quem: id})
+			}
+			return true
+		}
+		if x.Cenario != "" || x.Cena != "" {
+			return false
+		}
 	}
-	x := &s.Batidas[len(s.Batidas)-1]
-	if x.Tipo != "narracao" || x.Rodada != s.Rodada || !C.NPCs[id].mostradoEm(x.Texto) {
-		return false
-	}
-	x.Entra = append(slices.Clone(x.Entra), id)
-	if !s.presente(id) {
-		s.Palco.Presentes = append(s.Palco.Presentes, Presente{Quem: id})
-	}
-	return true
+	return false
 }
 
 // comecarCapitulo plays a chapter's title and scripted opening, then opens the first round.

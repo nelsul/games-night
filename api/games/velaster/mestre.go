@@ -1091,7 +1091,11 @@ var reacoes = []string{
 // is introduced first, like any newcomer). The lines are an ally's, so the party's enemies
 // never say them; with nobody else, nobody answers.
 func (s *State) quemReage(k Capitulo) []string {
-	fora := func(id string) bool { return s.morto(id) || slices.Contains(hostis, id) }
+	fora := func(id string) bool {
+		// A captured Elara is the Arauto's prisoner until the party frees her.
+		preso := id == "elara" && s.temFlag("elara_capturada") && !s.temFlag("elara_libertada")
+		return s.morto(id) || preso || slices.Contains(hostis, id)
+	}
 	var palco []string
 	for _, p := range s.Palco.Presentes {
 		if _, ok := C.NPCs[p.Quem]; ok && !fora(p.Quem) {
