@@ -351,6 +351,9 @@
 		e.stopPropagation();
 		avancar();
 	}
+	// A click mustn't leave the focus on Auto or Pular, or the next space presses that button
+	// again instead of moving the story on. Tab still reaches them.
+	const semFoco = (e: MouseEvent) => e.preventDefault();
 </script>
 
 <div class="palco-wrap">
@@ -423,6 +426,7 @@
 			<button
 				class="mini"
 				class:on={auto}
+				onmousedown={semFoco}
 				onclick={(e) => {
 					e.stopPropagation();
 					auto = !auto;
@@ -433,7 +437,7 @@
 				}}
 				aria-pressed={auto}>Auto</button
 			>
-			{#if tocando}<button class="mini" onclick={(e) => (e.stopPropagation(), pular())}>Pular</button>{/if}
+			{#if tocando}<button class="mini" onmousedown={semFoco} onclick={(e) => (e.stopPropagation(), pular())}>Pular</button>{/if}
 		</div>
 	</div>
 </div>
