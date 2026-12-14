@@ -564,7 +564,9 @@
 		font: 12px 'Pixelify Sans', monospace;
 		color: #d8cdb0;
 	}
-	/* The total's line keeps its height while the dice roll, so nothing jumps when it shows. */
+	/* The total's line keeps its height while the dice roll, so nothing jumps when it shows:
+	   the big number takes no line height of its own, or the two faces' baselines would make
+	   the line taller than the empty one. */
 	.total {
 		margin: 0;
 		min-height: 30px;
@@ -577,7 +579,7 @@
 		display: inline-block;
 	}
 	.total b {
-		font: 800 26px var(--sans);
+		font: 800 26px/0 var(--sans);
 	}
 	/* One row, always: on the narrowest phones a band's name wraps inside its cell instead. */
 	.faixas {
