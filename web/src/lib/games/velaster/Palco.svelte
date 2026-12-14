@@ -7,7 +7,7 @@
 	import { onDestroy } from 'svelte';
 	import { fade, scale } from 'svelte/transition';
 	import { ms, reducedMotion } from '$lib/feel.svelte';
-	import { C, cenaSrc, cenarioSrc, lugar, resultadoNome, retratoSrc, visual, type Batida, type Jogador, type Palco, type Presente } from './types';
+	import { atributoNome, bonusTexto, C, cenaSrc, cenarioSrc, lugar, resultadoNome, retratoSrc, visual, type Batida, type Jogador, type Palco, type Presente, type Rolagem } from './types';
 	import type { Sound } from './audio';
 
 	let {
@@ -30,6 +30,15 @@
 
 	type Stage = { cenario: string; cena: string; clima: string; presentes: Presente[] };
 	const MAX_PALCO = 3;
+	// A roll's pace (ms): the first die lands, then the second; Auto then leaves the result up
+	// long enough to read it against the bands, and taps right after the dice land don't skip it.
+	const PRIMEIRO = 1000;
+	const ROLAR = 1400;
+	const LER = 3200;
+	const TRAVA = 500;
+	// A die shows pips, as on a table (the pixel font's 5 reads as an S): where they sit on its
+	// 3 by 3 grid for each face.
+	const PIPS: Record<number, number[]> = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 
 	// The same rules as the server's State.add, so the stage can be rebuilt at any beat.
 	function aplicar(st: Stage, b: Batida): Stage {
@@ -87,7 +96,11 @@
 	let tremer = $state(false);
 	let flash = $state('');
 	let titulo = $state('');
-	let dado = $state<{ b: Batida; rolando: boolean } | null>(null);
+	// The dice on stage: the roll, the faces showing now and how many dice have landed. They
+	// stay up after the last beat (the master is still narrating) until the next beat comes.
+	let dado = $state<{ b: Batida; r: Rolagem; rolando: boolean; faces: [number, number]; parados: number } | null>(null);
+	let girando: ReturnType<typeof setInterval> | undefined;
+	let revelouEm = 0;
 	let typing: ReturnType<typeof setInterval> | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -150,6 +163,7 @@
 	function proxima() {
 		clearTimeout(timer);
 		clearInterval(typing);
+		clearInterval(girando);
 		// After a long gap (a phone that slept, a table that played on), only the last few.
 		if (lastSeq - visto > 40) saltar(lastSeq - 6);
 		const b = batidas.find((x) => (x.seq ?? 0) > visto);
@@ -158,6 +172,7 @@
 			return;
 		}
 		tocando = true;
+		dado = null;
 		visto = b.seq ?? visto + 1;
 		salvarVisto(visto);
 		stage = aplicar(stage, b);
@@ -172,23 +187,27 @@
 			}, ms(2600) || 900);
 			return;
 		}
-		if (b.tipo === 'rolagem') {
-			dado = { b, rolando: true };
-			som.dice(b.rolagem?.resultado ?? '');
+		if (b.tipo === 'rolagem' && b.rolagem) {
+			const r = b.rolagem;
+			const face = () => 1 + Math.floor(Math.random() * 6);
+			dado = { b, r, rolando: true, faces: [face(), face()], parados: 0 };
+			som.dice();
 			atual = b;
-			mostrados = b.texto.length;
+			// Until the dice land the box says only who tests what: the rest gives the result away
+			// (it keeps its space, hidden). Old beats that start some other way show nothing yet.
+			const cabeca = `${quemNome(b.quem)} testa ${atributoNome(b.atributo)}`;
+			mostrados = b.texto.startsWith(cabeca) ? cabeca.length : 0;
 			pronto = false;
-			timer = setTimeout(
-				() => {
-					if (dado) dado = { b, rolando: false };
-					pronto = true;
-					agendar(1700);
-				},
-				ms(900) || 50
-			);
+			if (reducedMotion) return revelar();
+			const desde = performance.now();
+			girando = setInterval(() => {
+				if (!dado?.rolando) return;
+				const parados = performance.now() - desde >= PRIMEIRO ? 1 : 0;
+				dado = { ...dado, parados, faces: [parados ? r.dados[0] : face(), face()] };
+			}, 80);
+			timer = setTimeout(revelar, ROLAR);
 			return;
 		}
-		dado = null;
 		if (b.tipo === 'fala') som.grunt(voz(b.quem), b.estado ?? 'neutro');
 		if (b.tipo === 'mudanca' && /perde|cai/.test(b.texto)) {
 			som.ouch(voz(b.quem));
@@ -217,11 +236,26 @@
 		else if (!batidas.some((x) => (x.seq ?? 0) > visto)) tocando = false;
 	}
 
-	/** A tap: finish typing, or go to the next beat. */
+	/** The dice land: both faces, the total and its band on stage, the whole sentence in the box. */
+	function revelar() {
+		clearTimeout(timer);
+		clearInterval(girando);
+		if (!dado?.rolando) return;
+		dado = { ...dado, rolando: false, faces: [...dado.r.dados], parados: 2 };
+		if (atual) mostrados = atual.texto.length;
+		pronto = true;
+		revelouEm = performance.now();
+		som.diceResult(dado.r.resultado);
+		agendar(LER);
+	}
+
+	/** A tap: land the dice, finish typing, or go to the next beat. */
 	export function avancar() {
 		if (titulo) return;
+		if (dado?.rolando) return revelar();
 		if (!pronto) return terminar();
-		dado = null;
+		// The tap that landed the dice (or a quick second one) mustn't skip what they show.
+		if (dado && performance.now() - revelouEm < TRAVA) return;
 		if (batidas.some((x) => (x.seq ?? 0) > visto)) proxima();
 		else tocando = false;
 	}
@@ -230,6 +264,7 @@
 	export function pular() {
 		clearTimeout(timer);
 		clearInterval(typing);
+		clearInterval(girando);
 		titulo = '';
 		dado = null;
 		visto = lastSeq;
@@ -260,6 +295,7 @@
 	onDestroy(() => {
 		clearTimeout(timer);
 		clearInterval(typing);
+		clearInterval(girando);
 	});
 
 	// Who stands where: the first on the left (facing right), the second on the right, a
@@ -301,18 +337,32 @@
 		{/if}
 		{#if flash}<div class="flash" style="--f:{flash}"></div>{/if}
 		{#if dado}
-			{@const r = dado.b.rolagem}
+			{@const r = dado.r}
+			{@const atributo = atributoNome(dado.b.atributo)}
+			<!-- Who tests what, the dice landing one by one, the bonus all along; once they land, the
+			     total and its band lit on the ladder, so the result reads without the rules page. -->
 			<div class="dados" transition:fade={{ duration: ms(150) }}>
-				<div class="par">
-					{#each [0, 1] as k (k)}
-						<span class="dado" class:rolando={dado.rolando}>{dado.rolando ? '?' : r?.dados[k]}</span>
-					{/each}
-				</div>
-				{#if !dado.rolando && r}
-					<p class="res {r.resultado}" in:scale={{ start: 0.7, duration: ms(220) }}>
-						{r.dados[0]} + {r.dados[1]} {r.bonus >= 0 ? '+' : '−'} {Math.abs(r.bonus)} = <b>{r.total}</b><br />{resultadoNome[r.resultado]}
-					</p>
-				{/if}
+				{#key dado.b.seq}
+					<div class="rolagem" in:fade={{ duration: ms(200) }}>
+						<p class="quem">{quemNome(dado.b.quem)} testa {atributo}</p>
+						<div class="par">
+							{#each [0, 1] as k (k)}
+								<span class="dado" class:rolando={k >= dado.parados} class:pousou={k < dado.parados}>
+									{#each PIPS[dado.faces[k]] ?? [] as p (p)}<i style:grid-area="{1 + Math.floor(p / 3)} / {1 + (p % 3)}"></i>{/each}
+								</span>
+							{/each}
+							<span class="bonus">{bonusTexto(r.bonus)}<small>{atributo}</small></span>
+						</div>
+						<p class="total {dado.rolando ? '' : r.resultado}">
+							{#if !dado.rolando}<span in:scale={{ start: 0.7, duration: ms(220) }}>= <b>{r.total}</b> · {resultadoNome[r.resultado]}</span>{/if}
+						</p>
+						<ol class="faixas">
+							{#each C.teste.faixas as f (f.id)}
+								<li class={f.id} class:on={!dado.rolando && r.resultado === f.id}><b>{f.faixa}</b><span>{f.nome}</span></li>
+							{/each}
+						</ol>
+					</div>
+				{/key}
 			</div>
 		{/if}
 		{#if titulo}
@@ -401,51 +451,177 @@
 		animation: flash 0.6s ease-out forwards;
 		pointer-events: none;
 	}
+	/* The roll fits the smallest stage (an iPhone SE's, about 347 by 231) in about 160 px. */
 	.dados {
 		position: absolute;
 		inset: 0;
 		display: grid;
-		place-content: center;
-		justify-items: center;
-		gap: 8px;
-		background: rgba(8, 6, 16, 0.55);
+		place-items: center;
+		padding: 8px;
+		background: rgba(8, 6, 16, 0.62);
+	}
+	.rolagem {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		max-width: 100%;
+	}
+	.quem {
+		margin: 0;
+		text-align: center;
+		font: 14px/1.2 'Pixelify Sans', monospace;
+		color: #f4d78a;
+		text-shadow: 2px 2px 0 #000;
 	}
 	.par {
 		display: flex;
-		gap: 12px;
+		align-items: center;
+		gap: 10px;
 	}
 	.dado {
-		width: 46px;
-		height: 46px;
+		width: 52px;
+		height: 52px;
 		display: grid;
-		place-items: center;
+		grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+		padding: 5px;
 		background: #f6eedb;
-		color: #2a1a10;
 		border: 3px solid #2a1a10;
 		box-shadow: inset -3px -3px 0 #d8c8a0;
-		font: 26px 'Pixelify Sans', monospace;
+	}
+	.dado i {
+		place-self: center;
+		width: 9px;
+		height: 9px;
+		background: #2a1a10;
 	}
 	.dado.rolando {
-		animation: rolar 0.25s linear infinite;
+		animation: rolar 0.4s linear infinite;
 	}
-	.res {
-		margin: 0;
-		text-align: center;
-		font: 15px/1.3 'Pixelify Sans', monospace;
+	.dado.pousou {
+		animation: pousar 0.18s ease-out;
+	}
+	/* The numbers in the hub's face: the pixel font's 5 reads as an S. */
+	.bonus {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		font: 800 24px/1 var(--sans);
 		color: #fff6d8;
 		text-shadow: 2px 2px 0 #000;
 	}
-	.res b {
-		font-size: 20px;
+	.bonus small {
+		margin-top: 3px;
+		font: 12px 'Pixelify Sans', monospace;
+		color: #d8cdb0;
 	}
-	.res.sucesso {
+	/* The total's line keeps its height while the dice roll, so nothing jumps when it shows. */
+	.total {
+		margin: 0;
+		min-height: 30px;
+		text-align: center;
+		font: 16px/30px 'Pixelify Sans', monospace;
+		color: #fff6d8;
+		text-shadow: 2px 2px 0 #000;
+	}
+	.total span {
+		display: inline-block;
+	}
+	.total b {
+		font: 800 26px var(--sans);
+	}
+	/* One row, always: on the narrowest phones a band's name wraps inside its cell instead. */
+	.faixas {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		justify-content: center;
+		gap: 4px;
+		max-width: 100%;
+	}
+	.faixas li {
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		padding: 3px 7px;
+		border: 2px solid rgba(255, 246, 216, 0.22);
+		background: rgba(8, 6, 16, 0.6);
+		color: #b3a8c6;
+		font: 12px/1.25 'Pixelify Sans', monospace;
+		text-align: center;
+		transition:
+			color 0.2s,
+			border-color 0.2s;
+	}
+	.faixas b {
+		font-weight: 400;
+		white-space: nowrap;
+		color: #fff6d8;
+	}
+	.faixas li.on {
+		border-color: currentColor;
+		background: rgba(8, 6, 16, 0.85);
+	}
+	.faixas li.on b {
+		color: inherit;
+	}
+	.total.sucesso,
+	.faixas li.on.sucesso {
 		color: #b8ff9a;
 	}
-	.res.parcial {
+	.total.parcial,
+	.faixas li.on.parcial {
 		color: #ffe28a;
 	}
-	.res.falha {
+	.total.falha,
+	.faixas li.on.falha {
 		color: #ff9a9a;
+	}
+	/* A computer's stage is wide: bigger dice, as long as the window is tall enough for them. */
+	@media (min-width: 900px) and (min-height: 660px) {
+		.rolagem {
+			gap: 10px;
+		}
+		.quem {
+			font-size: 18px;
+		}
+		.par {
+			gap: 14px;
+		}
+		.dado {
+			width: 72px;
+			height: 72px;
+			padding: 7px;
+			border-width: 4px;
+		}
+		.dado i {
+			width: 13px;
+			height: 13px;
+		}
+		.bonus {
+			font-size: 32px;
+		}
+		.bonus small {
+			font-size: 14px;
+		}
+		.total {
+			min-height: 42px;
+			font-size: 20px;
+			line-height: 42px;
+		}
+		.total b {
+			font-size: 34px;
+		}
+		.faixas {
+			gap: 6px;
+		}
+		.faixas li {
+			padding: 4px 10px;
+			font-size: 14px;
+		}
 	}
 	.titulo {
 		position: absolute;
@@ -579,6 +755,14 @@
 			transform: rotate(360deg) scale(1);
 		}
 	}
+	@keyframes pousar {
+		from {
+			transform: scale(1.18);
+		}
+		to {
+			transform: scale(1);
+		}
+	}
 	@keyframes bob {
 		50% {
 			transform: translateY(3px);
@@ -597,6 +781,7 @@
 	@media (prefers-reduced-motion: reduce) {
 		.palco.tremer,
 		.dado.rolando,
+		.dado.pousou,
 		.seta {
 			animation: none;
 		}
