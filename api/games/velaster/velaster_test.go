@@ -15,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func rng() *rand.Rand { return rand.New(rand.NewPCG(1, 2)) }
@@ -1266,6 +1268,65 @@ func TestASavedMatchReadsTheHourFromTheStory(t *testing.T) {
 		if got := s.hora(); got != c.hora {
 			t.Errorf("%s: %s, want %s", c.nome, got, c.hora)
 		}
+	}
+}
+
+// salva is a match as the database gives it back.
+type salva struct{ id, state string }
+
+func (r salva) QueryRow(context.Context, string, ...any) pgx.Row { return r }
+func (r salva) Scan(dest ...any) error {
+	*dest[0].(*string), *dest[1].(*[]byte) = r.id, []byte(r.state)
+	return nil
+}
+
+// A match saved before the stage kept the hour, paused in chapter 1 at night in the dormitory.
+// Back then "dormitorio" and "corredor" named those places' only pictures, the night ones; now
+// they name the day ones. It reopens on the night it showed, and no other place changes.
+func TestASavedMatchReopensOnTheNightItShowed(t *testing.T) {
+	const antes = `{"fase":"cena","seq":7,"rodada":1,"capitulo":0,"numero":1,"rodadas_no_capitulo":1,
+		"jogadores":["id-ana"],
+		"fichas":{"id-ana":{"nome":"Kael","casa":"brasa","classe":"espadachim","retrato":"aluno_brasa","motivacao":"verdade",
+			"attrs":{"forca":2,"agilidade":1,"intelecto":0,"presenca":0,"arcano":0},"vigor":10,"vigor_max":10,"itens":[]}},
+		"intencoes":{},"flags":[],"afinidade":{},"relogios":{},"disparados":[],"reputacao":{},"destinos":{},"registro":[],
+		"palco":{"cenario":"dormitorio","clima":"misterio","presentes":[]},
+		"batidas":[
+			{"seq":1,"tipo":"capitulo","texto":"Capítulo 1: A chegada"},
+			{"seq":2,"tipo":"narracao","cena":"cg_chegada","clima":"calma","texto":"Ao amanhecer, a carroça para diante dos portões de Vel Aster."},
+			{"seq":3,"tipo":"narracao","cenario":"salao_principal","texto":"No Salão Principal, três estandartes pendem do teto."},
+			{"seq":4,"tipo":"narracao","cenario":"dormitorio","clima":"misterio","texto":"Naquela noite, perto da meia-noite, um som grave atravessa as paredes de pedra."},
+			{"seq":5,"rodada":1,"tipo":"narracao","cenario":"corredor","texto":"Kael segue o som pelo corredor das armaduras."},
+			{"seq":6,"rodada":1,"tipo":"narracao","cenario":"biblioteca_noite","texto":"A porta da biblioteca está trancada."},
+			{"seq":7,"rodada":1,"tipo":"narracao","cenario":"dormitorio","texto":"Kael volta para a cama, sem sono."}],
+		"resumos":[],"gancho":"O som vem da biblioteca.","sugestoes":[],"reserva":false}`
+	m, err := load(context.Background(), salva{"m1", antes}, "sala", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &m.state
+	cenarios := func() []string {
+		var out []string
+		for _, b := range ViewFor(s, "id-ana").Batidas {
+			out = append(out, b.Cenario)
+		}
+		return out
+	}
+	want := []string{"", "", "salao_principal", "dormitorio_noite", "corredor_noite", "biblioteca_noite", "dormitorio_noite"}
+	if v := ViewFor(s, "id-ana"); v.Palco.Cenario != "dormitorio_noite" || !slices.Equal(cenarios(), want) || s.hora() != "noite" {
+		t.Fatalf("stage %+v, beats %q, hour %s", v.Palco, cenarios(), s.hora())
+	}
+	if s.antesDaHora(); s.Palco.Cenario != "dormitorio_noite" || !slices.Equal(cenarios(), want) {
+		t.Fatalf("again: stage %+v, beats %q", s.Palco, cenarios())
+	}
+	// The next beat keeps the hour, and from then on the pictures are named by it.
+	s.add(Batida{Tipo: "narracao", Hora: "dia", Texto: "Amanhece."})
+	if s.antesDaHora(); s.Palco.Cenario != "dormitorio" || s.Batidas[len(s.Batidas)-1].Cenario != "dormitorio" {
+		t.Fatalf("dawn: %+v", s.Palco)
+	}
+	// The places still drawn only at night keep the id that names their one picture.
+	s = &State{Palco: Palco{Cenario: "acampamento"}, Batidas: []Batida{{Cenario: "taverna"}, {Cenario: "cemiterio"}, {Cenario: "observatorio"}}}
+	if s.antesDaHora(); s.Palco.Cenario != "acampamento" || s.Batidas[0].Cenario != "taverna" || s.Batidas[1].Cenario != "cemiterio" || s.Batidas[2].Cenario != "observatorio" {
+		t.Fatalf("a place drawn only at night: %+v", s)
 	}
 }
 

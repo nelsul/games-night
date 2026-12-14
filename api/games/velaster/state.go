@@ -581,6 +581,34 @@ func (s *State) hora() string {
 	return "dia"
 }
 
+// noiteAntes are the places whose id named their only picture, a night one, before the stage
+// kept the hour, and names a day one now: the night one became <id>_noite. Not taverna,
+// acampamento, cemiterio or observatorio, drawn only at night too: their id still names that
+// night picture (so_noite), so a saved match shows them as it did, and they have no
+// <id>_noite to move to.
+var noiteAntes = []string{"dormitorio", "corredor"}
+
+// antesDaHora brings up to date a match saved before the stage kept the hour (every match
+// since keeps it). Its beats and its stage name those places by id, which then meant their
+// night picture and now means the day one: the phones would play a night scene over a sunny
+// room until the master's next beat. They get the night picture's own name, so they show
+// what they showed before; the hour itself is read from the story (see hora).
+func (s *State) antesDaHora() {
+	if s.Palco.Hora != "" {
+		return
+	}
+	noite := func(c string) string {
+		if slices.Contains(noiteAntes, c) {
+			return c + "_noite"
+		}
+		return c
+	}
+	for i := range s.Batidas {
+		s.Batidas[i].Cenario = noite(s.Batidas[i].Cenario)
+	}
+	s.Palco.Cenario = noite(s.Palco.Cenario)
+}
+
 func (s *State) registrar(f Feito) {
 	s.Registro = append(s.Registro, f)
 	if len(s.Registro) > MaxRegistro {
