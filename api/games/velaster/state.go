@@ -68,6 +68,8 @@ type State struct {
 	Disparados []string          `json:"disparados"`
 	Reputacao  map[string]int    `json:"reputacao"`
 	Destinos   map[string]string `json:"destinos"`
+	// Avancos is how far the game master advanced each limited clock this chapter.
+	Avancos map[string]int `json:"avancos,omitempty"`
 	// Registro is this chapter's actions, for growing the characters and for the stand-in.
 	Registro     []Feito       `json:"registro"`
 	Encruzilhada *Encruzilhada `json:"encruzilhada,omitempty"`
@@ -491,6 +493,7 @@ func (s *State) comecarCapitulo(n int) {
 	s.Capitulo = n
 	s.Numero++
 	s.RodadasNo = 0
+	s.Avancos = nil
 	s.Registro = nil
 	s.Encruzilhada = nil
 	k := C.Capitulos[n]

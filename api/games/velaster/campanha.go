@@ -87,12 +87,16 @@ type Faccao struct {
 // Relogio is a threat that ticks toward a consequence. When it fills, its flag is set, its
 // beats play and, if it names a chapter, the story jumps there.
 type Relogio struct {
-	ID       string  `json:"id"`
-	Nome     string  `json:"nome"`
-	Tamanho  int     `json:"tamanho"`
-	Desc     string  `json:"desc"`             // game master only
-	Oculto   bool    `json:"oculto,omitempty"` // players don't see it
-	AoEncher Disparo `json:"ao_encher"`
+	ID      string `json:"id"`
+	Nome    string `json:"nome"`
+	Tamanho int    `json:"tamanho"`
+	Desc    string `json:"desc"`             // game master only
+	Oculto  bool   `json:"oculto,omitempty"` // players don't see it
+	// PorCapitulo is the most the game master may advance it in one chapter (0: no limit).
+	// A language model tends to push a threat every round; the story's own consequences
+	// (a flag's effects) still move it freely.
+	PorCapitulo int     `json:"por_capitulo,omitempty"`
+	AoEncher    Disparo `json:"ao_encher"`
 }
 
 type Disparo struct {

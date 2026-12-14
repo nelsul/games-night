@@ -137,6 +137,12 @@ func (s *State) terminar(key string, result []byte, runErr error, rng *rand.Rand
 	return falha
 }
 
+// podeAvancar says the game master may still advance the clock in this chapter.
+func (s *State) podeAvancar(id string) bool {
+	r, ok := C.relogio(id)
+	return !ok || r.PorCapitulo == 0 || s.Avancos[id] < r.PorCapitulo
+}
+
 func lerResposta(raw []byte) (Resposta, error) {
 	var r Resposta
 	t := strings.TrimSpace(string(raw))
@@ -277,7 +283,18 @@ func (s *State) aplicar(r Resposta) {
 	for i, a := range r.Relogios {
 		if i < 4 && !feitos["r:"+a.ID] {
 			feitos["r:"+a.ID] = true
-			s.mexerRelogio(a.ID, max(-1, min(1, a.Valor)))
+			v := max(-1, min(1, a.Valor))
+			if v > 0 && !s.podeAvancar(a.ID) {
+				continue
+			}
+			antes := s.Relogios[a.ID]
+			s.mexerRelogio(a.ID, v)
+			if v > 0 && s.Relogios[a.ID] > antes {
+				if s.Avancos == nil {
+					s.Avancos = map[string]int{}
+				}
+				s.Avancos[a.ID]++
+			}
 		}
 	}
 	for i, a := range r.Reputacao {
@@ -388,7 +405,14 @@ Escreva de 3 a 8 batidas.`, C.Titulo, C.Premissa, regrasDoMestre, strings.Join(C
 		if slices.Contains(s.Disparados, r.ID) {
 			estado = "JÁ ACONTECEU"
 		}
-		fmt.Fprintf(&b, "- %s (%s): %s. %s\n", r.ID, r.Nome, estado, r.Desc)
+		regra := ""
+		if r.PorCapitulo > 0 && !slices.Contains(s.Disparados, r.ID) {
+			regra = fmt.Sprintf(" Você pode avançá-lo no máximo %d vez por capítulo.", r.PorCapitulo)
+			if !s.podeAvancar(r.ID) {
+				regra = " Neste capítulo ele já avançou o que podia: agora só recua."
+			}
+		}
+		fmt.Fprintf(&b, "- %s (%s): %s. %s%s\n", r.ID, r.Nome, estado, r.Desc, regra)
 	}
 	b.WriteString("Reputação do grupo (−3 a 3): ")
 	var reps []string
