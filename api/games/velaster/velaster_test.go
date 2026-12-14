@@ -1069,8 +1069,8 @@ func TestTheHourPicksThePicture(t *testing.T) {
 	}
 }
 
-// A model that forgets "hora" still turns it when its narration tells the day breaking or the
-// night falling. A mere mention of a time never does ("de manhã", "madrugada", "meia-noite"),
+// A model that forgets "hora", or marks it only on a beat that never plays, still turns it
+// when its narration tells the day breaking or the night falling. A mere mention of a time never does ("de manhã", "madrugada", "meia-noite"),
 // nor a time inside a sentence that may point elsewhere ("promete voltar ao amanhecer"), nor
 // anyone's quoted words.
 func TestTheMastersNarrationTurnsTheHour(t *testing.T) {
@@ -1133,12 +1133,24 @@ func TestTheMastersNarrationTurnsTheHour(t *testing.T) {
 		}
 	}
 	bs := []Batida{{Tipo: "fala", Quem: "maren", Texto: "Amanhece."}, {Tipo: "narracao", Hora: "tarde", Texto: "Amanhece."}}
-	if adivinharHora(bs); bs[0].Hora != "" || bs[1].Hora != "dia" {
+	if s.adivinharHora(bs); bs[0].Hora != "" || bs[1].Hora != "dia" {
 		t.Errorf("guessed: %+v", bs)
 	}
 	bs = []Batida{{Tipo: "narracao", Texto: "Ao anoitecer, tudo para."}, {Tipo: "narracao", Hora: "dia", Texto: "Uma coruja pia."}}
-	if adivinharHora(bs); bs[0].Hora != "" {
+	if s.adivinharHora(bs); bs[0].Hora != "" {
 		t.Errorf("an answer that marks the hour was guessed: %+v", bs)
+	}
+	// An hour marked only on a beat that never plays doesn't count: a line put in a player's
+	// mouth, or an empty one.
+	for _, solta := range []Batida{
+		{Tipo: "fala", Quem: "j1", Hora: "dia", Texto: "Bom dia, mundo! Hoje eu descubro tudo."},
+		{Tipo: "narracao", Hora: "noite", Texto: "   "},
+	} {
+		bs = []Batida{{Tipo: "narracao", Texto: "Kael deita e fecha os olhos."}, solta,
+			{Tipo: "narracao", Texto: "A noite passa. Os primeiros raios de sol entram pela janela redonda do dormitório."}}
+		if s.adivinharHora(bs); bs[2].Hora != "dia" {
+			t.Errorf("an hour on a dropped beat hid the dawn: %+v", bs)
+		}
 	}
 	s.add(Batida{Tipo: "narracao", Texto: "Ao amanhecer, tudo muda."})
 	if s.Palco.Hora != "noite" {

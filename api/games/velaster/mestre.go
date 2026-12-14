@@ -136,7 +136,7 @@ func (s *State) terminar(key string, result []byte, runErr error, rng *rand.Rand
 		return falha
 	}
 	if !s.Reserva { // never the stand-in's answer: it quotes the players
-		adivinharHora(r.Batidas)
+		s.adivinharHora(r.Batidas)
 	}
 	s.aplicar(r)
 	s.fecharRodada()
@@ -267,12 +267,14 @@ func (s *State) limpar(b Batida) (Batida, bool) {
 }
 
 // adivinharHora fills in the hour of a model's answer that marks none, from narrations that
-// say plainly that the day breaks or the night falls. An answer that marks the hour anywhere
-// is taken as it is, so a passing word never undoes the model's own call. Only the model's
-// answers are read this way: the stand-in quotes what the players wrote, and their words
-// never turn the hour; scripted beats carry their own.
-func adivinharHora(bs []Batida) {
-	if slices.ContainsFunc(bs, func(b Batida) bool { return b.Hora == "dia" || b.Hora == "noite" }) {
+// say plainly that the day breaks or the night falls. An answer that marks the hour on a beat
+// that plays is taken as it is, so a passing word never undoes the model's own call; an hour
+// on a beat limpar drops (a line put in a player's mouth, an empty one) turns nothing, so it
+// can't keep the dawn the narration tells from being read. Only the model's answers are read
+// this way: the stand-in quotes what the players wrote, and their words never turn the hour;
+// scripted beats carry their own.
+func (s *State) adivinharHora(bs []Batida) {
+	if slices.ContainsFunc(bs, func(b Batida) bool { x, ok := s.limpar(b); return ok && x.Hora != "" }) {
 		return
 	}
 	for i, b := range bs {
