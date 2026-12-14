@@ -669,10 +669,14 @@ func (s *State) escolherFim() string {
 	return melhor
 }
 
+// RodadasReserva is how many rounds the stand-in plays in a chapter before it closes it (from
+// the next one on), so even a story told without a model has room to breathe.
+const RodadasReserva = 3
+
 // reserva tells a round without a model: each action gets a beat that follows its dice,
-// someone from the chapter's cast reacts, what the players wrote can make things happen,
-// failures feed the chapter's threat, and after a few rounds the chapter ends the way the
-// party's deeds point to.
+// someone reacts (see quemReage), what the players wrote can make things happen, failures
+// feed the chapter's threat, and after a few rounds the chapter ends the way the party's
+// deeds point to.
 func (s *State) reserva(rng *rand.Rand) Resposta {
 	var r Resposta
 	k := C.Capitulos[s.Capitulo]
@@ -709,7 +713,7 @@ func (s *State) reserva(rng *rand.Rand) Resposta {
 		}
 		r.Batidas = append(r.Batidas, Batida{Tipo: "narracao", Texto: t})
 	}
-	vivos := slices.DeleteFunc(slices.Clone(k.NPCs), s.morto)
+	vivos := s.quemReage(k)
 	if len(vivos) > 0 {
 		npc := vivos[rng.IntN(len(vivos))]
 		falas := []string{"Isso não vai ficar assim. Vamos em frente.", "Vocês viram aquilo? Tem alguma coisa errada aqui.", "Fiquem perto. A noite ainda não acabou.", "Hum. Interessante. Muito interessante."}
@@ -737,18 +741,38 @@ func (s *State) reserva(rng *rand.Rand) Resposta {
 			r.Relogios = []Ajuste{{ID: k.Relogio, Valor: -1}}
 		}
 	}
-	if s.RodadasNo >= 2 {
+	// How the chapter ended is told by its flag's closing beats (see fecharRodada).
+	if s.RodadasNo >= RodadasReserva {
 		if f := s.escolherFim(); f != "" {
 			r.Flags = append(r.Flags, f)
-			r.Batidas = append(r.Batidas, Batida{Tipo: "narracao", Texto: "Com isso, o capítulo chega a um desfecho. O que vocês fizeram decidiu como."})
 		}
 	}
 	if len(r.Batidas) == 0 {
-		r.Batidas = []Batida{{Tipo: "narracao", Texto: "O tempo passa em silêncio. Algo está para acontecer."}}
+		r.Batidas = []Batida{{Tipo: "narracao", Texto: "Por um instante, tudo fica em silêncio. Algo está para acontecer."}}
 	}
 	r.Gancho = k.Objetivo
 	r.Resumo = fmt.Sprintf("Rodada %d do capítulo %d.", s.Rodada, s.Numero)
 	return r
+}
+
+// quemReage is who may answer the party in a stand-in round: the cast on stage; if nobody
+// is, someone of the chapter the party already met; only then anyone of the chapter (who
+// is introduced first, like any newcomer).
+func (s *State) quemReage(k Capitulo) []string {
+	var palco []string
+	for _, p := range s.Palco.Presentes {
+		if _, ok := C.NPCs[p.Quem]; ok && !s.morto(p.Quem) {
+			palco = append(palco, p.Quem)
+		}
+	}
+	if len(palco) > 0 {
+		return palco
+	}
+	vivos := slices.DeleteFunc(slices.Clone(k.NPCs), s.morto)
+	if conhecidos := slices.DeleteFunc(slices.Clone(vivos), func(id string) bool { return !s.conhece(id) }); len(conhecidos) > 0 {
+		return conhecidos
+	}
+	return vivos
 }
 
 // reservaEpilogo is each character's last page without a model: what drove them, and who

@@ -2,6 +2,7 @@ package velaster
 
 import (
 	"encoding/json"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
@@ -140,6 +141,45 @@ func TestAChapterClosesOnScreen(t *testing.T) {
 	titulo := slices.IndexFunc(s.Batidas[from:], func(b Batida) bool { return b.Texto == "Capítulo 2: O selo da biblioteca" })
 	if fecho < 0 || titulo < fecho {
 		t.Fatalf("the chapter ended off screen: %+v", s.Batidas[from:])
+	}
+}
+
+// Without a model, a chapter still has room to breathe: the stand-in closes it from its 4th
+// round, with the flag's own closing beats instead of a line that fits any ending.
+func TestTheStandInGivesAChapterRoom(t *testing.T) {
+	s := started(t)
+	play(t, s, "Sigo o som até a biblioteca, escondido", "", func(s *State) bool { return s.Numero > 1 })
+	if s.Rodada != RodadasReserva+2 || C.Capitulos[s.Capitulo].ID != "selo" {
+		t.Fatalf("the first chapter ended in round %d, into %s", s.Rodada-1, C.Capitulos[s.Capitulo].ID)
+	}
+	f, _ := C.Capitulos[0].flag("selo_visto")
+	if !said(s, 0, f.Fecho[0].Texto) || said(s, 0, "chega a um desfecho") {
+		t.Error("the stand-in's chapter did not close with its own beats")
+	}
+}
+
+// The stand-in answers with whoever is there; with nobody on stage, with someone the party
+// already met before a stranger.
+func TestTheStandInAnswersFromTheStage(t *testing.T) {
+	quem := func(s *State, seed uint64) string {
+		for _, b := range s.reserva(rand.New(rand.NewPCG(seed, 7))).Batidas {
+			if b.Tipo == "fala" {
+				return b.Quem
+			}
+		}
+		return ""
+	}
+	s := started(t)
+	s.Intencoes = map[string]*Intencao{"id-ana": {Texto: "Olho em volta"}, "id-bia": {Passou: true, Texto: "fica observando"}}
+	s.Palco.Presentes = []Presente{{Quem: "j1"}, {Quem: "celine"}}
+	if got := quem(s, 1); got != "celine" {
+		t.Errorf("the nurse on stage, but %q answered", got)
+	}
+	s.Palco.Presentes = nil
+	for seed := range uint64(20) {
+		if got := quem(s, seed); !s.conhece(got) {
+			t.Errorf("a stranger (%q) answered while the party knows %v", got, s.conhecidos())
+		}
 	}
 }
 
