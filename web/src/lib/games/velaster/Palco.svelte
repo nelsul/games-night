@@ -85,6 +85,22 @@
 			// private mode: replays from the start next time
 		}
 	}
+	// Auto is on until someone turns it off; whoever would rather tap through keeps it off on
+	// this phone, across rounds and reloads.
+	function lerAuto(): boolean {
+		try {
+			return localStorage.getItem('velaster:auto') !== 'off';
+		} catch {
+			return true;
+		}
+	}
+	function salvarAuto() {
+		try {
+			localStorage.setItem('velaster:auto', auto ? 'on' : 'off');
+		} catch {
+			// not remembered
+		}
+	}
 
 	let visto = $state(0);
 	let stage = $state<Stage>(inicio());
@@ -92,7 +108,7 @@
 	let mostrados = $state(0); // characters typed so far
 	let pronto = $state(true); // the current beat finished typing
 	let tocando = $state(false);
-	let auto = $state(true);
+	let auto = $state(lerAuto());
 	let tremer = $state(false);
 	let flash = $state('');
 	let titulo = $state('');
@@ -387,7 +403,10 @@
 				onclick={(e) => {
 					e.stopPropagation();
 					auto = !auto;
-					if (auto && pronto) agendar(800);
+					salvarAuto();
+					// Turning it off also drops the wait already running, so the beat being read
+					// stays. A chapter card's own timer is left alone either way.
+					if (pronto && !titulo) agendar(auto ? 800 : 0);
 				}}
 				aria-pressed={auto}>Auto</button
 			>
