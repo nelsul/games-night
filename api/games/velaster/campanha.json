@@ -3217,6 +3217,7 @@
           "fecho": [
             {
               "tipo": "narracao",
+              "cenario": "floresta",
               "clima": "epico",
               "texto": "Uma coluna deixa a capital rumo ao norte: soldados, aliados e, à frente de todos, vocês. No fim da estrada, espera o santuário da Coroa."
             }
@@ -3236,6 +3237,7 @@
           "fecho": [
             {
               "tipo": "narracao",
+              "cenario": "floresta",
               "clima": "tensao",
               "texto": "Vocês deixam a capital pelos fundos, sem soldados, sem bandeiras e com gente demais no encalço. Daqui até o santuário, são só vocês."
             }
@@ -3453,6 +3455,7 @@
           "fecho": [
             {
               "tipo": "narracao",
+              "cenario": "passo_montanha",
               "clima": "epico",
               "texto": "Quando o passo nas montanhas enfim se abre, vocês não estão sozinhos: os que ajudaram pelo caminho seguem junto até o fim da estrada."
             }
@@ -3470,6 +3473,7 @@
           "fecho": [
             {
               "tipo": "narracao",
+              "cenario": "passo_montanha",
               "clima": "tensao",
               "texto": "Feridos e sem ninguém mais a quem recorrer, vocês seguem pela última estrada do norte. O que quer que espere no santuário, vão enfrentar sozinhos."
             }

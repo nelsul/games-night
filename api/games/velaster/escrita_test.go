@@ -417,6 +417,8 @@ func TestAChapterClosesWhereItEnds(t *testing.T) {
 		{"selo", "fragmento_achado", "biblioteca"}, {"selo", "fragmento_perdido", "biblioteca"},
 		{"roubo", "fragmento_achado", "portao_academia"}, {"roubo", "fragmento_perdido", "portao_academia"},
 		{"baile", "fuga_com_elara", "portao_academia"}, {"cerco", "fuga_com_elara", "acampamento_exercitos"},
+		{"capital", "partida_com_aliados", "floresta"}, {"capital", "partida_sozinhos", "floresta"},
+		{"ruinas", "partida_com_aliados", "passo_montanha"}, {"ruinas", "partida_sozinhos", "passo_montanha"},
 	} {
 		if f, _ := C.Capitulos[C.capitulo(c.cap)].flag(c.flag); f.Fecho[0].Cenario != c.lugar {
 			t.Errorf("%s ends in %s without going to %s: %+v", c.cap, c.flag, c.lugar, f.Fecho[0])
