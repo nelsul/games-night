@@ -639,14 +639,18 @@ func TestTheMastersAnswerIsCheckedBeforeItCounts(t *testing.T) {
 		t.Fatalf("fase %s rodada %d", s.Fase, s.Rodada)
 	}
 	novas := s.Batidas[before:]
-	if novas[0].Quem != "odo" || novas[0].Estado != "surpreso" || slices.Contains(novas[0].Entra, "rei_inventado") {
-		t.Errorf("first beat: %+v", novas[0])
+	// The party never met Odo: the server introduces him before his first line.
+	if novas[0].Texto != C.NPCs["odo"].Apresentacao || !slices.Equal(novas[0].Entra, []string{"odo"}) {
+		t.Errorf("Odo speaks before he is introduced: %+v", novas[0])
 	}
-	if novas[1].Tipo != "narracao" || novas[1].Quem != "" {
-		t.Errorf("unknown speaker kept: %+v", novas[1])
+	if novas[1].Quem != "odo" || novas[1].Estado != "surpreso" || slices.Contains(novas[1].Entra, "rei_inventado") {
+		t.Errorf("Odo's line: %+v", novas[1])
 	}
-	if novas[2].Cenario != "" || novas[2].Cena != "" || novas[2].Efeito != "tremer" {
-		t.Errorf("made-up place or a cutscene kept: %+v", novas[2])
+	if novas[2].Tipo != "narracao" || novas[2].Quem != "" {
+		t.Errorf("unknown speaker kept: %+v", novas[2])
+	}
+	if novas[3].Cenario != "" || novas[3].Cena != "" || novas[3].Efeito != "tremer" {
+		t.Errorf("made-up place or a cutscene kept: %+v", novas[3])
 	}
 	if f := s.Fichas["id-ana"]; f.Vigor != 8 {
 		t.Errorf("damage not capped at 4: vigor %d", f.Vigor)
@@ -764,7 +768,8 @@ func TestTheWebShipsOnlyThePublicCampaign(t *testing.T) {
 		t.Fatal("web/src/lib/games/velaster/elenco.json is out of date: run UPDATE_WEB=1 go test ./games/velaster")
 	}
 	for _, secret := range []string{"Odo, o bibliotecário", "selo vivo", "Juramento", "enfraquece o selo", "passou anos escrevendo",
-		`"resumo"`, `"segredos"`, `"personalidade"`, `"papel"`, `"epilogos"`, `"destinos"`, `"rumos"`, `"ao_encher"`, `"capitulos"`} {
+		`"resumo"`, `"segredos"`, `"personalidade"`, `"papel"`, `"epilogos"`, `"destinos"`, `"rumos"`, `"ao_encher"`, `"capitulos"`,
+		`"apresentacao"`, `"fecho"`} {
 		if bytes.Contains(got, []byte(secret)) {
 			t.Errorf("the public campaign leaks %q", secret)
 		}

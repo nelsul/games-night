@@ -4,6 +4,9 @@ import (
 	_ "embed"
 	"encoding/json"
 	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // The campaign is data: houses, classes, the cast, the places, the items, and a map of
@@ -58,6 +61,46 @@ type NPC struct {
 	Voz           Voz       `json:"voz"`
 	Estados       []string  `json:"estados"`            // faces drawn besides the neutral one
 	Destinos      []Destino `json:"destinos,omitempty"` // game master only
+	// Apresentacao is how the story introduces them the first time they step on stage: the
+	// look as drawn, the name and what anyone could know, never a secret. It fits any scene,
+	// and reaches the phones only as that beat.
+	Apresentacao string `json:"apresentacao"`
+}
+
+// titulos are the words before a name that a story may leave out ("Odo" for "Mestre Odo").
+var titulos = []string{"professor", "professora", "mestre", "diretora", "conde", "rainha", "capita", "irma", "o"}
+
+// nomeadoEm says the text names this cast member: the whole name, or the name without its
+// title, as whole words, so "Odo" is found in "Mestre Odo ergue a lanterna" but not in "todo".
+func (n NPC) nomeadoEm(texto string) bool {
+	texto = normalizar(texto)
+	nome := strings.Fields(normalizar(n.Nome))
+	if len(nome) == 0 {
+		return false
+	}
+	if palavraEm(texto, strings.Join(nome, " ")) {
+		return true
+	}
+	return len(nome) > 1 && slices.Contains(titulos, nome[0]) && palavraEm(texto, strings.Join(nome[1:], " "))
+}
+
+// palavraEm finds p in texto with no letter or digit right before or after it.
+func palavraEm(texto, p string) bool {
+	letra := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	for i := 0; i <= len(texto); {
+		j := strings.Index(texto[i:], p)
+		if j < 0 {
+			return false
+		}
+		j += i
+		antes, _ := utf8.DecodeLastRuneInString(texto[:j])
+		depois, _ := utf8.DecodeRuneInString(texto[j+len(p):])
+		if !letra(antes) && !letra(depois) {
+			return true
+		}
+		i = j + 1
+	}
+	return false
 }
 
 // Destino is what can become of a cast member ("aliada", "presa", "morta"…). The story sets

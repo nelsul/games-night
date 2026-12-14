@@ -83,6 +83,10 @@ type State struct {
 	Reserva bool `json:"reserva"`
 	// Final is the title of the ending the campaign reached.
 	Final string `json:"final,omitempty"`
+	// Conhecidos is the cast the party has been introduced to, filled as they first step on
+	// stage. Nil until the first introduction (and in matches saved before it existed): then
+	// it is read from the story so far (see conhecidos).
+	Conhecidos []string `json:"conhecidos"`
 }
 
 // Ficha is a player's character sheet.
@@ -439,6 +443,9 @@ func (s *State) usar(userID, item string) error {
 
 // add appends a beat, numbers it and moves the stage along with it.
 func (s *State) add(b Batida) {
+	if s.apresentar(&b) {
+		return
+	}
 	s.Seq++
 	b.Seq = s.Seq
 	b.Rodada = s.Rodada
@@ -486,6 +493,100 @@ func (s *State) registrar(f Feito) {
 	if len(s.Registro) > MaxRegistro {
 		s.Registro = slices.Clone(s.Registro[len(s.Registro)-MaxRegistro:])
 	}
+}
+
+// conhecidos is the cast the party has met. Before the first introduction is recorded (a
+// new match, or one saved before the list existed) it is everyone who already spoke or
+// stepped on stage, so a match in play never meets the same person twice.
+func (s *State) conhecidos() []string {
+	if s.Conhecidos != nil {
+		return s.Conhecidos
+	}
+	out := []string{}
+	for _, b := range s.Batidas {
+		qs := b.Entra
+		if b.Tipo == "fala" {
+			qs = append(slices.Clone(qs), b.Quem)
+		}
+		for _, q := range qs {
+			if _, ok := C.NPCs[q]; ok && !slices.Contains(out, q) {
+				out = append(out, q)
+			}
+		}
+	}
+	return out
+}
+
+func (s *State) conhece(id string) bool { return slices.Contains(s.conhecidos(), id) }
+
+func (s *State) conhecer(id string) {
+	if !s.conhece(id) {
+		s.Conhecidos = append(s.conhecidos(), id)
+	}
+}
+
+// apresentar makes sure nobody of the cast shows up unannounced. Every beat passes here
+// first (the game master's, the stand-in's and the scripted ones), and whoever of the cast
+// it brings on stage for the first time gets their introduction: before their first line,
+// in the place where the line happens, or right after a narration that brings them in
+// without saying who they are. A narration that names them (or one earlier in the round
+// did) is introduction enough. It returns true when it already played b itself.
+func (s *State) apresentar(b *Batida) bool {
+	var novos []string
+	for _, q := range b.Entra {
+		if _, ok := C.NPCs[q]; ok && q != b.Quem && !slices.Contains(novos, q) && !s.conhece(q) && !s.morto(q) {
+			novos = append(novos, q)
+		}
+	}
+	if _, ok := C.NPCs[b.Quem]; ok && b.Tipo == "fala" && !s.conhece(b.Quem) && !s.morto(b.Quem) {
+		novos = append(novos, b.Quem) // the one who speaks comes last, right before the line
+	}
+	if len(novos) == 0 {
+		return false
+	}
+	var intros []Batida
+	for _, id := range novos {
+		s.conhecer(id) // first, so the introduction itself (which brings them in) passes through
+		if !s.nomeado(id, *b) {
+			intros = append(intros, Batida{Tipo: "narracao", Texto: C.NPCs[id].Apresentacao, Entra: []string{id}})
+		}
+	}
+	if len(intros) == 0 {
+		return false
+	}
+	if b.Tipo == "narracao" {
+		b.Entra = slices.DeleteFunc(slices.Clone(b.Entra), func(q string) bool {
+			return slices.ContainsFunc(intros, func(x Batida) bool { return x.Entra[0] == q })
+		})
+		s.add(*b)
+		for _, x := range intros {
+			s.add(x)
+		}
+		return true
+	}
+	// The newcomer is seen where the line happens: the place, the mood and who leaves move
+	// to the first introduction.
+	intros[0].Cenario, intros[0].Clima, intros[0].Sai = b.Cenario, b.Clima, b.Sai
+	b.Cenario, b.Clima, b.Sai = "", "", nil
+	for _, x := range intros {
+		s.add(x)
+	}
+	return false
+}
+
+// nomeado says the cast member was already named in this beat (a narration) or in a
+// narration earlier in the round (or in this chapter's opening), which introduces them.
+func (s *State) nomeado(id string, b Batida) bool {
+	n := C.NPCs[id]
+	if b.Tipo == "narracao" && n.nomeadoEm(b.Texto) {
+		return true
+	}
+	for i := len(s.Batidas) - 1; i >= 0 && s.Batidas[i].Rodada == s.Rodada && s.Batidas[i].Tipo != "capitulo"; i-- {
+		if x := s.Batidas[i]; x.Tipo == "narracao" && n.nomeadoEm(x.Texto) {
+			return true
+		}
+	}
+	return false
 }
 
 // comecarCapitulo plays a chapter's title and scripted opening, then opens the first round.
