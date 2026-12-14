@@ -66,6 +66,7 @@ var respostaSchema = map[string]any{
 				"tipo": map[string]any{"type": "string", "enum": []string{"narracao", "fala"}},
 				"quem": map[string]any{"type": "string"}, "texto": map[string]any{"type": "string"},
 				"estado": map[string]any{"type": "string"}, "cenario": map[string]any{"type": "string"},
+				"hora":  map[string]any{"type": "string", "enum": []string{"dia", "noite"}},
 				"clima": map[string]any{"type": "string"}, "efeito": map[string]any{"type": "string"},
 				"entra": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
 				"sai":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
