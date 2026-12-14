@@ -1635,6 +1635,31 @@ func TestCloudflareRequestAndAnswer(t *testing.T) {
 	}
 }
 
+// A provider that holds the model to the schema (Workers AI) must still let it send every
+// field the prompt asks a beat or a change for, the hour included.
+func TestTheSchemaHasWhatThePromptAsksFor(t *testing.T) {
+	sistema, _ := started(t).prompt()
+	for _, lista := range []string{"batidas", "mudancas"} {
+		i := strings.Index(sistema, `"`+lista+`":[{`)
+		j := strings.Index(sistema[max(i, 0):], "}]")
+		if i < 0 || j < 0 {
+			t.Fatalf("no %s in the prompt's format", lista)
+		}
+		props := respostaSchema["properties"].(map[string]any)[lista].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any)
+		partes := strings.Split(sistema[i+len(lista)+5:i+j], `":`)
+		for _, p := range partes[:len(partes)-1] {
+			campo := p[strings.LastIndex(p, `"`)+1:]
+			if _, ok := props[campo]; !ok {
+				t.Errorf("the prompt asks %s for %q, and the schema has no such field", lista, campo)
+			}
+		}
+	}
+	batida := respostaSchema["properties"].(map[string]any)["batidas"].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any)
+	if h, _ := batida["hora"].(map[string]any); h == nil || !slices.Equal(h["enum"].([]string), []string{"dia", "noite"}) {
+		t.Errorf("the beat's hour in the schema: %v", batida["hora"])
+	}
+}
+
 func TestTheEnvironmentPicksTheMaster(t *testing.T) {
 	for _, k := range []string{"VELASTER_MESTRE", "GEMINI_API_KEY", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_AI_TOKEN"} {
 		t.Setenv(k, "")
