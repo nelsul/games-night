@@ -45,8 +45,9 @@ Live at **https://gamesnight.nelsul.com**. Mobile first (Safari and Chrome), wit
 | **Fofoca** | 4–12 | Two teams of neighbors race to find where their own people live behind 25 windows, from a one-word, one-number gossip. Opening the síndico's window loses on the spot. | [nelsul](https://github.com/nelsul), [estherVS](https://github.com/estherVS) |
 | **Língua Presa** | 4–16 | Teams take turns getting their partners to say a word without using its five forbidden words, while the other teams listen with a buzzer. | [EmmusSouza](https://github.com/EmmusSouza) |
 | **Multiverso Clash** | 2–4 | A quick duel card game: decks from different universes play by the same rules, with creatures, actions, face-down reactions and dice. | [EmmusSouza](https://github.com/EmmusSouza) |
+| **Vel Aster** | 1–5 | Cooperative. A tabletop RPG campaign at a fortress academy, told by a language-model game master: each player makes a character and writes what they do, the server rolls the dice, and the master tells what happens. The party's choices pick the road through the chapters, move the world and decide the ending. | [nelsul](https://github.com/nelsul) |
 
-Every game except Fofoca can fill empty seats with bots. Each game's page on the site has its full rules, its achievements and, for competitive games, a ranking (Escala is cooperative, so it has none). Some games also have rules and notes in `docs/games/<id>/`.
+Every game except Fofoca and Vel Aster can fill empty seats with bots. Each game's page on the site has its full rules, its achievements and, for competitive games, a ranking (Escala and Vel Aster are cooperative, so they have none). Some games also have rules and notes in `docs/games/<id>/`.
 
 <table>
   <tr>
@@ -65,13 +66,13 @@ Every game except Fofoca can fill empty seats with bots. Each game's page on the
     <td><img src="docs/screenshots/fofoca.jpg" alt="Fofoca: the gossip and the building's 25 windows" width="180"></td>
     <td><img src="web/static/games/linguapresa/screens/narrador.jpg" alt="Língua Presa: the word, the five forbidden words and the timer" width="180"></td>
     <td><img src="web/static/games/multiverso/screens/mesa.webp" alt="Multiverso Clash: creatures, a face-down reaction and the graveyard" width="180"></td>
-    <td></td>
+    <td><img src="web/static/games/velaster/screens/dialogo.jpg" alt="Vel Aster: a line of the game master's story on the stage, under the threat clocks" width="180"></td>
   </tr>
   <tr>
     <td align="center"><b>Fofoca</b><br>The gossip and the windows</td>
     <td align="center"><b>Língua Presa</b><br>The narrator's card</td>
     <td align="center"><b>Multiverso Clash</b><br>The table mid-duel</td>
-    <td></td>
+    <td align="center"><b>Vel Aster</b><br>The master tells the scene</td>
   </tr>
 </table>
 
@@ -83,7 +84,7 @@ What every game gets for free, plus a few things outside the games. Sign-in and 
 
 ### Rooms and playing
 
-- **Rooms:** create one for a game; friends join by invite, invite link, code or QR code. The lobby shows who is in and who is online, live over a WebSocket. Hosts set the game's options and can fill seats with bots.
+- **Rooms:** create one for a game; friends join by invite, invite link, code or QR code. The lobby shows who is in and who is online, live over a WebSocket. Hosts set the game's options and, in games that play them, can fill seats with bots.
 - **One room at a time:** a person is in one room at a time (bots in any number). Creating or joining another asks first, and "Sair e entrar" leaves the old room on the way. "Sair da sala" is a labeled button in the lobby, on the home page and in Salas. A match being played can't be left until the host ends it, unless nobody has played in it for an hour: leaving it then ends that match for everyone, so nobody stays stuck in a match whose table went home.
 - **Playing:** the server runs the match and sends each person only what they may see; reconnecting after the phone locks picks up where it left off. Room chat works in the lobby and during matches.
 - **Finding games:** a carousel of every game on the home page, your room to go back to (or leave), and a page per game with its synopsis, characters, rules, screenshots, creators, achievements and ranking.
@@ -286,7 +287,7 @@ The hub doesn't know any game's rules. Each game lives in its own folders and is
 | `web/static/games/<id>/` | images and other files |
 | `docs/games/<id>/` | rules and notes |
 
-A game can tell the hub more through optional interfaces: what a lock screen may show, how a match ended (for the history and the ranking), its own achievements, and how bots play. See [CONTRIBUTING.md → Optional interfaces](CONTRIBUTING.md#optional-interfaces).
+A game can tell the hub more through optional interfaces: what a lock screen may show, how a match ended (for the history and the ranking), its own achievements, how bots play, and slow work for the hub to run outside the database (Vel Aster's game master asks a language model). See [CONTRIBUTING.md → Optional interfaces](CONTRIBUTING.md#optional-interfaces).
 
 Everything else is the hub: rooms, lobby, profiles, chat, history and achievements, Amigo oculto, the Cotinha tab, the apps, the site shell, CI and docs. Each pull request changes either the hub or exactly one game, and CI checks it.
 
