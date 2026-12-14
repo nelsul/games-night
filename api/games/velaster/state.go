@@ -153,7 +153,18 @@ type Batida struct {
 	Sai      []string `json:"sai,omitempty"`
 	Rolagem  *Rolagem `json:"rolagem,omitempty"`
 	Atributo string   `json:"atributo,omitempty"`
+	// Antes is Quem's bar before this beat changed their vigor. A round's beats reach the
+	// phones together with the sheets as they ended up, so the bars wait for this beat.
+	Antes *Barra `json:"antes,omitempty"`
 }
+
+// Barra is a character's vigor bar at one point of the story.
+type Barra struct {
+	Vigor    int `json:"vigor"`
+	VigorMax int `json:"vigor_max"`
+}
+
+func (f *Ficha) barra() *Barra { return &Barra{f.Vigor, f.VigorMax} }
 
 // Palco is what the stage shows after the last beat, so a phone that reconnects starts
 // from the right picture.
@@ -437,9 +448,10 @@ func (s *State) usar(userID, item string) error {
 		return ruleErr("Seu vigor já está cheio.")
 	}
 	f.Itens = slices.Delete(f.Itens, i, i+1)
+	antes := f.barra()
 	ganho := min(it.Vigor, f.VigorMax-f.Vigor)
 	f.Vigor += ganho
-	s.add(Batida{Tipo: "mudanca", Quem: s.alias(userID), Texto: fmt.Sprintf("%s usa %s e recupera %d de vigor.", f.Nome, strings.ToLower(it.Nome), ganho)})
+	s.add(Batida{Tipo: "mudanca", Quem: s.alias(userID), Antes: antes, Texto: fmt.Sprintf("%s usa %s e recupera %d de vigor.", f.Nome, strings.ToLower(it.Nome), ganho)})
 	return nil
 }
 
@@ -855,7 +867,11 @@ func (s *State) fecharRodada() {
 			s.add(Batida{Tipo: "fala", Quem: "celine", Estado: "neutro", Texto: "Heroísmo burro tem limite. Descansem. Lá fora, as coisas não esperaram por vocês."})
 			for _, u := range s.Jogadores {
 				if f := s.Fichas[u]; f != nil {
+					antes := f.barra()
 					f.Vigor = (f.VigorMax + 1) / 2
+					if f.Vigor > antes.Vigor {
+						s.add(Batida{Tipo: "mudanca", Quem: s.alias(u), Antes: antes, Texto: fmt.Sprintf("%s recupera %d de vigor.", f.Nome, f.Vigor-antes.Vigor)})
+					}
 				}
 			}
 			s.mexerRelogio(cmp.Or(k.Relogio, "despertar"), 1)
@@ -921,6 +937,7 @@ func (s *State) crescer() {
 		if f == nil {
 			continue
 		}
+		antes := f.barra()
 		uso := map[string]int{}
 		for _, x := range s.Registro {
 			if x.Alias == s.alias(u) && x.Atributo != "" {
@@ -943,9 +960,19 @@ func (s *State) crescer() {
 			ganhos = append(ganhos, fmt.Sprintf("vigor máximo %d", f.VigorMax))
 		}
 		f.Vigor = min(f.VigorMax, f.Vigor+(f.VigorMax+1)/2)
-		if len(ganhos) > 0 {
-			s.add(Batida{Tipo: "mudanca", Quem: s.alias(u), Texto: fmt.Sprintf("%s cresce com o que viveu: %s.", f.Nome, strings.Join(ganhos, ", "))})
+		// The rest moves the bar too, so the beat says so: no vigor changes in silence.
+		var txt string
+		switch cura := f.Vigor - antes.Vigor; {
+		case len(ganhos) > 0 && cura > 0:
+			txt = fmt.Sprintf("%s cresce com o que viveu: %s. Descansa e recupera %d de vigor.", f.Nome, strings.Join(ganhos, ", "), cura)
+		case len(ganhos) > 0:
+			txt = fmt.Sprintf("%s cresce com o que viveu: %s.", f.Nome, strings.Join(ganhos, ", "))
+		case cura > 0:
+			txt = fmt.Sprintf("%s descansa e recupera %d de vigor.", f.Nome, cura)
+		default:
+			continue
 		}
+		s.add(Batida{Tipo: "mudanca", Quem: s.alias(u), Antes: antes, Texto: txt})
 	}
 }
 
