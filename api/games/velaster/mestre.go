@@ -357,11 +357,7 @@ func (s *State) aplicar(r Resposta) {
 				if f.Vigor == 0 {
 					txt += " e cai, sem forças"
 				}
-				if por := s.porque(m.Motivo); por != "" {
-					txt += ": " + por
-				} else {
-					txt += "."
-				}
+				txt += ": " + cmp.Or(s.porque(m.Motivo), s.porqueDoDado(u))
 			}
 			s.add(Batida{Tipo: "mudanca", Quem: m.Alvo, Antes: antes, Texto: txt})
 		case "item":
@@ -784,6 +780,21 @@ func (s *State) porque(motivo string) string {
 		return t
 	}
 	return t + "."
+}
+
+// porqueDoDado is the reason for a loss the master left without one: the player's roll this
+// round, when it failed or cost something, else the danger itself. No bar drops without a
+// why, and the roll's beat already told what it meant.
+func (s *State) porqueDoDado(u string) string {
+	if in := s.Intencoes[u]; in != nil && in.Rolagem != nil {
+		switch in.Rolagem.Resultado {
+		case "falha":
+			return fmt.Sprintf("a falha no teste de %s sai cara.", C.atributoNome(in.Atributo))
+		case "parcial":
+			return fmt.Sprintf("o custo do sucesso no teste de %s.", C.atributoNome(in.Atributo))
+		}
+	}
+	return "o perigo cobra seu preço."
 }
 
 // nomeProprio says a word belongs to a name in the story (the cast, the characters, the
