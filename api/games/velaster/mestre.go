@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"math/rand/v2"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -134,6 +135,9 @@ func (s *State) terminar(key string, result []byte, runErr error, rng *rand.Rand
 		s.epilogo(pessoais)
 		return falha
 	}
+	if !s.Reserva { // never the stand-in's answer: it quotes the players
+		adivinharHora(r.Batidas)
+	}
 	s.aplicar(r)
 	s.fecharRodada()
 	return falha
@@ -244,7 +248,9 @@ func (s *State) limpar(b Batida) (Batida, bool) {
 	if !s.cenarioValido(b.Cenario) {
 		b.Cenario = ""
 	}
-	b.Hora = horaDe(b)
+	if b.Hora != "dia" && b.Hora != "noite" {
+		b.Hora = "" // a made-up hour keeps the one on stage
+	}
 	b.Cena = "" // cutscene pictures are for scripted beats only
 	if !slices.Contains(C.Climas, b.Clima) {
 		b.Clima = ""
@@ -260,34 +266,66 @@ func (s *State) limpar(b Batida) (Batida, bool) {
 	return b, true
 }
 
-// horaDe is the hour a beat from the model turns to: its "hora", or, when the model forgets
-// it, what the narration says plainly ("ao amanhecer", "naquela noite"). "" keeps the hour.
-func horaDe(b Batida) string {
-	switch {
-	case b.Hora == "dia" || b.Hora == "noite":
-		return b.Hora
-	case b.Tipo == "narracao":
-		return horaDoTexto(b.Texto)
+// adivinharHora fills in the hour of a model's answer that marks none, from narrations that
+// say plainly that the day breaks or the night falls. An answer that marks the hour anywhere
+// is taken as it is, so a passing word never undoes the model's own call. Only the model's
+// answers are read this way: the stand-in quotes what the players wrote, and their words
+// never turn the hour; scripted beats carry their own.
+func adivinharHora(bs []Batida) {
+	if slices.ContainsFunc(bs, func(b Batida) bool { return b.Hora == "dia" || b.Hora == "noite" }) {
+		return
 	}
-	return ""
+	for i, b := range bs {
+		if b.Tipo != "fala" { // what limpar keeps as narration; a line of speech never turns the hour
+			bs[i].Hora = horaDoTexto(b.Texto)
+		}
+	}
 }
 
-// horasDoTexto are phrases that state the hour without doubt, as whole words of the
-// normalized text. A line of speech ("amanhã eu continuo") never turns the hour.
-var horasDoTexto = []struct{ frase, hora string }{
-	{"amanhece", "dia"}, {"amanheceu", "dia"}, {"amanhecer", "dia"}, {"raios de sol", "dia"}, {"sol da manha", "dia"},
-	{"nascer do sol", "dia"}, {"de manha", "dia"}, {"pela manha", "dia"}, {"manha seguinte", "dia"}, {"novo dia", "dia"},
-	{"anoitece", "noite"}, {"anoiteceu", "noite"}, {"anoitecer", "noite"}, {"cai a noite", "noite"}, {"a noite cai", "noite"},
-	{"naquela noite", "noite"}, {"noite seguinte", "noite"}, {"meia-noite", "noite"}, {"madrugada", "noite"},
-	{"antes do amanhecer", "noite"},
+// horasDoTexto are phrases that tell the hour turning, as whole words of the normalized text.
+// A mention of a time is not one ("de manhã", "madrugada", "meia-noite", "um novo dia", "até
+// o amanhecer"): it often points to another moment ("volte de manhã"). The ones marked abre
+// are times, not events, so they count only when they open a sentence and set its scene
+// ("Ao amanhecer, os sinos tocam"); inside one they may point elsewhere too ("Lys promete
+// voltar ao amanhecer", "o som que ouviu naquela noite").
+var horasDoTexto = []struct {
+	frase, hora string
+	abre        bool
+}{
+	{"amanhece", "dia", false}, {"amanheceu", "dia", false},
+	{"o dia nasce", "dia", false}, {"o dia nasceu", "dia", false}, {"nasce o dia", "dia", false},
+	{"o sol nasce", "dia", false}, {"o sol nasceu", "dia", false}, {"nasce o sol", "dia", false},
+	{"a manha chega", "dia", false}, {"a manha chegou", "dia", false}, {"chega a manha", "dia", false},
+	{"os primeiros raios de sol", "dia", false}, {"os primeiros raios do sol", "dia", false},
+	{"ao amanhecer", "dia", true}, {"ao raiar do dia", "dia", true}, {"ao nascer do sol", "dia", true}, {"na manha seguinte", "dia", true},
+	{"anoitece", "noite", false}, {"anoiteceu", "noite", false},
+	{"cai a noite", "noite", false}, {"caiu a noite", "noite", false}, {"a noite cai", "noite", false}, {"a noite caiu", "noite", false},
+	{"a noite chega", "noite", false}, {"a noite chegou", "noite", false}, {"chega a noite", "noite", false},
+	{"o sol se poe", "noite", false}, {"o sol se pos", "noite", false},
+	{"ao anoitecer", "noite", true}, {"ao cair da noite", "noite", true}, {"ao por do sol", "noite", true}, {"naquela noite", "noite", true}, {"na noite seguinte", "noite", true},
 }
 
-// horaDoTexto is the hour the text ends in: the phrase that ends last wins, and the longer
-// one when two end together ("antes do amanhecer" is still night).
+// entreAspas is what someone says inside a narration: their words never turn the hour.
+var entreAspas = regexp.MustCompile(`"[^"]*"|“[^”]*”|«[^»]*»`)
+
+// fimDeFrase says the text ends a sentence.
+func fimDeFrase(t string) bool {
+	t = strings.TrimRight(t, ` "”»`)
+	return strings.HasSuffix(t, ".") || strings.HasSuffix(t, "!") || strings.HasSuffix(t, "?") || strings.HasSuffix(t, "…")
+}
+
+// horaDoTexto is the hour a narration turns to, "" when it doesn't: the phrase that ends last
+// wins ("A noite passa. Os primeiros raios de sol…" is day).
 func horaDoTexto(texto string) string {
-	t := " " + normalizar(texto) + " "
+	t := entreAspas.ReplaceAllStringFunc(normalizar(texto), func(q string) string {
+		if fimDeFrase(q) {
+			return "." // the quote ended a sentence, so the next words open one
+		}
+		return " "
+	})
+	t = " " + strings.Join(strings.Fields(t), " ") + " "
 	letra := func(c byte) bool { return c >= 'a' && c <= 'z' }
-	hora, fim, inicio := "", 0, 0
+	hora, fim := "", 0
 	for _, x := range horasDoTexto {
 		for i := 0; ; {
 			j := strings.Index(t[i:], x.frase)
@@ -296,8 +334,9 @@ func horaDoTexto(texto string) string {
 			}
 			j += i
 			e := j + len(x.frase)
-			if !letra(t[j-1]) && !letra(t[e]) && (e > fim || e == fim && j < inicio) {
-				hora, fim, inicio = x.hora, e, j
+			abre := !x.abre || strings.TrimSpace(t[:j]) == "" || fimDeFrase(t[:j])
+			if !letra(t[j-1]) && !letra(t[e]) && abre && e > fim {
+				hora, fim = x.hora, e
 			}
 			i = j + 1
 		}
