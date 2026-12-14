@@ -1342,6 +1342,14 @@
           "id": "selo_visto",
           "desc": "os jogadores viram a estante selada abrir e as runas brilharem",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "cenario": "biblioteca_noite",
+              "clima": "misterio",
+              "texto": "Quando a biblioteca enfim fica em silêncio, as runas da estante selada se acendem uma a uma, diante dos olhos de vocês. A madeira range, como uma porta destrancada por dentro, e se abre um palmo."
+            }
+          ],
           "sorte": "boa",
           "palavras": [
             "biblioteca",
@@ -1357,6 +1365,12 @@
           "id": "diretora_avisada",
           "desc": "os jogadores levaram o caso à diretora (ou a um professor) em vez de investigar sozinhos",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "texto": "Não demora muito: um bilhete com o selo da diretora chega às mãos de vocês. Seraphine quer ouvir a história inteira, em particular, e o quanto antes."
+            }
+          ],
           "efeitos": [
             "reputacao:academia+1"
           ],
@@ -1375,6 +1389,13 @@
           "id": "noite_perdida",
           "desc": "os jogadores não foram atrás do som (dormiram, ficaram na festa, desistiram) e a noite passou",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "clima": "misterio",
+              "texto": "O som grave se cala antes do fim da noite, e o sono vence a curiosidade. Enquanto Vel Aster dorme, alguém aproveita o silêncio."
+            }
+          ],
           "efeitos": [
             "relogio:despertar+2"
           ],
@@ -1591,6 +1612,16 @@
           "id": "fragmento_achado",
           "desc": "os jogadores pegaram o fragmento da Coroa",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "texto": "Vocês sobem a escada estreita de volta à biblioteca com o fragmento da Coroa embrulhado num pano. Mesmo através do tecido, ele está frio, e pulsa devagar, como um coração adormecido."
+            },
+            {
+              "tipo": "narracao",
+              "texto": "As semanas seguintes passam entre aulas e treinos, mas ninguém esquece o que viu lá embaixo."
+            }
+          ],
           "sorte": "boa",
           "efeitos": [
             "relogio:despertar-1"
@@ -1606,6 +1637,16 @@
           "id": "fragmento_perdido",
           "desc": "os cultistas fugiram com o fragmento",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "texto": "Os mascarados somem pelos túneis com o fragmento, e o eco dos passos deles se apaga no escuro. Vocês voltam à biblioteca de mãos vazias."
+            },
+            {
+              "tipo": "narracao",
+              "texto": "As semanas seguintes passam entre aulas e treinos, mas ninguém esquece o que viu lá embaixo."
+            }
+          ],
           "sorte": "ruim",
           "efeitos": [
             "relogio:despertar+1"
@@ -1615,6 +1656,16 @@
           "id": "fragmento_destruido",
           "desc": "com a ajuda de Lys, os jogadores destruíram o fragmento ali mesmo: a Coroa enfraquece, mas Lys paga um preço",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "texto": "Quando o último brilho se apaga, a câmara fica em silêncio. Lys precisa de ajuda para subir a escada, mas não diz uma palavra sobre o que sentiu."
+            },
+            {
+              "tipo": "narracao",
+              "texto": "As semanas seguintes passam entre aulas e treinos, mas ninguém esquece o que viu lá embaixo."
+            }
+          ],
           "se": [
             "lys_aliada"
           ],
@@ -1663,7 +1714,7 @@
           "batidas": [
             {
               "tipo": "narracao",
-              "texto": "Vocês não esqueceram o jeito como Mestre Odo desviou o olhar ontem. Hoje ele chegou primeiro à biblioteca."
+              "texto": "Vocês não esqueceram o jeito como Mestre Odo desviou o olhar quando o assunto era a estante selada."
             }
           ]
         }
@@ -1817,6 +1868,16 @@
           "id": "fragmento_achado",
           "desc": "os jogadores chegaram à câmara a tempo e guardaram o fragmento",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "texto": "O fragmento volta às mãos da diretora, e a câmara sob a biblioteca ganha guardas novos. Seraphine agradece a vocês com um aceno e um único pedido: silêncio."
+            },
+            {
+              "tipo": "narracao",
+              "texto": "As semanas seguintes passam entre aulas e treinos. Por fora, Vel Aster parece a mesma de sempre."
+            }
+          ],
           "efeitos": [
             "relogio:despertar-1"
           ],
@@ -1832,6 +1893,17 @@
           "id": "fragmento_perdido",
           "desc": "o culto levou o fragmento enquanto o grupo investigava",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "clima": "tensao",
+              "texto": "A notícia se espalha pela academia como fogo: a câmara sob a biblioteca foi aberta, e o fragmento sumiu. Enquanto vocês investigavam, alguém agiu."
+            },
+            {
+              "tipo": "narracao",
+              "texto": "As semanas seguintes passam entre aulas e treinos. Por fora, Vel Aster parece a mesma de sempre."
+            }
+          ],
           "efeitos": [
             "relogio:despertar+1"
           ],
@@ -1985,6 +2057,16 @@
           "id": "fragmento_achado",
           "desc": "os jogadores recuperaram o fragmento roubado",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "texto": "Vocês voltam a Vel Aster com o fragmento roubado embrulhado num pano. Mesmo através do tecido, ele está frio, e pulsa devagar, como um coração adormecido."
+            },
+            {
+              "tipo": "narracao",
+              "texto": "As semanas seguintes passam entre aulas e treinos, e Vel Aster tenta fingir que nada aconteceu."
+            }
+          ],
           "efeitos": [
             "relogio:despertar-1"
           ],
@@ -1999,6 +2081,16 @@
           "id": "fragmento_perdido",
           "desc": "o fragmento chegou às mãos do culto",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "texto": "A trilha termina em cinzas de fogueira e marcas de cascos. O fragmento já está longe, e vocês voltam a Vel Aster sem ele."
+            },
+            {
+              "tipo": "narracao",
+              "texto": "As semanas seguintes passam entre aulas e treinos, e Vel Aster tenta fingir que nada aconteceu."
+            }
+          ],
           "efeitos": [
             "relogio:despertar+1"
           ],
@@ -2141,6 +2233,16 @@
           "id": "sabotador_descoberto",
           "desc": "os jogadores pegaram o sabotador e souberam que ele serve a alguém poderoso",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "texto": "Os guardas levam o sabotador, e ele só repete uma coisa: quem o pagou é poderoso demais para ser tocado. O torneio termina, mas a pergunta fica no ar."
+            },
+            {
+              "tipo": "narracao",
+              "texto": "Os dias seguintes trazem o inverno a Vel Aster, e com ele notícias inquietas de fora dos muros."
+            }
+          ],
           "sorte": "boa",
           "efeitos": [
             "relogio:guerra-1"
@@ -2156,6 +2258,16 @@
           "id": "sabotador_escapou",
           "desc": "o sabotador escapou, mas deixou uma pista que aponta para a nobreza",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "texto": "O sabotador some na multidão das arquibancadas. Para trás, fica só a pista que ele deixou, e ela aponta para cima: para alguém da nobreza."
+            },
+            {
+              "tipo": "narracao",
+              "texto": "Os dias seguintes trazem o inverno a Vel Aster, e com ele notícias inquietas de fora dos muros."
+            }
+          ],
           "sorte": "ruim",
           "efeitos": [
             "relogio:guerra+1"
@@ -2165,6 +2277,17 @@
           "id": "torneio_em_chamas",
           "desc": "a rivalidade entre as casas explodiu: o torneio terminou numa briga generalizada",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "clima": "tensao",
+              "texto": "Quando os mestres enfim separam a briga, a arena é um campo de bancos quebrados e estandartes rasgados. Brasa, Maré e Espinho saem, cada uma, por um portão diferente."
+            },
+            {
+              "tipo": "narracao",
+              "texto": "Em poucos dias, a notícia da briga se espalha pelos três reinos, e cada um põe a culpa nos outros dois."
+            }
+          ],
           "efeitos": [
             "relogio:guerra+2",
             "reputacao:academia-1"
@@ -2448,6 +2571,12 @@
           "id": "fuga_com_elara",
           "desc": "os jogadores fugiram da academia levando Elara",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "texto": "Os portões de Vel Aster se fecham atrás de vocês, e as luzes do salão de baile diminuem a cada passo. Elara caminha no meio do grupo, em silêncio, olhando para longe como se algo a chamasse."
+            }
+          ],
           "sorte": "boa",
           "palavras": [
             "fugir",
@@ -2460,6 +2589,17 @@
           "id": "elara_capturada",
           "desc": "o Arauto levou Elara",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "clima": "triste",
+              "texto": "Os mascarados recuam tão de repente quanto chegaram, e levam Elara com eles. No salão destruído, sobram taças quebradas e um silêncio pesado."
+            },
+            {
+              "tipo": "narracao",
+              "texto": "Ficar em Vel Aster não vai trazê-la de volta."
+            }
+          ],
           "sorte": "ruim",
           "efeitos": [
             "relogio:despertar+1"
@@ -2469,6 +2609,16 @@
           "id": "academia_defendida",
           "desc": "os jogadores defenderam a academia e mantiveram Elara lá dentro; o culto recuou",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "texto": "Os mascarados recuam pelas portas por onde entraram, deixando para trás máscaras partidas e mesas viradas. Elara continua em Vel Aster, a salvo. Por enquanto."
+            },
+            {
+              "tipo": "narracao",
+              "texto": "Ninguém acredita que eles desistiram, e esperar pelo próximo ataque não é um plano. É hora de levar a luta para longe dos muros."
+            }
+          ],
           "efeitos": [
             "reputacao:academia+1",
             "relogio:despertar-1"
@@ -2690,6 +2840,12 @@
           "id": "fuga_com_elara",
           "desc": "os jogadores fugiram do cerco levando Elara",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "texto": "Vocês escapam do cerco com Elara no meio do grupo. Atrás de vocês, os acampamentos dos três exércitos continuam diante dos portões de Vel Aster, e ninguém percebe a fuga."
+            }
+          ],
           "palavras": [
             "fugir",
             "fuga",
@@ -2702,6 +2858,17 @@
           "id": "elara_capturada",
           "desc": "o culto levou Elara no meio da confusão",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "clima": "triste",
+              "texto": "Quando a confusão enfim passa, Elara não está mais entre vocês. Alguém a levou enquanto todos olhavam para o portão."
+            },
+            {
+              "tipo": "narracao",
+              "texto": "Ficar em Vel Aster não vai trazê-la de volta."
+            }
+          ],
           "efeitos": [
             "relogio:despertar+1"
           ],
@@ -2711,6 +2878,16 @@
           "id": "academia_defendida",
           "desc": "os jogadores defenderam a academia e mantiveram Elara lá dentro; o culto recuou",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "texto": "Os invasores recuam para o lugar de onde vieram, e Elara continua em Vel Aster, a salvo. Por enquanto."
+            },
+            {
+              "tipo": "narracao",
+              "texto": "Ninguém acredita que eles desistiram, e esperar pelo próximo ataque não é um plano. É hora de levar a luta para longe dos muros."
+            }
+          ],
           "efeitos": [
             "reputacao:academia+1",
             "relogio:despertar-1"
@@ -2991,6 +3168,13 @@
           "id": "partida_com_aliados",
           "desc": "o grupo parte para o santuário com soldados e aliados",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "clima": "epico",
+              "texto": "Uma coluna deixa a capital rumo ao norte: soldados, aliados e, à frente de todos, vocês. No fim da estrada, espera o santuário da Coroa."
+            }
+          ],
           "palavras": [
             "exercito",
             "aliados",
@@ -3003,6 +3187,13 @@
           "id": "partida_sozinhos",
           "desc": "o grupo parte para o santuário sozinho, perseguido",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "clima": "tensao",
+              "texto": "Vocês deixam a capital pelos fundos, sem soldados, sem bandeiras e com gente demais no encalço. Daqui até o santuário, são só vocês."
+            }
+          ],
           "palavras": [
             "fugir",
             "fujo",
@@ -3216,6 +3407,13 @@
           "id": "partida_com_aliados",
           "desc": "o grupo chega ao santuário com aliados (Reva, os sobreviventes, a fera acalmada…)",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "clima": "epico",
+              "texto": "Quando o passo nas montanhas enfim se abre, vocês não estão sozinhos: os que ajudaram pelo caminho seguem junto até o fim da estrada."
+            }
+          ],
           "palavras": [
             "aliados",
             "juntos"
@@ -3226,6 +3424,13 @@
           "id": "partida_sozinhos",
           "desc": "o grupo chega ao santuário sozinho e ferido",
           "fim": true,
+          "fecho": [
+            {
+              "tipo": "narracao",
+              "clima": "tensao",
+              "texto": "Feridos e sem ninguém mais a quem recorrer, vocês seguem pela última estrada do norte. O que quer que espere no santuário, vão enfrentar sozinhos."
+            }
+          ],
           "palavras": [
             "sozinho"
           ],

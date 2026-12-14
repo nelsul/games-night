@@ -958,6 +958,11 @@ func TestEveryNameHasItsPicture(t *testing.T) {
 		for _, b := range k.Abertura {
 			check(b, k.ID)
 		}
+		for _, f := range k.Flags {
+			for _, b := range f.Fecho {
+				check(b, k.ID+"/"+f.ID)
+			}
+		}
 	}
 	for _, e := range C.Epilogos {
 		for _, b := range e.Batidas {

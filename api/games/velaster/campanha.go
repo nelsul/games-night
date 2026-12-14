@@ -178,6 +178,9 @@ type Flag struct {
 	Efeitos  []string `json:"efeitos,omitempty"`
 	Palavras []string `json:"palavras,omitempty"`
 	Sorte    string   `json:"sorte,omitempty"` // "boa", "ruim" or ""
+	// Fecho is how a Fim flag's chapter closes on screen, before the next one opens: the
+	// aftermath, told so it reads right whether or not the game master already showed it.
+	Fecho []Batida `json:"fecho,omitempty"`
 }
 
 // Variante is a set of beats that plays when its conditions hold.
