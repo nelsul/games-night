@@ -136,13 +136,32 @@
 	const relogioNome = (id: string) => C.relogios.find((r) => r.id === id)?.nome ?? id;
 	const votos = $derived(match.rumo ? Object.keys(match.rumo.votos).length : 0);
 	const vigorPct = (j: Jogador) => (j.ficha ? Math.round((100 * j.ficha.vigor) / j.ficha.vigor_max) : 0);
+
+	// On a computer: Esc closes a panel, and space, Enter or the right arrow move the story on
+	// (unless you're typing or on a button, which take those keys themselves).
+	function tecla(e: KeyboardEvent) {
+		if (e.key === 'Escape' && (fichaAberta || diario)) {
+			fichaAberta = null;
+			diario = false;
+			return;
+		}
+		if (parado || fichaAberta || diario || e.metaKey || e.ctrlKey || e.altKey) return;
+		const alvo = e.target as HTMLElement | null;
+		if (alvo?.closest('input, textarea, select, button, a, [contenteditable]')) return;
+		if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
+			e.preventDefault();
+			palcoRef?.avancar();
+		}
+	}
 </script>
+
+<svelte:window onkeydown={tecla} />
 
 <svelte:head>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" />
 </svelte:head>
 
-<div class="vel">
+<div class="vel" class:criacao={match.fase === 'criacao'}>
 	<header class="bar">
 		<a href="/" aria-label="Voltar ao início"><Icon name="back" /></a>
 		<Title size={24} />
@@ -177,15 +196,17 @@
 			</section>
 		{/if}
 
-		<Palco
-			bind:this={palcoRef}
-			batidas={match.batidas ?? []}
-			palco={match.palco}
-			jogadores={match.jogadores}
-			{som}
-			chave="velaster:visto:{room.code}:{me}"
-			onidle={(v) => (parado = v)}
-		/>
+		<div class="stage">
+			<Palco
+				bind:this={palcoRef}
+				batidas={match.batidas ?? []}
+				palco={match.palco}
+				jogadores={match.jogadores}
+				{som}
+				chave="velaster:visto:{room.code}:{me}"
+				onidle={(v) => (parado = v)}
+			/>
+		</div>
 
 		<!-- The party -->
 		<section class="grupo" aria-label="Grupo">
@@ -202,80 +223,82 @@
 		</section>
 
 		<!-- What happens now -->
-		{#if !parado}
-			<p class="dica">Toque na caixa para avançar.</p>
-		{:else if match.fase === 'fim'}
-			<!-- Only once the last beats (the epilogue) have played. -->
-			<section class="fim" in:fly={{ y: 12, duration: ms(300) }}>
-				<h2>{match.final ?? 'Fim da campanha'}</h2>
-				<p class="muted">{match.final ? 'Um dos finais da Academia de Vel Aster. Outras escolhas levam a outros.' : 'A campanha foi encerrada.'} A história de vocês está no diário.</p>
-				<button class="btn btn-ghost btn-block" onclick={() => (diario = true)}><Icon name="book" size={18} />Ler o diário</button>
-				{#if isHost}<button class="btn btn-primary btn-block" onclick={stop}>Voltar ao lobby</button>{/if}
-				<button class="btn btn-ghost btn-block" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
-			</section>
-		{:else if match.fase === 'rumo' && match.rumo}
-			<!-- A crossroads: everyone votes; a tie goes the host's way. -->
-			<section class="rumo" in:fade={{ duration: ms(200) }}>
-				<p class="gancho">Votem no caminho do grupo.</p>
-				{#each match.rumo.opcoes as o (o.id)}
-					{@const quem = Object.entries(match.rumo.votos)
-						.filter(([, v]) => v === o.id)
-						.map(([a]) => personagem(a))}
-					<button class="caminho" class:on={match.rumo.votos[match.eu] === o.id} aria-pressed={match.rumo.votos[match.eu] === o.id} disabled={busy || !minhaFicha} onclick={() => send({ type: 'votar', rumo: o.id })}>
-						<strong>{o.titulo}</strong>
-						<span>{o.desc}</span>
-						{#if quem.length}<span class="quem-votou">Votos: {quem.join(', ')}</span>{/if}
-					</button>
-				{/each}
-				<p class="muted">{votos} de {match.jogadores.length} votaram.{#if match.rumo.votos[match.eu] && votos < match.jogadores.length} Dá para mudar o voto até todos votarem.{/if}</p>
-				{#if isHost && votos > 0 && votos < match.jogadores.length}
-					<button class="btn btn-ghost btn-block" disabled={busy} onclick={() => send({ type: 'resolver' })}>Decidir agora</button>
-				{/if}
-			</section>
-		{:else if match.fase === 'mestre'}
-			<p class="pensando" in:fade={{ duration: ms(200) }}>
-				<span class="pena">{'\u2712\uFE0E'}</span> O mestre está narrando…{#if match.mestre.erro}<span class="small"> (tentando de novo)</span>{/if}
-			</p>
-		{:else if podeAgir}
-			<form class="acao" onsubmit={agir} in:fade={{ duration: ms(200) }}>
-				{#if match.gancho}<p class="gancho">{match.gancho}</p>{/if}
-				{#if match.sugestoes?.length}
-					<div class="ideias">
-						{#each match.sugestoes as s (s)}<button type="button" class="ideia" onclick={() => (texto = s)}>{s}</button>{/each}
-					</div>
-				{/if}
-				<label class="sr" for="vel-acao">O que {minhaFicha?.nome} faz?</label>
-				<textarea id="vel-acao" bind:value={texto} maxlength="280" rows="3" placeholder="O que {minhaFicha?.nome} faz?"></textarea>
-				<div class="attrs" role="radiogroup" aria-label="O que você testa">
-					<button type="button" role="radio" aria-checked={atributo === ''} class:on={atributo === ''} onclick={() => (atributo = '')}>Sem teste</button>
-					{#each C.atributos as a (a.id)}
-						<button type="button" role="radio" aria-checked={atributo === a.id} class:on={atributo === a.id} aria-label="{a.nome} {sinal(minhaFicha?.attrs[a.id] ?? 0)}: {a.desc}" onclick={() => (atributo = a.id)}>
-							{a.nome} <b>{sinal(minhaFicha?.attrs[a.id] ?? 0)}</b>
+		<div class="agora">
+			{#if !parado}
+				<p class="dica"><span class="toque">Toque na caixa para avançar.</span><span class="clique">Clique na caixa ou aperte espaço para avançar.</span></p>
+			{:else if match.fase === 'fim'}
+				<!-- Only once the last beats (the epilogue) have played. -->
+				<section class="fim" in:fly={{ y: 12, duration: ms(300) }}>
+					<h2>{match.final ?? 'Fim da campanha'}</h2>
+					<p class="muted">{match.final ? 'Um dos finais da Academia de Vel Aster. Outras escolhas levam a outros.' : 'A campanha foi encerrada.'} A história de vocês está no diário.</p>
+					<button class="btn btn-ghost btn-block" onclick={() => (diario = true)}><Icon name="book" size={18} />Ler o diário</button>
+					{#if isHost}<button class="btn btn-primary btn-block" onclick={stop}>Voltar ao lobby</button>{/if}
+					<button class="btn btn-ghost btn-block" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
+				</section>
+			{:else if match.fase === 'rumo' && match.rumo}
+				<!-- A crossroads: everyone votes; a tie goes the host's way. -->
+				<section class="rumo" in:fade={{ duration: ms(200) }}>
+					<p class="gancho">Votem no caminho do grupo.</p>
+					{#each match.rumo.opcoes as o (o.id)}
+						{@const quem = Object.entries(match.rumo.votos)
+							.filter(([, v]) => v === o.id)
+							.map(([a]) => personagem(a))}
+						<button class="caminho" class:on={match.rumo.votos[match.eu] === o.id} aria-pressed={match.rumo.votos[match.eu] === o.id} disabled={busy || !minhaFicha} onclick={() => send({ type: 'votar', rumo: o.id })}>
+							<strong>{o.titulo}</strong>
+							<span>{o.desc}</span>
+							{#if quem.length}<span class="quem-votou">Votos: {quem.join(', ')}</span>{/if}
 						</button>
 					{/each}
-				</div>
-				<div class="row">
-					<button class="btn btn-ghost" type="button" disabled={busy} onclick={() => send({ type: 'passar' })}>Só observar</button>
-					<button class="btn btn-primary grow" disabled={busy || texto.trim().length < 3}>Agir</button>
-				</div>
-			</form>
-		{:else if match.fase === 'cena'}
-			<section class="esperando">
-				{#if match.minha}
-					<p>
-						{#if match.minha.passou}Você está só observando nesta rodada.{:else}Você: “{match.minha.texto}”{#if match.minha.atributo}
-								<span class="small"> · {C.atributos.find((a) => a.id === match.minha?.atributo)?.nome}</span>{/if}{/if}
-					</p>
-					<button class="link" onclick={editar}>Mudar</button>
-				{/if}
-				<p class="muted">{agiram} de {match.jogadores.length} já agiram.</p>
-				{#if isHost && agiram > 0 && agiram < match.jogadores.length}
-					<button class="btn btn-ghost btn-block" disabled={busy} onclick={() => send({ type: 'resolver' })}>Chamar o mestre agora</button>
-				{/if}
-			</section>
-		{/if}
+					<p class="muted">{votos} de {match.jogadores.length} votaram.{#if match.rumo.votos[match.eu] && votos < match.jogadores.length} Dá para mudar o voto até todos votarem.{/if}</p>
+					{#if isHost && votos > 0 && votos < match.jogadores.length}
+						<button class="btn btn-ghost btn-block" disabled={busy} onclick={() => send({ type: 'resolver' })}>Decidir agora</button>
+					{/if}
+				</section>
+			{:else if match.fase === 'mestre'}
+				<p class="pensando" in:fade={{ duration: ms(200) }}>
+					<span class="pena">{'\u2712\uFE0E'}</span> O mestre está narrando…{#if match.mestre.erro}<span class="small"> (tentando de novo)</span>{/if}
+				</p>
+			{:else if podeAgir}
+				<form class="acao" onsubmit={agir} in:fade={{ duration: ms(200) }}>
+					{#if match.gancho}<p class="gancho">{match.gancho}</p>{/if}
+					{#if match.sugestoes?.length}
+						<div class="ideias">
+							{#each match.sugestoes as s (s)}<button type="button" class="ideia" onclick={() => (texto = s)}>{s}</button>{/each}
+						</div>
+					{/if}
+					<label class="sr" for="vel-acao">O que {minhaFicha?.nome} faz?</label>
+					<textarea id="vel-acao" bind:value={texto} maxlength="280" rows="3" placeholder="O que {minhaFicha?.nome} faz?"></textarea>
+					<div class="attrs" role="radiogroup" aria-label="O que você testa">
+						<button type="button" role="radio" aria-checked={atributo === ''} class:on={atributo === ''} onclick={() => (atributo = '')}>Sem teste</button>
+						{#each C.atributos as a (a.id)}
+							<button type="button" role="radio" aria-checked={atributo === a.id} class:on={atributo === a.id} aria-label="{a.nome} {sinal(minhaFicha?.attrs[a.id] ?? 0)}: {a.desc}" onclick={() => (atributo = a.id)}>
+								{a.nome} <b>{sinal(minhaFicha?.attrs[a.id] ?? 0)}</b>
+							</button>
+						{/each}
+					</div>
+					<div class="row">
+						<button class="btn btn-ghost" type="button" disabled={busy} onclick={() => send({ type: 'passar' })}>Só observar</button>
+						<button class="btn btn-primary grow" disabled={busy || texto.trim().length < 3}>Agir</button>
+					</div>
+				</form>
+			{:else if match.fase === 'cena'}
+				<section class="esperando">
+					{#if match.minha}
+						<p>
+							{#if match.minha.passou}Você está só observando nesta rodada.{:else}Você: “{match.minha.texto}”{#if match.minha.atributo}
+									<span class="small"> · {C.atributos.find((a) => a.id === match.minha?.atributo)?.nome}</span>{/if}{/if}
+						</p>
+						<button class="link" onclick={editar}>Mudar</button>
+					{/if}
+					<p class="muted">{agiram} de {match.jogadores.length} já agiram.</p>
+					{#if isHost && agiram > 0 && agiram < match.jogadores.length}
+						<button class="btn btn-ghost btn-block" disabled={busy} onclick={() => send({ type: 'resolver' })}>Chamar o mestre agora</button>
+					{/if}
+				</section>
+			{/if}
 
-		{#if error}<p class="error" role="alert" transition:fade={{ duration: ms(150) }}>{error}</p>{/if}
+			{#if error}<p class="error" role="alert" transition:fade={{ duration: ms(150) }}>{error}</p>{/if}
+		</div>
 
 		<nav class="rodape">
 			<button class="link" onclick={() => (diario = true)}><Icon name="book" size={16} />Diário</button>
@@ -392,7 +415,6 @@
 		--vel-gold: #f0cf7a;
 		min-height: 100dvh;
 		padding: calc(4px + var(--safe-top)) 14px calc(24px + var(--safe-bottom));
-		background: radial-gradient(120% 40% at 50% 0%, #2a2140, var(--vel-bg) 70%), var(--vel-bg);
 		color: var(--vel-text);
 		display: flex;
 		flex-direction: column;
@@ -400,6 +422,17 @@
 		font-family: var(--sans);
 		max-width: 640px;
 		margin: 0 auto;
+		/* Its own layer, so the sky below paints over the hub's background. */
+		position: relative;
+		z-index: 0;
+	}
+	/* The night sky fills the whole window, however wide the game is. */
+	.vel::before {
+		content: '';
+		position: fixed;
+		inset: 0;
+		z-index: -1;
+		background: radial-gradient(120% 40% at 50% 0%, #2a2140, var(--vel-bg) 70%), var(--vel-bg);
 	}
 	.bar {
 		display: flex;
@@ -522,6 +555,22 @@
 	}
 	.ok.sim {
 		color: #9affb0;
+	}
+	.dica .clique {
+		display: none;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.dica .toque {
+			display: none;
+		}
+		.dica .clique {
+			display: inline;
+		}
+	}
+	.agora {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
 	}
 	.dica,
 	.pensando {
@@ -859,6 +908,99 @@
 	.diario .rolagem {
 		color: #ffe28a;
 		font-size: 14px;
+	}
+	/* A computer: the stage as big as the window's height allows, and everything about the
+	   round in a column beside it that scrolls on its own, so nothing hides below the fold. */
+	@media (min-width: 900px) {
+		.vel {
+			/* The stage is 3:2, under it a dialogue box, above it the bar: about 270 px in all. */
+			--lado: 380px;
+			--palco: calc((100dvh - 270px) * 1.5);
+			max-width: min(1600px, calc(var(--palco) + var(--lado) + 80px));
+			height: 100dvh;
+			padding: calc(4px + var(--safe-top)) 24px 20px;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) var(--lado);
+			grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+			grid-template-areas:
+				'bar bar'
+				'stage cap'
+				'stage ameacas'
+				'stage grupo'
+				'stage agora'
+				'stage rodape';
+			column-gap: 28px;
+			row-gap: 14px;
+		}
+		.bar {
+			grid-area: bar;
+		}
+		.cap {
+			grid-area: cap;
+			font-size: 17px;
+		}
+		.ameacas {
+			grid-area: ameacas;
+		}
+		.stage {
+			grid-area: stage;
+			align-self: start;
+			min-width: 0;
+			max-width: var(--palco);
+			width: 100%;
+			justify-self: end;
+		}
+		.grupo {
+			grid-area: grupo;
+			flex-wrap: wrap;
+			overflow: visible;
+		}
+		.agora {
+			grid-area: agora;
+			min-height: 0;
+			overflow-y: auto;
+			/* Room for focus rings and the scrollbar. */
+			padding: 2px 6px 0 2px;
+			margin: -2px -6px 0 -2px;
+		}
+		.rodape {
+			grid-area: rodape;
+			margin: 0;
+		}
+		/* A narrow computer: the stage is held by the width, so the threats and the party fill
+		   the room left under it, and the column keeps to the round. */
+		@media (max-width: 1199px) {
+			.vel {
+				--lado: 340px;
+				/* The threats and the party take about 130 px under the stage. */
+				--palco: calc((100dvh - 400px) * 1.5);
+				grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+				grid-template-areas:
+					'bar bar'
+					'stage cap'
+					'stage agora'
+					'ameacas agora'
+					'grupo agora'
+					'. rodape';
+			}
+		}
+		/* Creating characters is a long form: Criacao lays it out in two columns itself. */
+		.vel.criacao {
+			display: flex;
+			height: auto;
+			max-width: 1180px;
+		}
+		.veu {
+			place-items: center;
+		}
+		.painel {
+			width: min(560px, 92vw);
+			border-radius: 14px;
+			padding: 22px 22px 24px;
+		}
+		.painel.diario {
+			width: min(720px, 92vw);
+		}
 	}
 	@keyframes escrever {
 		50% {

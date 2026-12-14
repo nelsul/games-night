@@ -210,7 +210,7 @@
 	}
 
 	/** A tap: finish typing, or go to the next beat. */
-	function avancar() {
+	export function avancar() {
 		if (titulo) return;
 		if (!pronto) return terminar();
 		dado = null;
@@ -574,6 +574,16 @@
 	@keyframes bob {
 		50% {
 			transform: translateY(3px);
+		}
+	}
+	/* A computer gives the stage a wide box: a bigger hand, still four lines tall. */
+	@media (min-width: 900px) {
+		.caixa {
+			min-height: calc(4 * 1.45 * 20px + 54px);
+			padding: 20px 20px 32px;
+		}
+		.texto {
+			font-size: 20px;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
