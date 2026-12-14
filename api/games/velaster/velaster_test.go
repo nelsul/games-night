@@ -181,8 +181,87 @@ func TestUsingAPotionHeals(t *testing.T) {
 	if f.Vigor != 9 || slices.Contains(f.Itens, "pocao_vida") {
 		t.Fatalf("after the potion: %+v", f)
 	}
+	if b := s.Batidas[len(s.Batidas)-1]; b.Quem != "j1" || b.Antes == nil || *b.Antes != (Barra{5, 12}) {
+		t.Fatalf("the potion's beat doesn't hold the bar before it: %+v", b)
+	}
 	if err := Apply(s, "id-ana", Action{Type: "usar", Item: "espada"}, true, rng()); err == nil {
 		t.Fatal("used a sword like a potion")
+	}
+}
+
+// Every beat that changes a character's vigor carries the bar as it was, after the beats
+// that tell the round, so the phones hold the bars until the story gets there. Only the
+// server writes it.
+func TestAVigorBeatCarriesTheBarBeforeIt(t *testing.T) {
+	n := &fakeNarrador{answers: []string{`{"batidas":[
+		{"tipo":"narracao","texto":"A estante range e tomba.","antes":{"vigor":99,"vigor_max":99}}],
+	 "mudancas":[{"tipo":"vigor","alvo":"j1","valor":-3,"motivo":"A estante desaba sobre ele."},
+	             {"tipo":"vigor","alvo":"j1","valor":2},
+	             {"tipo":"vigor","alvo":"j2","valor":-4,"motivo":"Odo a empurra sem querer"}],
+	 "resumo":"r","gancho":"g"}`}}
+	s := roundWith(t, n)
+	s.Fichas["id-bia"].Vigor = 3
+	before := len(s.Batidas)
+	runJob(s)
+	novas := s.Batidas[before:]
+	if novas[0].Texto != "A estante range e tomba." || novas[0].Antes != nil {
+		t.Fatalf("the master wrote a bar: %+v", novas[0])
+	}
+	want := []struct {
+		quem  string
+		antes Barra
+		texto string
+	}{
+		{"j1", Barra{12, 12}, "Kael perde 3 de vigor."},
+		{"j1", Barra{9, 12}, "Kael recupera 2 de vigor."},
+		{"j2", Barra{3, 8}, "Lis perde 3 de vigor e cai, sem forças."},
+	}
+	var got []Batida
+	for _, b := range novas[1:] {
+		if b.Antes != nil {
+			got = append(got, b)
+		}
+	}
+	if len(got) != len(want) {
+		t.Fatalf("%d beats move a bar: %+v", len(got), got)
+	}
+	for i, w := range want {
+		if b := got[i]; b.Tipo != "mudanca" || b.Quem != w.quem || *b.Antes != w.antes || b.Texto != w.texto {
+			t.Errorf("beat %d: %q by %s from %+v, want %q by %s from %+v", i, b.Texto, b.Quem, *b.Antes, w.texto, w.quem, w.antes)
+		}
+	}
+	if a, b := s.Fichas["id-ana"].Vigor, s.Fichas["id-bia"].Vigor; a != 11 || b != 0 {
+		t.Fatalf("vigor after the round: Kael %d, Lis %d", a, b)
+	}
+}
+
+// vigorNeverChangesInSilence returns a check to call between steps of a match: every
+// character whose bar moved since the last call has a beat holding the bar as it was, so
+// the phones' bars never move before the story says why.
+func vigorNeverChangesInSilence(t *testing.T, s *State) func() {
+	antes, desde := map[string]Barra{}, 0
+	foto := func() {
+		for _, u := range s.Jogadores {
+			if f := s.Fichas[u]; f != nil {
+				antes[s.alias(u)] = *f.barra()
+			}
+		}
+		desde = s.Seq
+	}
+	foto()
+	return func() {
+		t.Helper()
+		for alias, era := range antes {
+			agora := *s.Fichas[s.byAlias(alias)].barra()
+			i := slices.IndexFunc(s.Batidas, func(b Batida) bool { return b.Seq > desde && b.Quem == alias && b.Antes != nil })
+			switch {
+			case i >= 0 && *s.Batidas[i].Antes != era:
+				t.Fatalf("%s's bar was %+v, but %q says %+v", alias, era, s.Batidas[i].Texto, *s.Batidas[i].Antes)
+			case i < 0 && agora != era:
+				t.Fatalf("%s's bar went from %+v to %+v without a beat", alias, era, agora)
+			}
+		}
+		foto()
 	}
 }
 
@@ -230,12 +309,15 @@ func nunca(*State) bool { return false }
 func TestTheStandInPlaysTheWholeCampaign(t *testing.T) {
 	s := started(t)
 	var caminho []string
+	vigor := vigorNeverChangesInSilence(t, s)
 	play(t, s, "Procuro pistas pela sala", "intelecto", func(s *State) bool {
 		if id := C.Capitulos[s.Capitulo].ID; !slices.Contains(caminho, id) {
 			caminho = append(caminho, id)
 		}
+		vigor()
 		return false
 	})
+	vigor()
 	if !C.Capitulos[s.Capitulo].Final || s.Numero != 6 {
 		t.Fatalf("ended in %s after %d chapters (%v)", C.Capitulos[s.Capitulo].ID, s.Numero, caminho)
 	}
@@ -445,6 +527,28 @@ func TestCharactersGrowBetweenChapters(t *testing.T) {
 	if C.Capitulos[s.Capitulo].ID != "selo" || len(s.Registro) != 0 {
 		t.Fatal("the next chapter did not start clean")
 	}
+	// The rest moves the bars on the beat that tells it.
+	cresce := func(s *State, alias string) Batida {
+		t.Helper()
+		i := slices.IndexFunc(s.Batidas, func(b Batida) bool { return b.Quem == alias && b.Antes != nil })
+		if i < 0 {
+			t.Fatalf("no beat moves %s's bar", alias)
+		}
+		return s.Batidas[i]
+	}
+	if b := cresce(s, "j1"); *b.Antes != (Barra{2, 12}) || b.Texto != "Kael cresce com o que viveu: Intelecto +1, vigor máximo 13. Descansa e recupera 7 de vigor." {
+		t.Errorf("Kael's growth: %q, before %+v", b.Texto, *b.Antes)
+	}
+	if b := cresce(s, "j2"); *b.Antes != (Barra{8, 8}) || !strings.HasSuffix(b.Texto, "recupera 1 de vigor.") {
+		t.Errorf("Lis's growth: %q, before %+v", b.Texto, *b.Antes)
+	}
+	// Nothing left to learn, but the rest still heals, and says so.
+	s = started(t)
+	s.Fichas["id-bia"].VigorMax, s.Fichas["id-bia"].Vigor = MaxVigor, 3
+	s.crescer()
+	if b := cresce(s, "j2"); *b.Antes != (Barra{3, MaxVigor}) || b.Texto != "Lis descansa e recupera 8 de vigor." {
+		t.Errorf("Lis's rest: %q, before %+v", b.Texto, *b.Antes)
+	}
 }
 
 // finish ends the finale with these flags (and fates) and tells the ending with the stand-in.
@@ -521,6 +625,16 @@ func TestAFallenPartyIsRescuedButLosesTheLastFight(t *testing.T) {
 	s.fecharRodada()
 	if s.Fase != FaseCena || s.Fichas["id-ana"].Vigor != 6 || s.Palco.Cenario != "enfermaria" || s.Relogios["despertar"] != 1 {
 		t.Fatalf("not rescued: fase %s, vigor %d, %s, clock %d", s.Fase, s.Fichas["id-ana"].Vigor, s.Palco.Cenario, s.Relogios["despertar"])
+	}
+	celine := slices.IndexFunc(s.Batidas, func(b Batida) bool { return b.Quem == "celine" })
+	if celine < 0 {
+		t.Fatal("nobody found the party")
+	}
+	for alias, want := range map[string]string{"j1": "Kael recupera 6 de vigor.", "j2": "Lis recupera 4 de vigor."} {
+		i := slices.IndexFunc(s.Batidas, func(b Batida) bool { return b.Quem == alias && b.Antes != nil })
+		if i < celine || s.Batidas[i].Texto != want || s.Batidas[i].Antes.Vigor != 0 {
+			t.Errorf("%s's bar comes back without a word after Celine's: %+v", alias, s.Batidas[max(i, 0)])
+		}
 	}
 	withNarrador(t, nil)
 	s = at(t, "santuario")

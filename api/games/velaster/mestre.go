@@ -214,6 +214,7 @@ func (s *State) limpar(b Batida) (Batida, bool) {
 	b.Entra = slices.DeleteFunc(slices.Clone(b.Entra), fora)
 	b.Sai = slices.DeleteFunc(slices.Clone(b.Sai), func(q string) bool { return !s.quemValido(q) })
 	b.Rolagem, b.Atributo, b.Seq, b.Rodada = nil, "", 0, 0
+	b.Antes = nil // the server says what the bars were, from the sheets
 	return b, true
 }
 
@@ -294,6 +295,7 @@ func (s *State) aplicar(r Resposta) {
 			}
 			perda[u] += novo - f.Vigor
 			delta := novo - f.Vigor
+			antes := f.barra()
 			f.Vigor = novo
 			txt := fmt.Sprintf("%s perde %d de vigor.", f.Nome, -delta)
 			if delta > 0 {
@@ -301,7 +303,7 @@ func (s *State) aplicar(r Resposta) {
 			} else if f.Vigor == 0 {
 				txt = fmt.Sprintf("%s perde %d de vigor e cai, sem forças.", f.Nome, -delta)
 			}
-			s.add(Batida{Tipo: "mudanca", Quem: m.Alvo, Texto: txt})
+			s.add(Batida{Tipo: "mudanca", Quem: m.Alvo, Antes: antes, Texto: txt})
 		case "item":
 			it, ok := C.Itens[m.Item]
 			if !ok {
