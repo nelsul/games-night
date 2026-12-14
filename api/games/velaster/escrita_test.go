@@ -51,16 +51,26 @@ func TestNewFacesAreIntroducedOnce(t *testing.T) {
 		t.Errorf("the hour stayed on the line after the introduction: %+v, stage %+v", novas, s.Palco)
 	}
 
-	// The master's own introduction counts, in the same beat or earlier in the round.
+	// The master's own introduction counts: the narration that brings him in names him.
 	s = started(t)
 	from = len(s.Batidas)
 	s.aplicar(Resposta{Batidas: []Batida{
-		{Tipo: "narracao", Texto: "Mestre Odo surge entre as estantes, de lanterna na mão."},
+		{Tipo: "narracao", Texto: "Mestre Odo surge entre as estantes, de lanterna na mão.", Entra: []string{"odo"}},
 		{Tipo: "narracao", Texto: "A chama treme."},
 		{Tipo: "fala", Quem: "odo", Texto: "Quem está aí?"},
 	}})
 	if len(s.Batidas)-from != 3 || said(s, from, C.NPCs["odo"].Apresentacao) {
 		t.Errorf("a canned introduction after the master named Odo: %+v", s.Batidas[from:])
+	}
+	// A name said in passing shows nobody: a warning about him, then his line.
+	s = started(t)
+	from = len(s.Batidas)
+	s.aplicar(Resposta{Batidas: []Batida{
+		{Tipo: "narracao", Texto: "Kael lembra do aviso de Maren: o bibliotecário, Mestre Odo, não gosta de visitas."},
+		{Tipo: "fala", Quem: "odo", Texto: "Quem está aí?"},
+	}})
+	if !apresentado(s, from, "odo") {
+		t.Errorf("Odo spoke after a mention, unintroduced: %+v", s.Batidas[from:])
 	}
 
 	// Brought in by a narration that doesn't say who: introduced right after it.
@@ -93,6 +103,20 @@ func TestScriptedOpeningsIntroduceNewcomers(t *testing.T) {
 	s.comecarCapitulo(C.capitulo("selo"))
 	if !apresentado(s, from, "odo") || !apresentado(s, from, "lys") {
 		t.Errorf("the library's opening shows strangers: %+v", s.Batidas[from:])
+	}
+	// A party that suspected the librarian without meeting him: the prelude that remembers it
+	// assumes no scene, and he is still introduced before his line.
+	for _, k := range []string{"selo", "inquerito"} {
+		s = started(t)
+		s.Flags = append(s.Flags, "suspeita_de_odo")
+		from = len(s.Batidas)
+		s.comecarCapitulo(C.capitulo(k))
+		if p := s.Batidas[from+1]; !strings.Contains(p.Texto, "de olho no bibliotecário") || C.NPCs["odo"].nomeadoEm(p.Texto) {
+			t.Errorf("%s's prelude: %q", k, p.Texto)
+		}
+		if k == "selo" && !apresentado(s, from, "odo") {
+			t.Errorf("Odo speaks unintroduced after the prelude: %+v", s.Batidas[from:])
+		}
 	}
 	// As in a real match: Odo caught the party in the first chapter, Lys is new.
 	s = started(t)
