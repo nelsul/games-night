@@ -522,7 +522,12 @@ Escreva de 3 a %d batidas.`, C.Titulo, C.Premissa, regrasDoMestre, strings.Join(
 		}
 		fmt.Fprintf(&b, "- %s: %s%s\n", f.ID, f.Desc, marca)
 	}
-	if s.RodadasNo >= 6 {
+	// A chapter that runs out of rounds is closed by the server, with a line that fits any end:
+	// the master gets to close it first.
+	switch {
+	case s.RodadasNo >= MaxRodadasCapitulo-1:
+		b.WriteString("Esta é a última rodada do capítulo: mostre nas batidas um dos finais que as ações dos jogadores apontam e marque a flag FINAL dele.\n")
+	case s.RodadasNo >= 6:
 		b.WriteString("O capítulo já está longo: nas próximas rodadas, leve a cena a um dos finais que as ações dos jogadores apontam. Mostre o fato nas batidas antes de marcar a flag FINAL.\n")
 	}
 	if len(s.Flags) > 0 {
