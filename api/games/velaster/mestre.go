@@ -218,7 +218,7 @@ func (s *State) palavrasDoJogador(u, fala string) string {
 // palavras is a text's words alone, normalized, one space apart: "Professora, o que há?"
 // is "professora o que ha".
 func palavras(t string) string {
-	return strings.Join(strings.FieldsFunc(normalizar(t), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }), " ")
+	return strings.Join(strings.FieldsFunc(normalizar(t), foraDaPalavra), " ")
 }
 
 // limpar checks one beat from the model; false drops it (empty, the dead speaking, or a
@@ -473,7 +473,7 @@ O mundo muda com as ações dos jogadores, e você registra isso:
 - relogios: ameaças. Avance (+1) quando os jogadores falham, ignoram um perigo ou perdem tempo; recue (-1) quando agem contra ela com sucesso. Quando um relógio enche, a consequência acontece.
 - reputacao: facções que lembram do grupo. +1 ou -1 quando uma ação as ajuda ou as prejudica.
 - destinos: o que acontece com alguém do elenco (virar aliado, ser preso, morrer…). Só mude quando acontecer na história; quem morre não volta.
-- Dano: no máximo 4 de vigor por mudança, e só em falhas ou parciais arriscadas. Toda perda de vigor aparece antes nas batidas (o golpe, a queda, o feitiço que se volta contra quem o lançou). Toda mudança de vigor leva "motivo": curto, começando com letra minúscula, como "a rajada do mago sombrio"; os jogadores o leem logo depois das batidas.
+- Dano: no máximo 4 de vigor por mudança, e só em falhas ou parciais arriscadas. Toda perda de vigor aparece antes nas batidas (o golpe, a queda, o feitiço que se volta contra quem o lançou). Toda mudança de vigor leva "motivo": curto, só com a primeira letra minúscula e os nomes próprios com maiúscula, como "a rajada do mago sombrio" ou "o empurrão de Dario"; os jogadores o leem logo depois das batidas.
 - Use só os ids listados (elenco, jogadores, cenários, estados, climas, efeitos, itens, flags, relógios, facções, destinos).`
 
 func (s *State) prompt() (sistema, usuario string) {
@@ -487,7 +487,7 @@ func (s *State) prompt() (sistema, usuario string) {
 
 Responda SOMENTE um objeto JSON neste formato:
 {"batidas":[{"tipo":"narracao|fala","quem":"id do elenco (só em fala; nunca um jogador)","texto":"...","estado":"%s","cenario":"id do lugar (só quando o lugar muda)","hora":"dia|noite (só na batida em que amanhece ou anoitece)","clima":"%s","efeito":"%s","entra":["ids que entram em cena"],"sai":["ids que saem"]}],
- "mudancas":[{"tipo":"vigor|item|afinidade","alvo":"j1","valor":-2,"item":"id","npc":"id","motivo":"o que causou, curto e em minúscula (obrigatório no vigor)"}],
+ "mudancas":[{"tipo":"vigor|item|afinidade","alvo":"j1","valor":-2,"item":"id","npc":"id","motivo":"o que causou, curto; só a primeira letra minúscula, nomes próprios com maiúscula (obrigatório no vigor)"}],
  "flags":["flag"],
  "relogios":[{"id":"relógio","valor":1,"motivo":"..."}],
  "reputacao":[{"id":"facção","valor":-1,"motivo":"..."}],
@@ -763,19 +763,19 @@ func (s *State) nomeDe(q string) string {
 
 // porque is the master's reason for a loss of vigor, as the end of the beat that shows it
 // ("Kael perde 2 de vigor: o feitiço volta contra ele."), so a bar never drops without a
-// why, even when the narration left it out. It carries on that sentence, so it starts
-// lowercase unless it starts with a name.
+// why, even when the narration left it out. It carries on that sentence: the first letter
+// is lowercase, and the story's names have their capitals ("o empurrão de Dario"), however
+// the master wrote them.
 func (s *State) porque(motivo string) string {
 	t := strings.TrimRight(cleanText(motivo, 100), ".!?;:, ")
 	if t == "" {
 		return ""
 	}
-	if primeira, _, _ := strings.Cut(t, " "); !s.nomeProprio(strings.TrimRight(primeira, ",;:")) {
-		for _, r := range t { // just the first letter
-			t = strings.ToLower(string(r)) + t[len(string(r)):]
-			break
-		}
+	for _, r := range t { // just the first letter
+		t = strings.ToLower(string(r)) + t[len(string(r)):]
+		break
 	}
+	t = s.comMaiusculas(t)
 	if strings.HasSuffix(t, "…") { // cut short by cleanText
 		return t
 	}
@@ -797,27 +797,72 @@ func (s *State) porqueDoDado(u string) string {
 	return "o perigo cobra seu preço."
 }
 
-// nomeProprio says a word belongs to a name in the story (the cast, the characters, the
-// factions, the academy), so it keeps its capital letter. One or two letters are an
-// article, as in "O Arauto Cinzento".
-func (s *State) nomeProprio(palavra string) bool {
-	if len([]rune(palavra)) < 3 {
-		return false
-	}
-	nomes := []string{C.Titulo}
+// comMaiusculas writes the story's names in t the way the story does, whole words only and
+// whatever the case and accents: the cast whose introduction writes their name that way
+// ("Mestre Odo", or "Odo"; "um cultista" is no name), the characters, the houses, the Crown
+// and Vel Aster.
+func (s *State) comMaiusculas(t string) string {
+	nomes := []string{"Vel Aster", "Coroa Partida", "Coroa", "Arauto"}
 	for _, n := range C.NPCs {
-		nomes = append(nomes, n.Nome)
+		nome := strings.TrimPrefix(n.Nome, "O ")
+		if !strings.Contains(n.Apresentacao, nome) {
+			continue
+		}
+		nomes = append(nomes, nome)
+		if ps := strings.Fields(nome); len(ps) > 1 && slices.Contains(titulos, normalizar(ps[0])) {
+			nomes = append(nomes, strings.Join(ps[1:], " "))
+		}
 	}
-	for _, f := range C.Faccoes {
-		nomes = append(nomes, f.Nome)
+	for _, c := range C.Casas {
+		nomes = append(nomes, c.Nome)
 	}
 	for _, f := range s.Fichas {
 		if f != nil {
 			nomes = append(nomes, f.Nome)
 		}
 	}
-	return slices.ContainsFunc(nomes, func(n string) bool { return slices.Contains(strings.Fields(n), palavra) })
+	// The longer name first: "a coroa partida" is the Coroa Partida, not the Coroa.
+	slices.SortStableFunc(nomes, func(a, b string) int {
+		return len(strings.FieldsFunc(b, foraDaPalavra)) - len(strings.FieldsFunc(a, foraDaPalavra))
+	})
+	// partes alternates what lies between words and the words: between, word, …, between.
+	var partes []string
+	inicio, palavra := 0, false
+	for i, r := range t {
+		if dentro := !foraDaPalavra(r); dentro != palavra {
+			partes = append(partes, t[inicio:i])
+			inicio, palavra = i, dentro
+		}
+	}
+	partes = append(partes, t[inicio:])
+	if palavra {
+		partes = append(partes, "")
+	}
+	// e says the name's words ws are the words from partes[k] on, one space apart.
+	e := func(k int, ws []string) bool {
+		for m, w := range ws {
+			if k+2*m >= len(partes) || normalizar(partes[k+2*m]) != normalizar(w) || m > 0 && strings.TrimSpace(partes[k+2*m-1]) != "" {
+				return false
+			}
+		}
+		return true
+	}
+	for k := 1; k < len(partes); k += 2 {
+		for _, nome := range nomes {
+			if ws := strings.FieldsFunc(nome, foraDaPalavra); len(ws) > 0 && e(k, ws) {
+				for m, w := range ws {
+					partes[k+2*m] = w
+				}
+				k += 2 * (len(ws) - 1)
+				break
+			}
+		}
+	}
+	return strings.Join(partes, "")
 }
+
+// foraDaPalavra is what separates words: anything but a letter or a digit.
+func foraDaPalavra(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }
 
 // ---- the stand-in ----
 
