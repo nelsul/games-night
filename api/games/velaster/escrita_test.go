@@ -280,6 +280,11 @@ func TestEveryoneHasAnIntroduction(t *testing.T) {
 		if !n.nomeadoEm(n.Apresentacao) {
 			t.Errorf("%s: the introduction doesn't say who they are: %q", id, n.Apresentacao)
 		}
+		// It fits any scene: the look and a bearing, nothing done to the party, who may be
+		// watching from afar.
+		if t2 := normalizar(n.Apresentacao); palavraEm(t2, "voces") || palavraEm(t2, "diante de") {
+			t.Errorf("%s: the introduction needs the party in front: %q", id, n.Apresentacao)
+		}
 		// One introduction never counts as another's.
 		for outro, m := range C.NPCs {
 			if outro != id && m.nomeadoEm(n.Apresentacao) {
