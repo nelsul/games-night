@@ -888,9 +888,9 @@ func (s *State) todosCaidos() bool {
 }
 
 // fecharRodada runs after the game master's beats. If the whole party fell, they are
-// rescued (or, in the finale, it's a defeat). Threats whose clocks filled fire. The chapter
-// may end: the party grows, and the next chapter starts, a vote opens or the ending is
-// told; otherwise a new round opens.
+// rescued (or, in the finale, it's a defeat). A chapter that ended tells how, then threats
+// whose clocks filled fire. If the chapter ended, the party grows, and the next chapter
+// starts, a vote opens or the ending is told; otherwise a new round opens.
 func (s *State) fecharRodada() {
 	s.RodadasNo++
 	k := C.Capitulos[s.Capitulo]
@@ -913,11 +913,15 @@ func (s *State) fecharRodada() {
 			s.mexerRelogio(cmp.Or(k.Relogio, "despertar"), 1)
 		}
 	}
+	// How the chapter ended plays before anything else, the threats it set off included, so
+	// the story never runs backwards and the next chapter never opens on an end nobody saw.
+	s.fechar(s.fim())
 	salto := s.dispararRelogios()
 	if salto < 0 && s.fim() == "" && s.RodadasNo >= MaxRodadasCapitulo {
 		if f := s.escolherFim(); f != "" {
 			s.add(Batida{Tipo: "narracao", Texto: "O tempo não espera por ninguém. Os acontecimentos se precipitam."})
 			s.marcar(f)
+			s.fechar(f)
 		}
 	}
 	switch {
@@ -931,15 +935,19 @@ func (s *State) fecharRodada() {
 		s.Trabalho = &Trabalho{Chave: ChaveEpilogo}
 		s.Intencoes = map[string]*Intencao{}
 	default:
-		// How the chapter ended plays before anything else, so the next one never opens on
-		// an end nobody saw. (A threat's jump has its own beats; the finale, the ending.)
-		if f, ok := k.flag(s.fim()); ok {
-			for _, b := range f.Fecho {
-				s.add(b)
-			}
-		}
 		s.crescer()
 		s.proximoCapitulo()
+	}
+}
+
+// fechar plays the closing beats of the flag that ended the chapter (none for "", and none in
+// the finale, whose end is the ending).
+func (s *State) fechar(fim string) {
+	k := C.Capitulos[s.Capitulo]
+	if f, ok := k.flag(fim); ok && !k.Final {
+		for _, b := range f.Fecho {
+			s.add(b)
+		}
 	}
 }
 

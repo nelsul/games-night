@@ -254,6 +254,28 @@ func TestAChapterClosesOnScreen(t *testing.T) {
 	if fecho < 0 || titulo < fecho {
 		t.Fatalf("the chapter ended off screen: %+v", s.Batidas[from:])
 	}
+	// The end comes before the threats it sets off: the brawl that ends the tournament, then
+	// the war it starts, not the other way round.
+	s = at(t, "torneio")
+	s.Relogios["guerra"] = 4
+	from = len(s.Batidas)
+	s.aplicar(Resposta{Batidas: []Batida{{Tipo: "narracao", Texto: "A arquibancada inteira entra na briga."}}, Flags: []string{"torneio_em_chamas"}})
+	s.fecharRodada()
+	f, _ = C.Capitulos[C.capitulo("torneio")].flag("torneio_em_chamas")
+	fecho = slices.IndexFunc(s.Batidas[from:], func(b Batida) bool { return b.Texto == f.Fecho[0].Texto })
+	guerra := slices.IndexFunc(s.Batidas[from:], func(b Batida) bool { return strings.Contains(b.Texto, "declararam guerra") })
+	if fecho < 0 || guerra < fecho || C.Capitulos[s.Capitulo].ID != "cerco" {
+		t.Fatalf("the war came before the brawl ended: %+v", s.Batidas[from:])
+	}
+	// A chapter that runs out of rounds still closes with its own beats.
+	s = started(t)
+	s.RodadasNo = MaxRodadasCapitulo - 1
+	from = len(s.Batidas)
+	s.fecharRodada()
+	f, _ = C.Capitulos[0].flag(s.Flags[len(s.Flags)-1])
+	if !said(s, from, "O tempo não espera") || !said(s, from, f.Fecho[0].Texto) || s.Numero != 2 {
+		t.Fatalf("a chapter out of rounds: %+v", s.Batidas[from:])
+	}
 }
 
 // Without a model, a chapter still has room to breathe: the stand-in closes it from its 4th
