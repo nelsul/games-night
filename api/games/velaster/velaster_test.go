@@ -273,6 +273,7 @@ func TestAVigorBeatCarriesTheBarBeforeIt(t *testing.T) {
 	 "resumo":"r","gancho":"g"}`}}
 	s := roundWith(t, n)
 	s.Fichas["id-bia"].Vigor = 3
+	semMotivo := s.porqueDoDado("id-ana") // the last loss has no reason: Kael's roll gives one
 	before := len(s.Batidas)
 	runJob(s)
 	novas := s.Batidas[before:]
@@ -287,7 +288,7 @@ func TestAVigorBeatCarriesTheBarBeforeIt(t *testing.T) {
 		{"j1", Barra{12, 12}, "Kael perde 3 de vigor: a estante desaba sobre ele."},
 		{"j1", Barra{9, 12}, "Kael recupera 2 de vigor."},
 		{"j2", Barra{3, 8}, "Lis perde 3 de vigor e cai, sem forças: Odo a empurra sem querer."},
-		{"j1", Barra{11, 12}, "Kael perde 1 de vigor."},
+		{"j1", Barra{11, 12}, "Kael perde 1 de vigor: " + semMotivo},
 	}
 	var got []Batida
 	for _, b := range novas[1:] {
@@ -308,8 +309,8 @@ func TestAVigorBeatCarriesTheBarBeforeIt(t *testing.T) {
 	}
 }
 
-// A loss of vigor says why in its own beat, from the master's reason or the stand-in's,
-// even when the narration left it out.
+// A loss of vigor says why in its own beat, from the master's reason or the stand-in's (or,
+// with neither, the dice), even when the narration left it out.
 func TestALossOfVigorSaysWhy(t *testing.T) {
 	s := started(t)
 	for motivo, want := range map[string]string{
@@ -345,6 +346,25 @@ func TestALossOfVigorSaysWhy(t *testing.T) {
 	motivo := map[bool]string{true: "a tentativa sai cara", false: "o erro cobra seu preço"}[strings.HasPrefix(novas[falhou].Texto, "Kael tenta:")]
 	if perdeu := 12 - s.Fichas["id-ana"].Vigor; novas[dano].Texto != "Kael perde "+string(rune('0'+perdeu))+" de vigor: "+motivo+"." {
 		t.Fatalf("after %q: %q (lost %d)", novas[falhou].Texto, novas[dano].Texto, perdeu)
+	}
+
+	// The master left the reason out, and the narration doesn't show the blow: the roll that
+	// failed, or cost something, says why; without one, the danger does.
+	for resultado, want := range map[string]string{
+		"falha":   "Kael perde 2 de vigor: a falha no teste de Força sai cara.",
+		"parcial": "Kael perde 2 de vigor: o custo do sucesso no teste de Força.",
+		"sucesso": "Kael perde 2 de vigor: o perigo cobra seu preço.",
+	} {
+		s = started(t)
+		s.Intencoes = map[string]*Intencao{"id-ana": {Texto: "Empurro a estante", Atributo: "forca", Rolagem: &Rolagem{Resultado: resultado}}, "id-bia": {Texto: "Olho em volta"}}
+		s.Fichas["id-bia"].Vigor = 1
+		before = len(s.Batidas)
+		s.aplicar(Resposta{Batidas: []Batida{{Tipo: "narracao", Texto: "O selo brilha e se apaga."}},
+			Mudancas: []Mudanca{{Tipo: "vigor", Alvo: "j1", Valor: -2, Motivo: " . "}, {Tipo: "vigor", Alvo: "j2", Valor: -1}}})
+		novas = s.Batidas[before:]
+		if len(novas) != 3 || novas[1].Texto != want || novas[2].Texto != "Lis perde 1 de vigor e cai, sem forças: o perigo cobra seu preço." {
+			t.Errorf("a loss without a reason after a %s: %+v", resultado, novas)
+		}
 	}
 }
 
