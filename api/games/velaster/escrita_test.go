@@ -545,6 +545,33 @@ func TestTheStandInAnswersFromTheStage(t *testing.T) {
 			t.Errorf("a stranger (%q) answered while the party knows %v", got, s.conhecidos())
 		}
 	}
+	// The lines are an ally's: at the ball, where the opening leaves only the traitor on
+	// stage, someone the party knows answers instead, and an enemy never does.
+	s = at(t, "baile")
+	s.comecarCapitulo(s.Capitulo)
+	s.Intencoes = map[string]*Intencao{"id-ana": {Texto: "Procuro uma saída"}}
+	if !slices.Equal(s.Palco.Presentes, []Presente{{Quem: "vharos", Estado: "sorriso"}}) {
+		t.Fatalf("the ball's stage: %+v", s.Palco.Presentes)
+	}
+	for seed := range uint64(20) {
+		if got := quem(s, seed); slices.Contains(hostis, got) || !s.conhece(got) {
+			t.Errorf("at the ball, %q answered like an ally", got)
+		}
+	}
+	s.Palco.Presentes = []Presente{{Quem: "cultista"}, {Quem: "isadora"}}
+	if got := quem(s, 1); got != "isadora" {
+		t.Errorf("Isadora among the cultists, but %q answered", got)
+	}
+	for _, id := range hostis {
+		if _, ok := C.NPCs[id]; !ok {
+			t.Errorf("unknown enemy %q", id)
+		}
+	}
+	// Nobody else: nobody answers.
+	s.Palco.Presentes = []Presente{{Quem: "cavaleiro_negro"}}
+	if got := s.quemReage(Capitulo{NPCs: []string{"cultista", "fera"}}); len(got) > 0 {
+		t.Errorf("only enemies around, but %v may answer", got)
+	}
 }
 
 // The stand-in's reactions go by the round: nobody repeats a line within a chapter.
