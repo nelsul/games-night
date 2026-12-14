@@ -1432,6 +1432,11 @@ func TestTheMapHoldsTogether(t *testing.T) {
 		if r.AoEncher.Capitulo != "" {
 			alcancados[r.AoEncher.Capitulo] = true
 		}
+		for _, b := range r.AoEncher.Batidas {
+			for _, c := range b.Se {
+				known(r.ID, c)
+			}
+		}
 	}
 	for _, k := range C.Capitulos {
 		if k.Final {
@@ -1617,7 +1622,7 @@ func TestEveryNameHasItsPicture(t *testing.T) {
 	}
 	for _, r := range C.Relogios {
 		for _, b := range r.AoEncher.Batidas {
-			check(b, r.ID)
+			check(b.Batida, r.ID)
 		}
 	}
 	for _, x := range C.Extras {

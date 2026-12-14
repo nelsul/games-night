@@ -171,9 +171,16 @@ type Relogio struct {
 }
 
 type Disparo struct {
-	Flag     string   `json:"flag"`
-	Capitulo string   `json:"capitulo,omitempty"`
-	Batidas  []Batida `json:"batidas"`
+	Flag     string     `json:"flag"`
+	Capitulo string     `json:"capitulo,omitempty"`
+	Batidas  []BatidaSe `json:"batidas"`
+}
+
+// BatidaSe is a beat that plays only when its conditions Se hold: a threat fires whatever
+// else happened, but someone the story took away doesn't speak in it.
+type BatidaSe struct {
+	Batida
+	Se []string `json:"se,omitempty"`
 }
 
 // Rumo is a way out of a chapter: to chapter Para, when the conditions Se hold. Titulo and
