@@ -31,11 +31,15 @@
 	type Stage = { cenario: string; cena: string; clima: string; presentes: Presente[] };
 	const MAX_PALCO = 3;
 	// A roll's pace (ms): the first die lands, then the second; Auto then leaves the result up
-	// long enough to read it against the bands, and taps right after the dice land don't skip it.
+	// at least long enough to read it against the bands, and taps right after the dice land
+	// don't skip it.
 	const PRIMEIRO = 1000;
 	const ROLAR = 1400;
 	const LER = 3200;
 	const TRAVA = 500;
+	// How long Auto leaves a beat up, per character: with the typing, about 160 words a
+	// minute, an easy pace with time for the picture too. A roll's sentence gets the same.
+	const POR_LETRA = 50;
 	// A die shows pips, as on a table (the pixel font's 5 reads as an S): where they sit on its
 	// 3 by 3 grid for each face.
 	const PIPS: Record<number, number[]> = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -244,12 +248,16 @@
 		}, 28);
 	}
 
+	/** How long Auto keeps the beat on stage: its reading time, never less than minimo. */
+	function tempoDeLer(minimo: number) {
+		return Math.max(minimo, (atual?.texto.length ?? 0) * POR_LETRA);
+	}
+
 	function terminar() {
 		clearInterval(typing);
 		if (atual) mostrados = atual.texto.length;
 		pronto = true;
-		// With the typing, about 160 words a minute: an easy pace, with time for the picture too.
-		agendar(Math.max(2000, (atual?.texto.length ?? 40) * 50));
+		agendar(tempoDeLer(2000));
 	}
 
 	function agendar(t: number) {
@@ -268,7 +276,8 @@
 		pronto = true;
 		revelouEm = performance.now();
 		som.diceResult(dado.r.resultado);
-		agendar(LER);
+		// The whole sentence shows at once, so it gets its reading time all at once.
+		agendar(tempoDeLer(LER));
 	}
 
 	/** A tap: land the dice, finish typing, or go to the next beat. */
