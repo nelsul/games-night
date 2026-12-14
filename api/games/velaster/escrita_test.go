@@ -222,6 +222,22 @@ func TestTheMasterNeverSpeaksForThePlayers(t *testing.T) {
 	if said(s, from, "Droga") || !said(s, from, "Kael ergue o cajado.") || !s.presente("j1") {
 		t.Errorf("a player's line got played: %+v", s.Batidas[from:])
 	}
+	// Nor by the character's name. But the player's own words, turned into a line, stay on
+	// screen as theirs, so the answer that follows has its question.
+	s.Intencoes = map[string]*Intencao{"id-ana": {Texto: "Pergunto à professora: o que exatamente nos espera lá embaixo?"}}
+	for _, c := range []struct{ quem, texto, want string }{
+		{"Kael", "Droga, o feitiço foi forte demais.", ""},
+		{"kael", "Professora, o que exatamente nos espera lá embaixo?", "Kael: “Professora, o que exatamente nos espera lá embaixo?”"},
+		{"j1", "“O que exatamente nos espera lá embaixo?”", "Kael: “O que exatamente nos espera lá embaixo?”"},
+		{"j1", "O que exatamente nos espera lá embaixo, e por que ninguém volta?", ""},
+		{"j1", "Embaixo?", ""},
+		{"j2", "O que exatamente nos espera lá embaixo?", ""},
+	} {
+		b, ok := s.limpar(Batida{Tipo: "fala", Quem: c.quem, Texto: c.texto})
+		if got := map[bool]string{true: b.Texto}[ok]; got != c.want || ok && (b.Tipo != "narracao" || b.Quem != "") {
+			t.Errorf("%s says %q: %+v (kept %v), want %q", c.quem, c.texto, b, ok, c.want)
+		}
+	}
 	if sistema, _ := s.prompt(); strings.Contains(sistema, "ou do jogador") || !strings.Contains(sistema, "Nunca escreva falas dos personagens dos jogadores") {
 		t.Errorf("the rules still let the master speak for the players: %s", sistema)
 	}

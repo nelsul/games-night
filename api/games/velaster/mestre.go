@@ -10,6 +10,8 @@ import (
 	"math/rand/v2"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // The game master. Each round becomes one background job (games.Worker): the server
@@ -179,15 +181,55 @@ func (s *State) quemValido(q string) bool {
 	return s.byAlias(q) != ""
 }
 
-// falaDeJogador is a line the model wrote for a player's character. Only the players speak
-// for their characters, so it is dropped (not turned into narration: it's in the first person).
-func (s *State) falaDeJogador(b Batida) bool { return b.Tipo == "fala" && s.byAlias(b.Quem) != "" }
+// jogadorQueFala is the player whose character a line from the model speaks for, by alias or
+// by the character's name, or "".
+func (s *State) jogadorQueFala(b Batida) string {
+	if _, ok := C.NPCs[b.Quem]; ok || b.Tipo != "fala" {
+		return ""
+	}
+	if u := s.byAlias(b.Quem); u != "" {
+		return u
+	}
+	quem := normalizar(strings.TrimSpace(b.Quem))
+	for _, u := range s.Jogadores {
+		if f := s.Fichas[u]; f != nil && normalizar(f.Nome) == quem {
+			return u
+		}
+	}
+	return ""
+}
+
+// palavrasDoJogador shows a line the model wrote for a player's character as the player's
+// own words ("Kael: “…”"), when its words are part of what that player wrote this round;
+// else "". The model tends to turn an action into speech, and dropping it would leave the
+// cast answering a question nobody saw asked.
+func (s *State) palavrasDoJogador(u, fala string) string {
+	in, f := s.Intencoes[u], s.Fichas[u]
+	t := strings.Trim(cleanText(fala, 280), ` "“”'`)
+	if in == nil || in.Passou || f == nil {
+		return ""
+	}
+	if p := palavras(t); utf8.RuneCountInString(p) < 8 || !strings.Contains(" "+palavras(in.Texto)+" ", " "+p+" ") {
+		return ""
+	}
+	return fmt.Sprintf("%s: “%s”", f.Nome, t)
+}
+
+// palavras is a text's words alone, normalized, one space apart: "Professora, o que há?"
+// is "professora o que ha".
+func palavras(t string) string {
+	return strings.Join(strings.FieldsFunc(normalizar(t), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }), " ")
+}
 
 // limpar checks one beat from the model; false drops it (empty, the dead speaking, or a
-// player's character speaking).
+// player's character speaking words the player never wrote: only the players speak for
+// their characters, and a line in the first person can't become narration).
 func (s *State) limpar(b Batida) (Batida, bool) {
-	if s.falaDeJogador(b) {
-		return b, false
+	if u := s.jogadorQueFala(b); u != "" {
+		if b.Texto = s.palavrasDoJogador(u, b.Texto); b.Texto == "" {
+			return b, false
+		}
+		b.Tipo, b.Quem = "narracao", ""
 	}
 	b.Texto = cleanText(b.Texto, 420)
 	if b.Texto == "" || (b.Tipo == "fala" && s.morto(b.Quem)) {
