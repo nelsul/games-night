@@ -623,7 +623,8 @@ func (s *State) conhecer(id string) {
 // it brings on stage for the first time gets their introduction: before their first line,
 // in the place where the line happens, or right after a narration that brings them in
 // without saying who they are. A narration that names them as it brings them in is
-// introduction enough. It returns true when it already played b itself.
+// introduction enough, and so is one right before their first line that names them and
+// shows their look. It returns true when it already played b itself.
 func (s *State) apresentar(b *Batida) bool {
 	var novos []string
 	for _, q := range b.Entra {
@@ -640,7 +641,7 @@ func (s *State) apresentar(b *Batida) bool {
 	var intros []Batida
 	for _, id := range novos {
 		s.conhecer(id) // first, so the introduction itself (which brings them in) passes through
-		if !nomeado(id, *b) {
+		if !nomeado(id, *b) && !(b.Tipo == "fala" && id == b.Quem && s.acabaDeMostrar(id)) {
 			intros = append(intros, Batida{Tipo: "narracao", Texto: C.NPCs[id].Apresentacao, Entra: []string{id}})
 		}
 	}
@@ -680,6 +681,25 @@ func (s *State) apresentar(b *Batida) bool {
 // nobody, and whoever an earlier narration did bring on stage is already known.
 func nomeado(id string, b Batida) bool {
 	return b.Tipo == "narracao" && C.NPCs[id].nomeadoEm(b.Texto)
+}
+
+// acabaDeMostrar says the narration right before, in this round, already introduced id, who
+// is about to speak: it names them and shows the look the prompt gave for them, only without
+// them in "entra". That narration then brings them in, so their line doesn't come after a
+// second, near-identical description.
+func (s *State) acabaDeMostrar(id string) bool {
+	if len(s.Batidas) == 0 {
+		return false
+	}
+	x := &s.Batidas[len(s.Batidas)-1]
+	if x.Tipo != "narracao" || x.Rodada != s.Rodada || !C.NPCs[id].mostradoEm(x.Texto) {
+		return false
+	}
+	x.Entra = append(slices.Clone(x.Entra), id)
+	if !s.presente(id) {
+		s.Palco.Presentes = append(s.Palco.Presentes, Presente{Quem: id})
+	}
+	return true
 }
 
 // comecarCapitulo plays a chapter's title and scripted opening, then opens the first round.

@@ -72,6 +72,8 @@ var titulos = []string{"professor", "professora", "mestre", "diretora", "conde",
 
 // nomeadoEm says the text names this cast member: the whole name, or the name without its
 // title, as whole words, so "Odo" is found in "Mestre Odo ergue a lanterna" but not in "todo".
+// A name that starts with its article is also the article and the first word, the way the
+// story calls him: "o Arauto", but not "do Arauto" or "um arauto".
 func (n NPC) nomeadoEm(texto string) bool {
 	texto = normalizar(texto)
 	nome := strings.Fields(normalizar(n.Nome))
@@ -81,8 +83,34 @@ func (n NPC) nomeadoEm(texto string) bool {
 	if palavraEm(texto, strings.Join(nome, " ")) {
 		return true
 	}
+	if len(nome) > 2 && nome[0] == "o" && palavraEm(texto, "o "+nome[1]) {
+		return true
+	}
 	return len(nome) > 1 && slices.Contains(titulos, nome[0]) && palavraEm(texto, strings.Join(nome[1:], " "))
 }
+
+// mostradoEm says the text introduces this cast member as their Apresentacao does: it names
+// them and has at least two words of the look (the part before the name), so the
+// introduction would only say it again. The name's own words and words that show nobody
+// ("quem", "para"…) don't count.
+func (n NPC) mostradoEm(texto string) bool {
+	if !n.nomeadoEm(texto) {
+		return false
+	}
+	texto = palavras(texto)
+	nome := strings.Fields(palavras(n.Nome))
+	olhar, _, _ := strings.Cut(n.Apresentacao, ":")
+	comuns := 0
+	for _, w := range slices.Compact(slices.Sorted(slices.Values(strings.Fields(palavras(olhar))))) {
+		if len(w) >= 4 && !slices.Contains(nome, w) && !slices.Contains(vazias, w) && palavraEm(texto, w) {
+			comuns++
+		}
+	}
+	return comuns >= 2
+}
+
+// vazias are words of an introduction's look that describe nobody.
+var vazias = []string{"algo", "ainda", "atras", "como", "dela", "mais", "nada", "numa", "para", "pela", "quase", "quem", "sobre", "todas", "todos", "tras"}
 
 // palavraEm finds p in texto with no letter or digit right before or after it.
 func palavraEm(texto, p string) bool {

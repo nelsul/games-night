@@ -62,6 +62,37 @@ func TestNewFacesAreIntroducedOnce(t *testing.T) {
 	if len(s.Batidas)-from != 3 || said(s, from, C.NPCs["odo"].Apresentacao) {
 		t.Errorf("a canned introduction after the master named Odo: %+v", s.Batidas[from:])
 	}
+	// The villain, by the name the story calls him.
+	for _, texto := range []string{"Uma máscara cinzenta e rachada ergue a mão: é o Arauto, e todos obedecem.", "O Arauto surge no alto da escada."} {
+		s = started(t)
+		from = len(s.Batidas)
+		s.aplicar(Resposta{Batidas: []Batida{{Tipo: "narracao", Texto: texto, Entra: []string{"arauto"}}, {Tipo: "fala", Quem: "arauto", Texto: "A Coroa chama."}}})
+		if len(s.Batidas)-from != 2 || said(s, from, C.NPCs["arauto"].Apresentacao) {
+			t.Errorf("the Arauto was introduced again after %q: %+v", texto, s.Batidas[from:])
+		}
+	}
+	// Named and shown with the listed look, right before his line, but left out of "entra":
+	// that narration is his introduction and brings him in; the same look again would only
+	// repeat it.
+	s = started(t)
+	from = len(s.Batidas)
+	s.aplicar(Resposta{Batidas: []Batida{
+		{Tipo: "narracao", Texto: "Entre as estantes surge Mestre Odo, um senhor calvo de barba branca comprida, de lanterna na mão."},
+		{Tipo: "fala", Quem: "odo", Texto: "Alunos fora da cama a esta hora?"},
+	}})
+	if novas = s.Batidas[from:]; len(novas) != 2 || !slices.Equal(novas[0].Entra, []string{"odo"}) || !s.presente("odo") || !s.conhece("odo") {
+		t.Errorf("Odo was shown twice, or not brought in: %+v", novas)
+	}
+	// Named with a word of the look in passing is no introduction: his own follows.
+	s = started(t)
+	from = len(s.Batidas)
+	s.aplicar(Resposta{Batidas: []Batida{
+		{Tipo: "narracao", Texto: "Mestre Odo, dizem, nunca larga a barba nem os livros."},
+		{Tipo: "fala", Quem: "odo", Texto: "Alunos fora da cama a esta hora?"},
+	}})
+	if !apresentado(s, from, "odo") || slices.Contains(s.Batidas[from].Entra, "odo") {
+		t.Errorf("Odo spoke after a passing mention, unintroduced: %+v", s.Batidas[from:])
+	}
 	// A name said in passing shows nobody: a warning about him, then his line.
 	s = started(t)
 	from = len(s.Batidas)
@@ -479,5 +510,18 @@ func TestNamesAreFoundAsWholeWords(t *testing.T) {
 	}
 	if !C.NPCs["tomas"].nomeadoEm("TOMAS acena.") || !C.NPCs["arauto"].nomeadoEm("o arauto cinzento sussurra") || C.NPCs["arauto"].nomeadoEm("um arauto do rei") {
 		t.Error("names with accents or titles")
+	}
+	// The article and the first word are the name the story uses; joined to another word
+	// ("do", "ao", "pelo") they only mention him.
+	for texto, want := range map[string]bool{
+		"O Arauto surge no alto da escada.": true,
+		"Todos se calam: é o Arauto.":       true,
+		"O selo do Arauto brilha.":          false,
+		"Kael jura lealdade ao Arauto.":     false,
+		"Pelo Arauto!":                      false,
+	} {
+		if C.NPCs["arauto"].nomeadoEm(texto) != want {
+			t.Errorf("the Arauto in %q: %v", texto, !want)
+		}
 	}
 }
