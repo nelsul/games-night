@@ -430,9 +430,8 @@ class Sound {
 		}
 	}
 
-	/** The dice land: the rattle stops (a tap can land them early) and a chime tells the result. */
-	diceResult(resultado: string) {
-		if (!this.voices || !this.init()) return;
+	/** The rattle stops: the dice landed, or nobody is watching them anymore (a skip, leaving). */
+	stopDice() {
 		for (const n of this.rattle) {
 			try {
 				n.stop();
@@ -441,6 +440,12 @@ class Sound {
 			}
 		}
 		this.rattle = [];
+	}
+
+	/** The dice land: the rattle stops (a tap can land them early) and a chime tells the result. */
+	diceResult(resultado: string) {
+		this.stopDice();
+		if (!this.voices || !this.init()) return;
 		const t = this.ac!.currentTime + 0.02;
 		const notes = resultado === 'sucesso' ? [72, 76, 79, 84] : resultado === 'parcial' ? [72, 76, 74] : [64, 60, 55];
 		notes.forEach((m, i) => this.voice('triangle', midiHz(m), t + i * 0.11, 0.5, 0.18, 0.004, 4000, true, this.voiceBus!));
