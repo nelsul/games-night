@@ -1,0 +1,155 @@
+package velaster
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// How the story is told on screen: who shows up and how, who speaks, how fast it goes.
+
+// apresentado says the beat right before id's first line from `from` on is their introduction.
+func apresentado(s *State, from int, id string) bool {
+	i := slices.IndexFunc(s.Batidas[from:], func(b Batida) bool { return b.Tipo == "fala" && b.Quem == id })
+	if i < 1 {
+		return false
+	}
+	b := s.Batidas[from+i-1]
+	return b.Tipo == "narracao" && b.Texto == C.NPCs[id].Apresentacao && slices.Equal(b.Entra, []string{id})
+}
+
+func TestNewFacesAreIntroducedOnce(t *testing.T) {
+	s := started(t)
+	from := len(s.Batidas)
+	s.aplicar(Resposta{Batidas: []Batida{{Tipo: "fala", Quem: "odo", Estado: "bravo", Cenario: "biblioteca_noite", Clima: "tensao", Texto: "Alunos fora da cama a esta hora?"}}})
+	novas := s.Batidas[from:]
+	if len(novas) != 2 || !apresentado(s, from, "odo") {
+		t.Fatalf("Odo spoke without an introduction: %+v", novas)
+	}
+	// He is shown where the line happens: the place moves to the introduction.
+	if novas[0].Cenario != "biblioteca_noite" || novas[0].Clima != "tensao" || novas[1].Cenario != "" || novas[1].Clima != "" {
+		t.Errorf("the place came with the line, after the introduction: %+v", novas)
+	}
+	if !s.conhece("odo") || !s.presente("odo") || s.Palco.Cenario != "biblioteca_noite" {
+		t.Errorf("after Odo's introduction: known %v, stage %+v", s.conhecidos(), s.Palco)
+	}
+	s.Rodada++
+	from = len(s.Batidas)
+	s.aplicar(Resposta{Batidas: []Batida{{Tipo: "fala", Quem: "odo", Texto: "De novo vocês?"}}})
+	if len(s.Batidas)-from != 1 {
+		t.Errorf("Odo was introduced twice: %+v", s.Batidas[from:])
+	}
+
+	// The master's own introduction counts, in the same beat or earlier in the round.
+	s = started(t)
+	from = len(s.Batidas)
+	s.aplicar(Resposta{Batidas: []Batida{
+		{Tipo: "narracao", Texto: "Mestre Odo surge entre as estantes, de lanterna na mão."},
+		{Tipo: "narracao", Texto: "A chama treme."},
+		{Tipo: "fala", Quem: "odo", Texto: "Quem está aí?"},
+	}})
+	if len(s.Batidas)-from != 3 || said(s, from, C.NPCs["odo"].Apresentacao) {
+		t.Errorf("a canned introduction after the master named Odo: %+v", s.Batidas[from:])
+	}
+
+	// Brought in by a narration that doesn't say who: introduced right after it.
+	from = len(s.Batidas)
+	s.aplicar(Resposta{Batidas: []Batida{{Tipo: "narracao", Texto: "Passos descem a escada.", Entra: []string{"lys"}}}})
+	novas = s.Batidas[from:]
+	if len(novas) != 2 || slices.Contains(novas[0].Entra, "lys") || novas[1].Texto != C.NPCs["lys"].Apresentacao || !slices.Equal(novas[1].Entra, []string{"lys"}) || !s.presente("lys") {
+		t.Errorf("Lys came in unannounced: %+v", novas)
+	}
+
+	// The scripted beats too: the nurse after the party falls.
+	for _, f := range s.Fichas {
+		f.Vigor = 0
+	}
+	from = len(s.Batidas)
+	s.fecharRodada()
+	i := slices.IndexFunc(s.Batidas[from:], func(b Batida) bool { return strings.HasPrefix(b.Texto, "Tudo escurece.") })
+	if !apresentado(s, from, "celine") || i < 0 || slices.Contains(s.Batidas[from+i].Entra, "celine") {
+		t.Errorf("Celine was not introduced after the rescue: %+v", s.Batidas[from:])
+	}
+}
+
+func TestScriptedOpeningsIntroduceNewcomers(t *testing.T) {
+	s := started(t)
+	// The arrival introduces its four by hand (TestCharactersThenTheOpening counts its beats).
+	if got := s.conhecidos(); !slices.Equal(got, []string{"seraphine", "dario", "maren", "isadora"}) {
+		t.Fatalf("met at the arrival: %v", got)
+	}
+	from := len(s.Batidas)
+	s.comecarCapitulo(C.capitulo("selo"))
+	if !apresentado(s, from, "odo") || !apresentado(s, from, "lys") {
+		t.Errorf("the library's opening shows strangers: %+v", s.Batidas[from:])
+	}
+	// As in a real match: Odo caught the party in the first chapter, Lys is new.
+	s = started(t)
+	s.conhecer("odo")
+	from = len(s.Batidas)
+	s.comecarCapitulo(C.capitulo("selo"))
+	if said(s, from, C.NPCs["odo"].Apresentacao) || !apresentado(s, from, "lys") {
+		t.Errorf("introductions in the library's opening after meeting Odo: %+v", s.Batidas[from:])
+	}
+}
+
+// A match saved before the party's acquaintances were kept: whoever already spoke or stood on
+// stage counts as met.
+func TestOldMatchesRememberWhoTheyMet(t *testing.T) {
+	s := started(t)
+	s.Seq++
+	s.Batidas = append(s.Batidas, Batida{Seq: s.Seq, Rodada: s.Rodada, Tipo: "fala", Quem: "odo", Texto: "Silêncio, por favor."})
+	raw, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	_ = json.Unmarshal(raw, &m)
+	delete(m, "conhecidos")
+	raw, _ = json.Marshal(m)
+	var old State
+	if err := json.Unmarshal(raw, &old); err != nil || old.Conhecidos != nil {
+		t.Fatalf("decoding an old match: %v, %v", err, old.Conhecidos)
+	}
+	old.Rodada++
+	from := len(old.Batidas)
+	old.aplicar(Resposta{Batidas: []Batida{{Tipo: "fala", Quem: "odo", Texto: "De novo vocês?"}, {Tipo: "fala", Quem: "lys", Texto: "Deixe-os, Odo."}}})
+	if said(&old, from, C.NPCs["odo"].Apresentacao) || !apresentado(&old, from, "lys") {
+		t.Errorf("an old match: %+v", old.Batidas[from:])
+	}
+	if !slices.Equal(old.Conhecidos, []string{"seraphine", "dario", "maren", "isadora", "odo", "lys"}) {
+		t.Errorf("met: %v", old.Conhecidos)
+	}
+}
+
+func TestEveryoneHasAnIntroduction(t *testing.T) {
+	for id, n := range C.NPCs {
+		if !n.nomeadoEm(n.Apresentacao) {
+			t.Errorf("%s: the introduction doesn't say who they are: %q", id, n.Apresentacao)
+		}
+		// One introduction never counts as another's.
+		for outro, m := range C.NPCs {
+			if outro != id && m.nomeadoEm(n.Apresentacao) {
+				t.Errorf("%s's introduction names %s", id, outro)
+			}
+		}
+	}
+}
+
+func TestNamesAreFoundAsWholeWords(t *testing.T) {
+	odo := C.NPCs["odo"]
+	for texto, want := range map[string]bool{
+		"Mestre Odo ergue a lanterna.": true,
+		"— Odo! — grita alguém.":       true,
+		"O som vem de todo lado.":      false,
+		"Odorico não está aqui.":       false,
+	} {
+		if odo.nomeadoEm(texto) != want {
+			t.Errorf("Odo in %q: %v", texto, !want)
+		}
+	}
+	if !C.NPCs["tomas"].nomeadoEm("TOMAS acena.") || !C.NPCs["arauto"].nomeadoEm("o arauto cinzento sussurra") || C.NPCs["arauto"].nomeadoEm("um arauto do rei") {
+		t.Error("names with accents or titles")
+	}
+}
