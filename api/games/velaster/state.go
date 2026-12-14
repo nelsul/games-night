@@ -404,34 +404,70 @@ func (s *State) resolver(rng *rand.Rand) {
 		in.Rolagem = &r
 		s.registrar(Feito{Alias: s.alias(u), Texto: in.Texto, Atributo: in.Atributo, Resultado: r.Resultado})
 		s.add(Batida{Tipo: "rolagem", Quem: s.alias(u), Atributo: in.Atributo, Rolagem: &r,
-			Texto: fmt.Sprintf("%s testa %s: %d + %d %+d = %d, %s.", f.Nome, C.atributoNome(in.Atributo), r.Dados[0], r.Dados[1], r.Bonus, r.Total, resultadoNome(r.Resultado))})
+			Texto: textoRolagem(f.Nome, C.atributoNome(in.Atributo), r)})
 	}
 	s.Fase = FaseMestre
 	s.Trabalho = &Trabalho{Chave: fmt.Sprintf("rodada-%d", s.Rodada)}
 }
 
+// The lowest totals of a roll's bands: below MinParcial is a failure.
+const (
+	MinSucesso = 10
+	MinParcial = 7
+)
+
+// Faixa is a band of totals and what it means in the story. The roll's beat, the game
+// master's prompt and the phones (through elenco.json) all read this one table, so what the
+// screen promises is what the server rolled.
+type Faixa struct {
+	ID      string `json:"id"` // sucesso, parcial, falha
+	Nome    string `json:"nome"`
+	Faixa   string `json:"faixa"`   // the totals, in words
+	Sentido string `json:"sentido"` // what it does to the story
+}
+
+// Faixas runs from the lowest band to the highest, the way the stage draws them.
+var Faixas = []Faixa{
+	{"falha", "Falha", fmt.Sprintf("%d ou menos", MinParcial-1), "não dá certo, e a situação piora"},
+	{"parcial", "Sucesso com custo", fmt.Sprintf("%d a %d", MinParcial, MinSucesso-1), "dá certo, mas com um custo"},
+	{"sucesso", "Sucesso", fmt.Sprintf("%d ou mais", MinSucesso), "dá certo como queria"},
+}
+
+func faixa(resultado string) Faixa {
+	if i := slices.IndexFunc(Faixas, func(f Faixa) bool { return f.ID == resultado }); i >= 0 {
+		return Faixas[i]
+	}
+	return Faixas[0]
+}
+
+func resultado(total int) string {
+	switch {
+	case total >= MinSucesso:
+		return "sucesso"
+	case total >= MinParcial:
+		return "parcial"
+	}
+	return "falha"
+}
+
 func rolar(rng *rand.Rand, bonus int) Rolagem {
 	r := Rolagem{Dados: [2]int{1 + rng.IntN(6), 1 + rng.IntN(6)}, Bonus: bonus}
 	r.Total = r.Dados[0] + r.Dados[1] + bonus
-	switch {
-	case r.Total >= 10:
-		r.Resultado = "sucesso"
-	case r.Total >= 7:
-		r.Resultado = "parcial"
-	default:
-		r.Resultado = "falha"
-	}
+	r.Resultado = resultado(r.Total)
 	return r
 }
 
-func resultadoNome(r string) string {
-	switch r {
-	case "sucesso":
-		return "sucesso"
-	case "parcial":
-		return "sucesso com custo"
+// textoRolagem is a roll's beat: who tests what, the dice and the bonus apart, the total,
+// and the band it fell in with what that means, so nobody needs the rules page to read it.
+// It starts with "<name> testa <attribute>", the part the stage shows while the dice roll.
+func textoRolagem(nome, atributo string, r Rolagem) string {
+	sinal := "+"
+	if r.Bonus < 0 {
+		sinal = "−" // a real minus, as the phones print it
 	}
-	return "falha"
+	f := faixa(r.Resultado)
+	return fmt.Sprintf("%s testa %s: 2d6 (%d + %d) %s %d = %d. %s (%s): %s.",
+		nome, atributo, r.Dados[0], r.Dados[1], sinal, max(r.Bonus, -r.Bonus), r.Total, f.Nome, f.Faixa, f.Sentido)
 }
 
 func (s *State) usar(userID, item string) error {

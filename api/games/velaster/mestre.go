@@ -592,7 +592,9 @@ Escreva de 3 a 6 batidas.`, C.Titulo, C.Premissa, regrasDoMestre, strings.Join(C
 		case in.Passou:
 			fmt.Fprintf(&b, "- %s (%s) observa, sem agir.\n", s.alias(u), f.Nome)
 		case in.Rolagem != nil:
-			fmt.Fprintf(&b, "- %s (%s): \"%s\" — testou %s: %d, %s.\n", s.alias(u), f.Nome, in.Texto, C.atributoNome(in.Atributo), in.Rolagem.Total, in.Rolagem.Resultado)
+			// The players read the band and its meaning on screen: the narration has to agree.
+			fx := faixa(in.Rolagem.Resultado)
+			fmt.Fprintf(&b, "- %s (%s): \"%s\" — testou %s: %d, %s (%s): %s; a narração precisa mostrar isso.\n", s.alias(u), f.Nome, in.Texto, C.atributoNome(in.Atributo), in.Rolagem.Total, in.Rolagem.Resultado, fx.Faixa, fx.Sentido)
 		default:
 			fmt.Fprintf(&b, "- %s (%s): \"%s\" — sem teste.\n", s.alias(u), f.Nome, in.Texto)
 		}
