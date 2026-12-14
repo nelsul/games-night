@@ -131,7 +131,7 @@
 	let confirmar = $state(false);
 
 	const sinal = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
-	const coracoes = (v: number) => (v > 0 ? '♥'.repeat(v) : v < 0 ? '✕'.repeat(-v) : '—');
+	const coracoes = (v: number) => (v > 0 ? '\u2665\uFE0E'.repeat(v) : v < 0 ? '✕'.repeat(-v) : '—');
 	const personagem = (alias: string) => match.jogadores.find((j) => j.alias === alias)?.ficha?.nome ?? alias;
 	const relogioNome = (id: string) => C.relogios.find((r) => r.id === id)?.nome ?? id;
 	const votos = $derived(match.rumo ? Object.keys(match.rumo.votos).length : 0);
@@ -234,7 +234,7 @@
 			</section>
 		{:else if match.fase === 'mestre'}
 			<p class="pensando" in:fade={{ duration: ms(200) }}>
-				<span class="pena">✒</span> O mestre está narrando…{#if match.mestre.erro}<span class="small"> (tentando de novo)</span>{/if}
+				<span class="pena">{'\u2712\uFE0E'}</span> O mestre está narrando…{#if match.mestre.erro}<span class="small"> (tentando de novo)</span>{/if}
 			</p>
 		{:else if podeAgir}
 			<form class="acao" onsubmit={agir} in:fade={{ duration: ms(200) }}>
@@ -331,7 +331,7 @@
 			{#if j.afinidades && Object.keys(j.afinidades).length}
 				<h4>O que pensam dele(a)</h4>
 				<ul class="afin">
-					{#each Object.entries(j.afinidades) as [npc, v] (npc)}<li><span>{C.npcs[npc]?.nome}</span><b class:bom={v > 0}>{v > 0 ? '♥'.repeat(v) : '✕'.repeat(-v)}</b></li>{/each}
+					{#each Object.entries(j.afinidades) as [npc, v] (npc)}<li><span>{C.npcs[npc]?.nome}</span><b class:bom={v > 0}>{v > 0 ? '\u2665\uFE0E'.repeat(v) : '✕'.repeat(-v)}</b></li>{/each}
 				</ul>
 			{/if}
 		</div>
