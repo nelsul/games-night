@@ -342,11 +342,20 @@
 	const texto = $derived(atual ? atual.texto.slice(0, mostrados) : '');
 	// The part not typed yet still takes its space, so the box doesn't grow line by line.
 	const resto = $derived(atual ? atual.texto.slice(mostrados) : '');
+
+	// The focused stage takes its keys itself, once: the match screen's own keys (on the
+	// window) mustn't move the story a second time, landing dice the same press just threw.
+	function tecla(e: KeyboardEvent) {
+		if (e.key !== 'Enter' && e.key !== ' ') return;
+		e.preventDefault();
+		e.stopPropagation();
+		avancar();
+	}
 </script>
 
 <div class="palco-wrap">
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<div class="palco" class:tremer role="button" tabindex="0" aria-label="Avançar a história" onclick={avancar} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && avancar()}>
+	<div class="palco" class:tremer role="button" tabindex="0" aria-label="Avançar a história" onclick={avancar} onkeydown={tecla}>
 		{#key fundo}
 			<img class="fundo" src={fundo} alt="" in:fade={{ duration: ms(450) }} />
 		{/key}
