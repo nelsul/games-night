@@ -227,7 +227,8 @@
 		clearInterval(typing);
 		if (atual) mostrados = atual.texto.length;
 		pronto = true;
-		agendar(Math.max(1600, (atual?.texto.length ?? 40) * 38));
+		// With the typing, about 160 words a minute: an easy pace, with time for the picture too.
+		agendar(Math.max(2000, (atual?.texto.length ?? 40) * 50));
 	}
 
 	function agendar(t: number) {
