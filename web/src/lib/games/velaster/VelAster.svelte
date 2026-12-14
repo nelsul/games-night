@@ -12,7 +12,7 @@
 	import Palco from './Palco.svelte';
 	import Criacao from './Criacao.svelte';
 	import { createSound } from './audio';
-	import { C, itemSrc, retratoSrc, type Jogador, type MatchView } from './types';
+	import { C, itemSrc, retratoSrc, testeDica, type Jogador, type MatchView } from './types';
 
 	let {
 		room,
@@ -287,7 +287,7 @@
 					{/if}
 					<label class="sr" for="vel-acao">O que {minhaFicha?.nome} faz?</label>
 					<textarea id="vel-acao" bind:value={texto} maxlength="280" rows="3" placeholder="O que {minhaFicha?.nome} faz?"></textarea>
-					<div class="attrs" role="radiogroup" aria-label="O que você testa">
+					<div class="attrs" role="radiogroup" aria-label="O que você testa" aria-describedby="vel-teste">
 						<button type="button" role="radio" aria-checked={atributo === ''} class:on={atributo === ''} onclick={() => (atributo = '')}>Sem teste</button>
 						{#each C.atributos as a (a.id)}
 							<button type="button" role="radio" aria-checked={atributo === a.id} class:on={atributo === a.id} aria-label="{a.nome} {sinal(minhaFicha?.attrs[a.id] ?? 0)}: {a.desc}" onclick={() => (atributo = a.id)}>
@@ -295,6 +295,8 @@
 							</button>
 						{/each}
 					</div>
+					<!-- What the pick rolls and what each total gives, before anyone rolls. -->
+					<p class="teste small muted" id="vel-teste">{testeDica(atributo, minhaFicha?.attrs[atributo] ?? 0)}</p>
 					<div class="row">
 						<button class="btn btn-ghost" type="button" disabled={busy} onclick={() => send({ type: 'passar' })}>Só observar</button>
 						<button class="btn btn-primary grow" disabled={busy || texto.trim().length < 3}>Agir</button>
@@ -655,6 +657,10 @@
 		border-color: var(--vel-gold);
 		background: var(--vel-panel-on);
 		color: var(--vel-gold);
+	}
+	.teste {
+		margin: 0;
+		line-height: 1.4;
 	}
 	.row {
 		display: flex;

@@ -4,11 +4,21 @@
 // endings stay on the server; a Go test keeps elenco.json up to date.
 import elencoJSON from './elenco.json';
 
+export type Resultado = 'sucesso' | 'parcial' | 'falha';
+
 export interface Rolagem {
 	dados: [number, number];
 	bonus: number;
 	total: number;
-	resultado: 'sucesso' | 'parcial' | 'falha';
+	resultado: Resultado;
+}
+
+/** A band of a roll's totals and what it does to the story (state.go Faixas). */
+export interface Faixa {
+	id: Resultado;
+	nome: string;
+	faixa: string;
+	sentido: string;
 }
 
 export interface Batida {
@@ -146,6 +156,8 @@ export interface Elenco {
 	efeitos: string[];
 	noite: string[];
 	itens: Record<string, { nome: string; vigor?: number }>;
+	/** A test is 2d6 plus the attribute; the bands run from the lowest to the highest. */
+	teste: { sucesso: number; parcial: number; faixas: Faixa[] };
 }
 
 export const C = elencoJSON as unknown as Elenco;
@@ -176,4 +188,17 @@ export function retratoSrc(id: string, estado?: string): string {
 
 export const visual = (id: string) => C.retratos_jogador.find((r) => r.id === id);
 
-export const resultadoNome: Record<string, string> = { sucesso: 'Sucesso', parcial: 'Sucesso com custo', falha: 'Falha' };
+export const resultadoNome = Object.fromEntries(C.teste.faixas.map((f) => [f.id, f.nome])) as Record<string, string>;
+
+export const atributoNome = (id?: string) => C.atributos.find((a) => a.id === id)?.nome ?? '';
+
+/** A bonus as a roll prints it: "+ 2", "− 1", "+ 0". */
+export const bonusTexto = (n: number) => `${n < 0 ? '−' : '+'} ${Math.abs(n)}`;
+
+/** What testing an attribute rolls and what each band gives, for the action form. */
+export function testeDica(atributo: string, bonus: number): string {
+	if (!atributo) return 'Sem teste: sem dados. A ação acontece, mas não resolve um perigo sozinha.';
+	// From the highest band down. A failure's name hides its cost, so it says it.
+	const faixas = [...C.teste.faixas].reverse().map((f) => `${f.faixa}: ${f.nome.toLowerCase()}${f.id === 'falha' ? ', e a situação piora' : ''}.`);
+	return `Teste de ${atributoNome(atributo)}: 2d6 ${bonusTexto(bonus)}. ${faixas.join(' ')}`;
+}
