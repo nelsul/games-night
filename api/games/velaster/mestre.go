@@ -179,8 +179,16 @@ func (s *State) quemValido(q string) bool {
 	return s.byAlias(q) != ""
 }
 
-// limpar checks one beat from the model; false drops it (empty, or the dead speaking).
+// falaDeJogador is a line the model wrote for a player's character. Only the players speak
+// for their characters, so it is dropped (not turned into narration: it's in the first person).
+func (s *State) falaDeJogador(b Batida) bool { return b.Tipo == "fala" && s.byAlias(b.Quem) != "" }
+
+// limpar checks one beat from the model; false drops it (empty, the dead speaking, or a
+// player's character speaking).
 func (s *State) limpar(b Batida) (Batida, bool) {
+	if s.falaDeJogador(b) {
+		return b, false
+	}
 	b.Texto = cleanText(b.Texto, 420)
 	if b.Texto == "" || (b.Tipo == "fala" && s.morto(b.Quem)) {
 		return b, false
@@ -211,7 +219,7 @@ func (s *State) limpar(b Batida) (Batida, bool) {
 // aplicar validates the game master's answer and plays it into the match.
 func (s *State) aplicar(r Resposta) {
 	for i, b := range r.Batidas {
-		if i >= 16 {
+		if i >= 8 { // a round is a moment (the prompt asks for 3 to 6); introductions come on top
 			break
 		}
 		if b, ok := s.limpar(b); ok {
@@ -327,7 +335,7 @@ func (s *State) aplicar(r Resposta) {
 
 // ---- the prompt ----
 
-const regrasDoMestre = `Escreva SEMPRE em português do Brasil, com frases curtas e vivas, no tom de um RPG de fantasia (aventura, mistério, humor leve; nada explícito).
+const regrasDoMestre = `Escreva SEMPRE em português do Brasil, no tom de um RPG de fantasia (aventura, mistério, humor leve; nada explícito).
 Os jogadores escrevem o que fazem; o servidor rola 2d6 + atributo e diz o resultado:
 - sucesso (10+): dá certo como o jogador queria;
 - parcial (7 a 9): dá certo, mas com um custo, uma escolha difícil ou uma complicação;
@@ -335,20 +343,33 @@ Os jogadores escrevem o que fazem; o servidor rola 2d6 + atributo e diz o result
 Ações sem teste acontecem, mas não resolvem perigos sozinhas.
 
 Como um bom mestre de mesa:
-- Os jogadores decidem o que os personagens deles fazem, pensam e falam; você decide como o mundo responde. Nunca fale nem decida por eles.
+- Os jogadores decidem o que os personagens deles fazem, pensam, sentem e falam; você decide como o mundo responde. Nunca escreva falas dos personagens dos jogadores ("quem" é sempre alguém do elenco) nem decida o próximo passo deles: narre a ação de cada um como o jogador escreveu, em terceira pessoa.
 - Apresente situações, não soluções. Todo problema tem vários jeitos de resolver (lutar, convencer, enganar, estudar, se esgueirar, usar magia): aceite o plano dos jogadores e faça-o valer.
-- Se eles saírem do roteiro, siga-os: improvise com os lugares e o elenco listados. Não bloqueie; deixe o mundo reagir (o tempo passa, as ameaças avançam, alguém percebe).
+- Se eles saírem do roteiro, siga-os: improvise com os lugares e o elenco listados. Não bloqueie; deixe o mundo reagir (as ameaças avançam, alguém percebe).
 - Quando alguém falha ou hesita, faça um movimento de mestre: mostrar sinais de uma ameaça, causar dano, tirar ou quebrar algo, oferecer uma oportunidade com custo, revelar uma verdade incômoda, separar o grupo, pôr alguém querido em perigo, avançar um relógio.
 - O elenco tem vontade própria: cada um quer algo, lembra do que os jogadores fizeram (afinidade) e age de acordo. Aliados podem virar inimigos, e inimigos, aliados.
 - Use as motivações e os laços dos personagens dos jogadores: crie cenas que os testem.
 - Termine cada rodada numa situação aberta, com uma pergunta aos jogadores.
 
+Ritmo:
+- Uma rodada é um momento: conte o resultado das ações desta rodada e a reação imediata do mundo, e pare. No máximo uma novidade por rodada (alguém chega, algo é descoberto, um perigo aparece).
+- Não pule o tempo nem leve o grupo a outro lugar se os jogadores não pediram (dormir, esperar, viajar, ir até lá).
+- Descreva antes de agir: quando o lugar muda, a primeira batida é uma narração que mostra o lugar. O cenário muda numa narração, nunca numa fala.
+- A história tem hora: quando amanhecer ou anoitecer, marque "hora" na batida em que isso acontece. Lugares (só de noite) não têm imagem de dia: evite-os de dia.
+- Quem está marcado NOVO ainda não foi visto pelo grupo: antes da primeira fala dessa pessoa, apresente-a numa narração com o nome, a aparência e o que ela está fazendo, com o id em "entra". O grupo só sabe o nome de quem já foi apresentado.
+- Papel, jeito, segredos e destinos do elenco são anotações suas: o grupo só sabe o que as batidas mostraram. Revele os segredos aos poucos, ao longo de vários capítulos, e só quando os jogadores investigarem.
+
+Escrita:
+- Português correto e natural; frases curtas e concretas, com o que se vê, se ouve e se sente.
+- Cada batida traz algo novo: não repita a anterior nem explique o que a cena já mostrou.
+- Cada pessoa do elenco fala do seu jeito.
+
 O mundo muda com as ações dos jogadores, e você registra isso:
-- flags: marque quando o fato acontecer. As FINAIS encerram o capítulo, cada uma de um jeito, e abrem caminhos diferentes. Quem decide qual acontece são as ações dos jogadores, não você.
+- flags: marque só quando o fato acontecer nas batidas desta rodada. As FINAIS encerram o capítulo, cada uma de um jeito, e abrem caminhos diferentes. Quem decide qual acontece são as ações dos jogadores, não você.
 - relogios: ameaças. Avance (+1) quando os jogadores falham, ignoram um perigo ou perdem tempo; recue (-1) quando agem contra ela com sucesso. Quando um relógio enche, a consequência acontece.
 - reputacao: facções que lembram do grupo. +1 ou -1 quando uma ação as ajuda ou as prejudica.
 - destinos: o que acontece com alguém do elenco (virar aliado, ser preso, morrer…). Só mude quando acontecer na história; quem morre não volta.
-- Dano: no máximo 4 de vigor por mudança, e só em falhas ou parciais arriscadas.
+- Dano: no máximo 4 de vigor por mudança, e só em falhas ou parciais arriscadas. Toda perda de vigor aparece antes nas batidas (o golpe, a queda, o feitiço que se volta contra quem o lançou). Toda mudança de vigor leva "motivo": curto, começando com letra minúscula, como "a rajada do mago sombrio"; os jogadores o leem logo depois das batidas.
 - Use só os ids listados (elenco, jogadores, cenários, estados, climas, efeitos, itens, flags, relógios, facções, destinos).`
 
 func (s *State) prompt() (sistema, usuario string) {
@@ -360,8 +381,8 @@ func (s *State) prompt() (sistema, usuario string) {
 %s
 
 Responda SOMENTE um objeto JSON neste formato:
-{"batidas":[{"tipo":"narracao|fala","quem":"id do elenco ou do jogador (só em fala)","texto":"...","estado":"%s","cenario":"id (só quando o lugar muda)","clima":"%s","efeito":"%s","entra":["ids que entram em cena"],"sai":["ids que saem"]}],
- "mudancas":[{"tipo":"vigor|item|afinidade","alvo":"j1","valor":-2,"item":"id","npc":"id","motivo":"..."}],
+{"batidas":[{"tipo":"narracao|fala","quem":"id do elenco (só em fala; nunca um jogador)","texto":"...","estado":"%s","cenario":"id do lugar (só quando o lugar muda)","hora":"dia|noite (só na batida em que amanhece ou anoitece)","clima":"%s","efeito":"%s","entra":["ids que entram em cena"],"sai":["ids que saem"]}],
+ "mudancas":[{"tipo":"vigor|item|afinidade","alvo":"j1","valor":-2,"item":"id","npc":"id","motivo":"o que causou, curto e em minúscula (obrigatório no vigor)"}],
  "flags":["flag"],
  "relogios":[{"id":"relógio","valor":1,"motivo":"..."}],
  "reputacao":[{"id":"facção","valor":-1,"motivo":"..."}],
@@ -369,7 +390,7 @@ Responda SOMENTE um objeto JSON neste formato:
  "resumo":"o que aconteceu nesta rodada, em 1 ou 2 frases",
  "gancho":"a situação agora, como uma pergunta aos jogadores",
  "sugestoes":["até 3 ideias curtas e diferentes entre si do que fazer"]}
-Escreva de 3 a 8 batidas.`, C.Titulo, C.Premissa, regrasDoMestre, strings.Join(C.Estados, "|"), strings.Join(C.Climas, "|"), strings.Join(C.Efeitos, "|"))
+Escreva de 3 a 6 batidas.`, C.Titulo, C.Premissa, regrasDoMestre, strings.Join(C.Estados, "|"), strings.Join(C.Climas, "|"), strings.Join(C.Efeitos, "|"))
 	sistema = b.String()
 
 	b.Reset()
@@ -393,7 +414,7 @@ Escreva de 3 a 8 batidas.`, C.Titulo, C.Premissa, regrasDoMestre, strings.Join(C
 		fmt.Fprintf(&b, "- %s: %s%s\n", f.ID, f.Desc, marca)
 	}
 	if s.RodadasNo >= 6 {
-		b.WriteString("O capítulo já está longo: conduza a cena para um dos finais, conforme o que os jogadores fizeram.\n")
+		b.WriteString("O capítulo já está longo: nas próximas rodadas, leve a cena a um dos finais que as ações dos jogadores apontam. Mostre o fato nas batidas antes de marcar a flag FINAL.\n")
 	}
 	if len(s.Flags) > 0 {
 		fmt.Fprintf(&b, "Já aconteceu na campanha: %s\n", strings.Join(s.Flags, ", "))
@@ -428,15 +449,22 @@ Escreva de 3 a 8 batidas.`, C.Titulo, C.Premissa, regrasDoMestre, strings.Join(C
 			elenco = append(elenco, p.Quem)
 		}
 	}
+	// The party hasn't met whoever is marked NOVO: the game master introduces them first.
+	novo := func(id, marca string) string {
+		if s.conhece(id) {
+			return ""
+		}
+		return marca
+	}
 	for _, id := range elenco {
 		n := C.NPCs[id]
-		fmt.Fprintf(&b, "- %s: %s, %s; %s; rostos: %s%s\n", id, n.Nome, n.Papel, n.Personalidade, strings.Join(n.Estados, ", "), s.destinoTexto(id))
+		fmt.Fprintf(&b, "- %s: %s, %s; %s; rostos: %s%s%s\n", id, n.Nome, n.Papel, n.Personalidade, strings.Join(n.Estados, ", "), s.destinoTexto(id), novo(id, " [NOVO: o grupo ainda não conhece]"))
 	}
 	var outros []string
 	for _, id := range slices.Sorted(maps.Keys(C.NPCs)) {
 		if !slices.Contains(elenco, id) {
 			n := C.NPCs[id]
-			outros = append(outros, fmt.Sprintf("%s (%s, %s%s)", id, n.Nome, n.Papel, s.destinoTexto(id)))
+			outros = append(outros, fmt.Sprintf("%s (%s, %s%s)%s", id, n.Nome, n.Papel, s.destinoTexto(id), novo(id, " [NOVO]")))
 		}
 	}
 	fmt.Fprintf(&b, "OUTROS QUE PODEM APARECER SE FIZER SENTIDO: %s\n", strings.Join(outros, "; "))

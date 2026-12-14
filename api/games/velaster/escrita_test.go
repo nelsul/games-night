@@ -124,6 +124,60 @@ func TestOldMatchesRememberWhoTheyMet(t *testing.T) {
 	}
 }
 
+func TestTheMasterKnowsWhoIsNew(t *testing.T) {
+	linha := func(s *State, prefixo string) string {
+		_, usuario := s.prompt()
+		for _, l := range strings.Split(usuario, "\n") {
+			if strings.HasPrefix(l, prefixo) {
+				return l
+			}
+		}
+		t.Fatalf("no %q in the prompt", prefixo)
+		return ""
+	}
+	s := started(t)
+	if !strings.Contains(linha(s, "- odo:"), "[NOVO") || strings.Contains(linha(s, "- seraphine:"), "NOVO") {
+		t.Errorf("cast: %q, %q", linha(s, "- odo:"), linha(s, "- seraphine:"))
+	}
+	if outros := linha(s, "OUTROS QUE PODEM APARECER"); !strings.Contains(outros, "gaspar (Gaspar, mercador da vila) [NOVO]") {
+		t.Errorf("others: %s", outros)
+	}
+	s.conhecer("odo")
+	if strings.Contains(linha(s, "- odo:"), "NOVO") {
+		t.Error("Odo is still new after meeting him")
+	}
+	sistema, _ := s.prompt()
+	for _, regra := range []string{"marcado NOVO", "3 a 6 batidas", "Não pule o tempo", "No máximo uma novidade por rodada", `"motivo"`, `"hora":"dia|noite`} {
+		if !strings.Contains(sistema, regra) {
+			t.Errorf("the rules miss %q", regra)
+		}
+	}
+}
+
+func TestTheMasterNeverSpeaksForThePlayers(t *testing.T) {
+	s := started(t)
+	from := len(s.Batidas)
+	s.aplicar(Resposta{Batidas: []Batida{
+		{Tipo: "narracao", Texto: "Kael ergue o cajado.", Entra: []string{"j1"}},
+		{Tipo: "fala", Quem: "j1", Texto: "Droga, o feitiço foi forte demais."},
+	}})
+	if said(s, from, "Droga") || !said(s, from, "Kael ergue o cajado.") || !s.presente("j1") {
+		t.Errorf("a player's line got played: %+v", s.Batidas[from:])
+	}
+	if sistema, _ := s.prompt(); strings.Contains(sistema, "ou do jogador") || !strings.Contains(sistema, "Nunca escreva falas dos personagens dos jogadores") {
+		t.Errorf("the rules still let the master speak for the players: %s", sistema)
+	}
+	// Nor in the last pages.
+	withNarrador(t, &fakeNarrador{answers: []string{`{"batidas":[{"tipo":"fala","quem":"j2","texto":"Eu sempre soube."},{"tipo":"narracao","texto":"Lis virou professora."}]}`}})
+	s = at(t, "santuario")
+	s.Flags = []string{"coroa_selada"}
+	s.fecharRodada()
+	runJob(s)
+	if s.Fase != FaseFim || s.Reserva || said(s, 0, "Eu sempre soube.") || !said(s, 0, "Lis virou professora.") {
+		t.Errorf("epilogue: fase %s, reserva %v", s.Fase, s.Reserva)
+	}
+}
+
 func TestAChapterClosesOnScreen(t *testing.T) {
 	for _, k := range C.Capitulos {
 		for _, f := range k.Flags {
