@@ -1168,11 +1168,11 @@
     "templo_antigo",
     "navio",
     "estabulo",
-    "biblioteca"
+    "biblioteca",
+    "dormitorio",
+    "corredor"
   ],
   "so_noite": [
-    "dormitorio",
-    "corredor",
     "observatorio",
     "taverna",
     "acampamento",
