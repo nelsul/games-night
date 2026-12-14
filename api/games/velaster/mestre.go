@@ -297,11 +297,17 @@ func (s *State) aplicar(r Resposta) {
 			delta := novo - f.Vigor
 			antes := f.barra()
 			f.Vigor = novo
-			txt := fmt.Sprintf("%s perde %d de vigor.", f.Nome, -delta)
-			if delta > 0 {
-				txt = fmt.Sprintf("%s recupera %d de vigor.", f.Nome, delta)
-			} else if f.Vigor == 0 {
-				txt = fmt.Sprintf("%s perde %d de vigor e cai, sem forças.", f.Nome, -delta)
+			txt := fmt.Sprintf("%s recupera %d de vigor.", f.Nome, delta)
+			if delta < 0 {
+				txt = fmt.Sprintf("%s perde %d de vigor", f.Nome, -delta)
+				if f.Vigor == 0 {
+					txt += " e cai, sem forças"
+				}
+				if por := s.porque(m.Motivo); por != "" {
+					txt += ": " + por
+				} else {
+					txt += "."
+				}
 			}
 			s.add(Batida{Tipo: "mudanca", Quem: m.Alvo, Antes: antes, Texto: txt})
 		case "item":
@@ -695,6 +701,49 @@ func (s *State) nomeDe(q string) string {
 	return q
 }
 
+// porque is the master's reason for a loss of vigor, as the end of the beat that shows it
+// ("Kael perde 2 de vigor: o feitiço volta contra ele."), so a bar never drops without a
+// why, even when the narration left it out. It carries on that sentence, so it starts
+// lowercase unless it starts with a name.
+func (s *State) porque(motivo string) string {
+	t := strings.TrimRight(cleanText(motivo, 100), ".!?;:, ")
+	if t == "" {
+		return ""
+	}
+	if primeira, _, _ := strings.Cut(t, " "); !s.nomeProprio(strings.TrimRight(primeira, ",;:")) {
+		for _, r := range t { // just the first letter
+			t = strings.ToLower(string(r)) + t[len(string(r)):]
+			break
+		}
+	}
+	if strings.HasSuffix(t, "…") { // cut short by cleanText
+		return t
+	}
+	return t + "."
+}
+
+// nomeProprio says a word belongs to a name in the story (the cast, the characters, the
+// factions, the academy), so it keeps its capital letter. One or two letters are an
+// article, as in "O Arauto Cinzento".
+func (s *State) nomeProprio(palavra string) bool {
+	if len([]rune(palavra)) < 3 {
+		return false
+	}
+	nomes := []string{C.Titulo}
+	for _, n := range C.NPCs {
+		nomes = append(nomes, n.Nome)
+	}
+	for _, f := range C.Faccoes {
+		nomes = append(nomes, f.Nome)
+	}
+	for _, f := range s.Fichas {
+		if f != nil {
+			nomes = append(nomes, f.Nome)
+		}
+	}
+	return slices.ContainsFunc(nomes, func(n string) bool { return slices.Contains(strings.Fields(n), palavra) })
+}
+
 // ---- the stand-in ----
 
 // semAcento lowercases and drops Portuguese accents, so "Diretora" matches "diretora".
@@ -778,8 +827,10 @@ func (s *State) reserva(rng *rand.Rand) Resposta {
 			t = pick(rng, []string{"%s consegue — \"%s\" —, mas algo sai do controle no processo.", "Dá certo, por pouco: \"%s\". %s paga um preço por isso."})
 		case "falha":
 			falhas++
-			t = pick(rng, []string{"%s tenta: \"%s\". Não dá certo, e a situação piora.", "\"%s\" — %s erra, e alguém percebe."})
-			r.Mudancas = append(r.Mudancas, Mudanca{Tipo: "vigor", Alvo: s.alias(u), Valor: -1 - rng.IntN(2)})
+			// Each failure comes with the reason its damage gives.
+			i := rng.IntN(2)
+			t = []string{"%s tenta: \"%s\". Não dá certo, e a situação piora.", "\"%s\" — %s erra, e alguém percebe."}[i]
+			r.Mudancas = append(r.Mudancas, Mudanca{Tipo: "vigor", Alvo: s.alias(u), Valor: -1 - rng.IntN(2), Motivo: []string{"a tentativa sai cara", "o erro cobra seu preço"}[i]})
 		default:
 			t = "%s: \"%s\"."
 		}

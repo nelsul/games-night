@@ -197,7 +197,8 @@ func TestAVigorBeatCarriesTheBarBeforeIt(t *testing.T) {
 		{"tipo":"narracao","texto":"A estante range e tomba.","antes":{"vigor":99,"vigor_max":99}}],
 	 "mudancas":[{"tipo":"vigor","alvo":"j1","valor":-3,"motivo":"A estante desaba sobre ele."},
 	             {"tipo":"vigor","alvo":"j1","valor":2},
-	             {"tipo":"vigor","alvo":"j2","valor":-4,"motivo":"Odo a empurra sem querer"}],
+	             {"tipo":"vigor","alvo":"j2","valor":-4,"motivo":"Odo a empurra sem querer"},
+	             {"tipo":"vigor","alvo":"j1","valor":-1}],
 	 "resumo":"r","gancho":"g"}`}}
 	s := roundWith(t, n)
 	s.Fichas["id-bia"].Vigor = 3
@@ -212,9 +213,10 @@ func TestAVigorBeatCarriesTheBarBeforeIt(t *testing.T) {
 		antes Barra
 		texto string
 	}{
-		{"j1", Barra{12, 12}, "Kael perde 3 de vigor."},
+		{"j1", Barra{12, 12}, "Kael perde 3 de vigor: a estante desaba sobre ele."},
 		{"j1", Barra{9, 12}, "Kael recupera 2 de vigor."},
-		{"j2", Barra{3, 8}, "Lis perde 3 de vigor e cai, sem forças."},
+		{"j2", Barra{3, 8}, "Lis perde 3 de vigor e cai, sem forças: Odo a empurra sem querer."},
+		{"j1", Barra{11, 12}, "Kael perde 1 de vigor."},
 	}
 	var got []Batida
 	for _, b := range novas[1:] {
@@ -230,8 +232,48 @@ func TestAVigorBeatCarriesTheBarBeforeIt(t *testing.T) {
 			t.Errorf("beat %d: %q by %s from %+v, want %q by %s from %+v", i, b.Texto, b.Quem, *b.Antes, w.texto, w.quem, w.antes)
 		}
 	}
-	if a, b := s.Fichas["id-ana"].Vigor, s.Fichas["id-bia"].Vigor; a != 11 || b != 0 {
+	if a, b := s.Fichas["id-ana"].Vigor, s.Fichas["id-bia"].Vigor; a != 10 || b != 0 {
 		t.Fatalf("vigor after the round: Kael %d, Lis %d", a, b)
+	}
+}
+
+// A loss of vigor says why in its own beat, from the master's reason or the stand-in's,
+// even when the narration left it out.
+func TestALossOfVigorSaysWhy(t *testing.T) {
+	s := started(t)
+	for motivo, want := range map[string]string{
+		"A estante desaba sobre ele.":     "a estante desaba sobre ele.",
+		"  o feitiço volta contra ela!! ": "o feitiço volta contra ela.",
+		"Élan sombrio do selo":            "élan sombrio do selo.",
+		"O Arauto Cinzento ri":            "o Arauto Cinzento ri.",
+		"Odo, assustado, a empurra":       "Odo, assustado, a empurra.",
+		"Lis erra o feitiço":              "Lis erra o feitiço.",
+		"Seraphine não perdoa":            "Seraphine não perdoa.",
+		" ... ":                           "",
+		strings.Repeat("a queda ", 20):    strings.Repeat("a queda ", 12) + "a q…",
+	} {
+		if got := s.porque(motivo); got != want {
+			t.Errorf("%q → %q, want %q", motivo, got, want)
+		}
+	}
+
+	// The stand-in's failures hurt, and the damage says why, after the line that tells it.
+	withNarrador(t, nil)
+	s = started(t)
+	_ = Apply(s, "id-ana", Action{Type: "agir", Texto: "Empurro a estante selada", Atributo: "forca"}, true, rng())
+	_ = Apply(s, "id-bia", Action{Type: "passar"}, false, rng())
+	s.Intencoes["id-ana"].Rolagem = &Rolagem{Dados: [2]int{1, 1}, Bonus: 2, Total: 4, Resultado: "falha"}
+	before := len(s.Batidas)
+	runJob(s)
+	novas := s.Batidas[before:]
+	falhou := slices.IndexFunc(novas, func(b Batida) bool { return strings.Contains(b.Texto, "Empurro a estante selada") })
+	dano := slices.IndexFunc(novas, func(b Batida) bool { return b.Quem == "j1" && b.Antes != nil })
+	if falhou < 0 || dano < falhou || *novas[dano].Antes != (Barra{12, 12}) {
+		t.Fatalf("the failure at %d, its damage at %d: %+v", falhou, dano, novas)
+	}
+	motivo := map[bool]string{true: "a tentativa sai cara", false: "o erro cobra seu preço"}[strings.HasPrefix(novas[falhou].Texto, "Kael tenta:")]
+	if perdeu := 12 - s.Fichas["id-ana"].Vigor; novas[dano].Texto != "Kael perde "+string(rune('0'+perdeu))+" de vigor: "+motivo+"." {
+		t.Fatalf("after %q: %q (lost %d)", novas[falhou].Texto, novas[dano].Texto, perdeu)
 	}
 }
 
