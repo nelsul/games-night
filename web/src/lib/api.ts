@@ -158,6 +158,7 @@ export interface Game {
 	min_players: number;
 	max_players: number;
 	available: boolean;
+	bots: boolean; // the game can play bots (only then may the host add them)
 }
 
 export type RoomStatus = 'lobby' | 'playing' | 'finished' | 'closed';
