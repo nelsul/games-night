@@ -582,11 +582,10 @@ func (s *State) hora() string {
 }
 
 // noiteAntes are the places whose id named their only picture, a night one, before the stage
-// kept the hour, and names a day one now: the night one became <id>_noite. Not taverna,
-// acampamento, cemiterio or observatorio, drawn only at night too: their id still names that
-// night picture (so_noite), so a saved match shows them as it did, and they have no
-// <id>_noite to move to.
-var noiteAntes = []string{"dormitorio", "corredor"}
+// kept the hour, and names a day one now: the night one became <id>_noite. The places still
+// drawn only at night (so_noite: the ball, the night sky) keep the id of their one picture,
+// so a saved match shows them as it did.
+var noiteAntes = []string{"dormitorio", "corredor", "taverna", "acampamento", "cemiterio", "observatorio"}
 
 // antesDaHora brings up to date a match saved before the stage kept the hour (every match
 // since keeps it). Its beats and its stage name those places by id, which then meant their
