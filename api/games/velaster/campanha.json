@@ -1357,9 +1357,8 @@
             {
               "tipo": "narracao",
               "cenario": "biblioteca",
-              "hora": "noite",
               "clima": "misterio",
-              "texto": "Naquela noite, quando a biblioteca enfim fica em silêncio, as runas da estante selada se acendem uma a uma, diante dos olhos de vocês. A madeira range, como uma porta destrancada por dentro, e se abre um palmo."
+              "texto": "Por um longo momento, a biblioteca fica em completo silêncio. As runas ainda pulsam na estante, cada vez mais fracas, e pela fresta da madeira sobe um ar frio, vindo de algum lugar lá embaixo."
             }
           ],
           "sorte": "boa",
@@ -1628,10 +1627,13 @@
           "fecho": [
             {
               "tipo": "narracao",
+              "cenario": "biblioteca",
               "texto": "Vocês sobem a escada estreita de volta à biblioteca com o fragmento da Coroa embrulhado num pano. Mesmo através do tecido, ele está frio, e pulsa devagar, como um coração adormecido."
             },
             {
               "tipo": "narracao",
+              "cenario": "sala_aula",
+              "hora": "dia",
               "texto": "As semanas seguintes passam entre aulas e treinos, mas ninguém esquece o que viu lá embaixo."
             }
           ],
@@ -1653,10 +1655,13 @@
           "fecho": [
             {
               "tipo": "narracao",
-              "texto": "Os mascarados somem pelos túneis com o fragmento, e o eco dos passos deles se apaga no escuro. Vocês voltam à biblioteca de mãos vazias."
+              "cenario": "biblioteca",
+              "texto": "Vocês voltam à biblioteca de mãos vazias. Lá embaixo, o altar ficou vazio, e nos túneis já não se ouve passo nenhum."
             },
             {
               "tipo": "narracao",
+              "cenario": "sala_aula",
+              "hora": "dia",
               "texto": "As semanas seguintes passam entre aulas e treinos, mas ninguém esquece o que viu lá embaixo."
             }
           ],
@@ -1676,6 +1681,8 @@
             },
             {
               "tipo": "narracao",
+              "cenario": "sala_aula",
+              "hora": "dia",
               "texto": "As semanas seguintes passam entre aulas e treinos, mas ninguém esquece o que viu lá embaixo."
             }
           ],
@@ -1887,6 +1894,8 @@
             },
             {
               "tipo": "narracao",
+              "cenario": "sala_aula",
+              "hora": "dia",
               "texto": "As semanas seguintes passam entre aulas e treinos. Por fora, Vel Aster parece a mesma de sempre."
             }
           ],
@@ -1913,6 +1922,8 @@
             },
             {
               "tipo": "narracao",
+              "cenario": "sala_aula",
+              "hora": "dia",
               "texto": "As semanas seguintes passam entre aulas e treinos. Por fora, Vel Aster parece a mesma de sempre."
             }
           ],
@@ -2072,10 +2083,13 @@
           "fecho": [
             {
               "tipo": "narracao",
+              "cenario": "portao_academia",
               "texto": "Vocês voltam a Vel Aster com o fragmento roubado embrulhado num pano. Mesmo através do tecido, ele está frio, e pulsa devagar, como um coração adormecido."
             },
             {
               "tipo": "narracao",
+              "cenario": "patio_treino",
+              "hora": "dia",
               "texto": "As semanas seguintes passam entre aulas e treinos, e Vel Aster tenta fingir que nada aconteceu."
             }
           ],
@@ -2096,10 +2110,13 @@
           "fecho": [
             {
               "tipo": "narracao",
-              "texto": "A trilha termina em cinzas de fogueira e marcas de cascos. O fragmento já está longe, e vocês voltam a Vel Aster sem ele."
+              "cenario": "portao_academia",
+              "texto": "Vocês voltam a Vel Aster sem o fragmento. A trilha dos ladrões terminou em cinzas de fogueira e marcas de cascos, e ele já está longe."
             },
             {
               "tipo": "narracao",
+              "cenario": "patio_treino",
+              "hora": "dia",
               "texto": "As semanas seguintes passam entre aulas e treinos, e Vel Aster tenta fingir que nada aconteceu."
             }
           ],
@@ -2588,6 +2605,7 @@
           "fecho": [
             {
               "tipo": "narracao",
+              "cenario": "portao_academia",
               "texto": "Os portões de Vel Aster se fecham atrás de vocês, e as luzes do salão de baile diminuem a cada passo. Elara caminha no meio do grupo, em silêncio, olhando para longe como se algo a chamasse."
             }
           ],
@@ -2607,7 +2625,7 @@
             {
               "tipo": "narracao",
               "clima": "triste",
-              "texto": "Os mascarados recuam tão de repente quanto chegaram, e levam Elara com eles. No salão destruído, sobram taças quebradas e um silêncio pesado."
+              "texto": "Quando a poeira baixa, Vel Aster está em silêncio: taças quebradas no salão, portas arrombadas, máscaras partidas pelo chão. Os mascarados se foram, e Elara já não está entre vocês."
             },
             {
               "tipo": "narracao",
@@ -2858,6 +2876,7 @@
           "fecho": [
             {
               "tipo": "narracao",
+              "cenario": "acampamento_exercitos",
               "texto": "Vocês escapam do cerco com Elara no meio do grupo. Atrás de vocês, os acampamentos dos três exércitos continuam diante dos portões de Vel Aster, e ninguém percebe a fuga."
             }
           ],
@@ -2877,7 +2896,7 @@
             {
               "tipo": "narracao",
               "clima": "triste",
-              "texto": "Quando a confusão enfim passa, Elara não está mais entre vocês. Alguém a levou enquanto todos olhavam para o portão."
+              "texto": "Quando a confusão enfim passa, sobram flechas no chão, escudos caídos e um lugar vazio no meio do grupo: Elara não está mais entre vocês. Alguém a levou enquanto todos olhavam para o portão."
             },
             {
               "tipo": "narracao",
