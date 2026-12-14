@@ -42,6 +42,15 @@ func TestNewFacesAreIntroducedOnce(t *testing.T) {
 		t.Errorf("Odo was introduced twice: %+v", s.Batidas[from:])
 	}
 
+	// A newcomer's line that also turns the hour: dawn comes with the introduction, so the
+	// newcomer is seen in the morning picture.
+	from = len(s.Batidas)
+	s.aplicar(Resposta{Batidas: []Batida{{Tipo: "fala", Quem: "bento", Cenario: "refeitorio", Hora: "dia", Texto: "Bom dia, calouros."}}})
+	novas = s.Batidas[from:]
+	if len(novas) != 2 || !apresentado(s, from, "bento") || novas[0].Hora != "dia" || novas[0].Cenario != "refeitorio" || novas[1].Hora != "" || s.Palco.Hora != "dia" {
+		t.Errorf("the hour stayed on the line after the introduction: %+v, stage %+v", novas, s.Palco)
+	}
+
 	// The master's own introduction counts, in the same beat or earlier in the round.
 	s = started(t)
 	from = len(s.Batidas)
