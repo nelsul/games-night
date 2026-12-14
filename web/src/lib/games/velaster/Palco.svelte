@@ -445,7 +445,10 @@
 </div>
 
 <style>
+	/* The box and the dice are sized by the room they get, not by the window: a narrow
+	   computer gives them less than a big phone does. */
 	.palco-wrap {
+		container: palco-wrap / inline-size;
 		display: flex;
 		flex-direction: column;
 		gap: 0;
@@ -861,9 +864,10 @@
 			transform: translateY(3px);
 		}
 	}
-	/* A computer gives the stage a wide box: a bigger hand, still four lines tall, and lines
-	   kept to about 80 characters, which the eye follows without losing its place. */
-	@media (min-width: 900px) {
+	/* A wide box (a computer's): a bigger hand, still four lines tall, and lines kept to about
+	   80 characters, which the eye follows without losing its place. A narrower box keeps the
+	   phone's hand, so its lines are never shorter than a phone's. */
+	@container palco-wrap (min-width: 600px) {
 		.caixa {
 			min-height: calc(4 * 1.5 * 20px + 58px);
 			padding: 20px 20px 32px;
