@@ -378,4 +378,49 @@
 	.quem .pronto {
 		color: var(--vel-text);
 	}
+	/* A computer: the academy and its premise stay in view on the left while the sheet fills
+	   the right, each choice laid out in a row instead of a long column. */
+	@media (min-width: 900px) {
+		.criar {
+			display: grid;
+			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+			column-gap: 36px;
+			row-gap: 20px;
+			align-items: start;
+		}
+		.criar > header {
+			grid-column: 1;
+			grid-row: 1 / span 8;
+			position: sticky;
+			top: 16px;
+		}
+		.criar > :not(header) {
+			grid-column: 2;
+		}
+		.casas {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+		.classes {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.motivos {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+		.retratos {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+		.lacos {
+			grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+		}
+		/* The way in stays on screen while the sheet scrolls. */
+		.criar > .btn-primary {
+			position: sticky;
+			bottom: 16px;
+			box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+		}
+		.espera {
+			max-width: 520px;
+			margin: 32px auto 0;
+		}
+	}
 </style>
