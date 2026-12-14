@@ -638,10 +638,10 @@ func (s *State) apresentar(b *Batida) bool {
 		}
 		return true
 	}
-	// The newcomer is seen where the line happens: the place, the mood and who leaves move
-	// to the first introduction.
-	intros[0].Cenario, intros[0].Clima, intros[0].Sai = b.Cenario, b.Clima, b.Sai
-	b.Cenario, b.Clima, b.Sai = "", "", nil
+	// The newcomer is seen where the line happens: the place, the hour, the mood and who
+	// leaves move to the first introduction.
+	intros[0].Cenario, intros[0].Hora, intros[0].Clima, intros[0].Sai = b.Cenario, b.Hora, b.Clima, b.Sai
+	b.Cenario, b.Hora, b.Clima, b.Sai = "", "", "", nil
 	for _, x := range intros {
 		s.add(x)
 	}
