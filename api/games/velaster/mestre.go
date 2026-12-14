@@ -849,13 +849,15 @@ func (s *State) reserva(rng *rand.Rand) Resposta {
 		falas := []string{"Isso não vai ficar assim. Vamos em frente.", "Vocês viram aquilo? Tem alguma coisa errada aqui.", "Fiquem perto. Isso ainda não acabou.", "Hum. Interessante. Muito interessante."}
 		r.Batidas = append(r.Batidas, Batida{Tipo: "fala", Quem: npc, Estado: pick(rng, []string{"neutro", "surpreso", "determinado"}), Entra: []string{npc}, Texto: pick(rng, falas)})
 	}
-	// What the players wrote can make things happen; otherwise the story takes its next step.
+	// What the players wrote can make things happen; otherwise the story takes its next step,
+	// though not in the round that closes the chapter: that step is set without a beat, and
+	// later preludes would remember a scene nobody played.
 	for _, f := range k.Flags {
 		if !f.Fim && !s.temFlag(f.ID) && s.conds(f.Se) && menciona(textos.String(), f.Palavras) > 0 && len(r.Flags) < 2 {
 			r.Flags = append(r.Flags, f.ID)
 		}
 	}
-	if len(r.Flags) == 0 {
+	if len(r.Flags) == 0 && s.RodadasNo < RodadasReserva {
 		for _, f := range k.Flags {
 			if !f.Fim && !s.temFlag(f.ID) && s.conds(f.Se) {
 				r.Flags = []string{f.ID}
