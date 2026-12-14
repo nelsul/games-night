@@ -520,9 +520,11 @@
 		overflow-x: auto;
 		padding-bottom: 2px;
 	}
+	/* Five fit in a row: a card narrows (its picture too) rather than push the others out. */
 	.membro {
 		position: relative;
-		flex: 1 0 64px;
+		flex: 1 1 64px;
+		min-width: 0;
 		max-width: 110px;
 		display: flex;
 		flex-direction: column;
@@ -540,6 +542,7 @@
 	}
 	.membro img {
 		width: 56px;
+		max-width: 100%;
 		height: 47px;
 		image-rendering: pixelated;
 		object-fit: cover;
@@ -979,7 +982,6 @@
 		}
 		.grupo {
 			grid-area: grupo;
-			flex-wrap: wrap;
 			overflow: visible;
 		}
 		.agora {
