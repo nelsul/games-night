@@ -209,9 +209,10 @@ def main():
 
 NIGHT = {'salao_principal', 'patio_treino', 'sala_aula', 'vila_mercado', 'floresta', 'ruinas', 'porto', 'portao_academia', 'arena_torneio', 'cidade_capital', 'palacio_trono', 'templo_antigo', 'navio', 'estabulo'}
 # Night versions drawn as pictures of their own (raw/cenarios/<id>.jpg, not in the catalog): a candlelit hall,
-# a library lit by runes or a moonlit dorm says more than a graded day scene. They land in cenarios_noite/ like
-# the graded ones, and their day places stay out of NIGHT so grading never overwrites them.
-HAND_NIGHT = ['biblioteca_noite', 'refeitorio_noite', 'dormitorio_noite', 'corredor_noite']
+# a library lit by runes, a moonlit dorm or a camp by its fire says more than a graded day scene. They land in
+# cenarios_noite/ like the graded ones, and their day places stay out of NIGHT so grading never overwrites them.
+HAND_NIGHT = ['biblioteca_noite', 'refeitorio_noite', 'dormitorio_noite', 'corredor_noite',
+              'taverna_noite', 'acampamento_noite', 'cemiterio_noite', 'observatorio_noite']
 random.seed(9)
 if __name__ == '__main__':
     main()

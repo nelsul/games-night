@@ -1173,13 +1173,13 @@
     "estabulo",
     "biblioteca",
     "dormitorio",
-    "corredor"
-  ],
-  "so_noite": [
+    "corredor",
     "observatorio",
     "taverna",
     "acampamento",
-    "cemiterio",
+    "cemiterio"
+  ],
+  "so_noite": [
     "salao_baile",
     "ceu_noite"
   ],
