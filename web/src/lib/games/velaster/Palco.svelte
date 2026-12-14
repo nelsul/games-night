@@ -296,6 +296,7 @@
 		clearTimeout(timer);
 		clearInterval(typing);
 		clearInterval(girando);
+		som.stopDice();
 		titulo = '';
 		dado = null;
 		visto = lastSeq;
@@ -327,6 +328,7 @@
 		clearTimeout(timer);
 		clearInterval(typing);
 		clearInterval(girando);
+		som.stopDice();
 	});
 
 	// Who stands where: the first on the left (facing right), the second on the right, a
