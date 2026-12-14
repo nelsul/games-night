@@ -212,7 +212,8 @@ NIGHT = {'salao_principal', 'patio_treino', 'sala_aula', 'vila_mercado', 'flores
 # a library lit by runes, a moonlit dorm or a camp by its fire says more than a graded day scene. They land in
 # cenarios_noite/ like the graded ones, and their day places stay out of NIGHT so grading never overwrites them.
 HAND_NIGHT = ['biblioteca_noite', 'refeitorio_noite', 'dormitorio_noite', 'corredor_noite',
-              'taverna_noite', 'acampamento_noite', 'cemiterio_noite', 'observatorio_noite']
+              'taverna_noite', 'acampamento_noite', 'cemiterio_noite', 'observatorio_noite',
+              'esconderijo_bandidos_noite']
 random.seed(9)
 if __name__ == '__main__':
     main()
