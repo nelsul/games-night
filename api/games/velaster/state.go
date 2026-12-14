@@ -147,6 +147,7 @@ type Batida struct {
 	Cenario  string   `json:"cenario,omitempty"`
 	Cena     string   `json:"cena,omitempty"` // a full-screen picture (scripted beats only)
 	Clima    string   `json:"clima,omitempty"`
+	Hora     string   `json:"hora,omitempty"` // dia or noite: the hour turns with this beat
 	Efeito   string   `json:"efeito,omitempty"`
 	Entra    []string `json:"entra,omitempty"`
 	Sai      []string `json:"sai,omitempty"`
@@ -160,6 +161,7 @@ type Palco struct {
 	Cenario   string     `json:"cenario"`
 	Cena      string     `json:"cena,omitempty"`
 	Clima     string     `json:"clima"`
+	Hora      string     `json:"hora,omitempty"` // dia or noite (see State.hora)
 	Presentes []Presente `json:"presentes"`
 }
 
@@ -212,7 +214,7 @@ func Setup(players []string) (*State, error) {
 		Relogios:  map[string]int{},
 		Reputacao: map[string]int{},
 		Destinos:  map[string]string{},
-		Palco:     Palco{Cenario: "portao_academia", Clima: "calma"},
+		Palco:     Palco{Cenario: "portao_academia", Clima: "calma", Hora: "dia"},
 	}, nil
 }
 
@@ -449,10 +451,22 @@ func (s *State) add(b Batida) {
 	s.Seq++
 	b.Seq = s.Seq
 	b.Rodada = s.Rodada
+	// The hour picks the picture: a place may have a day and a night one, and the beat the
+	// phones replay carries the one that fits. When dawn or dusk comes in the same place, its
+	// picture turns as soon as it shows (behind a cutscene, with the next line).
+	antes := s.Palco.Cenario
+	s.Palco.Hora = cmp.Or(b.Hora, s.hora())
+	if b.Cenario == "" && b.Cena == "" && (s.Palco.Cena == "" || b.Tipo == "fala") {
+		if f := C.figura(C.lugar(antes), s.Palco.Hora); f != antes {
+			b.Cenario = f
+		}
+	}
 	if b.Cenario != "" {
+		b.Cenario = C.figura(C.lugar(b.Cenario), s.Palco.Hora)
 		s.Palco.Cenario = b.Cenario
 		s.Palco.Cena = ""
-		if b.Cena == "" {
+		// A new place clears the stage; the same place again, by day or by night, keeps its people.
+		if b.Cena == "" && C.lugar(b.Cenario) != C.lugar(antes) {
 			s.Palco.Presentes = nil
 		}
 	}
@@ -486,6 +500,18 @@ func (s *State) add(b Batida) {
 	if len(s.Batidas) > MaxBatidas {
 		s.Batidas = slices.Clone(s.Batidas[len(s.Batidas)-MaxBatidas:])
 	}
+}
+
+// hora is the time of day on stage, "dia" or "noite". A match saved before the stage kept
+// the hour guesses it from the picture.
+func (s *State) hora() string {
+	if s.Palco.Hora != "" {
+		return s.Palco.Hora
+	}
+	if strings.HasSuffix(s.Palco.Cenario, "_noite") || slices.Contains(C.SoNoite, s.Palco.Cenario) {
+		return "noite"
+	}
+	return "dia"
 }
 
 func (s *State) registrar(f Feito) {
@@ -824,7 +850,7 @@ func (s *State) fecharRodada() {
 		if k.Final {
 			s.marcar("derrota")
 		} else {
-			s.add(Batida{Tipo: "narracao", Cenario: "enfermaria", Clima: "triste", Entra: []string{"celine"},
+			s.add(Batida{Tipo: "narracao", Cenario: "enfermaria", Clima: "triste", Hora: "dia", Entra: []string{"celine"},
 				Texto: "Tudo escurece. Quando vocês acordam, estão na enfermaria, enfaixados e doloridos. Alguém os encontrou e trouxe de volta, mas o tempo perdido custou caro."})
 			s.add(Batida{Tipo: "fala", Quem: "celine", Estado: "neutro", Texto: "Heroísmo burro tem limite. Descansem. Lá fora, as coisas não esperaram por vocês."})
 			for _, u := range s.Jogadores {

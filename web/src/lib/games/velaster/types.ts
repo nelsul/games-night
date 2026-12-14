@@ -21,6 +21,8 @@ export interface Batida {
 	cenario?: string;
 	cena?: string;
 	clima?: string;
+	/** The hour turns with this beat; its picture is already the one for the hour. */
+	hora?: 'dia' | 'noite';
 	efeito?: string;
 	entra?: string[];
 	sai?: string[];
@@ -37,6 +39,7 @@ export interface Palco {
 	cenario: string;
 	cena?: string;
 	clima: string;
+	hora?: 'dia' | 'noite';
 	presentes: Presente[] | null;
 }
 
@@ -152,6 +155,12 @@ export const ART = '/games/velaster';
 export function cenarioSrc(id: string): string {
 	if (id.endsWith('_noite') && C.noite.includes(id.slice(0, -6))) return `${ART}/cenarios_noite/${id}.png`;
 	return `${ART}/cenarios/${id}.png`;
+}
+
+/** The place a picture shows, by day or by night: "biblioteca_noite" is the library (the server's lugar). */
+export function lugar(id: string): string {
+	if (id.endsWith('_noite') && C.noite.includes(id.slice(0, -6))) return id.slice(0, -6);
+	return id;
 }
 
 export const cenaSrc = (id: string) => `${ART}/cenas/${id}.png`;

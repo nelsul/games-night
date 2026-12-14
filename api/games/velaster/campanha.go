@@ -255,7 +255,8 @@ type Campanha struct {
 	Estados         []string         `json:"estados"`
 	Climas          []string         `json:"climas"`
 	Efeitos         []string         `json:"efeitos"`
-	Noite           []string         `json:"noite"` // places that also have a night picture (<id>_noite)
+	Noite           []string         `json:"noite"`    // places that also have a night picture (<id>_noite)
+	SoNoite         []string         `json:"so_noite"` // places drawn only at night: no day picture to show
 	Itens           map[string]Item  `json:"itens"`
 	Motivacoes      []Motivacao      `json:"motivacoes"`
 	Lacos           []string         `json:"lacos"` // cast a character may have known before
@@ -384,6 +385,24 @@ func (c *Campanha) atributoNome(id string) string {
 		}
 	}
 	return id
+}
+
+// lugar is the place a picture shows: "biblioteca_noite" is the library, at night. A place
+// whose own id ends in "_noite" (the night sky) is itself.
+func (c *Campanha) lugar(id string) string {
+	if base, ok := strings.CutSuffix(id, "_noite"); ok && slices.Contains(c.Noite, base) {
+		return base
+	}
+	return id
+}
+
+// figura is the picture of a place at an hour ("dia" or "noite"): the night version when
+// the place has one, else the only picture there is.
+func (c *Campanha) figura(lugar, hora string) string {
+	if hora == "noite" && slices.Contains(c.Noite, lugar) {
+		return lugar + "_noite"
+	}
+	return lugar
 }
 
 // cenarios lists every place any chapter can show, so the client and the model agree on

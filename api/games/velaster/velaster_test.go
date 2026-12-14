@@ -741,6 +741,67 @@ func TestViewHidesOthersActions(t *testing.T) {
 	}
 }
 
+// ---- the hour ----
+
+// The hour picks the picture: a place shows its day or its night version, and whoever is on
+// stage stays when only the hour turns, or when the same place is named again.
+func TestTheHourPicksThePicture(t *testing.T) {
+	s := started(t)
+	if s.Palco.Hora != "noite" || s.Palco.Cenario != "dormitorio" {
+		t.Fatalf("after the first opening: %+v", s.Palco)
+	}
+	ultima := func() Batida { return s.Batidas[len(s.Batidas)-1] }
+	s.add(Batida{Tipo: "narracao", Hora: "dia", Texto: "Amanhece."})
+	if s.Palco.Hora != "dia" || s.Palco.Cenario != "dormitorio" || ultima().Cenario != "" {
+		t.Fatalf("a place drawn only at night changed by day: %+v", s.Palco)
+	}
+	s.add(Batida{Tipo: "narracao", Cenario: "refeitorio", Entra: []string{"maren", "dario"}, Texto: "O refeitório."})
+	if s.Palco.Cenario != "refeitorio" {
+		t.Fatalf("by day: %+v", s.Palco)
+	}
+	s.add(Batida{Tipo: "narracao", Hora: "noite", Texto: "Anoitece."})
+	if ultima().Cenario != "refeitorio_noite" || s.Palco.Cenario != "refeitorio_noite" || !s.presente("maren") || !s.presente("dario") {
+		t.Fatalf("dusk in the same place: beat %+v, stage %+v", ultima(), s.Palco)
+	}
+	s.add(Batida{Tipo: "fala", Quem: "maren", Cenario: "refeitorio", Texto: "Ainda aqui?"})
+	if ultima().Cenario != "refeitorio_noite" || !s.presente("dario") {
+		t.Fatalf("the same place again: beat %+v, stage %+v", ultima(), s.Palco)
+	}
+	s.add(Batida{Tipo: "narracao", Hora: "dia", Texto: "Amanhece de novo."})
+	s.add(Batida{Tipo: "narracao", Cenario: "biblioteca_noite", Texto: "A biblioteca."})
+	if ultima().Cenario != "biblioteca" || s.Palco.Cenario != "biblioteca" || len(s.Palco.Presentes) != 0 {
+		t.Fatalf("the night library by day: beat %+v, stage %+v", ultima(), s.Palco)
+	}
+	// Dusk behind a cutscene: the place's picture turns once it shows again.
+	s.add(Batida{Tipo: "narracao", Cena: "cg_coroa", Hora: "noite", Texto: "Os sinos tocam sozinhos."})
+	s.add(Batida{Tipo: "narracao", Texto: "Ninguém sabe por quê."})
+	if s.Palco.Cena != "cg_coroa" || s.Palco.Cenario != "biblioteca" {
+		t.Fatalf("the cutscene was cut: %+v", s.Palco)
+	}
+	s.add(Batida{Tipo: "fala", Quem: "odo", Texto: "Saiam daqui!"})
+	if ultima().Cenario != "biblioteca_noite" || s.Palco.Cena != "" || s.Palco.Cenario != "biblioteca_noite" || !s.presente("odo") {
+		t.Fatalf("after the cutscene: beat %+v, stage %+v", ultima(), s.Palco)
+	}
+	// A match saved before the stage kept the hour guesses it from the picture.
+	for cenario, hora := range map[string]string{"biblioteca_noite": "noite", "dormitorio": "noite", "ceu_noite": "noite", "refeitorio": "dia", "salao_principal": "dia"} {
+		if got := (&State{Palco: Palco{Cenario: cenario}}).hora(); got != hora {
+			t.Errorf("a saved match in %s: %s", cenario, got)
+		}
+	}
+}
+
+// A chapter that doesn't say the hour opens in the one the last chapter ended in.
+func TestTheNextChapterKeepsTheHour(t *testing.T) {
+	for hora, cenario := range map[string]string{"dia": "biblioteca", "noite": "biblioteca_noite"} {
+		s := started(t)
+		s.add(Batida{Tipo: "narracao", Hora: hora, Texto: "O tempo passa."})
+		s.comecarCapitulo(C.capitulo("selo"))
+		if s.Palco.Cenario != cenario || s.Palco.Hora != hora {
+			t.Errorf("chapter 2 after a chapter that ended by %s: %+v", hora, s.Palco)
+		}
+	}
+}
+
 // ---- the campaign data and its pictures ----
 
 func repo(t *testing.T, parts ...string) string {
@@ -925,6 +986,25 @@ func TestEveryNameHasItsPicture(t *testing.T) {
 	for _, id := range C.Noite {
 		art("cenarios_noite", id+"_noite")
 	}
+	// Chapters name places, never their night pictures, and a place is drawn by day and by
+	// night or only at night.
+	for _, k := range C.Capitulos {
+		for _, c := range k.Cenarios {
+			if C.lugar(c) != c {
+				t.Errorf("%s lists the picture %q: name the place, %q", k.ID, c, C.lugar(c))
+			}
+		}
+	}
+	for _, id := range append(slices.Clone(C.Noite), C.SoNoite...) {
+		if !slices.Contains(C.cenarios(), id) {
+			t.Errorf("%q is in no chapter", id)
+		}
+	}
+	for _, id := range C.SoNoite {
+		if slices.Contains(C.Noite, id) {
+			t.Errorf("%q is in both noite and so_noite", id)
+		}
+	}
 	for id := range C.Itens {
 		art("itens", id)
 	}
@@ -934,6 +1014,12 @@ func TestEveryNameHasItsPicture(t *testing.T) {
 		}
 		if b.Cenario != "" && !(&State{}).cenarioValido(b.Cenario) {
 			t.Errorf("%s: place %q is not in any chapter", where, b.Cenario)
+		}
+		if l := C.lugar(b.Cenario); l != b.Cenario {
+			t.Errorf("%s: %q is a picture; name the place, %q, and the hour", where, b.Cenario, l)
+		}
+		if b.Hora != "" && b.Hora != "dia" && b.Hora != "noite" {
+			t.Errorf("%s: unknown hour %q", where, b.Hora)
 		}
 		for _, q := range append(slices.Clone(b.Entra), b.Quem) {
 			if _, ok := C.NPCs[q]; q != "" && !ok {
