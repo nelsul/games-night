@@ -28,6 +28,7 @@ export interface Batida {
 	sai?: string[];
 	rolagem?: Rolagem;
 	atributo?: string;
+	antes?: { vigor: number; vigor_max: number }; // quem's vigor bar before this beat changed it
 }
 
 export interface Presente {

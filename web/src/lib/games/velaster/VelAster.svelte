@@ -135,7 +135,25 @@
 	const personagem = (alias: string) => match.jogadores.find((j) => j.alias === alias)?.ficha?.nome ?? alias;
 	const relogioNome = (id: string) => C.relogios.find((r) => r.id === id)?.nome ?? id;
 	const votos = $derived(match.rumo ? Object.keys(match.rumo.votos).length : 0);
-	const vigorPct = (j: Jogador) => (j.ficha ? Math.round((100 * j.ficha.vigor) / j.ficha.vigor_max) : 0);
+	// The vigor bars as of the beat on stage. A round's beats arrive with the sheets as they
+	// ended up, but a bar only moves when the beat that tells why plays: each beat that
+	// changes vigor carries the bar before it, so the first one still to play is the bar now.
+	// Once the stage has caught up (or before it says where it is), the sheet's own.
+	let vistoPalco = $state(Number.POSITIVE_INFINITY);
+	const vigorAgora = $derived(
+		Object.fromEntries(
+			match.jogadores
+				.filter((j) => j.ficha)
+				.map((j) => {
+					const b = (match.batidas ?? []).find((x) => (x.seq ?? 0) > vistoPalco && x.quem === j.alias && x.antes);
+					return [j.alias, b?.antes ?? { vigor: j.ficha!.vigor, vigor_max: j.ficha!.vigor_max }] as const;
+				})
+		)
+	);
+	const vigorPct = (j: Jogador) => {
+		const v = vigorAgora[j.alias];
+		return v ? Math.round((100 * v.vigor) / v.vigor_max) : 0;
+	};
 
 	// On a computer: Esc closes a panel, and space, Enter or the right arrow move the story on
 	// (unless you're typing or on a button, which take those keys themselves).
@@ -205,6 +223,7 @@
 				{som}
 				chave="velaster:visto:{room.code}:{me}"
 				onidle={(v) => (parado = v)}
+				onvisto={(seq) => (vistoPalco = seq)}
 			/>
 		</div>
 
@@ -321,6 +340,7 @@
 {#if fichaAberta?.ficha}
 	{@const j = match.jogadores.find((x) => x.alias === fichaAberta?.alias) ?? fichaAberta}
 	{@const f = j.ficha!}
+	{@const vig = vigorAgora[j.alias] ?? f}
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div class="veu" onclick={() => (fichaAberta = null)} transition:fade={{ duration: ms(150) }}>
@@ -331,7 +351,7 @@
 				<div>
 					<h3>{f.nome}</h3>
 					<p class="muted">{C.classes.find((k) => k.id === f.classe)?.nome} da {C.casas[f.casa]?.nome} · {nomeDe(j.user_id)}</p>
-					<p class="vig">Vigor {f.vigor}/{f.vigor_max}</p>
+					<p class="vig">Vigor {vig.vigor}/{vig.vigor_max}</p>
 					{#if f.motivacao}
 						<p class="motivo">{C.motivacoes.find((m) => m.id === f.motivacao)?.nome}{#if f.laco} · já conhecia {C.npcs[f.laco]?.nome}{/if}</p>
 					{/if}
