@@ -1004,9 +1004,11 @@
 			.vel {
 				--lado: 340px;
 				/* Above the picture the bar; under it a four-line box, the threats, the party and
-				   the footer's row: about 420 px in all with a little to spare. Never smaller than
-				   a small phone's stage: a window too short for that scrolls instead. */
-				--palco: max(300px, calc((100dvh - 420px) * 1.5));
+				   the footer's row: about 420 px in all with a little to spare. From 600 px wide the
+				   box switches to its 20 px text (Palco's container query), 22 px taller, so the
+				   stage stays under 600 px until the window also holds that box (444 px). Never
+				   smaller than a small phone's stage: a window too short for that scrolls instead. */
+				--palco: max(300px, min(599px, calc((100dvh - 420px) * 1.5)), calc((100dvh - 444px) * 1.5));
 				/* The party's row never squeezes its cards: a beat too long for the window
 				   scrolls the page instead. */
 				grid-template-rows: auto auto auto auto minmax(auto, 1fr) auto;
