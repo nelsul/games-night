@@ -278,6 +278,44 @@ func TestAChapterClosesOnScreen(t *testing.T) {
 	}
 }
 
+// A chapter's close is its aftermath, told where it happens: closing beats that take the
+// party somewhere show the place (and its people leave), the weeks after pass by day, and the
+// moment right after an event keeps the hour it happened in.
+func TestAChapterClosesWhereItEnds(t *testing.T) {
+	for _, c := range []struct{ cap, flag, lugar string }{
+		{"selo", "fragmento_achado", "biblioteca"}, {"selo", "fragmento_perdido", "biblioteca"},
+		{"roubo", "fragmento_achado", "portao_academia"}, {"roubo", "fragmento_perdido", "portao_academia"},
+		{"baile", "fuga_com_elara", "portao_academia"}, {"cerco", "fuga_com_elara", "acampamento_exercitos"},
+	} {
+		if f, _ := C.Capitulos[C.capitulo(c.cap)].flag(c.flag); f.Fecho[0].Cenario != c.lugar {
+			t.Errorf("%s ends in %s without going to %s: %+v", c.cap, c.flag, c.lugar, f.Fecho[0])
+		}
+	}
+	for _, k := range C.Capitulos {
+		for _, f := range k.Flags {
+			for _, b := range f.Fecho {
+				if strings.HasPrefix(b.Texto, "As semanas seguintes") && (b.Cenario == "" || b.Hora != "dia") {
+					t.Errorf("%s/%s: weeks pass nowhere in particular: %+v", k.ID, f.ID, b)
+				}
+			}
+		}
+	}
+	// The master shows the shelf opening in the morning: its aftermath follows in the morning
+	// library, and the shelf doesn't open a second time.
+	s := started(t)
+	s.add(Batida{Tipo: "narracao", Hora: "dia", Cenario: "biblioteca", Texto: "A manhã chega à biblioteca."})
+	s.aplicar(Resposta{Batidas: []Batida{{Tipo: "narracao", Texto: "As runas da estante selada brilham, e a madeira se abre com um rangido."}}, Flags: []string{"selo_visto"}})
+	from := len(s.Batidas)
+	s.fecharRodada()
+	f, _ := C.Capitulos[0].flag("selo_visto")
+	if b := s.Batidas[from]; b.Texto != f.Fecho[0].Texto || b.Cenario != "biblioteca" || s.Palco.Hora != "dia" {
+		t.Errorf("the shelf's aftermath: %+v, stage %+v", b, s.Palco)
+	}
+	if n := len(slices.DeleteFunc(slices.Clone(s.Batidas), func(b Batida) bool { return !strings.Contains(b.Texto, "se abre") })); n != 1 {
+		t.Errorf("the shelf opened %d times on screen", n)
+	}
+}
+
 // Without a model, a chapter still has room to breathe: the stand-in closes it from its 4th
 // round, with the flag's own closing beats instead of a line that fits any ending.
 func TestTheStandInGivesAChapterRoom(t *testing.T) {
