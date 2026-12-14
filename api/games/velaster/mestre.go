@@ -202,6 +202,7 @@ func (s *State) limpar(b Batida) (Batida, bool) {
 	if !s.cenarioValido(b.Cenario) {
 		b.Cenario = ""
 	}
+	b.Hora = horaDe(b)
 	b.Cena = "" // cutscene pictures are for scripted beats only
 	if !slices.Contains(C.Climas, b.Clima) {
 		b.Clima = ""
@@ -214,6 +215,51 @@ func (s *State) limpar(b Batida) (Batida, bool) {
 	b.Sai = slices.DeleteFunc(slices.Clone(b.Sai), func(q string) bool { return !s.quemValido(q) })
 	b.Rolagem, b.Atributo, b.Seq, b.Rodada = nil, "", 0, 0
 	return b, true
+}
+
+// horaDe is the hour a beat from the model turns to: its "hora", or, when the model forgets
+// it, what the narration says plainly ("ao amanhecer", "naquela noite"). "" keeps the hour.
+func horaDe(b Batida) string {
+	switch {
+	case b.Hora == "dia" || b.Hora == "noite":
+		return b.Hora
+	case b.Tipo == "narracao":
+		return horaDoTexto(b.Texto)
+	}
+	return ""
+}
+
+// horasDoTexto are phrases that state the hour without doubt, as whole words of the
+// normalized text. A line of speech ("amanhã eu continuo") never turns the hour.
+var horasDoTexto = []struct{ frase, hora string }{
+	{"amanhece", "dia"}, {"amanheceu", "dia"}, {"amanhecer", "dia"}, {"raios de sol", "dia"}, {"sol da manha", "dia"},
+	{"nascer do sol", "dia"}, {"de manha", "dia"}, {"pela manha", "dia"}, {"manha seguinte", "dia"}, {"novo dia", "dia"},
+	{"anoitece", "noite"}, {"anoiteceu", "noite"}, {"anoitecer", "noite"}, {"cai a noite", "noite"}, {"a noite cai", "noite"},
+	{"naquela noite", "noite"}, {"noite seguinte", "noite"}, {"meia-noite", "noite"}, {"madrugada", "noite"},
+	{"antes do amanhecer", "noite"},
+}
+
+// horaDoTexto is the hour the text ends in: the phrase that ends last wins, and the longer
+// one when two end together ("antes do amanhecer" is still night).
+func horaDoTexto(texto string) string {
+	t := " " + normalizar(texto) + " "
+	letra := func(c byte) bool { return c >= 'a' && c <= 'z' }
+	hora, fim, inicio := "", 0, 0
+	for _, x := range horasDoTexto {
+		for i := 0; ; {
+			j := strings.Index(t[i:], x.frase)
+			if j < 0 {
+				break
+			}
+			j += i
+			e := j + len(x.frase)
+			if !letra(t[j-1]) && !letra(t[e]) && (e > fim || e == fim && j < inicio) {
+				hora, fim, inicio = x.hora, e, j
+			}
+			i = j + 1
+		}
+	}
+	return hora
 }
 
 // aplicar validates the game master's answer and plays it into the match.
@@ -469,13 +515,14 @@ Escreva de 3 a 6 batidas.`, C.Titulo, C.Premissa, regrasDoMestre, strings.Join(C
 	}
 	fmt.Fprintf(&b, "OUTROS QUE PODEM APARECER SE FIZER SENTIDO: %s\n", strings.Join(outros, "; "))
 
+	// Places go by id alone: the server picks the day or the night picture by the hour.
 	cen := func(ids []string) string {
 		var out []string
 		for _, c := range ids {
-			out = append(out, c)
-			if slices.Contains(C.Noite, c) {
-				out = append(out, c+"_noite")
+			if slices.Contains(C.SoNoite, c) {
+				c += " (só de noite)"
 			}
+			out = append(out, c)
 		}
 		return strings.Join(out, ", ")
 	}
@@ -485,7 +532,7 @@ Escreva de 3 a 6 batidas.`, C.Titulo, C.Premissa, regrasDoMestre, strings.Join(C
 			longe = append(longe, c)
 		}
 	}
-	fmt.Fprintf(&b, "\nCENÁRIOS DO CAPÍTULO (ids): %s\nOUTROS LUGARES (se os jogadores forem até lá): %s", cen(k.Cenarios), cen(longe))
+	fmt.Fprintf(&b, "\nLUGARES DO CAPÍTULO (ids; o servidor mostra a imagem de dia ou de noite conforme a hora): %s\nOUTROS LUGARES (se os jogadores forem até lá): %s", cen(k.Cenarios), cen(longe))
 	itens := slices.Sorted(maps.Keys(C.Itens))
 	fmt.Fprintf(&b, "\nITENS (ids): %s\n\n", strings.Join(itens, ", "))
 
@@ -524,7 +571,7 @@ Escreva de 3 a 6 batidas.`, C.Titulo, C.Premissa, regrasDoMestre, strings.Join(C
 	for _, p := range s.Palco.Presentes {
 		presentes = append(presentes, p.Quem)
 	}
-	fmt.Fprintf(&b, "\nEM CENA AGORA: cenário %s; presentes: %s\n", s.Palco.Cenario, strings.Join(presentes, ", "))
+	fmt.Fprintf(&b, "\nEM CENA AGORA: cenário %s, de %s; presentes: %s\n", C.lugar(s.Palco.Cenario), s.hora(), strings.Join(presentes, ", "))
 
 	fmt.Fprintf(&b, "\nAÇÕES DA RODADA %d:\n", s.Rodada)
 	for _, u := range s.Jogadores {
@@ -744,7 +791,7 @@ func (s *State) reserva(rng *rand.Rand) Resposta {
 	vivos := s.quemReage(k)
 	if len(vivos) > 0 {
 		npc := vivos[rng.IntN(len(vivos))]
-		falas := []string{"Isso não vai ficar assim. Vamos em frente.", "Vocês viram aquilo? Tem alguma coisa errada aqui.", "Fiquem perto. A noite ainda não acabou.", "Hum. Interessante. Muito interessante."}
+		falas := []string{"Isso não vai ficar assim. Vamos em frente.", "Vocês viram aquilo? Tem alguma coisa errada aqui.", "Fiquem perto. Isso ainda não acabou.", "Hum. Interessante. Muito interessante."}
 		r.Batidas = append(r.Batidas, Batida{Tipo: "fala", Quem: npc, Estado: pick(rng, []string{"neutro", "surpreso", "determinado"}), Entra: []string{npc}, Texto: pick(rng, falas)})
 	}
 	// What the players wrote can make things happen; otherwise the story takes its next step.

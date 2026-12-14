@@ -790,6 +790,61 @@ func TestTheHourPicksThePicture(t *testing.T) {
 	}
 }
 
+// A model that forgets "hora" still turns it when its narration says so plainly. Lines of
+// speech never do, a made-up hour is dropped, and the campaign's own beats are never guessed.
+func TestTheMastersNarrationTurnsTheHour(t *testing.T) {
+	s := started(t)
+	for _, c := range []struct {
+		b    Batida
+		hora string
+	}{
+		{Batida{Tipo: "narracao", Hora: "noite", Texto: "Uma coruja pia."}, "noite"},
+		{Batida{Tipo: "fala", Quem: "maren", Hora: "dia", Texto: "Bom dia."}, "dia"},
+		{Batida{Tipo: "narracao", Hora: "tarde", Texto: "Uma coruja pia."}, ""},
+		{Batida{Tipo: "narracao", Texto: "O sol da manhã banha os arcos de pedra de Vel Aster com uma luz fria."}, "dia"},
+		{Batida{Tipo: "narracao", Texto: "Naquela noite, perto da meia-noite, um som grave atravessa as paredes de pedra."}, "noite"},
+		{Batida{Tipo: "narracao", Texto: "A noite passa sem mais interrupções. Os primeiros raios de sol dourado cortam as janelas."}, "dia"},
+		{Batida{Tipo: "narracao", Texto: "Pouco antes do amanhecer, cavaleiros saem a galope."}, "noite"},
+		{Batida{Tipo: "narracao", Texto: "O cheiro de pergaminho velho enche a sala."}, ""},
+		{Batida{Tipo: "narracao", Texto: "Amanhã eu continuo."}, ""},
+		{Batida{Tipo: "fala", Quem: "maren", Texto: "Amanhã de manhã eu volto."}, ""},
+	} {
+		if b, ok := s.limpar(c.b); !ok || b.Hora != c.hora {
+			t.Errorf("%q: hour %q, want %q", c.b.Texto, b.Hora, c.hora)
+		}
+	}
+	s.add(Batida{Tipo: "narracao", Texto: "Ao amanhecer, tudo muda."})
+	if s.Palco.Hora != "noite" {
+		t.Fatal("a scripted beat's words turned the hour")
+	}
+}
+
+// Rounds 5 and 6 of a real match: morning came in the narration, and the master kept naming
+// the night library. The pictures follow the hour anyway.
+func TestARealMorningShowsTheDayPictures(t *testing.T) {
+	n := &fakeNarrador{answers: []string{
+		`{"batidas":[
+			{"tipo":"narracao","texto":"O silêncio do dormitório acolhe o cansaço de Kael.","cenario":"dormitorio","clima":"calma"},
+			{"tipo":"narracao","texto":"A noite passa sem mais interrupções mágicas. Os primeiros raios de sol dourado cortam as janelas em ogiva de Vel Aster.","cenario":"refeitorio","clima":"calma"}],
+		 "resumo":"r","gancho":"g"}`,
+		`{"batidas":[
+			{"tipo":"narracao","texto":"O sol da manhã banha os arcos de pedra de Vel Aster com uma luz fria.","cenario":"refeitorio"},
+			{"tipo":"narracao","texto":"Kael atravessa os pátios desertos de manhã e empurra a pesada porta de carvalho da biblioteca.","cenario":"biblioteca_noite","clima":"misterio","entra":["odo"]}],
+		 "resumo":"r","gancho":"g"}`}}
+	s := roundWith(t, n)
+	runJob(s)
+	if s.Palco.Hora != "dia" || s.Palco.Cenario != "refeitorio" {
+		t.Fatalf("after dawn: %+v", s.Palco)
+	}
+	_ = Apply(s, "id-ana", Action{Type: "agir", Texto: "Vou à biblioteca"}, true, rng())
+	_ = Apply(s, "id-bia", Action{Type: "passar"}, false, rng())
+	runJob(s)
+	i := slices.IndexFunc(s.Batidas, func(b Batida) bool { return strings.Contains(b.Texto, "porta de carvalho") })
+	if i < 0 || s.Batidas[i].Cenario != "biblioteca" || s.Palco.Cenario != "biblioteca" {
+		t.Fatalf("the library in the morning: %+v", s.Palco)
+	}
+}
+
 // A chapter that doesn't say the hour opens in the one the last chapter ended in.
 func TestTheNextChapterKeepsTheHour(t *testing.T) {
 	for hora, cenario := range map[string]string{"dia": "biblioteca", "noite": "biblioteca_noite"} {
@@ -798,6 +853,36 @@ func TestTheNextChapterKeepsTheHour(t *testing.T) {
 		s.comecarCapitulo(C.capitulo("selo"))
 		if s.Palco.Cenario != cenario || s.Palco.Hora != hora {
 			t.Errorf("chapter 2 after a chapter that ended by %s: %+v", hora, s.Palco)
+		}
+	}
+}
+
+// The master reads places by id and the hour in words; which picture shows is the server's call.
+func TestTheMasterReadsTheHour(t *testing.T) {
+	s := started(t)
+	_, usuario := s.prompt()
+	if !strings.Contains(usuario, "EM CENA AGORA: cenário dormitorio, de noite;") || !strings.Contains(usuario, "dormitorio (só de noite)") {
+		t.Errorf("prompt: %s", usuario)
+	}
+	for _, id := range C.Noite {
+		if strings.Contains(usuario, id+"_noite") {
+			t.Errorf("the prompt lists the picture %s_noite", id)
+		}
+	}
+	s.add(Batida{Tipo: "narracao", Hora: "dia", Cenario: "biblioteca", Texto: "Amanhece."})
+	if _, usuario := s.prompt(); !strings.Contains(usuario, "EM CENA AGORA: cenário biblioteca, de dia;") {
+		t.Errorf("prompt by day: %s", usuario)
+	}
+}
+
+// The stand-in never knows the hour, so its lines never name one.
+func TestTheStandInNamesNoHour(t *testing.T) {
+	s := started(t)
+	for seed := range uint64(100) {
+		for _, b := range s.reserva(rand.New(rand.NewPCG(seed, 1))).Batidas {
+			if strings.Contains(b.Texto, "noite") {
+				t.Fatalf("the stand-in says %q", b.Texto)
+			}
 		}
 	}
 }
