@@ -1061,9 +1061,55 @@ func TestTheHourPicksThePicture(t *testing.T) {
 	}
 }
 
-// A model that forgets "hora" still turns it when its narration says so plainly. Lines of
-// speech never do, a made-up hour is dropped, and the campaign's own beats are never guessed.
+// A model that forgets "hora" still turns it when its narration tells the day breaking or the
+// night falling. A mere mention of a time never does ("de manhã", "madrugada", "meia-noite"),
+// nor a time inside a sentence that may point elsewhere ("promete voltar ao amanhecer"), nor
+// anyone's quoted words.
 func TestTheMastersNarrationTurnsTheHour(t *testing.T) {
+	for hora, textos := range map[string][]string{
+		"dia": {
+			"Amanhece.",
+			"Ao amanhecer, os sinos tocam.",
+			"A manhã chega fria ao refeitório.",
+			"O dia nasce sobre Vel Aster.",
+			"Ao raiar do dia, Kael já está de pé.",
+			"Kael dorme pouco. Na manhã seguinte, o pátio está vazio.",
+			"A noite passa sem mais interrupções. Os primeiros raios de sol dourado cortam as janelas.",
+			`Odo resmunga: "Saiam." Ao amanhecer, ninguém fala do assunto.`,
+		},
+		"noite": {
+			"Naquela noite, perto da meia-noite, um som grave atravessa as paredes de pedra.",
+			"O sol se põe atrás das torres.",
+			"Ao anoitecer, os portões se fecham.",
+			"Ao amanhecer, partem. Horas depois, cai a noite.",
+		},
+		"": {
+			"O cheiro de pergaminho velho enche a sala.",
+			"Amanhã eu continuo.",
+			"O sol da manhã banha os arcos de pedra, mas ninguém fala do som da madrugada.",
+			"Odo manda Kael voltar para a cama e só aparecer de manhã.",
+			"Kael atravessa os pátios desertos de manhã e empurra a porta.",
+			"Mestre Odo avisa que a biblioteca só reabre pela manhã.",
+			"Até o amanhecer, ninguém sai do dormitório.",
+			"Ainda faltam horas para o amanhecer.",
+			"Pouco antes do amanhecer, cavaleiros saem a galope.",
+			"Lys promete voltar ao amanhecer.",
+			"Lys promete encontrá-los amanhã de manhã.",
+			"Um novo dia trará respostas.",
+			"No refeitório, Maren lembra que o toque de recolher é à meia-noite.",
+			"O cansaço da madrugada em claro pesa nos olhos.",
+			"Kael ainda pensa no som que ouviu naquela noite.",
+			`Kael: "Pergunto aos mercadores quem viu os cavaleiros saindo de madrugada. Ao amanhecer, sigo".`,
+			"Odo grita “Anoitece cedo aqui!” e bate a porta.",
+		},
+	} {
+		for _, texto := range textos {
+			if got := horaDoTexto(texto); got != hora {
+				t.Errorf("%q: hour %q, want %q", texto, got, hora)
+			}
+		}
+	}
+	// A beat keeps an hour it marks; a made-up one is dropped. The guess is the answer's.
 	s := started(t)
 	for _, c := range []struct {
 		b    Batida
@@ -1072,17 +1118,19 @@ func TestTheMastersNarrationTurnsTheHour(t *testing.T) {
 		{Batida{Tipo: "narracao", Hora: "noite", Texto: "Uma coruja pia."}, "noite"},
 		{Batida{Tipo: "fala", Quem: "maren", Hora: "dia", Texto: "Bom dia."}, "dia"},
 		{Batida{Tipo: "narracao", Hora: "tarde", Texto: "Uma coruja pia."}, ""},
-		{Batida{Tipo: "narracao", Texto: "O sol da manhã banha os arcos de pedra de Vel Aster com uma luz fria."}, "dia"},
-		{Batida{Tipo: "narracao", Texto: "Naquela noite, perto da meia-noite, um som grave atravessa as paredes de pedra."}, "noite"},
-		{Batida{Tipo: "narracao", Texto: "A noite passa sem mais interrupções. Os primeiros raios de sol dourado cortam as janelas."}, "dia"},
-		{Batida{Tipo: "narracao", Texto: "Pouco antes do amanhecer, cavaleiros saem a galope."}, "noite"},
-		{Batida{Tipo: "narracao", Texto: "O cheiro de pergaminho velho enche a sala."}, ""},
-		{Batida{Tipo: "narracao", Texto: "Amanhã eu continuo."}, ""},
-		{Batida{Tipo: "fala", Quem: "maren", Texto: "Amanhã de manhã eu volto."}, ""},
+		{Batida{Tipo: "narracao", Texto: "Amanhece."}, ""},
 	} {
 		if b, ok := s.limpar(c.b); !ok || b.Hora != c.hora {
 			t.Errorf("%q: hour %q, want %q", c.b.Texto, b.Hora, c.hora)
 		}
+	}
+	bs := []Batida{{Tipo: "fala", Quem: "maren", Texto: "Amanhece."}, {Tipo: "narracao", Hora: "tarde", Texto: "Amanhece."}}
+	if adivinharHora(bs); bs[0].Hora != "" || bs[1].Hora != "dia" {
+		t.Errorf("guessed: %+v", bs)
+	}
+	bs = []Batida{{Tipo: "narracao", Texto: "Ao anoitecer, tudo para."}, {Tipo: "narracao", Hora: "dia", Texto: "Uma coruja pia."}}
+	if adivinharHora(bs); bs[0].Hora != "" {
+		t.Errorf("an answer that marks the hour was guessed: %+v", bs)
 	}
 	s.add(Batida{Tipo: "narracao", Texto: "Ao amanhecer, tudo muda."})
 	if s.Palco.Hora != "noite" {
@@ -1090,29 +1138,94 @@ func TestTheMastersNarrationTurnsTheHour(t *testing.T) {
 	}
 }
 
-// Rounds 5 and 6 of a real match: morning came in the narration, and the master kept naming
-// the night library. The pictures follow the hour anyway.
+// An answer that marks the hour is taken as it is: a mention of another time later in it
+// never undoes the model's own call.
+func TestTheMastersOwnHourStands(t *testing.T) {
+	s := roundWith(t, &fakeNarrador{answers: []string{`{"batidas":[
+		{"tipo":"narracao","hora":"dia","cenario":"refeitorio","texto":"Os primeiros raios de sol entram no refeitório."},
+		{"tipo":"narracao","texto":"O sol da manhã banha os arcos de pedra, mas ninguém fala do som da madrugada."},
+		{"tipo":"narracao","texto":"Naquela noite, conta Maren, alguém andou pela biblioteca."}],
+	 "resumo":"r","gancho":"g"}`}})
+	runJob(s)
+	if s.Palco.Hora != "dia" || s.Palco.Cenario != "refeitorio" {
+		t.Fatalf("a mention undid the master's dawn: %+v", s.Palco)
+	}
+}
+
+// At night, a model's narration that only mentions the morning, or quotes a player who does,
+// leaves the night picture on.
+func TestAMentionOfTheMorningKeepsTheNight(t *testing.T) {
+	s := roundWith(t, &fakeNarrador{answers: []string{`{"batidas":[
+		{"tipo":"narracao","cenario":"biblioteca","texto":"Odo manda Kael voltar para a cama e só aparecer de manhã."},
+		{"tipo":"narracao","texto":"Kael responde: \"Amanhece daqui a pouco. Eu volto.\""},
+		{"tipo":"narracao","texto":"No caminho, Lis lembra que o toque de recolher é à meia-noite e que um novo dia trará respostas."}],
+	 "resumo":"r","gancho":"g"}`}})
+	runJob(s)
+	if s.Palco.Hora != "noite" || s.Palco.Cenario != "biblioteca_noite" {
+		t.Fatalf("a mention turned the hour: %+v", s.Palco)
+	}
+}
+
+// The stand-in quotes what the players wrote, and their words never turn the hour: not even
+// when their own quotation marks leave a dawn outside the quote.
+func TestThePlayersWordsNeverTurnTheHour(t *testing.T) {
+	withNarrador(t, nil)
+	s := started(t)
+	_ = Apply(s, "id-ana", Action{Type: "agir", Texto: `Grito "amanhece!" pela janela`}, true, rng())
+	_ = Apply(s, "id-bia", Action{Type: "agir", Texto: "Pergunto quem saiu de madrugada e digo que volto ao amanhecer"}, false, rng())
+	from := len(s.Batidas)
+	runJob(s)
+	i := slices.IndexFunc(s.Batidas[from:], func(b Batida) bool { return strings.Contains(b.Texto, "amanhece!") })
+	if !s.Reserva || i < 0 || horaDoTexto(s.Batidas[from+i].Texto) != "dia" {
+		t.Fatalf("not the stand-in round this test needs: %+v", s.Batidas[from:])
+	}
+	if s.Palco.Hora != "noite" || s.Palco.Cenario != C.figura("dormitorio", "noite") || slices.ContainsFunc(s.Batidas[from:], func(b Batida) bool { return b.Hora != "" }) {
+		t.Fatalf("the players' words turned the hour: %+v", s.Palco)
+	}
+}
+
+// Rounds 5 and 6 of a real match (beats 32 to 39), as the master told them, without "hora":
+// morning came in the narration, the master kept naming the night library, and wrote lines
+// for the player. The pictures follow the hour anyway.
 func TestARealMorningShowsTheDayPictures(t *testing.T) {
 	n := &fakeNarrador{answers: []string{
 		`{"batidas":[
-			{"tipo":"narracao","texto":"O silêncio do dormitório acolhe o cansaço de Kael.","cenario":"dormitorio","clima":"calma"},
-			{"tipo":"narracao","texto":"A noite passa sem mais interrupções mágicas. Os primeiros raios de sol dourado cortam as janelas em ogiva de Vel Aster.","cenario":"refeitorio","clima":"calma"}],
+			{"tipo":"narracao","texto":"O silêncio do dormitório acolhe o cansaço de Kael, que deixa o corpo afundar no colchão duro enquanto a respiração aos poucos se acalma.","cenario":"dormitorio","clima":"calma","entra":["j1"]},
+			{"tipo":"narracao","texto":"Lá fora, o vento uiva fraco contra os pinheiros do penhasco, trazendo o eco distante de uma batida metálica que parece vir das profundezas da terra.","cenario":"dormitorio","clima":"misterio","efeito":"gelo"},
+			{"tipo":"fala","quem":"j1","estado":"triste","texto":"Preciso estar inteiro se quiser descobrir o que Odo esconde naquela biblioteca... Amanhã eu continuo.","cenario":"dormitorio","clima":"calma"},
+			{"tipo":"narracao","texto":"A noite passa sem mais interrupções mágicas. Os primeiros raios de sol dourado cortam as janelas em ogiva de Vel Aster, anunciando o início de um novo dia na academia.","cenario":"refeitorio","clima":"calma","entra":["j1"]}],
+		 "mudancas":[{"tipo":"vigor","alvo":"j1","valor":2}],
 		 "resumo":"r","gancho":"g"}`,
 		`{"batidas":[
-			{"tipo":"narracao","texto":"O sol da manhã banha os arcos de pedra de Vel Aster com uma luz fria.","cenario":"refeitorio"},
-			{"tipo":"narracao","texto":"Kael atravessa os pátios desertos de manhã e empurra a pesada porta de carvalho da biblioteca.","cenario":"biblioteca_noite","clima":"misterio","entra":["odo"]}],
+			{"tipo":"narracao","texto":"O sol da manhã banha os arcos de pedra de Vel Aster com uma luz fria. O refeitório zune com o falatório dos alunos das três casas.","cenario":"refeitorio","clima":"calma"},
+			{"tipo":"fala","quem":"j1","estado":"determinado","texto":"Vou direto à biblioteca agora que o sol está alto e o lugar deve estar vazio. Quero ver o que Odo esconde naquela estante."},
+			{"tipo":"narracao","texto":"Kael atravessa os pátios desertos de manhã e empurra a pesada porta de carvalho da biblioteca. O cheiro de pergaminho velho e cera de abelha preenche o ar.","cenario":"biblioteca_noite","clima":"misterio","entra":["odo"]}],
 		 "resumo":"r","gancho":"g"}`}}
 	s := roundWith(t, n)
+	from := len(s.Batidas)
 	runJob(s)
-	if s.Palco.Hora != "dia" || s.Palco.Cenario != "refeitorio" {
+	cenario := func(texto string) string {
+		i := slices.IndexFunc(s.Batidas[from:], func(b Batida) bool { return strings.Contains(b.Texto, texto) })
+		if i < 0 {
+			t.Fatalf("%q was not told: %+v", texto, s.Batidas[from:])
+		}
+		return s.Batidas[from+i].Cenario
+	}
+	noite := C.figura("dormitorio", "noite")
+	if cenario("O silêncio do dormitório") != noite || cenario("Lá fora, o vento") != noite || cenario("Os primeiros raios de sol") != "refeitorio" ||
+		said(s, from, "Amanhã eu continuo") || s.Palco.Hora != "dia" || s.Palco.Cenario != "refeitorio" {
 		t.Fatalf("after dawn: %+v", s.Palco)
 	}
 	_ = Apply(s, "id-ana", Action{Type: "agir", Texto: "Vou à biblioteca"}, true, rng())
 	_ = Apply(s, "id-bia", Action{Type: "passar"}, false, rng())
+	from = len(s.Batidas)
 	runJob(s)
-	i := slices.IndexFunc(s.Batidas, func(b Batida) bool { return strings.Contains(b.Texto, "porta de carvalho") })
-	if i < 0 || s.Batidas[i].Cenario != "biblioteca" || s.Palco.Cenario != "biblioteca" {
+	if cenario("O sol da manhã") != "refeitorio" || cenario("porta de carvalho") != "biblioteca" || said(s, from, "Vou direto à biblioteca") ||
+		s.Palco.Hora != "dia" || s.Palco.Cenario != "biblioteca" {
 		t.Fatalf("the library in the morning: %+v", s.Palco)
+	}
+	if _, usuario := s.prompt(); !strings.Contains(usuario, "EM CENA AGORA: cenário biblioteca, de dia;") {
+		t.Errorf("prompt: %s", usuario)
 	}
 }
 
@@ -1376,6 +1489,10 @@ func TestEveryNameHasItsPicture(t *testing.T) {
 		}
 		if b.Hora != "" && b.Hora != "dia" && b.Hora != "noite" {
 			t.Errorf("%s: unknown hour %q", where, b.Hora)
+		}
+		// The server never guesses a scripted beat's hour: one that tells it turning marks it.
+		if h := horaDoTexto(b.Texto); b.Tipo == "narracao" && h != "" && b.Hora != h {
+			t.Errorf("%s: %q turns the hour to %s; mark \"hora\"", where, b.Texto, h)
 		}
 		for _, q := range append(slices.Clone(b.Entra), b.Quem) {
 			if _, ok := C.NPCs[q]; q != "" && !ok {
