@@ -1038,6 +1038,7 @@
       "id": "despertar",
       "nome": "O despertar da Coroa",
       "tamanho": 8,
+      "por_capitulo": 1,
       "desc": "O culto reúne fragmentos e enfraquece o selo. Avança quando o culto ganha terreno (fragmento perdido, ritual não impedido, tempo perdido); recua quando os jogadores atrapalham o culto. Cheio, a Coroa desperta e arrasta todos para o santuário.",
       "ao_encher": {
         "flag": "coroa_desperta",

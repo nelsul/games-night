@@ -403,11 +403,11 @@ func TestTheMasterMovesTheWorldWithinLimits(t *testing.T) {
 	s := started(t)
 	s.aplicar(Resposta{
 		Batidas:   []Batida{{Tipo: "narracao", Texto: "O mundo gira."}},
-		Relogios:  []Ajuste{{ID: "despertar", Valor: 5}, {ID: "relogio_inventado", Valor: 1}},
+		Relogios:  []Ajuste{{ID: "guerra", Valor: 5}, {ID: "relogio_inventado", Valor: 1}},
 		Reputacao: []Ajuste{{ID: "brasa", Valor: -3}, {ID: "brasa", Valor: -1}, {ID: "dragoes", Valor: 1}},
 		Destinos:  []NovoDestino{{NPC: "lys", Destino: "morta"}, {NPC: "dario", Destino: "aliado"}, {NPC: "maren", Destino: "rainha"}},
 	})
-	if s.Relogios["despertar"] != 1 || s.Reputacao["brasa"] != -1 || len(s.Relogios) != 1 || len(s.Reputacao) != 1 {
+	if s.Relogios["guerra"] != 1 || s.Reputacao["brasa"] != -1 || len(s.Relogios) != 1 || len(s.Reputacao) != 1 {
 		t.Fatalf("clocks %v, reputation %v", s.Relogios, s.Reputacao)
 	}
 	if s.Destinos["lys"] != "" || s.Destinos["dario"] != "aliado" || s.Destinos["maren"] != "" {
@@ -424,7 +424,7 @@ func TestTheMasterMovesTheWorldWithinLimits(t *testing.T) {
 		t.Fatal("the dead came back")
 	}
 	_, usuario := s.prompt()
-	if !strings.Contains(usuario, "MORTO(A)") || !strings.Contains(usuario, "O despertar da Coroa): 1/8") {
+	if !strings.Contains(usuario, "MORTO(A)") || !strings.Contains(usuario, "A guerra entre os reinos): 1/6") {
 		t.Fatalf("the master doesn't see the world: %s", usuario)
 	}
 }
@@ -580,6 +580,39 @@ func roundWith(t *testing.T, n *fakeNarrador) *State {
 	return s
 }
 
+// The game master wakes the Crown one step a chapter at most: a language model tends to push
+// it every round. The story's own consequences still move it.
+func TestTheMasterWakesTheCrownOnceAChapter(t *testing.T) {
+	s := started(t)
+	sobe := Resposta{Batidas: []Batida{{Tipo: "narracao", Texto: "O selo pulsa."}},
+		Relogios: []Ajuste{{ID: "despertar", Valor: 1}, {ID: "guerra", Valor: 1}}}
+	if sistema, usuario := s.prompt(); !strings.Contains(sistema+usuario, "no máximo 1 vez por capítulo") {
+		t.Error("the master isn't told how far the Crown may wake")
+	}
+	s.aplicar(sobe)
+	s.aplicar(sobe)
+	if s.Relogios["despertar"] != 1 || s.Relogios["guerra"] != 2 {
+		t.Fatalf("after two rounds: %v", s.Relogios)
+	}
+	if _, usuario := s.prompt(); !strings.Contains(usuario, "agora só recua") {
+		t.Error("the master isn't told the Crown is done for this chapter")
+	}
+	s.aplicar(Resposta{Batidas: sobe.Batidas, Relogios: []Ajuste{{ID: "despertar", Valor: -1}}})
+	s.aplicar(sobe)
+	if s.Relogios["despertar"] != 0 {
+		t.Fatalf("pushing the Crown back gave the master another step: %v", s.Relogios)
+	}
+	s.efeito("relogio:despertar+2")
+	if s.Relogios["despertar"] != 2 {
+		t.Fatalf("a consequence of the story was held back: %v", s.Relogios)
+	}
+	s.comecarCapitulo(C.capitulo("selo"))
+	s.aplicar(sobe)
+	if s.Relogios["despertar"] != 3 {
+		t.Fatalf("a new chapter didn't let the Crown wake again: %v", s.Relogios)
+	}
+}
+
 func runJob(s *State) {
 	key, run := s.job()
 	out, err := run(context.Background())
@@ -596,7 +629,7 @@ func TestTheMastersAnswerIsCheckedBeforeItCounts(t *testing.T) {
 	             {"tipo":"item","alvo":"j2","valor":1,"item":"fragmento_coroa"},{"tipo":"item","alvo":"j2","valor":1,"item":"espada_lendaria"},
 	             {"tipo":"afinidade","alvo":"j2","npc":"odo","valor":5}],
 	 "flags":["ouviu_o_som","coroa_destruida"],
-	 "relogios":[{"id":"despertar","valor":1,"motivo":"o selo cedeu"}],
+	 "relogios":[{"id":"guerra","valor":1,"motivo":"a briga correu a academia"}],
 	 "resumo":"Kael forçou a estante; Odo se assustou.","gancho":"O que vocês fazem agora?","sugestoes":["Acalmar o Odo","Olhar as runas","Chamar a Maren","Fugir"]}` + "\n```"
 	n := &fakeNarrador{answers: []string{answer}}
 	s := roundWith(t, n)
@@ -624,7 +657,7 @@ func TestTheMastersAnswerIsCheckedBeforeItCounts(t *testing.T) {
 	if s.Afinidade["odo"]["j2"] != 1 {
 		t.Errorf("affinity not capped at 1 per round: %v", s.Afinidade)
 	}
-	if !s.temFlag("ouviu_o_som") || s.temFlag("coroa_destruida") || s.Relogios["despertar"] != 1 {
+	if !s.temFlag("ouviu_o_som") || s.temFlag("coroa_destruida") || s.Relogios["guerra"] != 1 {
 		t.Errorf("flags: %v, clocks %v", s.Flags, s.Relogios)
 	}
 	if len(s.Sugestoes) != 3 || s.Gancho != "O que vocês fazem agora?" || s.Reserva {
