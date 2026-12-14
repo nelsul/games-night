@@ -1066,7 +1066,7 @@ var reacoes = []string{
 	"Fiquem perto. Isso ainda não acabou.",
 	"Hum. Interessante. Muito interessante.",
 	"Cuidado. Nem tudo aqui é o que parece.",
-	"Pensem bem no próximo passo. Ele vai contar.",
+	"Pensem bem no próximo passo. Aqui, cada passo conta.",
 	"Ainda é cedo para contar vitória.",
 	"Se vão fazer isso, façam direito.",
 	"Alguém mais ouviu isso?",
