@@ -329,7 +329,11 @@
 		"estabulo",
 		"biblioteca",
 		"dormitorio",
-		"corredor"
+		"corredor",
+		"observatorio",
+		"taverna",
+		"acampamento",
+		"cemiterio"
 	],
 	"npcs": {
 		"arauto": {

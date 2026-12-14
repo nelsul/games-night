@@ -475,7 +475,7 @@
     {
       "id": "observatorio",
       "nome": "Observatório",
-      "desc": "an astronomy tower room at night, a large brass telescope pointing through an open dome, star charts on the walls, a starry sky"
+      "desc": "an astronomy tower room in the morning: a large brass telescope on a wooden tripod in the middle of the room, pointing up through the open panels of a domed ceiling, a bright pale blue morning sky with soft white clouds seen through the dome, framed parchment star charts with ink constellations on the pale stone walls around the round room, wooden wall panels, clear daylight filling the room and falling in pale patches across the floor, the whole room lit only by daylight"
     },
     {
       "id": "capela",
@@ -520,7 +520,7 @@
     {
       "id": "taverna",
       "nome": "Taverna",
-      "desc": "a busy medieval tavern interior at night, wooden tables, barrels, a stone fireplace, warm lantern light"
+      "desc": "a cozy medieval tavern interior in the morning: dark wooden ceiling beams, gray stone walls with copper pots, ladles and painted plates hanging on them, a big stone fireplace in the back wall, cold and dark, holding only gray ashes and a neat stack of firewood, sturdy wooden tables with benches and stools, clay mugs and bottles on the tables, wooden barrels along the walls, a wooden door on the left, two tall open windows in the back wall showing a clear cloudless bright blue sky, clear white daylight pouring in and falling in bright patches across the tables and the stone floor, the whole room lit only by daylight through the windows"
     },
     {
       "id": "floresta",
@@ -535,7 +535,7 @@
     {
       "id": "acampamento",
       "nome": "Acampamento",
-      "desc": "a travel camp at night in a clearing, a campfire, canvas tents, packs and weapons, a starry sky"
+      "desc": "a travel camp in a forest clearing on a fresh clear morning: a green canvas tent on the left and an orange canvas tent on the right, in the middle a ring of gray stones filled with cold gray ash and a few blackened charred logs, leather packs, wooden crates, bedrolls and swords on the green grass, tall trees with deep green leaves all around the clearing, a bright pale blue morning sky with soft white clouds above the treetops, cool even daylight over the whole clearing"
     },
     {
       "id": "passo_montanha",
@@ -600,7 +600,7 @@
     {
       "id": "cemiterio",
       "nome": "Cemitério",
-      "desc": "an old graveyard on a hill at night, crooked tombstones, a stone angel statue, mist, bare trees, a full moon"
+      "desc": "an old graveyard on a grassy hill in the morning: crooked mossy gray tombstones standing in an arc around a weathered stone angel statue on a pedestal in the middle, two bare twisted trees framing the left and the right, thin pale morning mist lying low on the green grass, a clear pale blue morning sky with soft white clouds, calm bright daylight"
     },
     {
       "id": "caverna_cristal",
