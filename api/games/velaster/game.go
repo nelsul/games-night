@@ -132,6 +132,7 @@ func load(ctx context.Context, q rowQuerier, roomID string, forUpdate bool) (*ma
 	if err := json.Unmarshal(state, &m.state); err != nil {
 		return nil, fmt.Errorf("decode match %s: %w", m.id, err)
 	}
+	m.state.antesDaHora()
 	if m.state.Fichas == nil {
 		m.state.Fichas = map[string]*Ficha{}
 	}
