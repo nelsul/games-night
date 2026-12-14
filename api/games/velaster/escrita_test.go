@@ -243,6 +243,11 @@ func TestTheStandInGivesAChapterRoom(t *testing.T) {
 	if !said(s, 0, f.Fecho[0].Texto) || said(s, 0, "chega a um desfecho") {
 		t.Error("the stand-in's chapter did not close with its own beats")
 	}
+	// One step a round, as before the 4th round: the round that closes the chapter sets
+	// nothing on its own, so no prelude remembers a scene that never played.
+	if !slices.Equal(s.Flags, []string{"ouviu_o_som", "conheceu_lideres", "amizade_rival", "selo_visto"}) || !apresentado(s, 0, "odo") {
+		t.Errorf("flags after the stand-in's first chapter: %v", s.Flags)
+	}
 }
 
 // The stand-in answers with whoever is there; with nobody on stage, with someone the party
