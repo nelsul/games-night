@@ -212,6 +212,33 @@ func TestTheMasterKnowsWhoIsNew(t *testing.T) {
 	}
 }
 
+// A round is a moment, but every player's action needs its beat: the master is asked for more
+// beats, and more of them play, as the party grows. Beats that are dropped don't count.
+func TestARoundFitsTheParty(t *testing.T) {
+	for jogadores, c := range map[int]struct {
+		pede  string
+		cabem int
+	}{1: {"3 a 5 batidas", 8}, 2: {"3 a 6 batidas", 10}, 3: {"3 a 7 batidas", 12}, 5: {"3 a 8 batidas", 14}} {
+		s := started(t)
+		s.Jogadores = s.Jogadores[:min(2, jogadores)]
+		for len(s.Jogadores) < jogadores {
+			s.Jogadores = append(s.Jogadores, "id-"+string(rune('c'+len(s.Jogadores))))
+		}
+		if sistema, _ := s.prompt(); !strings.Contains(sistema, "Escreva de "+c.pede+".") {
+			t.Errorf("%d players: not asked for %s", jogadores, c.pede)
+		}
+		r := Resposta{Batidas: []Batida{{Tipo: "fala", Quem: "j1", Texto: "Eu sabia!"}, {Tipo: "narracao", Texto: " "}}}
+		for i := range 20 {
+			r.Batidas = append(r.Batidas, Batida{Tipo: "narracao", Texto: "Batida " + string(rune('A'+i)) + "."})
+		}
+		from := len(s.Batidas)
+		s.aplicar(r)
+		if n := len(s.Batidas) - from; n != c.cabem || s.Batidas[len(s.Batidas)-1].Texto != "Batida "+string(rune('A'+c.cabem-1))+"." {
+			t.Errorf("%d players: %d beats played, want %d", jogadores, n, c.cabem)
+		}
+	}
+}
+
 func TestTheMasterNeverSpeaksForThePlayers(t *testing.T) {
 	s := started(t)
 	from := len(s.Batidas)

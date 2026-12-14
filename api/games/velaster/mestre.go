@@ -305,14 +305,26 @@ func horaDoTexto(texto string) string {
 	return hora
 }
 
+// batidasDaRodada is how many beats the game master is asked for at most, and how many of its
+// answer play (introductions come on top). A round is a moment, but each player's action
+// needs its beat.
+func (s *State) batidasDaRodada() (pede, cabem int) {
+	n := len(s.Jogadores)
+	return min(8, 4+n), min(14, 6+2*n)
+}
+
 // aplicar validates the game master's answer and plays it into the match.
 func (s *State) aplicar(r Resposta) {
-	for i, b := range r.Batidas {
-		if i >= 8 { // a round is a moment (the prompt asks for 3 to 6); introductions come on top
+	// Only the beats that play count, so a blow told late isn't cut after dropped ones while
+	// its damage stays.
+	_, cabem := s.batidasDaRodada()
+	for _, b := range r.Batidas {
+		if cabem == 0 {
 			break
 		}
 		if b, ok := s.limpar(b); ok {
 			s.add(b)
+			cabem--
 		}
 	}
 	perda := map[string]int{}
@@ -470,6 +482,7 @@ O mundo muda com as ações dos jogadores, e você registra isso:
 
 func (s *State) prompt() (sistema, usuario string) {
 	k := C.Capitulos[s.Capitulo]
+	pede, _ := s.batidasDaRodada()
 	var b strings.Builder
 	fmt.Fprintf(&b, `Você é o mestre de uma campanha de RPG de mesa jogada por amigos no celular: "%s".
 %s
@@ -486,7 +499,7 @@ Responda SOMENTE um objeto JSON neste formato:
  "resumo":"o que aconteceu nesta rodada, em 1 ou 2 frases",
  "gancho":"a situação agora, como uma pergunta aos jogadores",
  "sugestoes":["até 3 ideias curtas e diferentes entre si do que fazer"]}
-Escreva de 3 a 6 batidas.`, C.Titulo, C.Premissa, regrasDoMestre, strings.Join(C.Estados, "|"), strings.Join(C.Climas, "|"), strings.Join(C.Efeitos, "|"))
+Escreva de 3 a %d batidas.`, C.Titulo, C.Premissa, regrasDoMestre, strings.Join(C.Estados, "|"), strings.Join(C.Climas, "|"), strings.Join(C.Efeitos, "|"), pede)
 	sistema = b.String()
 
 	b.Reset()
