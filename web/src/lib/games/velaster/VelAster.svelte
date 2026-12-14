@@ -368,7 +368,9 @@
 					<li>
 						<img src={itemSrc(it)} alt="" /><span>{C.itens[it]?.nome ?? it}</span>
 						{#if j.alias === match.eu && match.fase === 'cena' && (C.itens[it]?.vigor ?? 0) > 0}
-							<button class="link" disabled={busy || f.vigor >= f.vigor_max} onclick={() => send({ type: 'usar', item: it })}>Usar (+{C.itens[it].vigor})</button>
+							<!-- Off while either bar is full, the one shown (as of the beat on stage) or the
+							     server's: an open button would give away a blow the story hasn't told yet. -->
+							<button class="link" disabled={busy || f.vigor >= f.vigor_max || vig.vigor >= vig.vigor_max} onclick={() => send({ type: 'usar', item: it })}>Usar (+{C.itens[it].vigor})</button>
 						{/if}
 					</li>
 				{:else}<li class="muted">Nada.</li>{/each}
