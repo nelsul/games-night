@@ -425,6 +425,27 @@ func TestTheStandInAnswersFromTheStage(t *testing.T) {
 	}
 }
 
+// The stand-in's reactions go by the round: nobody repeats a line within a chapter.
+func TestTheStandInNeverRepeatsItselfInAChapter(t *testing.T) {
+	if len(reacoes) < MaxRodadasCapitulo {
+		t.Fatalf("%d lines for chapters of up to %d rounds", len(reacoes), MaxRodadasCapitulo)
+	}
+	s := started(t)
+	play(t, s, "Procuro pistas pela sala", "intelecto", nunca)
+	ditas := map[string]bool{}
+	for _, b := range s.Batidas {
+		switch {
+		case b.Tipo == "capitulo":
+			ditas = map[string]bool{}
+		case b.Tipo == "fala" && slices.Contains(reacoes, b.Texto):
+			if ditas[b.Texto] {
+				t.Errorf("%q again in the same chapter (round %d, by %s)", b.Texto, b.Rodada, b.Quem)
+			}
+			ditas[b.Texto] = true
+		}
+	}
+}
+
 func TestEveryoneHasAnIntroduction(t *testing.T) {
 	for id, n := range C.NPCs {
 		if !n.nomeadoEm(n.Apresentacao) {

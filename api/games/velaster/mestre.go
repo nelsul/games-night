@@ -908,8 +908,8 @@ func (s *State) reserva(rng *rand.Rand) Resposta {
 	vivos := s.quemReage(k)
 	if len(vivos) > 0 {
 		npc := vivos[rng.IntN(len(vivos))]
-		falas := []string{"Isso não vai ficar assim. Vamos em frente.", "Vocês viram aquilo? Tem alguma coisa errada aqui.", "Fiquem perto. Isso ainda não acabou.", "Hum. Interessante. Muito interessante."}
-		r.Batidas = append(r.Batidas, Batida{Tipo: "fala", Quem: npc, Estado: pick(rng, []string{"neutro", "surpreso", "determinado"}), Entra: []string{npc}, Texto: pick(rng, falas)})
+		// The line goes by the round, so nobody says the same thing twice in a chapter.
+		r.Batidas = append(r.Batidas, Batida{Tipo: "fala", Quem: npc, Estado: pick(rng, []string{"neutro", "surpreso", "determinado"}), Entra: []string{npc}, Texto: reacoes[s.Rodada%len(reacoes)]})
 	}
 	// What the players wrote can make things happen; otherwise the story takes its next step,
 	// though not in the round that closes the chapter: that step is set without a beat, and
@@ -947,6 +947,23 @@ func (s *State) reserva(rng *rand.Rand) Resposta {
 	r.Gancho = k.Objetivo
 	r.Resumo = fmt.Sprintf("Rodada %d do capítulo %d.", s.Rodada, s.Numero)
 	return r
+}
+
+// reacoes are the stand-in's answers to the party, one a round: as many as a chapter has
+// rounds at most, and fit for anyone of the cast.
+var reacoes = []string{
+	"Isso não vai ficar assim. Vamos em frente.",
+	"Vocês viram aquilo? Tem alguma coisa errada aqui.",
+	"Fiquem perto. Isso ainda não acabou.",
+	"Hum. Interessante. Muito interessante.",
+	"Cuidado. Nem tudo aqui é o que parece.",
+	"Pensem bem no próximo passo. Ele vai contar.",
+	"Ainda é cedo para contar vitória.",
+	"Se vão fazer isso, façam direito.",
+	"Alguém mais ouviu isso?",
+	"Cada escolha tem um preço. Lembrem-se disso.",
+	"Devagar. Pressa aqui custa caro.",
+	"Então é assim que vai ser.",
 }
 
 // quemReage is who may answer the party in a stand-in round: the cast on stage; if nobody
