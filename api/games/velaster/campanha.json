@@ -357,7 +357,7 @@
       "casa": "mare",
       "papel": "estrategista da Casa Maré, rival que pode virar aliada",
       "personalidade": "séria, precisa, desconfia de quem age sem pensar; ironia seca; protege quem conquista seu respeito",
-      "apresentacao": "Uma garota de cabelos longos, quase prateados, e olhos verde-mar mede vocês de cima a baixo, como quem faz contas de cabeça: Maren, a estrategista da Casa Maré.",
+      "apresentacao": "Uma garota de cabelos longos, quase prateados, e olhos verde-mar, com o ar de quem faz contas de cabeça: Maren, a estrategista da Casa Maré.",
       "voz": {
         "tom": 1.18,
         "tipo": "f"
@@ -398,7 +398,7 @@
       "casa": "brasa",
       "papel": "líder da Casa Brasa",
       "personalidade": "caloroso, impulsivo, leal até o fim; ri alto e briga mais alto ainda",
-      "apresentacao": "Um rapaz de pele escura e tranças cor de fogo presas para trás abre um sorriso largo para vocês: Dario, o líder da Casa Brasa.",
+      "apresentacao": "Um rapaz de pele escura e sorriso largo, com tranças cor de fogo presas para trás: Dario, o líder da Casa Brasa.",
       "voz": {
         "tom": 0.92,
         "tipo": "m"
@@ -449,7 +449,7 @@
       "casa": "espinho",
       "papel": "líder da Casa Espinho",
       "personalidade": "elegante, calculista, sempre três jogadas à frente; esconde gentileza atrás do sarcasmo",
-      "apresentacao": "Uma moça de cachos cor de vinho, com uma fita preta no cabelo, observa vocês com um meio sorriso: Isadora, a líder da Casa Espinho.",
+      "apresentacao": "Uma moça de cachos cor de vinho e fita preta no cabelo, com um meio sorriso de quem sabe mais do que diz: Isadora, a líder da Casa Espinho.",
       "voz": {
         "tom": 1.1,
         "tipo": "f"
@@ -499,7 +499,7 @@
       "casa": "brasa",
       "papel": "aluno da Casa Brasa",
       "personalidade": "otimista, distraído, conta piadas ruins na hora errada; mais corajoso do que parece",
-      "apresentacao": "Um rapaz sardento, de cabelo castanho bagunçado e cachecol laranja, acena para vocês como se fossem velhos amigos: Bento, aluno da Casa Brasa.",
+      "apresentacao": "Um rapaz sardento, de cabelo castanho bagunçado, cachecol laranja e sorriso fácil: Bento, aluno da Casa Brasa.",
       "voz": {
         "tom": 1.04,
         "tipo": "m"
@@ -517,7 +517,7 @@
       "casa": "mare",
       "papel": "cavaleiro da Casa Maré",
       "personalidade": "gentil, fala pouco, escudo de todos; tem medo de decepcionar a família",
-      "apresentacao": "Um rapaz de cabelo castanho curto, com uma armadura polida sobre o uniforme azul, cumprimenta vocês com um aceno sério: Tomás, cavaleiro da Casa Maré.",
+      "apresentacao": "Um rapaz de cabelo castanho curto e olhar sério, de armadura sobre o uniforme azul: Tomás, cavaleiro da Casa Maré.",
       "voz": {
         "tom": 0.82,
         "tipo": "m"
@@ -557,7 +557,7 @@
       "casa": "espinho",
       "papel": "batedora da Casa Espinho",
       "personalidade": "desconfiada, direta, sarcástica; vê tudo e conta pouco",
-      "apresentacao": "Uma garota de cabelo preto e curto, meio escondida no capuz de uma capa cor de ameixa, observa vocês sem piscar: Nina, batedora da Casa Espinho.",
+      "apresentacao": "Uma garota de cabelo preto na altura dos ombros, de capa cor de ameixa e capuz abaixado, com olhos que não deixam escapar nada: Nina, batedora da Casa Espinho.",
       "voz": {
         "tom": 1.12,
         "tipo": "f"
@@ -592,7 +592,7 @@
       "casa": "",
       "papel": "professor de estratégia",
       "personalidade": "paciente, responde perguntas com outras perguntas; lutou numa guerra de que não gosta de falar",
-      "apresentacao": "Um homem de cabelos e barba grisalhos, de casaca vinho com botões dourados, olha para vocês como quem já prepara uma pergunta: o Professor Aurélio, que ensina estratégia em Vel Aster.",
+      "apresentacao": "Um homem de cabelos e barba grisalhos, de casaca vinho com botões dourados, com o ar de quem sempre tem mais uma pergunta: o Professor Aurélio, que ensina estratégia em Vel Aster.",
       "voz": {
         "tom": 0.86,
         "tipo": "m",
@@ -610,7 +610,7 @@
       "casa": "",
       "papel": "professora de magia",
       "personalidade": "brilhante, impaciente, fala da Coroa com uma intensidade que assusta",
-      "apresentacao": "Uma mulher de cabelos negros e lisos até a cintura, em vestes violeta de gola alta, mede vocês com olhos atentos: a Professora Lys, que ensina magia na academia.",
+      "apresentacao": "Uma mulher de cabelos negros e lisos até a cintura, em vestes violeta de gola alta, de olhar atento e inquieto: a Professora Lys, que ensina magia na academia.",
       "voz": {
         "tom": 1.0,
         "tipo": "f"
@@ -661,7 +661,7 @@
       "casa": "",
       "papel": "mestre de armas",
       "personalidade": "rude, justo, grita muito e se importa mais ainda",
-      "apresentacao": "Um homem enorme, de cabeça raspada, barba castanha e uma cicatriz que atravessa a testa, cruza os braços sobre a armadura gasta: Mestre Bram, o mestre de armas de Vel Aster.",
+      "apresentacao": "Um homem enorme, de cabeça raspada, barba castanha e uma cicatriz que atravessa a testa, de armadura gasta: Mestre Bram, o mestre de armas de Vel Aster.",
       "voz": {
         "tom": 0.74,
         "tipo": "m"
@@ -678,7 +678,7 @@
       "casa": "",
       "papel": "diretora da academia",
       "personalidade": "serena, firme, carrega um segredo sobre a fundação de Vel Aster",
-      "apresentacao": "Uma mulher de cabelos prateados presos numa trança, de casaca azul-escura e gola alta, olha para vocês com uma calma que impõe silêncio: a Diretora Seraphine, que comanda Vel Aster.",
+      "apresentacao": "Uma mulher de cabelos prateados presos numa trança, de casaca azul-escura e gola alta, com uma calma que impõe silêncio: a Diretora Seraphine, que comanda Vel Aster.",
       "voz": {
         "tom": 0.96,
         "tipo": "f",
@@ -722,7 +722,7 @@
       "casa": "",
       "papel": "garota misteriosa que ouve a Coroa",
       "personalidade": "quieta, estranha, fala em frases curtas como se ouvisse algo que ninguém ouve; doce quando confia",
-      "apresentacao": "Uma garota de cabelos brancos e compridos, de olhos dourados, inclina a cabeça como se escutasse algo distante. Ninguém se lembra de tê-la visto chegar. Ela diz que se chama Elara.",
+      "apresentacao": "Uma garota de cabelos brancos e compridos e olhos dourados, de cabeça inclinada, como se escutasse algo distante: Elara. Ninguém parece saber de onde ela veio.",
       "voz": {
         "tom": 1.28,
         "tipo": "f"
@@ -740,7 +740,7 @@
       "casa": "",
       "papel": "bibliotecário",
       "personalidade": "gentil, esquecido, sempre com chá; muda de assunto quando falam da estante selada",
-      "apresentacao": "Um senhor calvo, de barba branca comprida e óculos finos na ponta do nariz, espia vocês por cima das lentes: Mestre Odo, o bibliotecário de Vel Aster.",
+      "apresentacao": "Um senhor calvo, de barba branca comprida, óculos finos e ar distraído: Mestre Odo, o bibliotecário de Vel Aster.",
       "voz": {
         "tom": 0.8,
         "tipo": "m",
@@ -802,7 +802,7 @@
       "casa": "",
       "papel": "nobre patrono da academia",
       "personalidade": "charmoso, generoso em público, sempre sorrindo; ninguém sabe de onde vem tanto ouro",
-      "apresentacao": "Um homem de cabelo negro penteado para trás, com uma mecha grisalha, bigode bem aparado e gravata de seda branca, cumprimenta todos ao redor: o Conde Vharos, o nobre que patrocina a academia.",
+      "apresentacao": "Um homem de cabelo negro penteado para trás, com uma mecha grisalha, bigode bem aparado e gravata de seda branca, de modos impecáveis: o Conde Vharos, o nobre que patrocina a academia.",
       "voz": {
         "tom": 0.84,
         "tipo": "m"
@@ -858,7 +858,7 @@
       "casa": "",
       "papel": "mascarado que lidera o culto da Coroa",
       "personalidade": "fala em sussurros solenes, nunca em primeira pessoa",
-      "apresentacao": "Uma figura de capuz cinzento esconde o rosto atrás de uma máscara pálida e rachada, e por um dos olhos dela escapa um brilho violeta. A voz sai num sussurro solene, que parece vir de todo lado: é o Arauto Cinzento, a quem os mascarados obedecem.",
+      "apresentacao": "Uma figura de capuz escuro esconde o rosto atrás de uma máscara cinzenta e rachada, e por um dos olhos dela escapa um brilho violeta: o Arauto Cinzento, a quem os mascarados obedecem.",
       "voz": {
         "tom": 0.7,
         "tipo": "m",
@@ -871,7 +871,7 @@
       "casa": "",
       "papel": "curandeira da enfermaria",
       "personalidade": "doce, prática, não tolera heroísmo burro",
-      "apresentacao": "Uma mulher de véu branco e hábito com bordados dourados examina vocês com olhos de quem procura ferimentos: a Irmã Celine, curandeira da enfermaria.",
+      "apresentacao": "Uma mulher de véu branco e hábito com bordados dourados, de olhos treinados para achar ferimentos: a Irmã Celine, curandeira da enfermaria.",
       "voz": {
         "tom": 1.06,
         "tipo": "f"
@@ -886,7 +886,7 @@
       "casa": "",
       "papel": "mercador da vila",
       "personalidade": "falante, exagerado, sempre com uma oferta imperdível; sabe de todos os boatos",
-      "apresentacao": "Um homem de boina vermelha com pena, bigode farto e um sorriso maior ainda abre os braços para vocês: Gaspar, mercador da vila.",
+      "apresentacao": "Um homem de boina vermelha com pena, cabelo encaracolado e bigode farto, com um sorriso maior ainda: Gaspar, mercador da vila.",
       "voz": {
         "tom": 0.9,
         "tipo": "m"
@@ -900,7 +900,7 @@
       "casa": "",
       "papel": "guarda da academia",
       "personalidade": "cansado e cumpridor de regras",
-      "apresentacao": "Um guarda de elmo com pluma azul e cota de malha encara vocês com o cansaço de quem já ouviu todas as desculpas: um dos guardas da academia.",
+      "apresentacao": "Um homem de elmo com pluma azul e cota de malha, com o cansaço de quem já ouviu todas as desculpas: um guarda da academia.",
       "voz": {
         "tom": 0.86,
         "tipo": "m"
@@ -912,7 +912,7 @@
       "casa": "",
       "papel": "monarca do reino central",
       "personalidade": "majestosa, justa, cansada de guerras; não confia em quem promete fácil",
-      "apresentacao": "Uma mulher de longos cabelos ruivos, com uma coroa dourada e um manto branco sobre o vestido verde, olha para vocês do alto: a Rainha Ysolde, soberana do reino central.",
+      "apresentacao": "Uma mulher de longos cabelos ruivos e porte majestoso, de coroa dourada e vestido verde de mangas brancas: a Rainha Ysolde, soberana do reino central.",
       "voz": {
         "tom": 1.02,
         "tipo": "f"
@@ -928,7 +928,7 @@
       "casa": "",
       "papel": "capitã da guarda real",
       "personalidade": "direta, militar, desconfia de estudantes até que provem valor",
-      "apresentacao": "Uma mulher de cabelo prateado e curto, de armadura sobre um tabardo azul, mede vocês como quem passa a tropa em revista: a Capitã Reva, que comanda os soldados da rainha.",
+      "apresentacao": "Uma mulher de cabelo prateado e curto, de armadura sobre um tabardo azul, com o porte de quem passa a tropa em revista: a Capitã Reva, que comanda os soldados da rainha.",
       "voz": {
         "tom": 0.98,
         "tipo": "f"
@@ -944,7 +944,7 @@
       "casa": "",
       "papel": "campeão do Arauto",
       "personalidade": "silencioso, implacável",
-      "apresentacao": "Um cavaleiro de armadura negra, com uma capa esfarrapada nos ombros, para diante de vocês. Pela fresta do elmo fechado brilha uma luz vermelha, e ele não diz uma palavra. Todos o chamam de Cavaleiro Negro.",
+      "apresentacao": "Um cavaleiro de armadura negra, de capa esfarrapada nos ombros; pela fresta do elmo fechado brilha uma luz vermelha. Todos o chamam de Cavaleiro Negro.",
       "voz": {
         "tom": 0.64,
         "tipo": "m",
@@ -957,7 +957,7 @@
       "casa": "",
       "papel": "seguidor do Arauto",
       "personalidade": "fanático, sussurra profecias",
-      "apresentacao": "Uma figura de capuz preto, de pele pálida marcada por runas violeta que brilham sob os olhos, murmura palavras numa língua antiga: um mago sombrio.",
+      "apresentacao": "Uma figura de capuz preto e pele pálida, com runas violeta que brilham sob os olhos: um mago sombrio.",
       "voz": {
         "tom": 0.9,
         "tipo": "m",
@@ -970,7 +970,7 @@
       "casa": "",
       "papel": "líder de bandidos da estrada",
       "personalidade": "ganancioso, bravateiro, covarde quando perde; aceita suborno",
-      "apresentacao": "Um homem de barba preta cerrada e tapa-olho, de colete de couro com gola de pele, abre um sorriso cheio de dentes: o chefe dos bandidos da estrada.",
+      "apresentacao": "Um homem de barba preta cerrada e tapa-olho, de colete de couro com gola de pele e sorriso cheio de dentes: o chefe dos bandidos da estrada.",
       "voz": {
         "tom": 0.78,
         "tipo": "m"
@@ -984,7 +984,7 @@
       "casa": "",
       "papel": "inimigo comum",
       "personalidade": "grosso",
-      "apresentacao": "Um homem de lenço vermelho na cabeça e barba por fazer, em roupas de couro surradas, olha vocês de alto a baixo, calculando o que vale a pena levar: um bandido da estrada.",
+      "apresentacao": "Um homem de lenço vermelho na cabeça e barba por fazer, em roupas de couro surradas, com o olhar de quem calcula o que vale a pena levar: um bandido da estrada.",
       "voz": {
         "tom": 0.86,
         "tipo": "m"
@@ -996,7 +996,7 @@
       "casa": "",
       "papel": "seguidor do Arauto",
       "personalidade": "fanático",
-      "apresentacao": "Uma figura de capuz cinzento, com o rosto perdido na sombra, encara vocês com dois pontos de luz violeta no lugar dos olhos: um cultista.",
+      "apresentacao": "Uma figura de capuz cinzento, com o rosto perdido na sombra e dois pontos de luz violeta no lugar dos olhos: um cultista.",
       "voz": {
         "tom": 0.9,
         "tipo": "m",
@@ -1009,7 +1009,7 @@
       "casa": "",
       "papel": "soldado a serviço do Conde",
       "personalidade": "disciplinado",
-      "apresentacao": "Um soldado de elmo escuro com crista vermelha e armadura negra encara vocês com frieza: um soldado inimigo.",
+      "apresentacao": "Um homem de elmo escuro com crista vermelha e armadura negra, de olhar frio: um soldado inimigo.",
       "voz": {
         "tom": 0.84,
         "tipo": "m",
@@ -1022,7 +1022,7 @@
       "casa": "",
       "papel": "monstro nascido da Coroa",
       "personalidade": "rosna e ataca",
-      "apresentacao": "Um lobo enorme de pelo negro arreganha os dentes para vocês. Os olhos dele brilham num violeta que não parece deste mundo: é uma fera sombria.",
+      "apresentacao": "Um lobo enorme de pelo negro, de dentes à mostra e olhos que brilham num violeta que não parece deste mundo: uma fera sombria.",
       "voz": {
         "tom": 0.6,
         "tipo": "m",
