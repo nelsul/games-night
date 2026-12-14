@@ -1070,9 +1070,9 @@ func TestTheHourPicksThePicture(t *testing.T) {
 }
 
 // A model that forgets "hora", or marks it only on a beat that never plays, still turns it
-// when its narration tells the day breaking or the night falling. A mere mention of a time never does ("de manhã", "madrugada", "meia-noite"),
-// nor a time inside a sentence that may point elsewhere ("promete voltar ao amanhecer"), nor
-// anyone's quoted words.
+// when its narration tells the day breaking or the night falling. A mere mention of a time
+// never does ("de manhã", "madrugada", "meia-noite"), nor a time inside a sentence that may
+// point elsewhere ("promete voltar ao amanhecer"), nor anyone's quoted words.
 func TestTheMastersNarrationTurnsTheHour(t *testing.T) {
 	for hora, textos := range map[string][]string{
 		"dia": {
@@ -1409,13 +1409,17 @@ func TestADaytimeChapterHasEveryPlaceByDay(t *testing.T) {
 		for _, v := range k.Aberturas {
 			aberturas = append(aberturas, v.Batidas)
 		}
+		// A chapter can be played by day when an opening sets the day, or sets no hour at all
+		// and so keeps the one the last chapter ended in.
 		if !slices.ContainsFunc(aberturas, func(a []Batida) bool {
-			return slices.ContainsFunc(a, func(b Batida) bool { return b.Hora == "dia" })
+			i := slices.IndexFunc(a, func(b Batida) bool { return b.Hora != "" })
+			return i < 0 || a[i].Hora == "dia"
 		}) {
 			continue
 		}
 		for _, c := range k.Cenarios {
-			if slices.Contains(C.SoNoite, c) {
+			// The night sky is night by name: nobody goes there by day.
+			if slices.Contains(C.SoNoite, c) && !strings.HasSuffix(c, "_noite") {
 				t.Errorf("%s opens by day, but %s is drawn only at night", k.ID, c)
 			}
 		}
