@@ -254,6 +254,30 @@ func TestTheMasterKnowsWhoIsNew(t *testing.T) {
 	}
 }
 
+// A place drawn only at night has no day picture. Rather than only avoid it, the master is
+// told what to do when it is day there: show the party next door, the one move it makes
+// unasked, so the morning is never told over a night picture.
+func TestTheMasterKnowsWhereTheDayGoes(t *testing.T) {
+	s := started(t)
+	sistema, usuario := s.prompt()
+	for _, regra := range []string{
+		"leve o grupo a outro lugar se os jogadores não pediram (dormir, esperar, viajar, ir até lá). A única exceção é o dia num lugar (só de noite)",
+		`Se for de dia num deles, porque os jogadores vão até lá ou porque amanhece ali, mostre o grupo num lugar vizinho que tenha imagem de dia: ponha o id dele em "cenario"`,
+	} {
+		if !strings.Contains(sistema, regra) {
+			t.Errorf("the rules miss %q", regra)
+		}
+	}
+	if strings.Contains(sistema, "evite-os") {
+		t.Error("the rules still only say to avoid night-only places by day")
+	}
+	for _, id := range C.SoNoite {
+		if !strings.Contains(usuario, id+" (só de noite)") {
+			t.Errorf("%s is not marked as night-only", id)
+		}
+	}
+}
+
 // A long chapter is steered to an end, and the master is told when a round is the last one
 // before the server closes the chapter itself.
 func TestTheMasterKnowsTheChapterIsEnding(t *testing.T) {
