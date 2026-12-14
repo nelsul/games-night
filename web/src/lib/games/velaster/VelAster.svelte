@@ -1001,9 +1001,13 @@
 		@media (max-width: 1199px) {
 			.vel {
 				--lado: 340px;
-				/* The threats, the party and the footer's row take about 195 px under the stage. */
-				--palco: calc((100dvh - 465px) * 1.5);
-				grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+				/* Above the picture the bar; under it a four-line box, the threats, the party and
+				   the footer's row: about 420 px in all with a little to spare. Never smaller than
+				   a small phone's stage: a window too short for that scrolls instead. */
+				--palco: max(300px, calc((100dvh - 420px) * 1.5));
+				/* The party's row never squeezes its cards: a beat too long for the window
+				   scrolls the page instead. */
+				grid-template-rows: auto auto auto auto minmax(auto, 1fr) auto;
 				grid-template-areas:
 					'bar bar'
 					'stage cap'
