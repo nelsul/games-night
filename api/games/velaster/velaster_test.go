@@ -178,10 +178,15 @@ func TestTheDiceHaveThreeBands(t *testing.T) {
 	if faixa("falha").Faixa != "6 ou menos" || faixa("parcial").Faixa != "7 a 9" || faixa("sucesso").Faixa != "10 ou mais" {
 		t.Errorf("bands: %+v", Faixas)
 	}
-	// The phones draw the same bands.
+	// The phones draw the same bands, and the master's rules tell them.
 	teste, _ := C.Publico()["teste"].(map[string]any)
 	if fs, _ := teste["faixas"].([]Faixa); teste["sucesso"] != MinSucesso || teste["parcial"] != MinParcial || !slices.Equal(fs, Faixas) {
 		t.Errorf("public test rules: %+v", teste)
+	}
+	for _, f := range Faixas {
+		if !strings.Contains(regrasDoMestre, "- "+f.ID+" ("+f.Faixa+"): "+f.Sentido) {
+			t.Errorf("the master's rules miss the %s band: %s", f.ID, regrasDoMestre)
+		}
 	}
 }
 

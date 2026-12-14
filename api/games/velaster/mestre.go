@@ -439,11 +439,11 @@ func (s *State) aplicar(r Resposta) {
 
 // ---- the prompt ----
 
-const regrasDoMestre = `Escreva SEMPRE em português do Brasil, no tom de um RPG de fantasia (aventura, mistério, humor leve; nada explícito).
+// regrasDoMestre are the game master's rules. The dice bands come from Faixas, so the master
+// reads the same thresholds and meanings the players see.
+var regrasDoMestre = `Escreva SEMPRE em português do Brasil, no tom de um RPG de fantasia (aventura, mistério, humor leve; nada explícito).
 Os jogadores escrevem o que fazem; o servidor rola 2d6 + atributo e diz o resultado:
-- sucesso (10+): dá certo como o jogador queria;
-- parcial (7 a 9): dá certo, mas com um custo, uma escolha difícil ou uma complicação;
-- falha (6-): não dá certo e a situação piora. Uma falha nunca para a história: empurra para um lugar pior e mais interessante.
+` + faixasDoMestre() + `
 Ações sem teste acontecem, mas não resolvem perigos sozinhas.
 
 Como um bom mestre de mesa:
@@ -475,6 +475,20 @@ O mundo muda com as ações dos jogadores, e você registra isso:
 - destinos: o que acontece com alguém do elenco (virar aliado, ser preso, morrer…). Só mude quando acontecer na história; quem morre não volta.
 - Dano: no máximo 4 de vigor por mudança, e só em falhas ou parciais arriscadas. Toda perda de vigor aparece antes nas batidas (o golpe, a queda, o feitiço que se volta contra quem o lançou). Toda mudança de vigor leva "motivo": curto, só com a primeira letra minúscula e os nomes próprios com maiúscula, como "a rajada do mago sombrio" ou "o empurrão de Dario"; os jogadores o leem logo depois das batidas.
 - Use só os ids listados (elenco, jogadores, cenários, estados, climas, efeitos, itens, flags, relógios, facções, destinos).`
+
+// faixasDoMestre are the dice bands as the master's rules tell them, the best first, with
+// how to tell each one.
+func faixasDoMestre() string {
+	como := map[string]string{
+		"parcial": " (uma escolha difícil, uma complicação ou um preço)",
+		"falha":   ". Uma falha nunca para a história: empurra para um lugar pior e mais interessante",
+	}
+	var ls []string
+	for _, f := range slices.Backward(Faixas) {
+		ls = append(ls, fmt.Sprintf("- %s (%s): %s%s", f.ID, f.Faixa, f.Sentido, como[f.ID]))
+	}
+	return strings.Join(ls, ";\n") + "."
+}
 
 func (s *State) prompt() (sistema, usuario string) {
 	k := C.Capitulos[s.Capitulo]
