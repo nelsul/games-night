@@ -1005,6 +1005,7 @@ func TestTheHourPicksThePicture(t *testing.T) {
 	if s.Palco.Cena != "cg_coroa" || s.Palco.Cenario != "biblioteca" {
 		t.Fatalf("the cutscene was cut: %+v", s.Palco)
 	}
+	s.conhecer("odo") // met before: a newcomer's introduction brings the place back itself
 	s.add(Batida{Tipo: "fala", Quem: "odo", Texto: "Saiam daqui!"})
 	if ultima().Cenario != "biblioteca_noite" || s.Palco.Cena != "" || s.Palco.Cenario != "biblioteca_noite" || !s.presente("odo") {
 		t.Fatalf("after the cutscene: beat %+v, stage %+v", ultima(), s.Palco)
