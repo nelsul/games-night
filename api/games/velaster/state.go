@@ -628,13 +628,21 @@ func (s *State) apresentar(b *Batida) bool {
 	if len(intros) == 0 {
 		return false
 	}
+	// The newcomer is drawn as they are described: over a cutscene, which hides whoever is on
+	// stage, the introduction brings back the place (the same place keeps its people).
+	mostrar := func(x Batida) {
+		if x.Cenario == "" && x.Cena == "" && s.Palco.Cena != "" {
+			x.Cenario = C.lugar(s.Palco.Cenario)
+		}
+		s.add(x)
+	}
 	if b.Tipo == "narracao" {
 		b.Entra = slices.DeleteFunc(slices.Clone(b.Entra), func(q string) bool {
 			return slices.ContainsFunc(intros, func(x Batida) bool { return x.Entra[0] == q })
 		})
 		s.add(*b)
 		for _, x := range intros {
-			s.add(x)
+			mostrar(x)
 		}
 		return true
 	}
@@ -643,7 +651,7 @@ func (s *State) apresentar(b *Batida) bool {
 	intros[0].Cenario, intros[0].Hora, intros[0].Clima, intros[0].Sai = b.Cenario, b.Hora, b.Clima, b.Sai
 	b.Cenario, b.Hora, b.Clima, b.Sai = "", "", "", nil
 	for _, x := range intros {
-		s.add(x)
+		mostrar(x)
 	}
 	return false
 }

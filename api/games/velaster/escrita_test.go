@@ -128,6 +128,30 @@ func TestScriptedOpeningsIntroduceNewcomers(t *testing.T) {
 	}
 }
 
+// A cutscene hides whoever is on stage, so a newcomer introduced while one is up brings the
+// place back with them: they are drawn as they are described, among those already there.
+func TestANewcomerIsSeenAfterACutscene(t *testing.T) {
+	s := at(t, "baile")
+	s.comecarCapitulo(s.Capitulo)
+	if s.Palco.Cena != "cg_traicao" || !s.presente("vharos") {
+		t.Fatalf("the ball's opening: %+v", s.Palco)
+	}
+	from := len(s.Batidas)
+	s.aplicar(Resposta{Batidas: []Batida{{Tipo: "fala", Quem: "arauto", Texto: "A Coroa chama."}}})
+	if !apresentado(s, from, "arauto") || C.lugar(s.Batidas[from].Cenario) != "salao_baile" || s.Palco.Cena != "" || !s.presente("vharos") {
+		t.Errorf("the Arauto was introduced behind the cutscene: %+v, stage %+v", s.Batidas[from:], s.Palco)
+	}
+	// A threat's cutscene too: the Crown wakes, and Elara, never met, speaks.
+	s = started(t)
+	s.Relogios["despertar"] = 8
+	from = len(s.Batidas)
+	s.fecharRodada()
+	i := slices.IndexFunc(s.Batidas[from:], func(b Batida) bool { return b.Texto == C.NPCs["elara"].Apresentacao })
+	if !apresentado(s, from, "elara") || C.lugar(s.Batidas[from+i].Cenario) != "dormitorio" {
+		t.Errorf("Elara was introduced behind the cutscene: %+v", s.Batidas[from:])
+	}
+}
+
 // A match saved before the party's acquaintances were kept: whoever already spoke or stood on
 // stage counts as met.
 func TestOldMatchesRememberWhoTheyMet(t *testing.T) {
