@@ -53,6 +53,9 @@
 	// refuses too). Every room snapshot says it, so this follows along live.
 	const maint = $derived(room?.status === 'lobby' ? room.game.maintenance : undefined);
 	const onlineCount = $derived(room ? room.players.filter((p) => p.online).length : 0);
+	const withBots = $derived(room ? room.players.some((p) => p.is_bot) : false);
+	// The host's card for adding and removing bots.
+	const botsCard = $derived(!!room && isHost && room.status === 'lobby' && room.game.bots);
 
 	// Switching between the lobby and a match swaps the whole screen: start the new one
 	// from the top (the lobby's start button sits at the bottom of a long page).
@@ -348,6 +351,12 @@
 
 <svelte:window onkeydown={onKey} />
 
+<!-- Matches with bots don't count for achievements (api/achievements.go). The host reads it in
+     the bots card, everyone else under the room's status. -->
+{#snippet noAchievements()}
+	<p class="muted no-achievements"><Icon name="medal" size={14} />Partidas com bots não valem conquistas.</p>
+{/snippet}
+
 <svelte:head><title>Sala {code} · Games Night</title></svelte:head>
 
 {#if room && match}
@@ -427,11 +436,15 @@
 
 		<!-- On phones these follow the players; on desktop they make a column on the right. -->
 		<div class="side">
-			{#if isHost && room.status === 'lobby' && room.game.bots}
+			{#if botsCard}
 				<section class="bots" aria-labelledby="bots-title">
 					<div class="bots-text">
 						<h2 id="bots-title">Bots</h2>
-						<p class="muted">Completam a mesa e jogam sozinhos, com uma estratégia simples.</p>
+						{#if withBots}
+							{@render noAchievements()}
+						{:else}
+							<p class="muted">Completam a mesa e jogam sozinhos, com uma estratégia simples.</p>
+						{/if}
 					</div>
 					<div class="bots-actions">
 						{#if missing > 0}
@@ -440,7 +453,7 @@
 							</button>
 						{/if}
 						<button class="btn btn-ghost" onclick={() => addBots(1)} disabled={botsBusy || full}>+ 1 bot</button>
-						{#if room.players.some((p) => p.is_bot)}
+						{#if withBots}
 							<button class="btn btn-ghost" onclick={() => removeBots()} disabled={botsBusy}>Tirar bots</button>
 						{/if}
 					</div>
@@ -469,6 +482,9 @@
 						esperando o host começar
 					{/if}
 				</p>
+				{#if withBots && !botsCard}
+					{@render noAchievements()}
+				{/if}
 				{#if maint}
 					<MaintenanceNotice
 						maintenance={maint}
@@ -852,6 +868,15 @@
 	.bottom p {
 		margin: 0;
 		font-size: 13px;
+	}
+	.no-achievements {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.bottom .no-achievements {
+		justify-content: center;
+		text-align: center;
 	}
 	.sheet {
 		position: fixed;
