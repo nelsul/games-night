@@ -240,49 +240,52 @@
 		</span>
 	</header>
 
-	<!-- The two groups: who is in each, the Fonte, and how many neighbors are left -->
-	<section class="groups" aria-label="Turmas">
-		{#each match.teams as t, i (i)}
-			<div class="group" class:active={i === playing && match.phase !== 'over'} class:mine={i === match.my_team} style="--g:{group(i).color}">
-				<div class="g-top">
-					<strong>{group(i).short}</strong>
-					{#if i === match.my_team}<span class="you">sua turma</span>{/if}
-					{#key t.left}
-						<b class="left" in:scale={{ start: 1.6, duration: ms(260), easing: backOut }} aria-label="Faltam {t.left}">{t.left}</b>
-					{/key}
+	<!-- Who is playing and what is going on; beside the building on a wide screen -->
+	<div class="top">
+		<!-- The two groups: who is in each, the Fonte, and how many neighbors are left -->
+		<section class="groups" aria-label="Turmas">
+			{#each match.teams as t, i (i)}
+				<div class="group" class:active={i === playing && match.phase !== 'over'} class:mine={i === match.my_team} style="--g:{group(i).color}">
+					<div class="g-top">
+						<strong>{group(i).short}</strong>
+						{#if i === match.my_team}<span class="you">sua turma</span>{/if}
+						{#key t.left}
+							<b class="left" in:scale={{ start: 1.6, duration: ms(260), easing: backOut }} aria-label="Faltam {t.left}">{t.left}</b>
+						{/key}
+					</div>
+					<div class="faces">
+						{#each t.players as p (p)}
+							<button class="face" class:fonte={p === t.fonte} onclick={() => onplayer?.(p)} aria-label="{Name(p)}{p === t.fonte ? ', Fonte' : ''}">
+								<Avatar user={people[p]} size={26} radius={13} />
+							</button>
+						{/each}
+					</div>
+					<span class="g-sub">faltam {t.left} de {t.total}</span>
 				</div>
-				<div class="faces">
-					{#each t.players as p (p)}
-						<button class="face" class:fonte={p === t.fonte} onclick={() => onplayer?.(p)} aria-label="{Name(p)}{p === t.fonte ? ', Fonte' : ''}">
-							<Avatar user={people[p]} size={26} radius={13} />
-						</button>
-					{/each}
-				</div>
-				<span class="g-sub">faltam {t.left} de {t.total}</span>
-			</div>
-		{/each}
-	</section>
+			{/each}
+		</section>
 
-	{#if match.phase !== 'over'}
-		<!-- The clue being played, or who is thinking -->
-		{#if match.clue}
-			{@const c = match.clue}
-			<div class="clue" style="--g:{group(c.team).color}" in:fly={{ y: -8, duration: ms(220) }}>
-				<span class="bubble">“{c.word}”</span>
-				<span class="num">{c.number}</span>
-				<span class="clue-left small">{c.left} {c.left === 1 ? 'janela' : 'janelas'} ainda</span>
-			</div>
-		{:else}
-			<p class="waiting">{waitingText}</p>
+		{#if match.phase !== 'over'}
+			<!-- The clue being played, or who is thinking -->
+			{#if match.clue}
+				{@const c = match.clue}
+				<div class="clue" style="--g:{group(c.team).color}" in:fly={{ y: -8, duration: ms(220) }}>
+					<span class="bubble">“{c.word}”</span>
+					<span class="num">{c.number}</span>
+					<span class="clue-left small">{c.left} {c.left === 1 ? 'janela' : 'janelas'} ainda</span>
+				</div>
+			{:else}
+				<p class="waiting">{waitingText}</p>
+			{/if}
 		{/if}
-	{/if}
 
-	{#if match.is_fonte && match.phase !== 'over'}
-		<p class="legend small">
-			Só você vê: <span class="sw" style="--s:var(--c0)"></span>301 <span class="sw" style="--s:var(--c1)"></span>302
-			<span class="sw" style="--s:{sindicoColor}"></span>síndico <span class="sw empty"></span>ninguém
-		</p>
-	{/if}
+		{#if match.is_fonte && match.phase !== 'over'}
+			<p class="legend small">
+				Só você vê: <span class="sw" style="--s:var(--c0)"></span>301 <span class="sw" style="--s:var(--c1)"></span>302
+				<span class="sw" style="--s:{sindicoColor}"></span>síndico <span class="sw empty"></span>ninguém
+			</p>
+		{/if}
+	</div>
 
 	<!-- The building -->
 	<section class="facade" class:picking={canOpen} aria-label="Fachada do prédio">
@@ -312,90 +315,93 @@
 		{/each}
 	</section>
 
-	{#if match.phase === 'over'}
-		<section class="over" in:fly={{ y: 16, duration: ms(320) }} style="--g:{group(match.winner).color}">
-			<h1>{group(match.winner).name} venceu!</h1>
-			<p class="muted">
-				{match.reason === 'sindico' ? `A turma do ${group(1 - match.winner).short} abriu a janela do síndico.` : 'Acharam todos os vizinhos da turma.'}
-				Agora todo mundo vê quem morava onde.
-			</p>
-			{#if isHost}
-				<button class="btn primary block" onclick={stop}>Jogar de novo</button>
-			{:else}
-				<p class="muted center small">Esperando o host começar outra partida.</p>
-			{/if}
-			<button class="btn ghost block" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
-		</section>
-	{/if}
-
-	<!-- The dock: what this person can do now -->
-	{#if match.phase !== 'over'}
-		<div class="dock" class:still={canClue}>
-			{#if canClue}
-				<form class="clue-form" onsubmit={giveClue}>
-					<label for="clue-word" class="small">Sua fofoca: uma palavra e quantas janelas têm a ver com ela</label>
-					<input
-						id="clue-word"
-						class="clue-input"
-						autocomplete="off"
-						autocapitalize="none"
-						spellcheck="false"
-						maxlength="24"
-						placeholder="uma palavra"
-						bind:value={clueWord}
-					/>
-					<div class="numbers" role="radiogroup" aria-label="Quantas janelas">
-						{#each [1, 2, 3, 4, 5, 6, 7, 8, 9] as n (n)}
-							<button type="button" role="radio" aria-checked={clueNumber === n} class:on={clueNumber === n} onclick={() => (clueNumber = n)}>{n}</button>
-						{/each}
-					</div>
-					<button class="btn primary block" disabled={!clueOk || busy}>Soltar a fofoca</button>
-				</form>
-			{:else if canOpen}
-				{#if selected >= 0}
-					<button class="btn primary block" disabled={busy} onclick={openSelected}>Abrir {match.windows[selected].word.toUpperCase()}</button>
+	<!-- What to do about it, and what happened -->
+	<div class="side">
+		{#if match.phase === 'over'}
+			<section class="over" in:fly={{ y: 16, duration: ms(320) }} style="--g:{group(match.winner).color}">
+				<h1>{group(match.winner).name} venceu!</h1>
+				<p class="muted">
+					{match.reason === 'sindico' ? `A turma do ${group(1 - match.winner).short} abriu a janela do síndico.` : 'Acharam todos os vizinhos da turma.'}
+					Agora todo mundo vê quem morava onde.
+				</p>
+				{#if isHost}
+					<button class="btn primary block" onclick={stop}>Jogar de novo</button>
 				{:else}
-					<p class="hint">Conversem e toquem na janela que acham que é da turma.</p>
+					<p class="muted center small">Esperando o host começar outra partida.</p>
 				{/if}
-				{#if match.clue && match.clue.opened > 0}
-					<button class="btn ghost block" disabled={busy} onclick={pass}>Passar a vez</button>
-				{/if}
-			{/if}
-		</div>
-	{/if}
-
-	{#if error}<p class="error" role="alert" transition:fade={{ duration: ms(150) }}>{error}</p>{/if}
-
-	<ol class="story" aria-live="polite">
-		{#each recent as e, i (e.seq)}
-			<li class:latest={i === 0} in:fly={{ y: -8, duration: ms(200) }}>{story(e)}</li>
-		{/each}
-	</ol>
-
-	{#if match.clues.length}
-		<section class="history" aria-label="Fofocas da partida">
-			<strong class="small">Fofocas</strong>
-			<ul>
-				{#each match.clues as c, i (i)}
-					<li style="--g:{group(c.team).color}">{c.word} <b>{c.number}</b>{#if c.opened}<span class="small"> · {c.opened} {c.opened === 1 ? 'aberta' : 'abertas'}</span>{/if}</li>
-				{/each}
-			</ul>
-		</section>
-	{/if}
-
-	{#if isHost && match.phase !== 'over'}
-		{#if confirmStop}
-			<div class="confirm">
-				<p class="small center">Encerrar a partida para todo mundo?</p>
-				<div class="row">
-					<button class="btn ghost" onclick={() => (confirmStop = false)}>Voltar</button>
-					<button class="btn primary" onclick={stop}>Encerrar</button>
-				</div>
-			</div>
-		{:else}
-			<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
+				<button class="btn ghost block" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
+			</section>
 		{/if}
-	{/if}
+
+		<!-- The dock: what this person can do now -->
+		{#if match.phase !== 'over'}
+			<div class="dock" class:still={canClue}>
+				{#if canClue}
+					<form class="clue-form" onsubmit={giveClue}>
+						<label for="clue-word" class="small">Sua fofoca: uma palavra e quantas janelas têm a ver com ela</label>
+						<input
+							id="clue-word"
+							class="clue-input"
+							autocomplete="off"
+							autocapitalize="none"
+							spellcheck="false"
+							maxlength="24"
+							placeholder="uma palavra"
+							bind:value={clueWord}
+						/>
+						<div class="numbers" role="radiogroup" aria-label="Quantas janelas">
+							{#each [1, 2, 3, 4, 5, 6, 7, 8, 9] as n (n)}
+								<button type="button" role="radio" aria-checked={clueNumber === n} class:on={clueNumber === n} onclick={() => (clueNumber = n)}>{n}</button>
+							{/each}
+						</div>
+						<button class="btn primary block" disabled={!clueOk || busy}>Soltar a fofoca</button>
+					</form>
+				{:else if canOpen}
+					{#if selected >= 0}
+						<button class="btn primary block" disabled={busy} onclick={openSelected}>Abrir {match.windows[selected].word.toUpperCase()}</button>
+					{:else}
+						<p class="hint">Conversem e toquem na janela que acham que é da turma.</p>
+					{/if}
+					{#if match.clue && match.clue.opened > 0}
+						<button class="btn ghost block" disabled={busy} onclick={pass}>Passar a vez</button>
+					{/if}
+				{/if}
+			</div>
+		{/if}
+
+		{#if error}<p class="error" role="alert" transition:fade={{ duration: ms(150) }}>{error}</p>{/if}
+
+		<ol class="story" aria-live="polite">
+			{#each recent as e, i (e.seq)}
+				<li class:latest={i === 0} in:fly={{ y: -8, duration: ms(200) }}>{story(e)}</li>
+			{/each}
+		</ol>
+
+		{#if match.clues.length}
+			<section class="history" aria-label="Fofocas da partida">
+				<strong class="small">Fofocas</strong>
+				<ul>
+					{#each match.clues as c, i (i)}
+						<li style="--g:{group(c.team).color}">{c.word} <b>{c.number}</b>{#if c.opened}<span class="small"> · {c.opened} {c.opened === 1 ? 'aberta' : 'abertas'}</span>{/if}</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
+
+		{#if isHost && match.phase !== 'over'}
+			{#if confirmStop}
+				<div class="confirm">
+					<p class="small center">Encerrar a partida para todo mundo?</p>
+					<div class="row">
+						<button class="btn ghost" onclick={() => (confirmStop = false)}>Voltar</button>
+						<button class="btn primary" onclick={stop}>Encerrar</button>
+					</div>
+				</div>
+			{:else}
+				<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
+			{/if}
+		{/if}
+	</div>
 </div>
 
 <Announcements {announcer} {people} />
@@ -919,6 +925,91 @@
 		grid-template-columns: 1fr 1fr;
 		gap: 8px;
 	}
+	/* On a phone everything is one column, the building in the middle. */
+	.top,
+	.side {
+		display: contents;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.picking .win:not(.open):not(.sel):hover {
+			border-color: color-mix(in srgb, #ffd166 70%, #4a3d6a);
+		}
+	}
+
+	/* A computer, or a phone lying down: the building on the left, as big as the screen's
+	   height allows, and everything else in a column beside it. Only that column grows past
+	   the screen (a long history); the building stays in view. */
+	@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+		.ff {
+			/* What the height leaves for the building: the page's padding, and on a computer
+			   the bar above it and its gap. */
+			--chrome: calc(24px + 48px + 12px + var(--safe-top) + var(--safe-bottom));
+			/* The building's width for that height: five rows of windows 1.05 times wider
+			   than tall, plus its gaps and padding (44px down, 40px across). */
+			--board: calc((100dvh - var(--chrome) - 44px) * 1.05 + 40px);
+			/* The column takes what the building leaves, between 300 and 380 px. */
+			--column: clamp(300px, 100vw - var(--board) - 76px, 380px);
+			display: grid;
+			grid-template-columns: minmax(0, var(--board)) var(--column);
+			grid-template-rows: auto auto 1fr;
+			grid-template-areas:
+				'bar bar'
+				'board top'
+				'board side';
+			justify-content: center;
+			align-items: start;
+			gap: 12px 28px;
+			padding: calc(4px + var(--safe-top)) 24px calc(20px + var(--safe-bottom));
+		}
+		.bar {
+			grid-area: bar;
+		}
+		.top {
+			grid-area: top;
+		}
+		.side {
+			grid-area: side;
+		}
+		.top,
+		.side {
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+			min-width: 0;
+		}
+		.facade {
+			grid-area: board;
+			position: sticky;
+			top: calc(8px + var(--safe-top));
+		}
+		/* Bigger windows, bigger neighbors behind them. */
+		.who :global(svg) {
+			width: clamp(30px, 34cqi, 64px);
+			height: auto;
+		}
+	}
+	/* A phone lying down has no height to spare: the bar goes to the top of the column. */
+	@media (orientation: landscape) and (max-height: 520px) {
+		.ff {
+			--chrome: calc(12px + var(--safe-top) + var(--safe-bottom));
+			--column: clamp(260px, 100vw - var(--board) - 76px, 400px);
+			grid-template-areas:
+				'board bar'
+				'board top'
+				'board side';
+			column-gap: 20px;
+			padding: calc(4px + var(--safe-top)) max(14px, env(safe-area-inset-right)) calc(8px + var(--safe-bottom))
+				max(14px, env(safe-area-inset-left));
+		}
+		.facade {
+			top: calc(4px + var(--safe-top));
+		}
+		.g-sub {
+			display: none;
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.win,
 		.group {
