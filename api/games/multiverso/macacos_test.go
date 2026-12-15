@@ -205,3 +205,45 @@ func TestApagaoSilencesEverything(t *testing.T) {
 		t.Fatalf("no shock after the blackout: hp %d of %d", a.Hp, hp)
 	}
 }
+
+func TestServidorCanBeSwitchedOff(t *testing.T) {
+	s, g := cGame(t)
+	put(s, 0, "servidor")
+	act(t, s, "a", Action{Type: "ability", From: 0}, env())
+	if !s.Players[0].Field[0].Off {
+		t.Fatal("the server's switch should turn it off")
+	}
+	g.env = env(2, 5)
+	if v := g.roll(0); v != 2 {
+		t.Fatalf("a server that is off rolls nothing again, got %d", v)
+	}
+	act(t, s, "a", Action{Type: "ability", From: 0}, env())
+	g.env = env(2, 5)
+	if v := g.roll(0); v != 5 {
+		t.Fatalf("switched back on, 2 should have become 5, got %d", v)
+	}
+}
+
+func TestGorilaShockAndCounterattackAreOneBlow(t *testing.T) {
+	s, _ := cGame(t)
+	put(s, 1, "gorila")
+	a := put(s, 0, "capitao")
+	a.Hp = 1
+	s.Players[0].Support = []*Trap{{UID: 93, Card: "fingir"}}
+	act(t, s, "a", Action{Type: "attack", From: 0, Player: 1, Target: 0}, env())
+	if len(s.Players[0].Field) != 1 || a.Hp != 1 {
+		t.Fatalf("Fingir de Morto saves the attacker from the whole blow: field %d hp %d", len(s.Players[0].Field), a.Hp)
+	}
+	if len(s.Players[0].Support) != 0 {
+		t.Fatal("the reaction should have gone off")
+	}
+}
+
+func TestOnlyKnownCardsCanBeCloned(t *testing.T) {
+	if cloneable(&Creature{Card: "no_such_card"}) {
+		t.Fatal("an unknown card is not cloneable")
+	}
+	if !cloneable(&Creature{Card: "sagui"}) || cloneable(&Creature{Card: "kong"}) {
+		t.Fatal("a cheap creature is cloneable and a trunfo is not")
+	}
+}
