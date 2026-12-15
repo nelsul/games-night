@@ -174,7 +174,8 @@
 
 	// ---- Hold a card to read it ----
 	// A long press on any card (the hand, the discard, a card just played, someone's hand
-	// when you are out) opens it big, with its text. It works on anyone's turn.
+	// when you are out) opens it big, with its text. It works on anyone's turn. With a
+	// mouse, a right click on a card in a hand does the same.
 	let reading = $state<string | null>(null);
 	let held = false;
 	function holdToRead(node: HTMLElement, kind: string) {
@@ -182,6 +183,7 @@
 		let x = 0;
 		let y = 0;
 		const start = (e: PointerEvent) => {
+			if (e.button !== 0) return; // a right click reads it through the context menu
 			x = e.clientX;
 			y = e.clientY;
 			held = false;
@@ -196,7 +198,13 @@
 			if (Math.hypot(e.clientX - x, e.clientY - y) > 10) clearTimeout(timer);
 		};
 		const stop = () => clearTimeout(timer);
-		const menu = (e: Event) => e.preventDefault();
+		// No browser menu on a card: a right click (or a long press, where the system sends
+		// one) opens the card instead.
+		const menu = (e: Event) => {
+			e.preventDefault();
+			clearTimeout(timer);
+			reading = kind;
+		};
 		node.addEventListener('pointerdown', start);
 		node.addEventListener('pointermove', move);
 		for (const t of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(t, stop);
@@ -536,7 +544,7 @@
 				{#if match.discard.length}
 					{#key match.discard_len}
 						{@const top = match.discard[match.discard.length - 1].kind}
-						<button class="peek-card" in:fly={{ y: -30, duration: ms(260) }} onclick={() => !wasHeld() && (reading = top)} aria-label="Descarte: {cardName(top)}. Toque para ler">
+						<button class="peek-card" in:fly={{ y: -30, duration: ms(260) }} onclick={() => !wasHeld() && (reading = top)} aria-label="Descarte: {cardName(top)}. Ler a carta">
 							<CardFace kind={top} width={70} />
 						</button>
 					{/key}
@@ -551,7 +559,7 @@
 			<section class="pending" class:noped={pd.nopes % 2 === 1} in:scale={{ start: 0.85, duration: ms(220) }}>
 				<div class="pcards">
 					{#each pd.kinds as k, i (i)}
-						<button class="peek-card" style="transform: rotate({(i - (pd.kinds.length - 1) / 2) * 8}deg)" onclick={() => !wasHeld() && (reading = k)} aria-label="{cardName(k)}. Toque para ler">
+						<button class="peek-card" style="transform: rotate({(i - (pd.kinds.length - 1) / 2) * 8}deg)" onclick={() => !wasHeld() && (reading = k)} aria-label="{cardName(k)}. Ler a carta">
 							<CardFace kind={k} width={64} />
 						</button>
 					{/each}
@@ -598,13 +606,13 @@
 				<div class="hand-head">
 					<strong>Sua mão</strong>
 					<span class="muted small">
-						{#if match.phase === 'favor' && match.favor?.from === me}Toque numa carta para dar a {name(match.favor.to)}
-						{:else if myTurn}Toque para escolher, segure para ler
-						{:else}{match.turn === me ? 'Sua vez' : `Vez de ${name(match.turn)}`} · segure uma carta para ler
+						{#if giving}<span class="toque">Toque</span><span class="clique">Clique</span> numa carta para dar a {name(match.favor?.to)}
+						{:else if myTurn}<span class="toque">Toque para escolher, segure para ler</span><span class="clique">Clique para escolher, botão direito para ler</span>
+						{:else}{match.turn === me ? 'Sua vez' : `Vez de ${name(match.turn)}`} · <span class="toque">segure uma carta para ler</span><span class="clique">clique numa carta para ler</span>
 						{/if}
 					</span>
 				</div>
-				<ul class="hand" class:giving={match.phase === 'favor' && match.favor?.from === me}>
+				<ul class="hand" class:giving>
 					{#each match.me.hand as c (c.id)}
 						<li class:picked={selected.includes(c.id)} in:fly={{ y: 40, duration: ms(260) }}>
 							<button use:holdToRead={c.kind} onclick={() => tapCard(c)} class:idle={!canTouch} aria-pressed={selected.includes(c.id)} aria-label={cardInfo[c.kind]?.name}>
@@ -1420,6 +1428,42 @@
 		border-radius: 50%;
 		background: #fbf1dc;
 		padding: 10px;
+	}
+	/* Hints say "toque" on a touch screen and "clique" with a mouse. */
+	.clique {
+		display: none;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.toque {
+			display: none;
+		}
+		.clique {
+			display: inline;
+		}
+	}
+	/* A mouse can't swipe a row sideways, and a wide screen has the room: the seats, the hand
+	   and the other rows of cards wrap instead of running off the side. */
+	@media (pointer: fine), (min-width: 900px) {
+		.seats,
+		.hand,
+		.ask-grid,
+		.oh-cards {
+			flex-wrap: wrap;
+			overflow: visible;
+		}
+		.seats,
+		.hand,
+		.ask-grid {
+			justify-content: center;
+		}
+		/* Eight seats or six cards in a row at the widest. */
+		.seats,
+		.hand {
+			column-gap: 4px;
+		}
+		.hand {
+			row-gap: 20px;
+		}
 	}
 	/* On desktop the sheets are dialogs in the middle of the screen. */
 	@media (min-width: 900px) {
