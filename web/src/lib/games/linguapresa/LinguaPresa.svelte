@@ -5,6 +5,7 @@
 	// team can't see it. The clock is the server's: the phone counts down from the time
 	// left in each snapshot and asks the server to end the turn when it hits zero.
 	import { onDestroy } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { flip } from 'svelte/animate';
 	import { fade, fly, scale } from 'svelte/transition';
 	import { cubicOut, backOut } from 'svelte/easing';
@@ -45,9 +46,11 @@
 	const name = (id: string) => people[id]?.name ?? 'Alguém';
 	const first = (id: string) => name(id).split(' ')[0];
 	const color = (t: number) => teamColors[t % teamColors.length];
-	// Big tables (more than 4 teams, or teams of 5+) get a shorter scoreboard, so the
-	// card and the "Proibida!" button stay on screen.
-	const compact = $derived(match.teams.length > 4 || match.teams.some((t) => t.players.length > 4));
+	// Big tables (more than 4 teams, or teams of 5+) and short screens (an iPhone SE, a
+	// phone in Safari) get a shorter scoreboard, so the card stays on screen above the
+	// turn's buttons. The same height as the "short screens" block in the styles.
+	const short = new MediaQuery('max-height: 760px');
+	const compact = $derived(short.current || match.teams.length > 4 || match.teams.some((t) => t.players.length > 4));
 	const teamName = (t: number) => teamNames[t % teamNames.length];
 
 	let error = $state('');
@@ -195,7 +198,7 @@
 	</header>
 
 	<!-- The scoreboard: every team, the one playing is lit up -->
-	<section class="board" class:many={match.teams.length > 4} class:compact aria-label="Placar">
+	<section class="board" class:many={match.teams.length > 4} class:compact class:turn={match.phase === 'turn'} aria-label="Placar">
 		{#each match.teams as t, i (i)}
 			<div class="team" class:active={i === match.active_team} class:mine={i === match.my_team} style="--c:{color(i)}">
 				<div class="team-top">
@@ -287,22 +290,28 @@
 					{/key}
 				{/if}
 
+				<!-- The turn's buttons stay at the bottom of the screen while the clock runs, even
+				     where the card doesn't fit above them (a short phone, Safari's toolbar). -->
 				{#if match.role === 'narrator'}
-					<div class="actions">
-						<button class="btn skip" onclick={() => send({ type: 'skip', seq: match.card_seq })} disabled={busy || match.skips_left === 0}>
-							Pular ({match.skips_left})
-						</button>
-						<button class="btn hit" onclick={() => send({ type: 'hit', seq: match.card_seq })} disabled={busy || reading}>
-							<Icon name="check" size={22} />Acertou
-						</button>
+					<div class="dock">
+						<div class="actions">
+							<button class="btn skip" onclick={() => send({ type: 'skip', seq: match.card_seq })} disabled={busy || match.skips_left === 0}>
+								Pular ({match.skips_left})
+							</button>
+							<button class="btn hit" onclick={() => send({ type: 'hit', seq: match.card_seq })} disabled={busy || reading}>
+								<Icon name="check" size={22} />Acertou
+							</button>
+						</div>
 					</div>
 					<p class="small center">
 						Quando o seu time disser a palavra, <span class="touch">toque</span><span class="mouse">clique</span> em Acertou. Não diga as proibidas.
 					</p>
 				{:else if match.role === 'watcher'}
-					<button class="btn buzz block" onclick={() => send({ type: 'buzz', seq: match.card_seq })} disabled={busy || reading || buzzSeconds > 0}>
-						{buzzSeconds > 0 ? `Proibida! · ${buzzSeconds}` : 'Proibida!'}
-					</button>
+					<div class="dock">
+						<button class="btn buzz block" onclick={() => send({ type: 'buzz', seq: match.card_seq })} disabled={busy || reading || buzzSeconds > 0}>
+							{buzzSeconds > 0 ? `Proibida! · ${buzzSeconds}` : 'Proibida!'}
+						</button>
+					</div>
 					<p class="small center">{first(match.narrator)} disse uma palavra proibida (ou a própria palavra)? Aperte.</p>
 				{:else}
 					<section class="panel guess">
@@ -724,6 +733,17 @@
 	}
 
 	/* ---- buttons ---- */
+	/* The turn's buttons: in their place when everything fits, held at the bottom of the
+	   screen (above the home indicator) when the card runs under them. The negative margins
+	   keep the spacing the same as without the dock. */
+	.dock {
+		position: sticky;
+		bottom: 0;
+		z-index: 2;
+		margin: -10px -16px;
+		padding: 10px 16px max(10px, var(--safe-bottom));
+		background: linear-gradient(180deg, #1f103800, #1f1038f0 10px);
+	}
 	.actions {
 		display: grid;
 		grid-template-columns: 1fr 2fr;
@@ -999,6 +1019,90 @@
 		font-family: var(--display);
 		font-size: 36px;
 		color: var(--c);
+	}
+
+	/* ---- short screens ----
+	   An iPhone SE in Safari leaves 375×547 for the page, a big iPhone about 400×710. The
+	   card, the clock and the turn's buttons must all fit, reading time included. 760 px is
+	   also the "short" in the script, which makes the scoreboard compact. */
+	@media (max-height: 760px) {
+		.lp,
+		.phase {
+			gap: 10px;
+		}
+		.board.compact:not(.many) .team {
+			padding: 8px 10px;
+		}
+		.reading {
+			padding: 6px 12px;
+		}
+		.clock-n {
+			font-size: 44px;
+			min-width: 52px;
+		}
+		.card-word {
+			padding: 12px 10px 10px;
+		}
+		.taboo li {
+			line-height: 1.4;
+		}
+		.btn.hit,
+		.btn.skip {
+			min-height: 64px;
+		}
+		.btn.buzz {
+			min-height: 72px;
+		}
+	}
+	@media (max-height: 600px) {
+		.bar {
+			height: 44px;
+		}
+		/* While the clock runs the scoreboard is only names and scores: the reading line,
+		   the hint and the guessers' panel name the narrator. */
+		.board.turn .faces {
+			display: none;
+		}
+		.board.compact.turn .team {
+			grid-template-areas: 'top score';
+		}
+		.board.many.turn .team {
+			padding-block: 5px;
+		}
+		.clock-n {
+			font-size: 40px;
+			min-width: 48px;
+		}
+		/* During the reading time the line above already says when the clock starts: it
+		   takes the clock's place, about as tall, so the card doesn't move when it ends. */
+		.clock.paused {
+			display: none;
+		}
+		.reading {
+			padding: 7px 12px;
+		}
+		.card-word {
+			font-size: clamp(32px, 10vw, 44px);
+			padding: 10px 10px 8px;
+		}
+		.card-word.long {
+			font-size: clamp(26px, 8vw, 36px);
+		}
+		.taboo {
+			padding: 6px 14px 10px;
+		}
+		.taboo li {
+			font-size: 18px;
+			line-height: 1.3;
+		}
+		.btn.hit,
+		.btn.skip {
+			min-height: 56px;
+		}
+		.btn.buzz {
+			min-height: 64px;
+			font-size: 24px;
+		}
 	}
 
 	/* ---- "Encerrar a partida?" ---- */
