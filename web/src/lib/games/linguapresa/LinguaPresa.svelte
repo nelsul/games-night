@@ -15,6 +15,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import Announcements from '$lib/components/Announcements.svelte';
 	import { Announcer } from '$lib/announcer.svelte';
+	import { dialog } from '$lib/dialog';
 	import { teamColors, teamNames, type MatchView } from './types';
 
 	let {
@@ -370,19 +371,34 @@
 	{#if error}<p class="error" role="alert" in:fly={{ y: 8, duration: motion(200) }}>{error}</p>{/if}
 
 	{#if isHost && match.phase !== 'over'}
-		{#if confirmStop}
-			<p class="small center">Encerrar a partida para todo mundo?</p>
-			<div class="two">
-				<button class="btn ghost" onclick={() => (confirmStop = false)}>Cancelar</button>
-				<button class="btn primary" onclick={stop}>Encerrar</button>
-			</div>
-		{:else}
-			<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
-		{/if}
+		<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
 	{/if}
 </div>
 
 <Announcements {announcer} {people} />
+
+<!-- The link sits at the very bottom of the match, so the question opens over it: a sheet on
+     phones, a dialog in the middle of the screen on a computer. Esc closes it even when focus
+     left it, and so does Android's back (lib/app-shell.ts). -->
+<svelte:window onkeydown={(e) => e.key === 'Escape' && (confirmStop = false)} />
+{#if confirmStop && isHost && match.phase !== 'over'}
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (confirmStop = false)}>
+		<div
+			class="sheet-card"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="lp-stop-title"
+			aria-describedby="lp-stop-text"
+			use:dialog={() => (confirmStop = false)}
+			in:fly={{ y: 40, duration: motion(220) }}
+		>
+			<h2 id="lp-stop-title">Encerrar a partida?</h2>
+			<p id="lp-stop-text">Todo mundo volta para o lobby e a partida não conta.</p>
+			<button class="btn danger block" onclick={stop}>Encerrar</button>
+			<button class="btn ghost block" onclick={() => (confirmStop = false)}>Continuar jogando</button>
+		</div>
+	</div>
+{/if}
 
 <style>
 	.lp {
@@ -778,12 +794,9 @@
 	.block {
 		width: 100%;
 	}
-	.two {
-		display: flex;
-		gap: 8px;
-	}
-	.two .btn {
-		flex: 1;
+	.btn.danger {
+		background: linear-gradient(180deg, #ff6b6b, #e23d3d);
+		color: #fff;
 	}
 	.link {
 		align-self: center;
@@ -972,6 +985,66 @@
 		font-family: var(--display);
 		font-size: 36px;
 		color: var(--c);
+	}
+
+	/* ---- "Encerrar a partida?" ---- */
+	.sheet {
+		position: fixed;
+		inset: 0;
+		z-index: 80;
+		background: rgba(8, 3, 18, 0.75);
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+	}
+	.sheet-card {
+		width: 100%;
+		max-width: 560px;
+		background: #2a1850;
+		border: 1px solid #4a2a7a;
+		border-bottom: 0;
+		border-radius: 20px 20px 0 0;
+		color: #f3f7ff;
+		padding: 22px 16px calc(20px + var(--safe-bottom));
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		text-align: center;
+	}
+	.sheet-card:focus {
+		outline: none;
+	}
+	.sheet-card h2 {
+		margin: 0;
+		font-family: var(--display);
+		font-size: 30px;
+		letter-spacing: 1px;
+		line-height: 1;
+	}
+	.sheet-card p {
+		margin: 0 0 4px;
+		color: #d0b8ec;
+	}
+	@media (min-width: 900px) {
+		.sheet {
+			align-items: center;
+			padding: 24px;
+		}
+		.sheet-card {
+			max-width: 420px;
+			border-bottom: 1px solid #4a2a7a;
+			border-radius: 20px;
+			padding-bottom: 22px;
+		}
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.btn.danger:hover:not(:disabled),
+		.btn.ghost:hover:not(:disabled) {
+			filter: brightness(1.12);
+		}
+		.btn.ghost:hover:not(:disabled) {
+			border-color: #8a6aba;
+		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
