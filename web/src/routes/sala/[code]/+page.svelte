@@ -325,6 +325,14 @@
 		await goto('/', { replaceState: true });
 	}
 
+	// "Sair da sala" in the lobby's sheet went through. The room it was opened for is read before
+	// the sheet closes: anything derived from `leaving` (the markup's {@const}) is null after.
+	function leftFromSheet() {
+		const out = leaving;
+		leaving = null;
+		if (out) return afterLeft(out.code, out.live);
+	}
+
 	// A game's own "Sair da sala" (its end screen) leaves at once; the lobby's asks first.
 	async function leave() {
 		leaveError = '';
@@ -557,17 +565,13 @@
 {/if}
 
 {#if leaving && room}
-	{@const out = leaving}
 	<LeaveRoomSheet
-		code={out.code}
+		code={leaving.code}
 		game={room.game.name}
 		status={room.status}
 		{isHost}
 		alone={!room.players.some((p) => p.id !== me && !p.is_bot)}
-		onleft={() => {
-			leaving = null;
-			return afterLeft(out.code, out.live);
-		}}
+		onleft={leftFromSheet}
 		onclose={() => (leaving = null)}
 	/>
 {/if}
