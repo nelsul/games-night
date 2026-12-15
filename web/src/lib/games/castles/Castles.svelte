@@ -423,7 +423,8 @@
 	// ---- The end ----
 	const ranking = $derived.by(() => {
 		if (match.phase !== 'over') return [];
-		const outOrder = match.events.filter((e) => e.type === 'out').map((e) => e.player!);
+		// The server keeps the whole order; the story only keeps its last lines.
+		const outOrder = match.out ? [...match.out] : match.events.filter((e) => e.type === 'out').map((e) => e.player!);
 		const rest = match.players.map((p) => p.id).filter((id) => id !== match.winner && !outOrder.includes(id));
 		return [match.winner!, ...rest, ...outOrder.reverse()].filter(Boolean);
 	});
