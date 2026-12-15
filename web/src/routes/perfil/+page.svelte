@@ -168,6 +168,12 @@
 			<a href="/admin/feedbacks">
 				<Icon name="inbox" size={20} /><span><strong>Feedbacks recebidos</strong><span class="muted">Só admins veem.</span></span><Icon name="next" size={18} />
 			</a>
+			<a href="/admin/jogos">
+				<Icon name="wrench" size={20} /><span><strong>Jogos em manutenção</strong><span class="muted">Tire um jogo da mesa por um tempo. Só admins veem.</span></span><Icon
+					name="next"
+					size={18}
+				/>
+			</a>
 		{/if}
 	</nav>
 
