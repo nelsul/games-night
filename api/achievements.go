@@ -17,7 +17,9 @@ import (
 //     win one only for games that have had a ranked match, and only from ranked wins, so a
 //     cooperative game's team success never earns a win the game doesn't list);
 //   - <game>/<id>: the game's own (games.Achiever), earned through its Outcome.
-// Bots never earn any. Keys are stored: never rename one.
+// Bots never earn any, and a match with a bot at the table earns nobody anything: it isn't
+// counted toward any achievement, then or later (only the history and the ranking keep it).
+// Keys are stored: never rename one, and never reuse a retired one (retiredAchievements).
 
 // AchievementDef is one achievement as the site shows it.
 type AchievementDef struct {
@@ -39,8 +41,13 @@ var generalAchievements = []AchievementDef{
 	{Key: "geral/mesa-cheia", Name: "Mesa cheia", Description: "Termine uma partida com 8 pessoas ou mais."},
 	{Key: "geral/anfitriao", Name: "Anfitrião", Description: "Seja o host de 10 partidas que chegaram ao fim."},
 	{Key: "geral/coruja", Name: "Coruja", Description: "Termine uma partida entre meia-noite e 5 da manhã."},
-	{Key: "geral/contra-as-maquinas", Name: "Contra as máquinas", Description: "Vença uma partida que tinha bots na mesa."},
 }
+
+// retiredAchievements are keys no longer listed or earned. Whoever earned one keeps the row,
+// which nothing shows or counts any more. Their keys stay reserved: never reuse one.
+//   - geral/contra-as-maquinas ("Contra as máquinas": win a ranked match with bots at the
+//     table), retired when matches with bots stopped counting for achievements.
+var retiredAchievements = []string{"geral/contra-as-maquinas"}
 
 // gameAchievements are a game's: the hub's three for every game, then the game's own.
 func gameAchievements(e games.Engine, ranked bool) []AchievementDef {
@@ -85,8 +92,20 @@ var saoPaulo = func() *time.Location {
 
 // awardAchievements gives each person in the finished match the achievements it earned them:
 // the hub's (from their whole history, this match included) and the game's own (earned, by
-// user id, from the game's Outcome).
+// user id, from the game's Outcome). A match with a bot at the table gives none, and the hub's
+// counters (matches, wins, games, hosts, mates, the winning streak) only count matches without
+// bots, so bot matches can't help a later one unlock anything either.
 func awardAchievements(ctx context.Context, tx pgx.Tx, e games.Engine, matchID string, earned map[string][]string) error {
+	var humans, bots int
+	var endedAt time.Time
+	if err := tx.QueryRow(ctx, `
+		SELECT count(*) FILTER (WHERE NOT mp.is_bot), count(*) FILTER (WHERE mp.is_bot), m.ended_at
+		FROM matches m JOIN match_players mp ON mp.match_id = m.id WHERE m.id = $1 GROUP BY m.id`, matchID).Scan(&humans, &bots, &endedAt); err != nil {
+		return err
+	}
+	if bots > 0 {
+		return nil
+	}
 	gameID := e.Info().ID
 	own := map[string]bool{}
 	if ach, ok := e.(games.Achiever); ok {
@@ -94,42 +113,30 @@ func awardAchievements(ctx context.Context, tx pgx.Tx, e games.Engine, matchID s
 			own[x.ID] = true
 		}
 	}
-	var humans, bots int
-	var endedAt time.Time
-	var ranked bool
-	if err := tx.QueryRow(ctx, `
-		SELECT count(*) FILTER (WHERE NOT mp.is_bot), count(*) FILTER (WHERE mp.is_bot), m.ended_at, m.ranked
-		FROM matches m JOIN match_players mp ON mp.match_id = m.id WHERE m.id = $1 GROUP BY m.id`, matchID).Scan(&humans, &bots, &endedAt, &ranked); err != nil {
-		return err
-	}
-	rows, err := tx.Query(ctx, `SELECT user_id::text, coalesce(won, false) FROM match_players WHERE match_id = $1 AND NOT is_bot`, matchID)
+	// No bots past here: everyone in the match is a person.
+	rows, err := tx.Query(ctx, `SELECT user_id::text FROM match_players WHERE match_id = $1`, matchID)
 	if err != nil {
 		return err
 	}
-	type person struct {
-		id  string
-		won bool
-	}
-	people, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (person, error) {
-		var p person
-		return p, row.Scan(&p.id, &p.won)
-	})
+	people, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
 		return err
 	}
 	allGames := len(playable())
 	hour := endedAt.In(saoPaulo).Hour()
-	for _, p := range people {
+	for _, id := range people {
+		// counted: the person's finished matches that had no bots, the only ones achievements see.
 		var played, wins, playedGame, winsGame, gamesPlayed, hosted, mates, streak int
 		if err := tx.QueryRow(ctx, `
-			SELECT count(*), count(*) FILTER (WHERE mp.won), count(*) FILTER (WHERE m.game = $2),
-				count(*) FILTER (WHERE m.game = $2 AND mp.won AND m.ranked), count(DISTINCT m.game), count(*) FILTER (WHERE m.host_id = $1),
-				(SELECT count(DISTINCT o.user_id) FROM match_players me JOIN matches mm ON mm.id = me.match_id AND mm.status = 'finished'
-					JOIN match_players o ON o.match_id = me.match_id AND o.user_id <> me.user_id AND NOT o.is_bot WHERE me.user_id = $1),
-				(SELECT count(*) FROM (SELECT x.won FROM match_players x JOIN matches xm ON xm.id = x.match_id
-					WHERE x.user_id = $1 AND xm.status = 'finished' AND xm.ranked ORDER BY xm.ended_at DESC LIMIT 3) t WHERE t.won)
-			FROM match_players mp JOIN matches m ON m.id = mp.match_id AND m.status = 'finished'
-			WHERE mp.user_id = $1`, p.id, gameID).Scan(&played, &wins, &playedGame, &winsGame, &gamesPlayed, &hosted, &mates, &streak); err != nil {
+			WITH counted AS (
+				SELECT m.id, m.game, m.ranked, m.host_id, m.ended_at, mp.won
+				FROM match_players mp JOIN matches m ON m.id = mp.match_id AND m.status = 'finished'
+				WHERE mp.user_id = $1 AND NOT EXISTS (SELECT 1 FROM match_players b WHERE b.match_id = m.id AND b.is_bot))
+			SELECT count(*), count(*) FILTER (WHERE won), count(*) FILTER (WHERE game = $2),
+				count(*) FILTER (WHERE game = $2 AND won AND ranked), count(DISTINCT game), count(*) FILTER (WHERE host_id = $1),
+				(SELECT count(DISTINCT o.user_id) FROM counted c JOIN match_players o ON o.match_id = c.id AND o.user_id <> $1),
+				(SELECT count(*) FROM (SELECT won FROM counted WHERE ranked ORDER BY ended_at DESC LIMIT 3) t WHERE t.won)
+			FROM counted`, id, gameID).Scan(&played, &wins, &playedGame, &winsGame, &gamesPlayed, &hosted, &mates, &streak); err != nil {
 			return err
 		}
 		keys := []string{}
@@ -148,18 +155,17 @@ func awardAchievements(ctx context.Context, tx pgx.Tx, e games.Engine, matchID s
 		add(humans >= 8, "geral/mesa-cheia")
 		add(hosted >= 10, "geral/anfitriao")
 		add(hour < 5, "geral/coruja")
-		add(ranked && p.won && bots > 0, "geral/contra-as-maquinas")
 		add(playedGame >= 1, gameID+"/estreia")
 		add(winsGame >= 1, gameID+"/primeira-vitoria")
 		add(playedGame >= 10, gameID+"/veterano")
-		for _, id := range earned[p.id] {
-			if own[id] && !slices.Contains(keys, gameID+"/"+id) {
-				keys = append(keys, gameID+"/"+id)
+		for _, x := range earned[id] {
+			if own[x] && !slices.Contains(keys, gameID+"/"+x) {
+				keys = append(keys, gameID+"/"+x)
 			}
 		}
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO achievements (user_id, key, match_id) SELECT $1, k, $3 FROM unnest($2::text[]) AS k
-			ON CONFLICT (user_id, key) DO NOTHING`, p.id, keys, matchID); err != nil {
+			ON CONFLICT (user_id, key) DO NOTHING`, id, keys, matchID); err != nil {
 			return err
 		}
 	}
@@ -176,6 +182,7 @@ type AchievementItem struct {
 // handleMyAchievements is GET /api/me/achievements[?game=<id>][&new=1]: every achievement (the
 // general ones, then each game's), unlocked or not; only one game's with game; only the ones
 // I haven't been told about with new=1 (the site shows those as a toast, then calls seen).
+// Only listed achievements count: a retired one someone still has is never listed, counted or new.
 func (a *App) handleMyAchievements(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	me := currentUser(ctx)

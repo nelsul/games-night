@@ -135,7 +135,8 @@ type Outcome struct {
 	// rollbacks" or "O time acertou 4 de 5".
 	Summary string
 	// Earned is, by user id, the ids of the game's own achievements (Achiever) each player
-	// earned in this match. Unknown ids and bots are ignored; earning one again is fine.
+	// earned in this match. Unknown ids and bots are ignored; earning one again is fine. A
+	// match with bots at the table earns no achievements at all, so the hub ignores it then.
 	Earned map[string][]string
 }
 

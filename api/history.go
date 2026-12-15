@@ -116,7 +116,7 @@ type MatchEntry struct {
 	EndedAt  time.Time     `json:"ended_at"`
 	Me       MatchPlayer   `json:"me"`
 	Players  []MatchPlayer `json:"players"`
-	Unlocked int           `json:"unlocked"` // achievements I earned in it
+	Unlocked int           `json:"unlocked"` // achievements I earned in it (retired ones not counted)
 }
 
 type MatchPlayer struct {
@@ -141,10 +141,10 @@ func (a *App) handleMyMatches(w http.ResponseWriter, r *http.Request) {
 	me := currentUser(ctx)
 	rows, err := a.db.Query(ctx, `
 		SELECT m.id::text, m.game, m.room_code, m.status, m.ranked, m.summary, m.ended_at,
-			(SELECT count(*) FROM achievements a WHERE a.user_id = $1 AND a.match_id = m.id)
+			(SELECT count(*) FROM achievements a WHERE a.user_id = $1 AND a.match_id = m.id AND a.key <> ALL($3))
 		FROM matches m JOIN match_players mp ON mp.match_id = m.id AND mp.user_id = $1
 		WHERE m.status <> 'playing'
-		ORDER BY m.ended_at DESC LIMIT $2`, me, limit)
+		ORDER BY m.ended_at DESC LIMIT $2`, me, limit, retiredAchievements)
 	if err != nil {
 		a.serverError(w, r, err)
 		return
