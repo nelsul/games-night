@@ -15,6 +15,7 @@
 	import CardFace from './CardFace.svelte';
 	import CardArt from './art/CardArt.svelte';
 	import Back from './art/Back.svelte';
+	import Crown from './art/Crown.svelte';
 	import { capys, cardInfo, type Card, type GameEvent, type MatchView } from './types';
 
 	let {
@@ -480,7 +481,7 @@
 
 	{#if match.phase === 'over'}
 		<section class="over" in:fly={{ y: 20, duration: ms(400) }}>
-			<span class="crown" in:scale={{ start: 0.3, duration: ms(500), easing: backOut }}>👑</span>
+			<span class="crown" in:scale={{ start: 0.3, duration: ms(500), easing: backOut }}><Crown size={68} /></span>
 			<h1>{match.winner === me ? 'Você é a última capivara de pé!' : `${Name(match.winner)} venceu!`}</h1>
 			<ol class="ranking">
 				{#each ranking as id, i (id)}
@@ -1274,7 +1275,8 @@
 		margin-top: 12px;
 	}
 	.crown {
-		font-size: 56px;
+		display: flex;
+		filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
 	}
 	.over h1 {
 		margin: 0;
