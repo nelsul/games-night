@@ -3,7 +3,9 @@
 	// this file never decides a rule. It runs the reaction countdown on the phone, asks
 	// the server to close the window once it ends, and shows the beginner tips.
 	import { onDestroy, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { fade, fly, slide } from 'svelte/transition';
+	import { dialog } from '$lib/dialog';
 	import { feel, haptic, ms, saveFeel, sound } from '$lib/feel.svelte';
 	import { api, ApiError, type Room, type RoomPlayer } from '$lib/api';
 	import Avatar from '$lib/components/Avatar.svelte';
@@ -52,6 +54,9 @@
 		return n.charAt(0).toUpperCase() + n.slice(1);
 	};
 	const roleName = (r?: Role) => (r ? roleInfo[r].name : '?');
+	// "Toque" on a phone, "clique" with a mouse.
+	const mouse = new MediaQuery('(hover: hover) and (pointer: fine)');
+	const tap = $derived(mouse.current ? 'clique' : 'toque');
 	const fallbackUser = (id: string) => ({ id, name: '?', avatar_url: '' });
 
 	const mine = $derived(match.players.find((p) => p.id === me));
@@ -428,8 +433,18 @@
 			/* private windows may refuse storage */
 		}
 	}
+	// "Ver o tutorial" in the reference: the walkthrough opens once the reference has gone
+	// and handed the focus back, so the focus lands in the walkthrough.
+	let introNext = false;
+	function refGone() {
+		if (!introNext) return;
+		introNext = false;
+		showIntro = true;
+	}
+	const dialogOpen = $derived(showIntro || showRef || !!choosing || !!noting || confirmStop);
+	// Never over a dialog.
 	const tip = $derived.by((): TipT | null => {
-		if (!match.options.tips || off || showIntro || showRef || choosing || noting || match.phase === 'over') return null;
+		if (!match.options.tips || off || dialogOpen || match.phase === 'over') return null;
 		return tips.find((t) => !seen.has(t.id) && t.when(match, me)) ?? null;
 	});
 	function tipOk() {
@@ -447,6 +462,20 @@
 		if (!off) seen = new Set();
 	}
 
+	// Escape, and Android's back (which sends one), closes the dialog on top. Each dialog
+	// takes it while the focus is inside (the dialog action); this catches it when the focus
+	// fell back to the page, as when a button goes away under it. Another dialog with the
+	// focus (the room's chat) handles its own.
+	function onKey(e: KeyboardEvent) {
+		if (e.key !== 'Escape' || !dialogOpen) return;
+		if (e.target instanceof Element && e.target.closest('[aria-modal="true"]')) return;
+		if (showIntro) closeIntro();
+		else if (showRef) showRef = false;
+		else if (confirmStop) confirmStop = false;
+		else if (noting) noting = null;
+		else choosing = null;
+	}
+
 	// ---- The end ----
 	const ranking = $derived.by(() => {
 		if (match.phase !== 'over') return [];
@@ -457,6 +486,8 @@
 	});
 	const handOf = (id: string): Card[] => match.hands?.[id] ?? [];
 </script>
+
+<svelte:window onkeydown={onKey} />
 
 <div class="ct ct-theme">
 	<Scenery />
@@ -577,7 +608,8 @@
 					</div>
 				{/if}
 				{#if can.has('pass')}
-					<div class="reacts">
+					<!-- On a clock, the tips leave these buttons clear (Tip.svelte). -->
+					<div class="reacts" data-tip-clear={deadline ? '' : undefined}>
 						{#if can.has('challenge')}
 							<button class="ctx-btn ctx-danger" disabled={busy} onclick={() => act({ type: 'challenge' })}>Duvidar</button>
 						{/if}
@@ -631,8 +663,8 @@
 								: losing
 									? `Perder ${roleName(c.role)}`
 									: over
-										? 'Carta escondida: toque para mostrar'
-										: `${roleName(c.role)}: toque para esconder`}
+										? `Carta escondida: ${tap} para mostrar`
+										: `${roleName(c.role)}: ${tap} para esconder`}
 						>
 							{#if c.lost}<span class="ribbon">perdida</span>{:else if fresh === c.id}<span class="ribbon new" transition:fade={{ duration: ms(200) }}>nova</span>{/if}
 							<span class="flip" class:over style="--flip: {ms(500)}ms">
@@ -653,7 +685,7 @@
 								<!-- Turned over, the card hides who it is from anyone peeking at the phone. -->
 								<span class="face back" aria-hidden={!over}>
 									<span class="q">?</span>
-									<span class="small muted">toque para mostrar</span>
+									<span class="small muted">{tap} para mostrar</span>
 								</span>
 							</span>
 						</button>
@@ -661,7 +693,8 @@
 				</div>
 				{#if can.has('lose')}
 					<p class="warn">
-						{match.me.owe === 'challenge' ? 'Você perdeu a disputa.' : match.me.owe === 'ambush' ? 'Emboscada!' : 'Cerco!'} Toque na carta que vai perder.
+						{match.me.owe === 'challenge' ? 'Você perdeu a disputa.' : match.me.owe === 'ambush' ? 'Emboscada!' : 'Cerco!'}
+						{mouse.current ? 'Clique' : 'Toque'} na carta que vai perder.
 					</p>
 				{/if}
 			{/if}
@@ -757,9 +790,16 @@
 {/snippet}
 
 {#if choosing}
-	<div class="veil ct-theme" role="dialog" aria-modal="true" aria-labelledby="ct-pick-title" transition:fade={{ duration: ms(150) }}>
+	<div
+		class="veil ct-theme"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="ct-pick-title"
+		use:dialog={() => (choosing = null)}
+		transition:fade={{ duration: ms(150) }}
+	>
 		<button class="close-area" aria-label="Cancelar" onclick={() => (choosing = null)}></button>
-		<div class="sheet ct-vellum" in:fly={{ y: 60, duration: ms(240) }}>
+		<div class="sheet has-foot ct-vellum" in:fly={{ y: 60, duration: ms(240) }}>
 			<h2 id="ct-pick-title" class="pick-title"><ActionIcon kind={choosing} size={24} />{kindInfo[choosing].name}</h2>
 			<p class="muted small">{kindInfo[choosing].text}</p>
 			<p class="label">Contra quem?</p>
@@ -790,16 +830,26 @@
 				</div>
 				<p class="muted small">Errou? As 7 moedas se perdem e o alvo fica com as cartas.</p>
 			{/if}
-			<button class="ctx-btn ctx-gold" disabled={!ready || busy} onclick={confirmAction}>Confirmar</button>
-			<button class="ctx-btn ctx-ghost" onclick={() => (choosing = null)}>Cancelar</button>
-			{#if error}<p class="error" role="alert">{error}</p>{/if}
+			<!-- Always in reach, however long the list above: a short phone scrolls the list. -->
+			<div class="foot">
+				{#if error}<p class="error" role="alert">{error}</p>{/if}
+				<button class="ctx-btn ctx-gold" disabled={!ready || busy} onclick={confirmAction}>Confirmar</button>
+				<button class="ctx-btn ctx-ghost" onclick={() => (choosing = null)}>Cancelar</button>
+			</div>
 		</div>
 	</div>
 {/if}
 
 {#if noting && notingSeat}
 	{@const cur = noteOf(noting.id, noting.slot)}
-	<div class="veil ct-theme" role="dialog" aria-modal="true" aria-labelledby="ct-note-title" transition:fade={{ duration: ms(150) }}>
+	<div
+		class="veil ct-theme"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="ct-note-title"
+		use:dialog={() => (noting = null)}
+		transition:fade={{ duration: ms(150) }}
+	>
 		<button class="close-area" aria-label="Fechar" onclick={() => (noting = null)}></button>
 		<div class="sheet ct-vellum" in:fly={{ y: 60, duration: ms(240) }}>
 			<h2 id="ct-note-title">Palpite: {name(noting.id)}</h2>
@@ -849,7 +899,8 @@
 		tipsOff={off}
 		ontips={toggleTips}
 		onclose={() => (showRef = false)}
-		onintro={() => ((showRef = false), (showIntro = true))}
+		onintro={() => ((introNext = true), (showRef = false))}
+		ongone={refGone}
 	/>
 {/if}
 
@@ -860,7 +911,7 @@
 {/if}
 
 {#if confirmStop}
-	<div class="veil center ct-theme" role="dialog" aria-modal="true" aria-labelledby="ct-stop-title">
+	<div class="veil center ct-theme" role="dialog" aria-modal="true" aria-labelledby="ct-stop-title" use:dialog={() => (confirmStop = false)}>
 		<div class="sheet small-sheet ct-vellum">
 			<h2 id="ct-stop-title">Encerrar a partida?</h2>
 			<p class="muted">Todo mundo volta para o lobby e a partida não conta.</p>
@@ -1056,17 +1107,19 @@
 			filter 80ms ease;
 	}
 	/* The card is drawn 34 px wide so two fit a seat; the tap area reaches 44 px by growing
-	   outwards, away from the card next to it, so the two never overlap. */
+	   8 px outwards and 2 px towards the card next to it (4 px away), so the two never
+	   overlap, and neither reaches the cards of the seat beside, even with the seats at
+	   their narrowest. */
 	button.mini::after {
 		content: '';
 		position: absolute;
-		inset: -2px 0;
+		inset: -2px;
 	}
 	button.mini:first-child::after {
-		left: -10px;
+		left: -8px;
 	}
 	button.mini:last-of-type::after {
-		right: -10px;
+		right: -8px;
 	}
 	button.mini:active {
 		transform: translateY(2px);
@@ -1668,14 +1721,18 @@
 	}
 
 	/* ---- Sheets: parchment rising from the bottom ---- */
+	/* Above the tips (40), and the room's feedback tab (40) too. */
 	.veil {
 		position: fixed;
 		inset: 0;
-		z-index: 30;
+		z-index: 45;
 		background: rgba(8, 7, 12, 0.72);
 		display: flex;
 		align-items: flex-end;
 		justify-content: center;
+	}
+	.veil:focus {
+		outline: none;
 	}
 	.veil.center {
 		align-items: center;
@@ -1699,6 +1756,22 @@
 		flex-direction: column;
 		gap: 10px;
 		box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.4);
+	}
+	/* A sheet whose buttons stay at the bottom while its list scrolls. */
+	.sheet.has-foot {
+		padding-bottom: 0;
+	}
+	.foot {
+		position: sticky;
+		bottom: 0;
+		z-index: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		margin: 0 -16px;
+		padding: 10px 16px calc(16px + var(--safe-bottom));
+		background: var(--vellum) repeating-linear-gradient(0deg, rgba(90, 60, 20, 0.05) 0 1px, transparent 1px 5px);
+		border-top: 1px solid rgba(43, 34, 25, 0.2);
 	}
 	.small-sheet {
 		border: 3px solid var(--sepia);

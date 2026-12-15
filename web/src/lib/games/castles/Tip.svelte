@@ -2,15 +2,24 @@
 	// A floating tip balloon that points at the element marked data-tip="<anchor>". It
 	// sits above the element when there is room, below otherwise, and always inside the
 	// screen. It does not block the page: the player can still tap the buttons around it.
+	// It never covers an element marked data-tip-clear (the buttons of a choice on a
+	// clock): when it can't sit clear of them it waits, hidden, until they go, and it
+	// doesn't scroll the page away from them either.
 	import { onDestroy } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { fly } from 'svelte/transition';
 	import { ms } from '$lib/feel.svelte';
 	import type { Tip } from './tips';
 
 	let { tip, onok, onoff }: { tip: Tip; onok: () => void; onoff: () => void } = $props();
 
+	// "Toque" on a phone, "clique" with a mouse.
+	const mouse = new MediaQuery('(hover: hover) and (pointer: fine)');
+	const text = $derived(mouse.current && tip.click ? tip.click : tip.text);
+
 	let box = $state<HTMLDivElement>();
 	let pos = $state({ top: 0, left: 12, arrow: 40, below: false, ready: false });
+	let scrolled = false;
 
 	function place() {
 		const el = document.querySelector<HTMLElement>(`[data-tip="${tip.anchor}"]`);
@@ -19,13 +28,29 @@
 		const vh = window.innerHeight;
 		const w = Math.min(320, vw - 24);
 		const h = box.offsetHeight;
+		const keep = document.querySelector('[data-tip-clear]')?.getBoundingClientRect();
+		// Brings what it talks about into view, once, unless a choice on a clock is showing.
+		if (!keep && !scrolled) {
+			scrolled = true;
+			el?.scrollIntoView({ block: 'nearest' });
+		}
+		// A balloon at this top stays on screen and off the buttons it must leave clear.
+		const clear = (top: number) => !keep || (top >= 8 && top + h <= vh - 8 && (top + h <= keep.top - 4 || top >= keep.bottom + 4));
 		if (!el) {
-			pos = { top: vh - h - 24, left: (vw - w) / 2, arrow: -1, below: false, ready: true };
+			const top = vh - h - 24;
+			pos = { top, left: (vw - w) / 2, arrow: -1, below: false, ready: clear(top) };
 			return;
 		}
 		const r = el.getBoundingClientRect();
 		const cx = Math.min(Math.max(r.left + r.width / 2, 24), vw - 24);
 		const left = Math.min(Math.max(cx - w / 2, 12), vw - w - 12);
+		if (keep) {
+			const above = r.top - h - 12;
+			const under = r.bottom + 12;
+			const top = clear(above) ? above : clear(under) ? under : null;
+			pos = top === null ? { ...pos, ready: false } : { top, left, arrow: cx - left, below: top === under, ready: true };
+			return;
+		}
 		const roomAbove = r.top - 12;
 		const below = roomAbove < h + 12;
 		let top = below ? r.bottom + 12 : r.top - h - 12;
@@ -35,10 +60,7 @@
 
 	$effect(() => {
 		void tip.id;
-		requestAnimationFrame(() => {
-			document.querySelector(`[data-tip="${tip.anchor}"]`)?.scrollIntoView({ block: 'nearest' });
-			place();
-		});
+		requestAnimationFrame(place);
 	});
 	const onMove = () => place();
 	if (typeof window !== 'undefined') {
@@ -67,7 +89,7 @@
 >
 	{#if pos.arrow >= 0}<span class="arrow" aria-hidden="true"></span>{/if}
 	<strong>{tip.title}</strong>
-	<p>{tip.text}</p>
+	<p>{text}</p>
 	<div class="row">
 		<button class="off" onclick={onoff}>Não mostrar mais dicas</button>
 		<button class="ctx-btn ctx-gold" onclick={onok}>Entendi</button>
@@ -90,6 +112,10 @@
 	}
 	.tip.ready {
 		opacity: 1;
+	}
+	/* Waiting for its moment: out of the way of taps too. */
+	.tip:not(.ready) {
+		visibility: hidden;
 	}
 	strong {
 		display: block;

@@ -1,7 +1,8 @@
 <script lang="ts">
 	// The first-match walkthrough: four short steps, shown once per phone and again from
-	// the ? button.
+	// the ? button. Escape (and so Android's back) skips it, like Pular.
 	import { fade, fly } from 'svelte/transition';
+	import { dialog } from '$lib/dialog';
 	import { ms } from '$lib/feel.svelte';
 	import CardBack from './art/CardBack.svelte';
 	import RoleCard from './art/RoleCard.svelte';
@@ -37,7 +38,7 @@
 	const last = $derived(i === steps.length - 1);
 </script>
 
-<div class="veil ct-theme" role="dialog" aria-modal="true" aria-labelledby="ct-intro-title" transition:fade={{ duration: ms(150) }}>
+<div class="veil ct-theme" role="dialog" aria-modal="true" aria-labelledby="ct-intro-title" use:dialog={onclose} transition:fade={{ duration: ms(150) }}>
 	<div class="card ct-vellum">
 		{#key i}
 			<div class="step" in:fly={{ x: 30, duration: ms(220) }}>
@@ -55,13 +56,11 @@
 		<div class="dots" aria-hidden="true">
 			{#each steps as _, k (k)}<span class:on={k === i}></span>{/each}
 		</div>
+		<!-- One main button through every step, so the focus stays on it (Enter goes on)
+		     instead of falling out of the dialog when the last step swaps it. -->
 		<div class="row">
-			{#if !last}
-				<button class="ctx-btn ctx-ghost" onclick={onclose}>Pular</button>
-				<button class="ctx-btn ctx-gold" onclick={() => i++}>Próximo</button>
-			{:else}
-				<button class="ctx-btn ctx-gold" onclick={onclose}>Entendi, vamos jogar!</button>
-			{/if}
+			{#if !last}<button class="ctx-btn ctx-ghost" onclick={onclose}>Pular</button>{/if}
+			<button class="ctx-btn ctx-gold" onclick={() => (last ? onclose() : i++)}>{last ? 'Entendi, vamos jogar!' : 'Próximo'}</button>
 		</div>
 	</div>
 </div>
@@ -76,6 +75,9 @@
 		align-items: center;
 		justify-content: center;
 		padding: 16px;
+	}
+	.veil:focus {
+		outline: none;
 	}
 	/* A parchment page with an inked frame. */
 	.card {
