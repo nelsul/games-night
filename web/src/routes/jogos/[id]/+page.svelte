@@ -8,9 +8,13 @@
 	import GameRanking from '$lib/components/GameRanking.svelte';
 	import AchievementList from '$lib/components/AchievementList.svelte';
 	import AchievementProgress from '$lib/components/AchievementProgress.svelte';
+	import MaintenanceNotice from '$lib/components/MaintenanceNotice.svelte';
+	import { MAINTENANCE_MSG, maintenance, refreshMaintenance } from '$lib/maintenance.svelte';
 
 	const mod = $derived(games[page.params.id ?? '']);
 	const game = $derived(mod?.info);
+	// In maintenance: the page stays open, but there's no creating a room for it.
+	const maint = $derived(game ? maintenance.games[game.id] : undefined);
 
 	import ScreenshotViewer from '$lib/components/ScreenshotViewer.svelte';
 
@@ -74,6 +78,12 @@
 		} catch (err) {
 			error = err instanceof ApiError ? err.message : 'Algo deu errado.';
 			creating = false;
+			// Put in maintenance since the page loaded: the notice takes the button's place.
+			if (err instanceof ApiError && err.message === MAINTENANCE_MSG) {
+				refreshMaintenance().then(() => {
+					if (maint) error = '';
+				});
+			}
 		}
 	}
 </script>
@@ -96,11 +106,15 @@
 			<span class="original">GAMES NIGHT ORIGINAL</span>
 			<h1><mod.Title size={52} /><span class="sr-only">{game.name}</span></h1>
 			<div class="meta">
-				<span class="new">Novo</span><span>{game.players}</span><span>{game.minutes}</span><span class="lang">PT-BR</span>
+				{#if maint}<span class="maint"><Icon name="wrench" size={14} />Em manutenção</span>{:else}<span class="new">Novo</span>{/if}<span>{game.players}</span><span>{game.minutes}</span><span class="lang">PT-BR</span>
 			</div>
-			<button class="btn btn-primary btn-block" onclick={create} disabled={creating}>
-				<Icon name="play" size={18} />{creating ? 'Criando…' : 'Criar sala'}
-			</button>
+			{#if maint}
+				<MaintenanceNotice maintenance={maint} />
+			{:else}
+				<button class="btn btn-primary btn-block" onclick={create} disabled={creating}>
+					<Icon name="play" size={18} />{creating ? 'Criando…' : 'Criar sala'}
+				</button>
+			{/if}
 			<a class="btn btn-dark btn-block" href="/codigo"><Icon name="qr" size={18} />Entrar com código</a>
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
 			<p class="synopsis">{game.synopsis}</p>
@@ -231,6 +245,13 @@
 	}
 	.new {
 		color: var(--ok);
+		font-weight: 700;
+	}
+	.maint {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		color: var(--gold);
 		font-weight: 700;
 	}
 	.lang {

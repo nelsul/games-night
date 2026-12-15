@@ -152,6 +152,13 @@ export interface FeedbackItem {
 	done_by?: string;
 }
 
+/** A game an admin took off the table for a while: listed, but nobody can start it. */
+export interface GameMaintenance {
+	/** Why, in a few words for players (pt-BR); may be empty. */
+	note: string;
+	since: string;
+}
+
 export interface Game {
 	id: string;
 	name: string;
@@ -159,6 +166,19 @@ export interface Game {
 	max_players: number;
 	available: boolean;
 	bots: boolean; // the game can play bots (only then may the host add them)
+	/** Set in the catalog (GET /games) and in a room's view while the game is in maintenance. */
+	maintenance?: GameMaintenance;
+}
+
+/** A game on the admins' page (/admin/jogos). */
+export interface AdminGame {
+	id: string;
+	name: string;
+	maintenance: GameMaintenance | null;
+	/** The admin who put it in maintenance. */
+	set_by?: string;
+	/** Matches of it being played right now (they finish even in maintenance). */
+	playing: number;
 }
 
 export type RoomStatus = 'lobby' | 'playing' | 'finished' | 'closed';
