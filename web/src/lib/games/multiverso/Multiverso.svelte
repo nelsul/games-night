@@ -75,6 +75,7 @@
 	];
 	let tutorial = $state(false);
 	let tutorialStep = $state(0);
+	let tutorialOffered = false; // once per match screen, so a new snapshot doesn't start it over
 	function openTutorial() {
 		tutorialStep = 0;
 		tutorial = true;
@@ -89,12 +90,12 @@
 	}
 	$effect(() => {
 		// shown while the decks are picked, before the clock of any turn is running
-		if (match.quick && match.phase === 'pick') {
-			try {
-				if (!localStorage.getItem('mv_tutorial_seen')) openTutorial();
-			} catch {
-				/* no storage, no tutorial */
-			}
+		if (tutorialOffered || !match.quick || match.phase !== 'pick') return;
+		tutorialOffered = true;
+		try {
+			if (!localStorage.getItem('mv_tutorial_seen')) openTutorial();
+		} catch {
+			/* no storage, no tutorial */
 		}
 	});
 	const people = $derived(Object.fromEntries(room.players.map((p) => [p.id, p])));
