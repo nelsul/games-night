@@ -29,7 +29,10 @@
 
 	<div class="intro">
 		<h1>Conquistas</h1>
-		<p class="muted">Elas chegam ao fim das partidas. Algumas são de um jogo só; as gerais valem para qualquer um.</p>
+		<p class="muted">
+			Elas chegam ao fim das partidas. Algumas são de um jogo só; as gerais valem para qualquer um. Partidas com bots
+			não valem conquistas.
+		</p>
 	</div>
 
 	{#if error}

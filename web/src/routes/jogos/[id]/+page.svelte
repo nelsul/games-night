@@ -170,6 +170,7 @@
 						<p class="muted">Este jogo ainda não tem conquistas.</p>
 					{:else}
 						<AchievementProgress unlocked={achievements.unlocked} total={achievements.total} label="Conquistas de {game.name}" />
+						<p class="muted no-bots">Partidas com bots não valem conquistas.</p>
 						<AchievementList items={achievements.items} />
 					{/if}
 				</div>
@@ -341,6 +342,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
+	}
+	.no-bots {
+		margin: 0;
+		font-size: 13px;
 	}
 	.roles,
 	.how {
