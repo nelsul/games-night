@@ -14,6 +14,7 @@ import { rules, synopsis } from './rules';
 export const info: GameInfo = {
 	id: 'manaux',
 	name: 'Banco Manaux',
+	rolesLabel: 'Peças',
 	creators: ['nelsul'],
 	tagline: 'Compre Manaus bairro a bairro e fique de olho no rio',
 	tags: 'Negociação · Estratégia · Tabuleiro 3D',
