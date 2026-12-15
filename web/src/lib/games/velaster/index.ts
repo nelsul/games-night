@@ -13,6 +13,8 @@ import { C, faixasDeCima } from './types';
 export const info: GameInfo = {
 	id: 'velaster',
 	name: 'Vel Aster',
+	cooperative: true,
+	rolesLabel: 'Casas',
 	creators: ['nelsul'],
 	tagline: 'Um RPG de mesa com um mestre de inteligência artificial',
 	tags: 'RPG · Narrativo · Campanha',
