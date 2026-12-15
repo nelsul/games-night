@@ -107,6 +107,7 @@ type achievement struct {
 }
 
 // achievements never change their ids: the hub keeps them for whoever earned them.
+// Retired, never to be reused: "deck-autoral" (a win with a drafted deck; the draft is gone).
 var achievements = []achievement{
 	{games.Achievement{ID: "saude-de-ferro", Name: "Saúde de ferro", Description: "Vença com a vida cheia, como no começo da partida (ou mais)."},
 		func(s *State, i int, won bool) bool {
@@ -120,7 +121,7 @@ var achievements = []achievement{
 		}},
 	{games.Achievement{ID: "vitoria-de-carona", Name: "Vitória de carona", Description: "Seja eliminado e vença mesmo assim, com a sua dupla."},
 		func(s *State, i int, won bool) bool { return won && s.Teams && !s.Players[i].Alive }},
-	{games.Achievement{ID: "como-cao-e-gato", Name: "Como cão e gato", Description: "Vença em dupla com alguém da outra coleção."},
+	{games.Achievement{ID: "como-cao-e-gato", Name: "Como cão e gato", Description: "Vença em dupla com alguém de outra coleção."},
 		func(s *State, i int, won bool) bool {
 			if !won || !s.Teams || len(s.Players) != 4 {
 				return false
@@ -135,12 +136,6 @@ var achievements = []achievement{
 				d := Cards[c.Card]
 				return d != nil && d.Legendary && c.Loan == 0
 			})
-		}},
-	{games.Achievement{ID: "deck-autoral", Name: "Deck autoral", Description: "Vença com um deck que você fez no draft."},
-		func(s *State, i int, won bool) bool {
-			// Only the quick game has a draft, and the table saw who drafted. A deck built card by
-			// card doesn't count: nobody else is told whether a deck was built or ready-made.
-			return won && s.Quick && len(s.Players[i].Picked) > 0
 		}},
 	{games.Achievement{ID: "seis-lendario", Name: "Seis lendário", Description: "Tire um 6 quando o seu lendário entrar em campo."},
 		func(s *State, i int, won bool) bool { return s.Players[i].LegendSixes > 0 }},

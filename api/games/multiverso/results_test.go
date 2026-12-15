@@ -229,8 +229,8 @@ func TestAchievementRules(t *testing.T) {
 		s.Players[0].Hp = 5
 		s.Quick = true
 		s.Players[0].Picked = []string{"billy"}
-		if got := over(t, s); !slices.Equal(got, []string{"deck-autoral"}) {
-			t.Fatalf("a drafted deck in the quick game: %v", got)
+		if got := over(t, s); len(got) != 0 {
+			t.Fatalf("the draft's achievement is retired: %v", got)
 		}
 	})
 
