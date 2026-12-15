@@ -152,7 +152,7 @@
 	/* Close: a raised square, like the header buttons. */
 	.x {
 		width: 44px;
-		height: 42px;
+		height: 44px;
 		display: flex;
 		align-items: center;
 		justify-content: center;

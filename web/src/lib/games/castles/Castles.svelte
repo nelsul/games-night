@@ -888,7 +888,7 @@
 	.pill {
 		position: relative;
 		width: 44px;
-		height: 40px;
+		height: 44px;
 		border-radius: var(--r-md);
 		border: 2px solid var(--line);
 		background: var(--tile);
@@ -1019,11 +1019,25 @@
 	}
 	/* A rival's card I can note: raised a little, so it reads as a button. */
 	button.mini {
+		position: relative;
 		cursor: pointer;
 		filter: drop-shadow(0 3px 0 #08070c);
 		transition:
 			transform 80ms ease,
 			filter 80ms ease;
+	}
+	/* The card is drawn 34 px wide so two fit a seat; the tap area reaches 44 px by growing
+	   outwards, away from the card next to it, so the two never overlap. */
+	button.mini::after {
+		content: '';
+		position: absolute;
+		inset: -2px 0;
+	}
+	button.mini:first-child::after {
+		left: -10px;
+	}
+	button.mini:last-of-type::after {
+		right: -10px;
 	}
 	button.mini:active {
 		transform: translateY(2px);
