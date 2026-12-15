@@ -292,7 +292,9 @@
 			case 'challenge':
 				return e.ok ? `${P} duvidou de ${T}: era blefe!` : `${P} duvidou de ${T}, mas era verdade.`;
 			case 'proved':
-				return `${P} mostrou ${roleName(e.role)} e trocou a carta.`;
+				return e.player === me
+					? `Você mostrou ${roleName(e.role)}: a carta voltou para o baralho e você comprou outra.`
+					: `${P} mostrou ${roleName(e.role)}: a carta voltou para o baralho e foi trocada por outra.`;
 			case 'block':
 				return `${P} bloqueia como ${roleName(e.role)}.`;
 			case 'blocked':
@@ -369,6 +371,31 @@
 		}
 		lastSeq = top;
 	});
+	// A claim of mine that was doubted and held: the card I showed went back into the
+	// deck and a fresh one took its place. Marked for a moment, or the swap goes unseen.
+	let fresh = $state<number | null>(null);
+	let freshTimer: ReturnType<typeof setTimeout> | undefined;
+	let handIds: number[] | null = null;
+	let provedSeq = -1;
+	$effect(() => {
+		const ids = match.me.hand.map((c) => c.id);
+		const evs = match.events;
+		const top = evs.length ? evs[evs.length - 1].seq : 0;
+		untrack(() => {
+			const before = handIds;
+			const swapped = evs.some((e) => e.seq > provedSeq && e.type === 'proved' && e.player === me);
+			handIds = ids;
+			const first = provedSeq < 0;
+			provedSeq = top;
+			if (first || !before || !swapped) return;
+			const id = ids.find((x) => !before.includes(x));
+			if (id === undefined) return;
+			fresh = id;
+			clearTimeout(freshTimer);
+			freshTimer = setTimeout(() => (fresh = null), 6000);
+		});
+	});
+	onDestroy(() => clearTimeout(freshTimer));
 	let wasMyTurn = false;
 	$effect(() => {
 		if (myTurn && !wasMyTurn) {
@@ -595,6 +622,7 @@
 							class="card ct-vellum"
 							class:lost={c.lost}
 							class:losing
+							class:fresh={fresh === c.id}
 							disabled={c.lost || (busy && losing)}
 							onclick={() => (losing ? act({ type: 'lose', card: c.id }) : flip(c.id))}
 							aria-pressed={losing || c.lost ? undefined : over}
@@ -606,7 +634,7 @@
 										? 'Carta escondida: toque para mostrar'
 										: `${roleName(c.role)}: toque para esconder`}
 						>
-							{#if c.lost}<span class="ribbon">perdida</span>{/if}
+							{#if c.lost}<span class="ribbon">perdida</span>{:else if fresh === c.id}<span class="ribbon new" transition:fade={{ duration: ms(200) }}>nova</span>{/if}
 							<span class="flip" class:over style="--flip: {ms(500)}ms">
 								<span class="face front" aria-hidden={over}>
 									<RoleCard role={c.role} size={84} dim={c.lost} />
@@ -1291,6 +1319,29 @@
 	}
 	.card.lost .flip {
 		filter: saturate(0.4) brightness(0.85);
+	}
+	/* Fresh from the deck after proving a claim: the swap would go unseen otherwise. */
+	.card.fresh {
+		border-color: var(--gilt);
+		box-shadow:
+			0 var(--edge) 0 var(--gilt-deep),
+			0 0 0 3px rgba(226, 178, 74, 0.45);
+		animation: ct-arrive 600ms ease-out;
+	}
+	.ribbon.new {
+		background: var(--gilt);
+		color: var(--sepia);
+	}
+	@keyframes ct-arrive {
+		from {
+			transform: translateY(-18px) rotate(-3deg);
+			opacity: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.card.fresh {
+			animation: none;
+		}
 	}
 	.card.losing {
 		border-color: var(--crimson);
