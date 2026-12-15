@@ -1,6 +1,6 @@
 <script lang="ts">
 	// A bottom sheet over the board: a title, a close button and the content. It scrolls
-	// inside when it's taller than the screen.
+	// inside when it's taller than the screen. On a computer, a dialog in the middle.
 	import type { Snippet } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import { ms } from '$lib/feel.svelte';
@@ -153,5 +153,25 @@
 		align-items: center;
 		justify-content: center;
 		cursor: pointer;
+	}
+	@media (min-width: 900px) {
+		.sheet {
+			align-items: center;
+			padding: 24px;
+		}
+		.card {
+			max-height: calc(100dvh - 48px);
+			border-radius: 22px;
+			border: 1px solid #26342f;
+			border-top: 2px solid color-mix(in srgb, var(--tone) 70%, #2a3833);
+			box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+			padding: 16px 20px 20px;
+		}
+		.grip {
+			display: none;
+		}
+		header {
+			top: -16px;
+		}
 	}
 </style>
