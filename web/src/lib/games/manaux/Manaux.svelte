@@ -2822,11 +2822,17 @@
 			radial-gradient(120% 50% at 50% 0%, #1c3329, transparent 60%),
 			#0b1311;
 		overflow-y: auto;
-		padding: calc(20px + var(--safe-top)) 16px calc(20px + var(--safe-bottom));
+		/* one column, as wide as the grid, in the middle of a wide screen */
+		padding: calc(20px + var(--safe-top)) max(16px, calc((100% - 520px) / 2)) calc(20px + var(--safe-bottom));
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
 		color: #f4efe6;
+	}
+	@media (min-width: 900px) {
+		.pick {
+			justify-content: safe center;
+		}
 	}
 	.pick h1 {
 		margin: 0;
