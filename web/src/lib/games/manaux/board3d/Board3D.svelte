@@ -46,29 +46,40 @@
 	let stage: HTMLDivElement;
 	let cam = $state<Cam>({ cx: SIZE / 2, cy: SIZE / 2, z: 0.3, tilt: 48, rot: 0 });
 	const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+	// While the stage has no size (hidden), it keeps the last one, and the board is fitted
+	// once it shows.
 	let stageW = 375;
 	let stageH = 500;
+	let measured = false;
 	// Where the camera's center sits on the stage; Manaux.svelte moves it for short boards.
 	let focusY = $state(0.48);
 	const fitZoom = (tilt = cam.tilt) => fit(stageW, stageH, tilt);
+	// From a bit past the whole board to 3×, as pinching allows.
+	const inRange = (z: number, tilt = cam.tilt) => clamp(z, fitZoom(tilt) * 0.8, 3);
 	function measure() {
+		if (!stage.clientWidth || !stage.clientHeight) return false;
 		stageW = stage.clientWidth;
 		stageH = stage.clientHeight;
 		const f = parseFloat(getComputedStyle(stage).getPropertyValue('--focus-y'));
 		focusY = Number.isFinite(f) ? f / 100 : 0.48;
+		measured = true;
+		return true;
 	}
 
 	let anim = 0;
 	let pending: Partial<Cam> = {};
 	function animateTo(target: Partial<Cam>, duration = 450) {
 		target = { ...pending, ...target };
+		if (target.z !== undefined) target.z = inRange(target.z, target.tilt);
 		pending = target;
 		const from = { ...cam };
 		const t0 = performance.now();
 		const ms = reduced ? 1 : duration;
 		cancelAnimationFrame(anim);
 		const step = (t: number) => {
-			const k = Math.min(1, (t - t0) / ms);
+			// A frame's time is when it began, which can be a little before t0: k starts at 0,
+			// or the easing would overshoot (by far, with reduced motion's 1 ms).
+			const k = clamp((t - t0) / ms, 0, 1);
 			const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
 			const next = { ...cam };
 			for (const key of Object.keys(target) as (keyof Cam)[]) next[key] = from[key] + (target[key]! - from[key]) * e;
@@ -93,9 +104,10 @@
 		const next = tilts[(k + 1) % tilts.length];
 		animateTo({ tilt: next, z: Math.min(cam.z, fitZoom(next) * 2.5) });
 	}
+	// Closer, if the camera isn't already (or on its way there).
 	export function focus(i: number, zoom = 1.15) {
 		const [x, y] = center(i);
-		animateTo({ cx: x, cy: y, z: Math.max(zoom, cam.z), tilt: Math.max(cam.tilt, 32) }, 380);
+		animateTo({ cx: x, cy: y, z: Math.max(zoom, pending.z ?? cam.z), tilt: Math.max(pending.tilt ?? cam.tilt, 32) }, 380);
 	}
 	/** Coins fly from one player's pawn to another's (rent). */
 	export function coins(from: string, to: string) {
@@ -103,11 +115,10 @@
 	}
 
 	onMount(() => {
-		measure();
-		cam = { ...cam, z: fitZoom() };
+		if (measure()) cam = { ...cam, z: fitZoom() };
 		const ro = new ResizeObserver(() => {
-			const wasFit = cam.z <= fitZoom() * 1.05;
-			measure();
+			const wasFit = !measured || cam.z <= fitZoom() * 1.05;
+			if (!measure()) return;
 			const f = fitZoom();
 			if (wasFit || cam.z < f) cam = { ...cam, z: f };
 		});
@@ -156,7 +167,7 @@
 		if (pts.size === 1) pan(dx, dy);
 		else if (pts.size === 2) {
 			const now = pair();
-			if (last) cam = { ...cam, z: clamp((cam.z * now.d) / last.d, fitZoom() * 0.8, 3), rot: cam.rot + ((now.a - last.a) * 180) / Math.PI };
+			if (last) cam = { ...cam, z: inRange((cam.z * now.d) / last.d), rot: cam.rot + ((now.a - last.a) * 180) / Math.PI };
 			last = now;
 		}
 	}
@@ -175,7 +186,7 @@
 	}
 	function wheel(e: WheelEvent) {
 		e.preventDefault();
-		cam = { ...cam, z: clamp(cam.z * Math.exp(-e.deltaY * 0.0015), fitZoom() * 0.8, 3) };
+		cam = { ...cam, z: inRange(cam.z * Math.exp(-e.deltaY * 0.0015)) };
 	}
 	onMount(() => {
 		const stop = (e: Event) => e.preventDefault();
