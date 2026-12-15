@@ -372,6 +372,7 @@
 		{#if game}<game.Title size={26} />{:else}<span></span>{/if}
 		{#if room}
 			<span class="actions">
+				<FeedbackButton game={{ id: room.game.id, name: room.game.name }} />
 				<button class="icon-btn chat-btn" onclick={openChat} aria-label={unread ? `Chat, ${unread} novas` : 'Chat'}>
 					<Icon name="chat" size={22} />{#if unread}<span class="badge" aria-hidden="true">{unread}</span>{/if}
 				</button>
@@ -590,11 +591,7 @@
 {/if}
 
 {#if chatOpen && room}
-	<RoomChat {code} {me} {messages} onclose={() => (chatOpen = false)} />
-{/if}
-
-{#if room}
-	<FeedbackButton game={{ id: room.game.id, name: room.game.name }} />
+	<RoomChat {code} {me} {messages} game={{ id: room.game.id, name: room.game.name }} onclose={() => (chatOpen = false)} />
 {/if}
 
 <!-- Achievements the match just earned, once it's over. -->

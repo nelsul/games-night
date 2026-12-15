@@ -1,14 +1,21 @@
 <script lang="ts">
 	// The room chat: a sheet over the lobby or the match on phones; on desktop a panel on the
-	// right, beside them (the page makes room for it), that leaves them usable.
+	// right, beside them (the page makes room for it), that leaves them usable. It also carries
+	// the room's feedback button, which every match reaches through its chat button.
 	import { tick } from 'svelte';
 	import { api, ApiError, type ChatMessage } from '$lib/api';
 	import { dialog } from '$lib/dialog';
 	import Avatar from './Avatar.svelte';
+	import FeedbackButton from './FeedbackButton.svelte';
 	import Icon from './Icon.svelte';
 
-	let { code, me, messages, onclose }: { code: string; me: string; messages: ChatMessage[]; onclose: () => void } =
-		$props();
+	let {
+		code,
+		me,
+		messages,
+		game,
+		onclose
+	}: { code: string; me: string; messages: ChatMessage[]; game?: { id: string; name: string }; onclose: () => void } = $props();
 
 	// Desktop: the side panel. Same breakpoint as the rest of the hub.
 	const wideQuery = matchMedia('(min-width: 900px)');
@@ -130,6 +137,7 @@
 	>
 		<header>
 			<h2 id="chat-title">Chat da sala</h2>
+			<FeedbackButton {game} label />
 			<button class="close" onclick={onclose} aria-label="Fechar o chat"><Icon name="close" size={20} /></button>
 		</header>
 		<ol bind:this={list} aria-live="polite">
