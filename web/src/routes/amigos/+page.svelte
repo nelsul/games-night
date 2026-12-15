@@ -3,28 +3,42 @@
 	// Friends are the same in every nelsul.com app: this page talks to the account service.
 	import { accounts, ApiError, type FriendRequest, type PublicUser, type UserWithRelation } from '$lib/api';
 	import { inbox, refreshInbox } from '$lib/inbox.svelte';
+	import { dialog } from '$lib/dialog';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 
 	let query = $state('');
 	let results = $state<UserWithRelation[]>([]);
 	let searching = $state(false);
+	// The search failed (offline, or the account service is down): not the same as nobody found.
+	let searchFailed = $state(false);
+	let searchAgain = $state(0);
 	let friends = $state<PublicUser[] | null>(null);
 	let incoming = $state<FriendRequest[]>([]);
 	let outgoing = $state<FriendRequest[]>([]);
+	// The lists couldn't load: said as such, never as "no friends yet".
+	let loadError = $state('');
+	let loading = $state(false);
 	let error = $state('');
 	let removing = $state<PublicUser | null>(null);
 
 	async function load() {
-		const [f, r] = await Promise.all([
-			accounts.get<PublicUser[]>('/friends').catch(() => []),
-			accounts
-				.get<{ incoming: FriendRequest[]; outgoing: FriendRequest[] }>('/friend-requests')
-				.catch(() => ({ incoming: [], outgoing: [] }))
-		]);
-		friends = f;
-		incoming = r.incoming;
-		outgoing = r.outgoing;
+		loading = true;
+		try {
+			const [f, r] = await Promise.all([
+				accounts.get<PublicUser[]>('/friends'),
+				accounts.get<{ incoming: FriendRequest[]; outgoing: FriendRequest[] }>('/friend-requests')
+			]);
+			friends = f;
+			incoming = r.incoming;
+			outgoing = r.outgoing;
+			loadError = '';
+		} catch (err) {
+			// A refresh that fails keeps the lists already shown.
+			if (friends === null) loadError = err instanceof ApiError && err.status === 0 ? err.message : 'Tente de novo daqui a pouco.';
+		} finally {
+			loading = false;
+		}
 	}
 
 	onMount(load);
@@ -39,18 +53,27 @@
 
 	$effect(() => {
 		const q = query.trim().replace(/^@/, '').toLowerCase();
+		void searchAgain;
 		if (q.length < 2) {
 			results = [];
 			searching = false;
+			searchFailed = false;
 			return;
 		}
 		searching = true;
 		const t = setTimeout(async () => {
+			const current = () => query.trim().replace(/^@/, '').toLowerCase() === q;
 			try {
 				const found = await accounts.get<UserWithRelation[]>(`/users/search?q=${encodeURIComponent(q)}`);
-				if (query.trim().replace(/^@/, '').toLowerCase() === q) results = found;
+				if (current()) {
+					results = found;
+					searchFailed = false;
+				}
 			} catch {
-				results = [];
+				if (current()) {
+					results = [];
+					searchFailed = true;
+				}
 			} finally {
 				searching = false;
 			}
@@ -108,8 +131,15 @@
 
 	{#if query.trim().replace(/^@/, '').length >= 2}
 		<section aria-label="Resultados">
-			{#if results.length === 0}
-				<p class="muted">{searching ? 'Buscando…' : 'Ninguém com esse @.'}</p>
+			{#if searching && results.length === 0}
+				<p class="muted">Buscando…</p>
+			{:else if searchFailed}
+				<div class="problem" role="alert">
+					<p>Não deu para buscar agora.</p>
+					<button class="btn btn-ghost small" onclick={() => searchAgain++}>Tentar de novo</button>
+				</div>
+			{:else if results.length === 0}
+				<p class="muted">Ninguém com esse @.</p>
 			{:else}
 				<ul class="list">
 					{#each results as u (u.id)}
@@ -152,7 +182,12 @@
 
 	<section>
 		<h2 class="row-title">Seus amigos</h2>
-		{#if friends === null}
+		{#if loadError}
+			<div class="problem" role="alert">
+				<p><strong>Não deu para carregar seus amigos.</strong> <span class="muted">{loadError}</span></p>
+				<button class="btn btn-ghost small" onclick={load} disabled={loading}>{loading ? 'Carregando…' : 'Tentar de novo'}</button>
+			</div>
+		{:else if friends === null}
 			<p class="muted">Carregando…</p>
 		{:else if friends.length === 0}
 			<p class="muted">Busque a galera pelo @ para adicionar. Depois é só convidar para as salas.</p>
@@ -188,8 +223,8 @@
 </main>
 
 {#if removing}
-	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="remove-title">
-		<div class="sheet-card">
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (removing = null)}>
+		<div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="remove-title" use:dialog={() => (removing = null)}>
 			<h2 id="remove-title">Desfazer amizade com {removing.name}?</h2>
 			<p class="muted">Vocês podem se adicionar de novo depois.</p>
 			<button class="btn btn-danger btn-block" onclick={confirmRemove}>Desfazer amizade</button>
@@ -262,7 +297,7 @@
 		white-space: nowrap;
 	}
 	.small {
-		height: 40px;
+		height: 44px;
 		padding: 0 12px;
 		font-size: 14px;
 		min-width: 44px;
@@ -301,9 +336,22 @@
 		flex-direction: column;
 		gap: 12px;
 	}
+	.sheet-card:focus {
+		outline: none;
+	}
 	.sheet-card h2 {
 		margin: 0;
 		font-size: 20px;
+	}
+	.problem {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 10px;
+		padding: 12px;
+		border-radius: var(--radius);
+		background: var(--surface);
+		border-left: 3px solid var(--danger);
 	}
 	.btn-danger {
 		background: var(--brand);
@@ -313,7 +361,7 @@
 	@media (min-width: 900px) {
 		.sheet {
 			align-items: center;
-			padding: 24px;
+			padding: calc(24px + var(--safe-top)) 24px calc(24px + var(--safe-bottom));
 		}
 		.sheet-card {
 			max-width: 460px;
