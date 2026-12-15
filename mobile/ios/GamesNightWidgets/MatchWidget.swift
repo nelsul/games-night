@@ -52,7 +52,8 @@ struct MatchWidgetView: View {
 				}
 			} else {
 				Text("Games Night").font(.headline).widgetAccentable()
-				Text("Nenhuma partida agora").font(.system(size: 15, weight: .medium)).lineLimit(1)
+				// Short enough for the lock screen's narrow slot.
+				Text("Sem partida agora").font(.system(size: 15, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
 				if inbox > 0 {
 					Label(inboxText, systemImage: "bell.fill").font(.system(size: 13, weight: .medium))
 				}

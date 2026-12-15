@@ -83,7 +83,8 @@ struct SantaWidgetView: View {
 				// The days first: the lock screen puts the date on the same line and cuts the end.
 				Label("\(daysLabel(next.days)) · \(next.santa.name)", systemImage: "gift")
 			} else {
-				Label("Amigo oculto: nada marcado", systemImage: "gift")
+				// The lock screen puts the date on the same line: short, or its end is cut.
+				Label("Sem amigo oculto", systemImage: "gift")
 			}
 		}
 		.widgetBackground(.clear)
