@@ -3,7 +3,7 @@
 	// first, then the best win rate, then the most matches; bots never count. The podium (1st to
 	// 3rd) stands out, and so does my own row.
 	import { ApiError } from '$lib/api';
-	import { gameRanking, winRate, type Ranking, type RankingScope } from '$lib/history';
+	import { gameRanking, winRate, type Ranking, type RankingRow, type RankingScope } from '$lib/history';
 	import { session } from '$lib/session.svelte';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
@@ -28,7 +28,8 @@
 		}
 	}
 
-	const podium = (p: number) => (p >= 1 && p <= 3 ? `p${p}` : '');
+	// The podium is for people who have won: nobody is first, gold medal and all, with no wins.
+	const podium = (r: RankingRow) => (r.wins > 0 && r.position >= 1 && r.position <= 3 ? `p${r.position}` : '');
 </script>
 
 <div class="ranking">
@@ -54,10 +55,14 @@
 		<ol class="rows">
 			{#each shown.rows as r, i (r.id)}
 				{#if i > 0 && r.position > 20}<li class="gap" aria-hidden="true"><span></span><span></span><span></span></li>{/if}
-				<li class="{podium(r.position)}" class:me={r.id === me}>
+				<li class={podium(r)} class:me={r.id === me}>
 					<span class="pos">
-						{#if r.position <= 3}<span class="medal" aria-hidden="true"><Icon name="medal" size={14} /></span>{/if}
-						<span class="num">{r.position}</span><span class="sr-only">º lugar</span>
+						{#if r.wins === 0}
+							<span class="num" aria-hidden="true">–</span><span class="sr-only">Sem vitórias ainda</span>
+						{:else}
+							{#if podium(r)}<span class="medal" aria-hidden="true"><Icon name="medal" size={14} /></span>{/if}
+							<span class="num">{r.position}</span><span class="sr-only">º lugar</span>
+						{/if}
 					</span>
 					<Avatar user={r} size={40} radius={6} />
 					<span class="who">
