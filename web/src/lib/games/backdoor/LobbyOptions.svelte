@@ -16,6 +16,9 @@
 	});
 	const count = $derived(room.players.length);
 	const problem = $derived(optionsProblem(opts, count));
+	// Below the minimum there is no table yet (the hub already says how many are missing): the
+	// summary talks about the smallest one instead.
+	const table = $derived(count in hackersFor ? count : room.game.min_players);
 
 	// Turning the Product Owner off takes the Deepfake with it (it only exists for the PO).
 	function toggle(key: OptionKey) {
@@ -118,8 +121,8 @@
 		</li>
 	</ul>
 	<p class="seats">
-		Todo papel ligado entra na partida. Com {count} {count === 1 ? 'pessoa' : 'pessoas'} são {hackersFor[count] ?? '?'} hackers, e a
-		Engenharia Social já ocupa uma vaga.
+		Todo papel ligado entra na partida. Com {table} pessoas{table === count ? '' : ', o mínimo,'} são {hackersFor[table]} hackers,
+		e a Engenharia Social já ocupa uma vaga.
 	</p>
 	{#if problem}<p class="warn" role="status">{problem}.</p>{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -209,6 +212,12 @@
 		cursor: pointer;
 		padding: 0;
 	}
+	/* The switch looks 32 px tall but takes taps on 44 px. */
+	.switch::before {
+		content: '';
+		position: absolute;
+		inset: -6px 0;
+	}
 	.switch span {
 		position: absolute;
 		top: 3px;
@@ -240,7 +249,7 @@
 		gap: 6px;
 	}
 	.seg button {
-		height: 40px;
+		min-height: 44px;
 		border-radius: var(--radius);
 		border: 1px solid var(--line-strong);
 		background: transparent;
