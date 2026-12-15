@@ -200,6 +200,19 @@ textarea {
 	border: 0;
 }
 
+/* In the app, a long press on the chrome (headings, buttons, links and the cards they make, the
+   tab bar) doesn't select it and bring up the copy and share menu, as a web page's text would.
+   Text people read or wrote (paragraphs, chat, notes) and fields still select. */
+html.in-app :is(h1, h2, h3, h4, button, a, label, nav, summary, [role='button'], [role='tab'], [role='switch']) {
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+html.in-app :is(input, textarea, [contenteditable='true']) {
+	-webkit-user-select: text;
+	user-select: text;
+}
+
 /* Motion: buttons give way under the finger, things arrive instead of popping in. */
 button,
 .btn,
