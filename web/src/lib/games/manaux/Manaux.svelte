@@ -661,7 +661,7 @@
 			case 'over':
 				sound(e.player === me ? 'win' : 'lose');
 				announcer.push({
-					kicker: e.text === 'host' ? 'O host terminou a partida' : 'Fim da partida',
+					kicker: endedBy(e),
 					title: `${Name(e.player)} venceu!`,
 					text: `Patrimônio de ${money(e.amount ?? 0)}.`,
 					tone: '#f2c230',
@@ -670,6 +670,9 @@
 				break;
 		}
 	}
+
+	// How the match ended: only the host can end it early, so the host reads it was them.
+	const endedBy = (e?: GameEvent) => (e?.text !== 'host' ? 'Fim da partida' : isHost ? 'Você terminou a partida' : 'O host terminou a partida');
 
 	function story(e: GameEvent): string {
 		const p = Name(e.player);
@@ -744,7 +747,7 @@
 			case 'cofre_yield':
 				return e.player === me ? `Seu cofrinho rendeu ${money(e.amount ?? 0)}.` : `O cofrinho de ${first(e.player)} rendeu ${money(e.amount ?? 0)}.`;
 			case 'over':
-				return e.text === 'host' ? `O host terminou a partida: ${first(e.player)} venceu.` : `${p} venceu a partida.`;
+				return e.text === 'host' ? `${endedBy(e)}: ${first(e.player)} venceu.` : `${p} venceu a partida.`;
 		}
 		return '';
 	}
@@ -1166,7 +1169,7 @@
 {#if match.phase === 'over'}
 	{@const final = [...match.players].sort((a, b) => (a.out ? 1 : 0) - (b.out ? 1 : 0) || b.worth - a.worth)}
 	<section class="over" in:fly={{ y: 40, duration: ms(420), easing: backOut }}>
-		<span class="kicker">{match.events.findLast((e) => e.type === 'over')?.text === 'host' ? 'O host terminou a partida' : 'Fim da partida'}</span>
+		<span class="kicker">{endedBy(match.events.findLast((e) => e.type === 'over'))}</span>
 		<h1>{Name(match.winner)} venceu!</h1>
 		<ol class="rank">
 			{#each final as p, k (p.id)}
