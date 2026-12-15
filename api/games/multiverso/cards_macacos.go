@@ -135,7 +135,7 @@ func addMacacos() {
 
 	add(&CardDef{ID: "hackear", Name: "Hackear o Dado", Collection: "macacos", Kind: KindReaction, Cost: 1, Trigger: "roll",
 		Flavor: "Seis? Que azar. Foi um 1 o tempo todo.",
-		Text:   "Ativa quando qualquer oponente rolar um dado: o resultado vira 1!"})
+		Text:   "Ativa no próximo dado que um oponente rolar, seja qual for: o resultado vira 1!"})
 
 	add(&CardDef{ID: "chuva_chips", Name: "Chuva de Chips Piratas", Collection: "macacos", Kind: KindAction, Cost: 3,
 		Flavor: "Caiu do céu. Caiu da carga. Ninguém perguntou de qual caminhão.",
@@ -187,7 +187,7 @@ func addMacacos() {
 // cloneable are the creatures the hologram can copy.
 func cloneable(c *Creature) bool {
 	d := Cards[c.Card]
-	return d == nil || (!d.Legendary && d.Cost < 6)
+	return d != nil && !d.Legendary && d.Cost < 6
 }
 
 // hackTable is the virus: a die, and half of it (rounded up) in damage to every opponent

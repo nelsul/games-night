@@ -315,7 +315,7 @@ func Apply(s *State, user string, a Action, env Env) error {
 			return ruleErr("Escolha uma criatura sua.")
 		}
 		c := pl.Field[a.From]
-		if def := Cards[c.Card]; !def.BoostsRolls && !def.SwapsRolls && !def.PlusOne {
+		if def := Cards[c.Card]; !def.BoostsRolls && !def.SwapsRolls && !def.PlusOne && !def.Rerolls {
 			return ruleErr("Essa criatura não tem uma habilidade para ligar ou desligar.")
 		}
 		c.Off = !c.Off
@@ -1294,8 +1294,10 @@ func (g *game) attack(me, from, target, creature int, bet bool) error {
 		g.log("text", target, 0, Cards[defender.Card].Name+" sobreviveu e ganhou +1 ATQ.")
 	}
 	if defender.Hp > 0 && eff(defender).Thorns > 0 {
+		// The shock lands with the counterattack, as one blow: the attacker is hit (and
+		// can be saved by a reaction) once, not twice in the same fight.
 		g.log("text", target, 0, Cards[defender.Card].Name+" deu um choque em quem o atacou.")
-		g.hit(me, atk, eff(defender).Thorns)
+		back += eff(defender).Thorns
 	}
 	if defender.Hp <= 0 && impact {
 		if extra := power - hp; extra > 0 {
