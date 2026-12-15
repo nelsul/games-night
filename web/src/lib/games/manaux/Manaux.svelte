@@ -2871,8 +2871,10 @@
 	.ch:not(:disabled):active {
 		transform: scale(0.95);
 	}
-	.ch:not(:disabled):hover .art {
-		transform: translateY(-3px) rotate(-3deg);
+	@media (hover: hover) and (pointer: fine) {
+		.ch:not(:disabled):hover .art {
+			transform: translateY(-3px) rotate(-3deg);
+		}
 	}
 	.ch.mine {
 		border-color: var(--gold);
