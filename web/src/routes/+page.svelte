@@ -362,6 +362,7 @@
 		gap: 10px;
 	}
 	.track {
+		position: relative;
 		display: flex;
 		overflow-x: auto;
 		scroll-snap-type: x mandatory;
@@ -465,6 +466,7 @@
 		line-height: 1.4;
 	}
 	.scroller {
+		position: relative;
 		display: flex;
 		gap: 8px;
 		overflow-x: auto;
