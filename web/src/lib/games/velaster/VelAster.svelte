@@ -208,6 +208,7 @@
 
 	{#if match.fase === 'criacao'}
 		<Criacao eu={match.eu} jogadores={match.jogadores} {nomeDe} {busy} onenviar={send} />
+		{#if error}<p class="error" role="alert" transition:fade={{ duration: ms(150) }}>{error}</p>{/if}
 	{:else}
 		{#if match.titulo}
 			<p class="cap">Capítulo {match.capitulo + 1}: {match.titulo}<span> · rodada {match.rodada}</span></p>
@@ -331,10 +332,16 @@
 
 			{#if error}<p class="error" role="alert" transition:fade={{ duration: ms(150) }}>{error}</p>{/if}
 		</div>
+	{/if}
 
+	<!-- While the characters are made there's no story for a diary yet, but the host can
+	     already end the campaign (one room per person: nobody stays stuck in it). -->
+	{#if match.fase !== 'criacao' || isHost}
 		<nav class="rodape">
-			<button class="link" onclick={() => (diario = true)}><Icon name="book" size={16} />Diário</button>
-			{#if match.mestre.reserva}<span class="small muted" title="O último trecho foi contado pelo narrador de reserva">narrador reserva</span>{/if}
+			{#if match.fase !== 'criacao'}
+				<button class="link" onclick={() => (diario = true)}><Icon name="book" size={16} />Diário</button>
+				{#if match.mestre.reserva}<span class="small muted" title="O último trecho foi contado pelo narrador de reserva">narrador reserva</span>{/if}
+			{/if}
 			{#if isHost && match.fase !== 'fim'}
 				<button class="link" onclick={() => (confirmar = true)}>Encerrar a campanha</button>
 			{/if}
