@@ -13,12 +13,17 @@
 	import { arrive, nextPath, rememberBounce } from '$lib/invite-links';
 	import { isApp } from '$lib/native';
 	import { refreshMaintenance } from '$lib/maintenance.svelte';
+	import { tabPaths } from '$lib/tabs';
+	import { rememberFirstEntry } from '$lib/back';
 
 	let { children } = $props();
 
 	// The app's own wiring (deep links, push, widgets, the back button), loaded only in the app.
 	const shell = isApp() ? import('$lib/app-shell').catch(() => null) : null;
+	// In the app the site's chrome behaves like an app's (app.css: html.in-app).
+	if (shell) document.documentElement.classList.add('in-app');
 	onMount(() => {
+		rememberFirstEntry();
 		shell?.then((m) => m?.startApp());
 	});
 
@@ -32,7 +37,11 @@
 	const publicPaths = ['/entrar'];
 	// Invite links show who invited you to what before you have an account.
 	const isPublic = (path: string) => publicPaths.includes(path) || path.startsWith('/convite/');
-	const tabPaths = ['/', '/salas', '/cotinha', '/amigos', '/perfil'];
+	// The tab bar: on phones only on the tabs themselves; on desktop, as the top bar, on every
+	// signed-in page but rooms (a match takes the whole screen) and the sign-in steps.
+	const shown = $derived(page.url.pathname);
+	const tabs = $derived(tabPaths.includes(shown));
+	const topBar = $derived(!tabs && !shown.startsWith('/sala/') && shown !== '/entrar' && shown !== '/bem-vindo');
 
 	let ready = $state(false);
 
@@ -109,8 +118,8 @@
 <ForcedDarkNotice />
 {#if ready}
 	<!-- Before the page: on desktop the bar sits at the top, in the flow. -->
-	{#if session.me?.onboarded && tabPaths.includes(page.url.pathname)}
-		<TabBar />
+	{#if session.me?.onboarded && (tabs || topBar)}
+		<TabBar desktop={!tabs} />
 	{/if}
 	{@render children()}
 	<RoomSwitchSheet />
