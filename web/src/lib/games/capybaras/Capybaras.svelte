@@ -46,6 +46,7 @@
 		return n.charAt(0).toUpperCase() + n.slice(1);
 	};
 	const cardName = (kind?: string) => (kind ? (cardInfo[kind]?.name ?? kind) : 'uma carta');
+	const cards = (n: number) => `${n} ${n === 1 ? 'carta' : 'cartas'}`;
 
 	// With a full table the seats run off the side: keep whoever is playing in view.
 	let seatsEl = $state<HTMLUListElement>();
@@ -400,7 +401,7 @@
 			sound('turn');
 			haptic('select');
 			announcer.push({
-				kicker: `${match.deck} cartas no monte · ${match.jaguars} ${match.jaguars === 1 ? 'onça' : 'onças'}`,
+				kicker: `${cards(match.deck)} no monte · ${match.jaguars} ${match.jaguars === 1 ? 'onça' : 'onças'}`,
 				title: 'Sua vez',
 				text: match.turns_left > 1 ? `A correnteza te trouxe: você joga ${match.turns_left} vezes.` : 'Jogue o que quiser e compre uma carta.',
 				faces: [me],
@@ -464,14 +465,14 @@
 			>
 				<button
 					onclick={() => (picking && targets.some((t) => t.id === p.id) ? pickTarget(p.id) : onplayer?.(p.id))}
-					aria-label="{name(p.id)}: {p.out ? 'fora' : `${p.cards} cartas`}"
+					aria-label="{name(p.id)}: {p.out ? 'fora' : cards(p.cards)}"
 				>
 					<span class="face">
 						<Avatar user={people[p.id]} size={44} radius={22} online={people[p.id]?.online} />
 						{#if p.out}<span class="eaten" aria-hidden="true"><CardArt kind="jaguar" size={30} /></span>{/if}
 					</span>
 					<span class="who">{p.id === me ? 'Você' : (people[p.id]?.name ?? '?').split(' ')[0]}</span>
-					<span class="count">{p.out ? 'fora' : `${p.cards} cartas`}{#if p.turns > 1} · {p.turns}x{/if}</span>
+					<span class="count">{p.out ? 'fora' : cards(p.cards)}{#if p.turns > 1} · {p.turns}x{/if}</span>
 				</button>
 			</li>
 		{/each}
@@ -500,7 +501,7 @@
 		</section>
 	{:else}
 		<section class="table" aria-label="Mesa">
-			<button class="deck" class:ready={myTurn} disabled={!myTurn || busy} onclick={draw} aria-label="Comprar carta do monte ({match.deck} cartas)">
+			<button class="deck" class:ready={myTurn} disabled={!myTurn || busy} onclick={draw} aria-label="Comprar carta do monte ({cards(match.deck)})">
 				<span class="stack"><Back width={78} /></span>
 				<span class="deck-count">{match.deck}</span>
 			</button>
@@ -576,7 +577,7 @@
 					<span class="muted small">
 						{#if match.phase === 'favor' && match.favor?.from === me}Toque numa carta para dar a {name(match.favor.to)}
 						{:else if myTurn}Toque para escolher, segure para ler
-						{:else}Vez de {name(match.turn)} · segure uma carta para ler
+						{:else}{match.turn === me ? 'Sua vez' : `Vez de ${name(match.turn)}`} · segure uma carta para ler
 						{/if}
 					</span>
 				</div>
@@ -605,7 +606,7 @@
 										<button role="radio" aria-checked={target === t.id} class:on={target === t.id} disabled={!can} onclick={() => pickTarget(t.id)}>
 											<Avatar user={people[t.id]} size={40} radius={20} />
 											<span class="wg-name">{(people[t.id]?.name ?? '?').split(' ')[0]}</span>
-											<span class="wg-count">{t.cards ? `${t.cards} ${t.cards === 1 ? 'carta' : 'cartas'}` : 'sem cartas'}</span>
+											<span class="wg-count">{t.cards ? cards(t.cards) : 'sem cartas'}</span>
 										</button>
 									{/each}
 								</div>
