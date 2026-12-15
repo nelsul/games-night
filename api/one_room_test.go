@@ -115,12 +115,17 @@ func TestOneRoomAtATime(t *testing.T) {
 	if got := pt.players(a.Code); len(got) != 1 || got[0] != "caio" {
 		t.Fatalf("room A %v", got)
 	}
-	if rooms := decodeAs[[]RoomSummary](t, pt.do("GET", "/api/rooms", "ana", "", 200)); len(rooms) != 1 || rooms[0].Code != b.Code {
+	if rooms := decodeAs[[]RoomSummary](t, pt.do("GET", "/api/rooms", "ana", "", 200)); len(rooms) != 1 || rooms[0].Code != b.Code ||
+		rooms[0].Players != 2 || rooms[0].People != 2 {
 		t.Fatalf("ana's rooms %+v", rooms)
 	}
 
-	// The last person to switch away closes the room (a bot doesn't keep it open).
+	// The last person to switch away closes the room (a bot doesn't keep it open). Their list
+	// tells the bot from the people, so leaving from it can say the room closes.
 	pt.do("POST", "/api/rooms/"+a.Code+"/bots", "caio", `{"count":1}`, 200)
+	if rooms := decodeAs[[]RoomSummary](t, pt.do("GET", "/api/rooms", "caio", "", 200)); len(rooms) != 1 || rooms[0].Players != 2 || rooms[0].People != 1 {
+		t.Fatalf("caio's rooms %+v", rooms)
+	}
 	n := decodeAs[RoomView](t, pt.do("POST", "/api/rooms", "caio", `{"game":"capybaras","switch":true}`, 201))
 	if status, _ := pt.roomStatus(a.Code); status != "closed" {
 		t.Fatalf("room A should be closed, is %s", status)
@@ -160,6 +165,15 @@ func TestSwitchFromAMatch(t *testing.T) {
 	pt.conflict("POST", "/api/rooms/"+lobby.Code+"/join", "bia", `{"switch":true}`, code, "playing", false)
 	pt.fails("POST", "/api/rooms/"+code+"/leave", "bia", "", 409,
 		"A partida está rolando. Peça para o host encerrar antes de sair. Se ninguém jogar por 1 hora, você pode sair.")
+	if c.Current.IsHost {
+		t.Fatal("bia is told she hosts the match")
+	}
+	// The host is told the match is theirs to end.
+	c = pt.conflict("POST", "/api/rooms", "ana", `{"game":"backdoor"}`, code, "playing", false)
+	if !c.Current.IsHost || c.Error != "A partida na sala "+code+" (Crazy Capybaras) está rolando, e você é o host. Encerre a partida antes de entrar em outra sala." {
+		t.Fatalf("the host's conflict %+v", c)
+	}
+	pt.fails("POST", "/api/rooms/"+code+"/leave", "ana", "", 409, "A partida está rolando, e você é o host. Encerre a partida antes de sair.")
 	if got := pt.players(code); strings.Join(got, ",") != "ana,bia" {
 		t.Fatalf("players %v", got)
 	}
