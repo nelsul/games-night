@@ -53,6 +53,7 @@
 		paintTitle,
 		paintWood,
 		picturesFor,
+		serifReady,
 		svgImage,
 		type Look
 	} from './paint';
@@ -376,14 +377,22 @@
 	decal(keep(new MeshBasicMaterial({ map: gaugeT, transparent: true })), 12, 8, 230, 74, 1.6).renderOrder = 3;
 	let titleKey = '';
 	let gaugeKey = '';
+	let title: [number, number, number] | null = null;
+	const paintTitleNow = () => {
+		if (!title) return;
+		paintTitle(titleC, PL, ...title);
+		titleT.needsUpdate = true;
+		invalidate();
+	};
 	$effect(() => {
 		const [round, max, infl] = [match.round, match.max_rounds, match.inflation];
 		if (titleKey === (titleKey = `${round}/${max}/${infl}`)) return;
-		fonts.then(() => {
-			paintTitle(titleC, PL, round, max, infl);
-			titleT.needsUpdate = true;
-			invalidate();
-		});
+		title = [round, max, infl];
+		fonts.then(paintTitleNow);
+	});
+	// The wordmark's serif may come after the first paint: the plaque again, with it.
+	serifReady().then((ok) => {
+		if (ok) fonts.then(paintTitleNow);
 	});
 	$effect(() => {
 		const [cheia, turns] = [match.cheia, match.river_in];

@@ -9,6 +9,7 @@
 	import { ART } from '../art/art';
 	import { charSvg } from '../art/chars';
 	import { pipBg } from '../dice';
+	import Title from '../Title.svelte';
 	import { decks, money, type MatchView } from '../types';
 	import Box from './Box.svelte';
 	import Building from './Building.svelte';
@@ -323,8 +324,8 @@
 				<div class="center" style="left:{CENTER_AT}px;top:{CENTER_AT}px;transform:scale3d({MAP_SCALE},{MAP_SCALE},{MAP_SCALE})">
 					<img class="map" src={svgUrl(ART.map)} alt="" draggable="false" />
 					<div class="plaque title">
-						<div class="b2"><small>BANCO</small>MANAU<span>X</span></div>
-						<div class="b3">Rodada {match.round} de {match.max_rounds}{#if match.inflation > 100} · IPCA +{match.inflation - 100}%{/if}</div>
+						<Title size={48} />
+						<div class="b3">Rodada {match.round} de {match.max_rounds}{match.inflation > 100 ? ` · IPCA +${match.inflation - 100}%` : ''}</div>
 					</div>
 					<div class="plaque gauge">
 						<div class="hd">Rio <b>{match.cheia ? 'Cheia' : 'Vazante'}</b></div>
@@ -515,6 +516,8 @@
 		color: #f4efe6;
 		box-sizing: border-box;
 	}
+	/* The title plaque: the stacked wordmark (Title.svelte) and the round under it. The 3D
+	   board paints the same (board3d/paint.ts, paintTitle). */
 	.title {
 		left: 60px;
 		top: 604px;
@@ -526,24 +529,18 @@
 		justify-content: center;
 		gap: 4px;
 	}
-	.title .b2 {
-		font-family: 'Bricolage Grotesque', var(--display);
-		font-weight: 800;
-		font-size: 72px;
-		line-height: 0.9;
-	}
-	.title .b2 small {
-		font-size: 28px;
-		letter-spacing: 0.3em;
-		color: #f2c230;
-		vertical-align: middle;
-		margin-right: 12px;
-	}
-	.title .b2 span {
-		color: #f2c230;
+	/* A fine double frame just inside the edge, like the border printed on a note. */
+	.title::before {
+		content: '';
+		position: absolute;
+		inset: 2px;
+		border: 3px double rgba(242, 194, 48, 0.4);
+		border-radius: 8px;
+		pointer-events: none;
 	}
 	.title .b3 {
 		font-size: 16px;
+		line-height: 1;
 		color: #b7c2bb;
 		font-weight: 600;
 	}

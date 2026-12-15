@@ -6,6 +6,7 @@ import { ART } from '../art/art';
 import { charSvg } from '../art/chars';
 import { PIPS } from '../dice';
 import { decks, money, type MatchView } from '../types';
+import { SERIF, WORDMARK_CSS } from '../wordmark';
 import { CORNER, EDGE, FRAME, RING, rect, type Rect } from '../board/geometry';
 
 export const SANS = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -62,12 +63,50 @@ export async function fontsReady() {
 	const wait = Promise.all([
 		document.fonts.load(`800 14px Inter`),
 		document.fonts.load(`700 13px Inter`),
-		document.fonts.load(`800 15px 'Bricolage Grotesque'`)
+		document.fonts.load(`800 15px 'Bricolage Grotesque'`),
+		serifReady()
 	]).then(
 		() => true,
 		() => false
 	);
 	return Promise.race([wait, new Promise<boolean>((r) => setTimeout(() => r(false), 2500))]);
+}
+
+let serif: Promise<boolean> | undefined;
+/** Loads the wordmark's serif for the title plaque: its stylesheet (the one Title.svelte
+ * links, added if the page doesn't have it yet), then both faces, only the letters of
+ * "Banco MANAUX". True once they're in; false when they can't come (offline), and the
+ * plaque keeps the fallback serif. Asked once per page. */
+export function serifReady(): Promise<boolean> {
+	serif ??= (async () => {
+		if (!document.fonts?.load) return false;
+		let link = document.querySelector<HTMLLinkElement>(`link[rel="stylesheet"][href="${WORDMARK_CSS}"]`);
+		if (!link) {
+			link = document.createElement('link');
+			link.rel = 'stylesheet';
+			link.href = WORDMARK_CSS;
+			document.head.append(link);
+		}
+		// Until the stylesheet is in, the page knows no such font and load() finds nothing.
+		if (!link.sheet) {
+			const l = link;
+			await new Promise((r) => {
+				l.addEventListener('load', r, { once: true });
+				l.addEventListener('error', r, { once: true });
+				setTimeout(r, 10000);
+			});
+		}
+		try {
+			const found = await Promise.all([
+				document.fonts.load(`900 11px 'Bodoni Moda'`, 'MANAUX'),
+				document.fonts.load(`italic 700 11px 'Bodoni Moda'`, 'Banco')
+			]);
+			return found.every((faces) => faces.length > 0);
+		} catch {
+			return false;
+		}
+	})();
+	return serif;
 }
 
 // ---------- small drawing helpers ----------
@@ -394,35 +433,117 @@ function stripes(ctx: Ctx, x: number, y: number, w: number, h: number) {
 
 // ---------- the plaques on the map ----------
 
-/** The title plaque (map units 624 × 116): BANCO MANAUX and the round. */
+/** The title plaque (map units 624 × 116), as the CSS board shows it: a fine double frame
+ * like a note's border, the stacked wordmark of Title.svelte at 48 px (its proportions, in
+ * em of that size, are copied here) and the round under it. */
 export function paintTitle(c: HTMLCanvasElement, s: number, round: number, max: number, inflation: number) {
 	const ctx = c.getContext('2d')!;
 	ctx.setTransform(s, 0, 0, s, 0, 0);
 	ctx.clearRect(0, 0, 624, 116);
 	plaque(ctx, 624, 116);
+	ctx.strokeStyle = 'rgba(242,194,48,0.4)';
+	ctx.lineWidth = 1;
+	roundRect(ctx, 4.5, 4.5, 615, 107, 7.5);
+	ctx.stroke();
+	roundRect(ctx, 6.5, 6.5, 611, 103, 5.5);
+	ctx.stroke();
+
+	const F = 48;
+	const line = `Rodada ${round} de ${max}${inflation > 100 ? ` · IPCA +${inflation - 100}%` : ''}`;
+	// The column: "Banco" (0.4em), MANAUX (0.9em), the waves (0.16em, 0.08em under), gaps of
+	// 0.02em, then 4 px and the round (16 px): centered in the plaque, inside its border.
+	const top = 2 + (112 - (1.58 * F + 4 + 16)) / 2;
+	const ls = 0.03 * F;
+	const W = serifWidth(ctx, 900, false, 'MANAUX', F) + 6 * ls;
+	const left = (624 - W) / 2;
 	ctx.textAlign = 'left';
 	ctx.textBaseline = 'alphabetic';
-	ctx.font = `800 72px ${DISPLAY}`;
-	const big = ctx.measureText('MANAU').width;
-	const x = ctx.measureText('X').width;
-	ctx.font = `800 28px ${DISPLAY}`;
-	const small = [...'BANCO'].reduce((t, ch) => t + ctx.measureText(ch).width + 8.4, 0);
-	let at = (624 - (small + 12 + big + x)) / 2;
+
+	// "Banco" in gold italic, between two double rules as wide as MANAUX.
+	const bs = 0.4 * F;
+	const bw = serifWidth(ctx, 700, true, 'Banco', bs);
 	ctx.fillStyle = '#f2c230';
-	for (const ch of 'BANCO') {
-		ctx.fillText(ch, at, 58);
-		at += ctx.measureText(ch).width + 8.4;
-	}
-	at += 12;
-	ctx.font = `800 72px ${DISPLAY}`;
+	serifText(ctx, 700, true, 'Banco', bs, (624 - bw) / 2, top + baseline(ctx, `italic 700 1000px ${SERIF}`, bs, bs), 0);
+	ctx.globalAlpha = 0.75;
+	const rule = (x0: number, x1: number) => {
+		const y = top + (bs - 0.36 * bs) / 2;
+		ctx.fillRect(x0, y, x1 - x0, 0.06 * bs);
+		ctx.fillRect(x0, y + 0.3 * bs, x1 - x0, 0.06 * bs);
+	};
+	rule(left, (624 - bw) / 2 - 0.3 * bs);
+	rule((624 + bw) / 2 + 0.3 * bs, left + W);
+	ctx.globalAlpha = 1;
+
+	// MANAUX in cream over its gold second plate.
+	const mt = top + 0.42 * F;
+	const by = mt + baseline(ctx, `900 1000px ${SERIF}`, F, 0.9 * F);
+	ctx.fillStyle = '#9a7417';
+	serifText(ctx, 900, false, 'MANAUX', F, left + 0.035 * F, by + 0.035 * F, ls);
 	ctx.fillStyle = '#f4efe6';
-	ctx.fillText('MANAU', at, 70);
-	ctx.fillStyle = '#f2c230';
-	ctx.fillText('X', at + big, 70);
+	serifText(ctx, 900, false, 'MANAUX', F, left, by, ls);
+
+	// The guilloche: two waves crossing, gold and river blue, tiles of 0.64em centered.
+	const wt = top + 1.42 * F;
+	const wh = 0.16 * F;
+	const tile = 0.64 * F;
+	const u = wh / 10; // the tile's own units: 40 × 10
+	ctx.save();
+	ctx.beginPath();
+	ctx.rect(left, wt, W, wh);
+	ctx.clip();
+	ctx.lineWidth = 1.6 * u;
+	const from = 312 - tile / 2 - Math.ceil((W / 2 - tile / 2) / tile) * tile;
+	for (const [ink, dy] of [['#f2c230', -6], ['#8fd3e8', 6]] as const) {
+		ctx.strokeStyle = ink;
+		ctx.beginPath();
+		for (let x = from; x < left + W; x += tile) {
+			ctx.moveTo(x, wt + 5 * u);
+			ctx.bezierCurveTo(x + 10 * u, wt + (5 + dy) * u, x + 10 * u, wt + (5 + dy) * u, x + 20 * u, wt + 5 * u);
+			ctx.bezierCurveTo(x + 30 * u, wt + (5 - dy) * u, x + 30 * u, wt + (5 - dy) * u, x + 40 * u, wt + 5 * u);
+		}
+		ctx.stroke();
+	}
+	ctx.restore();
+
+	const ry = top + 1.58 * F + 4 + baseline(ctx, `600 1000px ${SANS}`, 16, 16);
 	ctx.textAlign = 'center';
 	ctx.font = `600 16px ${SANS}`;
 	ctx.fillStyle = '#b7c2bb';
-	ctx.fillText(`Rodada ${round} de ${max}${inflation > 100 ? ` · IPCA +${inflation - 100}%` : ''}`, 312, 98);
+	ctx.fillText(line, 312, ry);
+}
+
+/** Where the baseline sits in a CSS line box lh tall, for a font at px: the font's ascent and
+ * descent centered in it, as CSS does. */
+function baseline(ctx: Ctx, font1000: string, px: number, lh: number) {
+	ctx.font = font1000;
+	const m = ctx.measureText('M');
+	const a = (m.fontBoundingBoxAscent || 900) / 1000;
+	const d = (m.fontBoundingBoxDescent || 250) / 1000;
+	return (lh - (a + d) * px) / 2 + a * px;
+}
+
+// The wordmark's serif is drawn at 11 px and scaled up: canvas text sets the font's optical
+// size from its px, and Title.svelte asks for the small-print cut (opsz 11) at every size.
+const OPSZ = 11;
+const serifFont = (weight: number, italic: boolean) => `${italic ? 'italic ' : ''}${weight} ${OPSZ}px ${SERIF}`;
+
+/** The width of a word in the wordmark's serif at px. */
+function serifWidth(ctx: Ctx, weight: number, italic: boolean, text: string, px: number) {
+	ctx.font = serifFont(weight, italic);
+	return (ctx.measureText(text).width * px) / OPSZ;
+}
+
+/** A word in the wordmark's serif at px, from x on baseline y, with letter spacing ls (in
+ * px, after each letter, kerning kept). */
+function serifText(ctx: Ctx, weight: number, italic: boolean, text: string, px: number, x: number, y: number, ls: number) {
+	const k = px / OPSZ;
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.scale(k, k);
+	ctx.font = serifFont(weight, italic);
+	if (!ls) ctx.fillText(text, 0, 0);
+	else for (let i = 0; i < text.length; i++) ctx.fillText(text[i], ctx.measureText(text.slice(0, i)).width + (i * ls) / k, 0);
+	ctx.restore();
 }
 
 /** The river gauge (230 × 74): cheia or vazante, and when it turns. */
