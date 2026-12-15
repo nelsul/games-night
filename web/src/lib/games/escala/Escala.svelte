@@ -13,6 +13,7 @@
 	import CountUp from './CountUp.svelte';
 	import { feel, haptic, ms, reducedMotion, saveFeel, sound } from '$lib/feel.svelte';
 	import { api, ApiError, type Room } from '$lib/api';
+	import { dialog } from '$lib/dialog';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Announcements from '$lib/components/Announcements.svelte';
@@ -166,6 +167,9 @@
 			busy = false;
 		}
 	}
+
+	// The host's "end the match?" sheet, while there is a match left to end.
+	const stopOpen = $derived(confirmStop && isHost && match.phase !== 'over');
 
 	async function stop() {
 		confirmStop = false;
@@ -336,6 +340,8 @@
 		{#if editing}<button type="button" class="btn ghost" onclick={() => (editing = false)}>Cancelar</button>{/if}
 	</form>
 {/snippet}
+
+<svelte:window onkeydown={(e) => stopOpen && e.key === 'Escape' && (confirmStop = false)} />
 
 <div class="es">
 	{#if celebrate}
@@ -665,15 +671,28 @@
 	{#if error}<p class="error" role="alert" in:fly={{ y: 8, duration: motion(200) }}>{error}</p>{/if}
 
 	{#if isHost && match.phase !== 'over'}
-		{#if confirmStop}
-			<p class="small center">Encerrar a partida para todo mundo?</p>
-			<div class="two">
-				<button class="btn ghost" onclick={() => (confirmStop = false)}>Cancelar</button>
-				<button class="btn primary" onclick={stop}>Encerrar</button>
+		<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
+	{/if}
+
+	<!-- A sheet, not a row under the link: the link sits at the very bottom of a long page, where
+	     a row would open out of sight. Escape (and Android's back) closes it. -->
+	{#if stopOpen}
+		<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (confirmStop = false)} transition:fade={{ duration: motion(150) }}>
+			<div
+				class="sheet-card"
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="es-stop-title"
+				aria-describedby="es-stop-text"
+				use:dialog={() => (confirmStop = false)}
+				in:fly={{ y: 40, duration: motion(220), easing: cubicOut }}
+			>
+				<h2 id="es-stop-title">Encerrar a partida?</h2>
+				<p id="es-stop-text" class="small">Todo mundo volta para o lobby e a partida não conta.</p>
+				<button class="btn danger block" onclick={stop}>Encerrar</button>
+				<button class="btn ghost block" onclick={() => (confirmStop = false)}>Continuar jogando</button>
 			</div>
-		{:else}
-			<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
-		{/if}
+		</div>
 	{/if}
 </div>
 
@@ -1662,13 +1681,6 @@
 		color: #ff8a8a;
 		margin: 0;
 	}
-	.two {
-		display: flex;
-		gap: 8px;
-	}
-	.two .btn {
-		flex: 1;
-	}
 	.link {
 		align-self: center;
 		min-height: 44px;
@@ -1677,6 +1689,66 @@
 		color: #cdb8d6;
 		text-decoration: underline;
 		font: inherit;
+	}
+
+	/* ---- the host's "end the match?" sheet: from the bottom on a phone, centered on a computer ---- */
+	.sheet {
+		position: fixed;
+		inset: 0;
+		z-index: 65;
+		background: #0d0612c4;
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+	}
+	.sheet-card {
+		width: 100%;
+		max-width: 560px;
+		background: #2f1a3d;
+		border: 1px solid #4a2d59;
+		border-bottom: 0;
+		border-radius: 20px 20px 0 0;
+		padding: 22px 16px calc(20px + var(--safe-bottom));
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		box-shadow: 0 -12px 34px #0008;
+	}
+	.sheet-card:focus {
+		outline: none;
+	}
+	.sheet-card h2 {
+		margin: 0;
+		font-size: 20px;
+	}
+	.btn.danger {
+		background: #c9302c;
+		color: #fff;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.btn:hover:not(:disabled) {
+			filter: brightness(1.08);
+		}
+		.btn.ghost:hover:not(:disabled) {
+			background: #3a2148;
+			filter: none;
+		}
+		.link:hover {
+			color: #fff4e0;
+		}
+	}
+	@media (min-width: 900px) {
+		.sheet {
+			align-items: center;
+			padding: 24px;
+		}
+		.sheet-card {
+			max-width: 420px;
+			border-bottom: 1px solid #4a2d59;
+			border-radius: 20px;
+			padding-bottom: 22px;
+		}
 	}
 
 	/* ---- confetti ---- */
