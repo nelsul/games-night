@@ -1,10 +1,20 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { isApp } from '$lib/native';
 	import Icon from '$lib/components/Icon.svelte';
 
 	const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 	let code = $state('');
 	let error = $state('');
+	let input = $state<HTMLInputElement>();
+
+	// Typing the code is all there is to do here: the field is ready for it with a keyboard, and
+	// in the app (a home screen shortcut opens this page), where the phone's keyboard comes up.
+	// A phone's browser waits for a tap instead of covering the page with the keyboard.
+	onMount(() => {
+		if (isApp() || matchMedia('(pointer: fine)').matches) input?.focus();
+	});
 
 	function onInput() {
 		code = code
@@ -35,6 +45,7 @@
 	<form onsubmit={go}>
 		<label class="sr-only" for="code">Código da sala</label>
 		<input
+			bind:this={input}
 			id="code"
 			class="input code"
 			bind:value={code}
