@@ -109,6 +109,9 @@ func (a *App) roomView(ctx context.Context, roomID string) (RoomView, error) {
 		return v, err
 	}
 	v.Game, _ = findGame(gameID)
+	if v.Game.Maintenance, err = gameMaintenance(ctx, a.db, gameID); err != nil {
+		return v, err
+	}
 	rows, err := a.db.Query(ctx, `
 		SELECT u.id, u.name, u.handle, u.avatar_url, u.is_bot FROM room_players p JOIN users u ON u.id = p.user_id
 		WHERE p.room_id = $1 ORDER BY p.joined_at, u.id`, roomID)
@@ -212,6 +215,14 @@ func (a *App) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	uid := currentUser(ctx)
+	// A game in maintenance stays listed, but nobody can open a table for it.
+	if m, err := gameMaintenance(ctx, a.db, in.Game); err != nil {
+		a.serverError(w, r, err)
+		return
+	} else if m != nil {
+		writeError(w, 409, maintenanceMsg)
+		return
+	}
 	var roomID string
 	var left []leftRoom
 	for attempt := 0; ; attempt++ {
