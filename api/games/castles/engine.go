@@ -185,6 +185,27 @@ type State struct {
 	NextID         int               `json:"next_id"`
 	Winner         string            `json:"winner,omitempty"`
 	PhaseStartedAt time.Time         `json:"phase_started_at"`
+	Out            []string          `json:"out"`   // who lost their last card, in order
+	Stats          map[string]Tally  `json:"stats"` // what each lord did that the table saw
+}
+
+// Tally is what one lord did in a match, all of it public: the table saw every claim,
+// every doubt and every Siege. Results and achievements are counted from it.
+type Tally struct {
+	Claims int `json:"claims"` // actions and blocks that claimed a character
+	Caught int `json:"caught"` // doubts that caught a bluff
+	Proved int `json:"proved"` // times this lord was doubted and showed the character
+	Sieges int `json:"sieges"` // Sieges that named the right character
+}
+
+// count adds to p's tally.
+func (s *State) count(p string, add func(*Tally)) {
+	if s.Stats == nil {
+		s.Stats = map[string]Tally{}
+	}
+	t := s.Stats[p]
+	add(&t)
+	s.Stats[p] = t
 }
 
 // Setup shuffles the deck, deals 2 cards and the starting coins to everyone, and
@@ -203,6 +224,8 @@ func Setup(players []string, opts Options, rng *rand.Rand, now time.Time) (*Stat
 		Options: opts,
 		Losses:  []Loss{},
 		Events:  []Event{},
+		Out:     []string{},
+		Stats:   map[string]Tally{},
 		Turn:    rng.IntN(len(players)),
 	}
 	for range Copies(len(players)) {
@@ -376,6 +399,7 @@ func (s *State) declare(p string, a Action, now time.Time) error {
 	}
 	s.log(Event{Type: "declare", Player: p, Kind: a.Type, Target: a.Target, Role: s.Pending.Claim})
 	if s.Pending.Claim != "" {
+		s.count(p, func(t *Tally) { t.Claims++ })
 		s.openWindow(PhaseChallenge, now)
 	} else {
 		s.openWindow(PhaseBlock, now)
@@ -400,6 +424,7 @@ func (s *State) siege(p string, a Action, now time.Time) error {
 	i := s.holds(a.Target, a.Guess)
 	s.log(Event{Type: "siege", Player: p, Target: a.Target, Role: a.Guess, OK: i >= 0})
 	if i >= 0 {
+		s.count(p, func(t *Tally) { t.Sieges++ })
 		s.reveal(a.Target, i, "siege")
 	}
 	if s.Phase != PhaseOver {
@@ -575,6 +600,7 @@ func (s *State) challenge(p string, now time.Time, rng *rand.Rand) error {
 		s.Hands[claimant][i] = s.Deck[0]
 		s.Deck = slices.Clone(s.Deck[1:])
 		s.log(Event{Type: "proved", Player: claimant, Role: role})
+		s.count(claimant, func(t *Tally) { t.Proved++ })
 		s.owe(p, "challenge")
 		if s.Phase == PhaseChallenge {
 			s.Next = "claim"
@@ -582,6 +608,7 @@ func (s *State) challenge(p string, now time.Time, rng *rand.Rand) error {
 			s.Next = "blocked"
 		}
 	} else {
+		s.count(p, func(t *Tally) { t.Caught++ })
 		s.owe(claimant, "challenge")
 		if s.Phase == PhaseChallenge {
 			s.Next = "end" // caught bluffing: the action fails
@@ -609,6 +636,7 @@ func (s *State) block(p string, claim Role, now time.Time) error {
 	}
 	pd.Blocker, pd.BlockClaim = p, claim
 	s.log(Event{Type: "block", Player: p, Target: pd.Actor, Kind: pd.Kind, Role: claim})
+	s.count(p, func(t *Tally) { t.Claims++ })
 	s.openWindow(PhaseBlockChallenge, now)
 	return nil
 }
@@ -665,6 +693,7 @@ func (s *State) reveal(p string, i int, reason string) {
 		return
 	}
 	s.Coins[p] = 0
+	s.Out = append(s.Out, p)
 	s.log(Event{Type: "out", Player: p})
 	if alive := s.alivePlayers(); len(alive) == 1 {
 		s.Winner = alive[0]
