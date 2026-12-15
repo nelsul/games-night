@@ -366,7 +366,9 @@
 					{#if selected >= 0}
 						<button class="btn primary block" disabled={busy} onclick={openSelected}>Abrir {match.windows[selected].word.toUpperCase()}</button>
 					{:else}
-						<p class="hint">Conversem e toquem na janela que acham que é da turma.</p>
+						<p class="hint">
+							Conversem e <span class="toque">toquem</span><span class="clique">cliquem</span> na janela que acham que é da turma.
+						</p>
 					{/if}
 					{#if match.clue && match.clue.opened > 0}
 						<button class="btn ghost block" disabled={busy} onclick={pass}>Passar a vez</button>
@@ -746,6 +748,10 @@
 	.dock.still {
 		position: static;
 	}
+	/* Said for a finger on a phone, for a mouse on a computer. */
+	.clique {
+		display: none;
+	}
 	.hint {
 		margin: 0;
 		padding: 10px 12px;
@@ -989,6 +995,12 @@
 		}
 		.link:hover {
 			color: var(--cream);
+		}
+		.toque {
+			display: none;
+		}
+		.clique {
+			display: inline;
 		}
 	}
 
