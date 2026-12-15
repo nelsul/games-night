@@ -438,6 +438,7 @@
 		{/if}
 		<p class="texto" aria-live="polite">{texto}{#if !pronto}<span class="cursor" aria-hidden="true">▍</span>{/if}<span class="resto" aria-hidden="true">{resto}</span></p>
 		{#if pronto && tocando}<span class="seta" aria-hidden="true">▼</span>{/if}
+		<!-- Each button is a full 44 px for a finger; the chip it draws stays small on the box. -->
 		<div class="ctl">
 			<button
 				class="mini"
@@ -451,9 +452,9 @@
 					// stays. A chapter card's own timer is left alone either way.
 					if (pronto && !titulo) agendar(auto ? 800 : 0);
 				}}
-				aria-pressed={auto}>Auto</button
+				aria-pressed={auto}><span>Auto</span></button
 			>
-			{#if tocando}<button class="mini" onmousedown={semFoco} onclick={(e) => (e.stopPropagation(), pular())}>Pular</button>{/if}
+			{#if tocando}<button class="mini" onmousedown={semFoco} onclick={(e) => (e.stopPropagation(), pular())}><span>Pular</span></button>{/if}
 		</div>
 	</div>
 </div>
@@ -807,24 +808,35 @@
 		font-size: 12px;
 		animation: bob 0.9s ease-in-out infinite;
 	}
+	/* The chips sit where they always did (10 px in, 6 px up); the buttons around them reach
+	   a little past the box's edge and over the text's last line. */
 	.ctl {
 		position: absolute;
-		left: 10px;
-		bottom: 6px;
+		left: 7px;
+		bottom: -4px;
 		display: flex;
-		gap: 6px;
 	}
 	.mini {
+		min-width: 44px;
+		min-height: 44px;
+		padding: 0 3px;
+		border: 0;
+		background: none;
+		display: grid;
+		place-items: center;
+		cursor: pointer;
+	}
+	.mini span {
 		font: 12px 'Pixelify Sans', monospace;
 		padding: 2px 8px;
 		min-height: 22px;
+		display: grid;
+		place-items: center;
 		border: 2px solid #2a1a10;
 		background: #efe2c0;
 		color: #2a1a10;
-		border-radius: 0;
-		cursor: pointer;
 	}
-	.mini.on {
+	.mini.on span {
 		background: #2a1a10;
 		color: #f6eedb;
 	}
