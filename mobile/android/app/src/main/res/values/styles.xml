@@ -8,8 +8,9 @@
 		<item name="android:windowBackground">@color/gn_bg</item>
 	</style>
 
-	<!-- BridgeActivity switches to this theme once the WebView is up. -->
-	<style name="AppTheme.NoActionBar" parent="Theme.AppCompat.NoActionBar">
+	<!-- BridgeActivity switches to this theme once the WebView is up. AppTheme's child, so the native pieces the site
+	     opens (the date picker, text handles) take the brand red, not AppCompat's teal. -->
+	<style name="AppTheme.NoActionBar" parent="AppTheme">
 		<item name="windowActionBar">false</item>
 		<item name="windowNoTitle">true</item>
 		<item name="android:background">@null</item>

@@ -15,11 +15,11 @@ import java.time.LocalDate
  * sample texts (previewLayout) stay as the fallback for launchers that don't show generated previews.
  */
 object WidgetPreviews {
-	/** The sample snapshot: an exchange 12 days away and already drawn, my turn in Banco Manaux, two invites. */
+	/** The sample snapshot: an exchange 12 days away and already drawn, my turn in Banco Manaux (its line names nobody else's turn), two invites. */
 	fun sample(today: LocalDate) = WidgetData(
 		updatedAt = null,
 		santa = SantaGlance("", "Natal da turma", today.plusDays(12), drawn = true),
-		match = MatchGlance("WJT2", "Banco Manaux", "manaux", "playing", yourTurn = true, line = "Rodada 7 de 20 · Vez de Ana"),
+		match = MatchGlance("WJT2", "Banco Manaux", "manaux", "playing", yourTurn = true, line = "Rodada 7 de 20"),
 		inbox = 2,
 	)
 

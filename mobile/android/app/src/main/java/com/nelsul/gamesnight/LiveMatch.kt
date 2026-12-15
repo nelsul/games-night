@@ -27,9 +27,24 @@ data class MatchState(
 	val endsAt: Long?,
 	val over: Boolean,
 ) {
+	/** The match's own title, or what stands in for it ("Fim de jogo" at the end, else the game). */
+	val name: String
+		get() = title.ifEmpty { if (over) "Fim de jogo" else game.ifEmpty { "Partida" } }
+
+	/** The notification's title. On my turn it starts with "Sua vez", the one thing to see at a glance (iOS's SUA VEZ tag). */
+	val heading: String
+		get() = if (yourTurn && !over) "Sua vez · $name" else name
+
 	/** The notification's text: the status, then the rows ("Seu saldo: R$ 1,2 mi"). */
 	val lines: List<String>
-		get() = listOfNotNull(status.ifEmpty { if (yourTurn && !over) "Sua vez" else null }) + rows.map { "${it.label}: ${it.value}" }
+		get() = listOfNotNull(status.ifEmpty { null }) + rows.map { "${it.label}: ${it.value}" }
+
+	/**
+	 * Nothing to follow beyond the title: a game without a glance on the server (games.Glancer) only says "Partida em
+	 * andamento". Such a view isn't promoted to the status bar chip and the top of the lock screen.
+	 */
+	val quiet: Boolean
+		get() = !over && !yourTurn && status.isEmpty() && rows.isEmpty() && progress == null && endsAt == null
 
 	companion object {
 		fun parse(o: JSONObject): MatchState {
@@ -50,9 +65,9 @@ data class MatchState(
 
 /**
  * The match on the lock screen: Android's side of the iOS Live Activity. It is a Live Update (Android 16): a promoted
- * ongoing notification with ProgressStyle and a "Sua vez" chip in the status bar. One per room, tagged "match:<room>".
- * The rooms the web started are kept in prefs, so updates after the person swiped the notification away don't bring it
- * back, as on iOS.
+ * ongoing notification with ProgressStyle and a "Sua vez" chip in the status bar. A quiet one (nothing to follow but
+ * "Partida em andamento") stays a plain ongoing notification. One per room, tagged "match:<room>". The rooms the web
+ * started are kept in prefs, so updates after the person swiped the notification away don't bring it back, as on iOS.
  */
 object LiveMatch {
 	private const val TAG = "match:"
@@ -117,13 +132,14 @@ object LiveMatch {
 	@SuppressLint("InlinedApi") // EXTRA_REQUEST_PROMOTED_ONGOING is a string constant, read by 36.0 too.
 	private fun build(ctx: Context, room: String, s: MatchState, final: Boolean): Notification {
 		val lines = s.lines
-		val title = s.title.ifEmpty { if (s.over) "Fim de jogo" else s.game.ifEmpty { "Partida" } }
+		// A quiet view says at least which room it opens.
+		val text = lines.joinToString(" · ").ifEmpty { if (s.quiet) "Sala $room" else "" }
 		val b = Notification.Builder(ctx, Notifications.LIVE)
 			.setSmallIcon(R.drawable.ic_notification)
 			.setColor(ctx.getColor(R.color.gn_red))
-			.setContentTitle(title)
-			.setContentText(lines.joinToString(" · "))
-			.setSubText(s.game.takeIf { it.isNotEmpty() && it != title })
+			.setContentTitle(s.heading)
+			.setContentText(text)
+			.setSubText(s.game.takeIf { it.isNotEmpty() && it != s.name })
 			.setCategory(Notification.CATEGORY_STATUS)
 			.setOnlyAlertOnce(true)
 			.setContentIntent(open(ctx, room))
@@ -141,9 +157,11 @@ object LiveMatch {
 		}
 
 		b.setOngoing(true).setTimeoutAfter(LIVE_MS).setDeleteIntent(dismissed(ctx, room))
-		// The setter arrived in 16 QPR2 (36.1); Android 16.0 reads the same extra.
-		if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) b.setRequestPromotedOngoing(true)
-		else b.addExtras(Bundle().apply { putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, true) })
+		// Promoted (the chip, the top of the lock screen) only with something to follow. The setter arrived in 16 QPR2
+		// (36.1); Android 16.0 reads the same extra.
+		val promoted = !s.quiet
+		if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) b.setRequestPromotedOngoing(promoted)
+		else b.addExtras(Bundle().apply { putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, promoted) })
 		if (s.yourTurn) b.setShortCriticalText("Sua vez")
 		val pct = s.progress?.let { (it * 100).roundToInt() }
 		if (pct != null) {
