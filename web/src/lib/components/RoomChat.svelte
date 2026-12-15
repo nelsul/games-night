@@ -1,12 +1,58 @@
 <script lang="ts">
-	// The room chat, as a sheet over the lobby or the match.
+	// The room chat: a sheet over the lobby or the match on phones; on desktop a panel on the
+	// right, beside them (the page makes room for it), that leaves them usable.
 	import { tick } from 'svelte';
 	import { api, ApiError, type ChatMessage } from '$lib/api';
+	import { dialog } from '$lib/dialog';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 
 	let { code, me, messages, onclose }: { code: string; me: string; messages: ChatMessage[]; onclose: () => void } =
 		$props();
+
+	// Desktop: the side panel. Same breakpoint as the rest of the hub.
+	const wideQuery = matchMedia('(min-width: 900px)');
+	let wide = $state(wideQuery.matches);
+	$effect(() => {
+		const on = () => (wide = wideQuery.matches);
+		wideQuery.addEventListener('change', on);
+		return () => wideQuery.removeEventListener('change', on);
+	});
+	// The page makes room for the panel (html.chat-panel, below and in the room page).
+	$effect(() => {
+		if (!wide) return;
+		document.documentElement.classList.add('chat-panel');
+		return () => document.documentElement.classList.remove('chat-panel');
+	});
+	// With a mouse and keyboard, typing can start right away; on a phone that would pop the
+	// keyboard up over the messages.
+	const typeAtOnce = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+	// Phones: the sheet fits the part of the screen the keyboard leaves (the visual viewport).
+	// Fixed elements follow the layout viewport, which the keyboard doesn't shrink, so without
+	// this the header goes off the top and the composer ends up under the keyboard.
+	let view = $state<{ top: number; height: number } | null>(null);
+	$effect(() => {
+		const vv = window.visualViewport;
+		if (!vv || wide) {
+			view = null;
+			return;
+		}
+		let last = vv.height;
+		const on = () => {
+			view = { top: vv.offsetTop, height: vv.height };
+			// Smaller (the keyboard came up): the newest message stays in sight.
+			if (vv.height < last) tick().then(() => list?.scrollTo({ top: list.scrollHeight }));
+			last = vv.height;
+		};
+		on();
+		vv.addEventListener('resize', on);
+		vv.addEventListener('scroll', on);
+		return () => {
+			vv.removeEventListener('resize', on);
+			vv.removeEventListener('scroll', on);
+		};
+	});
 
 	let text = $state('');
 	let error = $state('');
@@ -65,16 +111,23 @@
 			send();
 		}
 	}
-
-	function onWindowKey(e: KeyboardEvent) {
-		if (e.key === 'Escape') onclose();
-	}
 </script>
 
-<svelte:window onkeydown={onWindowKey} />
-
-<div class="backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
-	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="chat-title" tabindex="-1">
+<div
+	class="backdrop"
+	class:panel={wide}
+	role="presentation"
+	style:top={view ? `${view.top}px` : null}
+	style:height={view ? `${view.height}px` : null}
+	onclick={(e) => e.target === e.currentTarget && onclose()}
+>
+	<div
+		class="sheet"
+		role="dialog"
+		aria-modal={wide ? undefined : 'true'}
+		aria-labelledby="chat-title"
+		use:dialog={{ close: onclose, modal: !wide }}
+	>
 		<header>
 			<h2 id="chat-title">Chat da sala</h2>
 			<button class="close" onclick={onclose} aria-label="Fechar o chat"><Icon name="close" size={20} /></button>
@@ -122,8 +175,18 @@
 				maxlength="300"
 				placeholder="Mensagem"
 				autocomplete="off"
+				enterkeyhint="send"
+				data-autofocus={typeAtOnce || undefined}
 			></textarea>
-			<button type="submit" class="send" disabled={!text.trim() || sending} aria-label="Enviar"><Icon name="send" size={20} /></button>
+			<!-- Pressing it doesn't take focus from the message: on phones the keyboard stays up, and
+			     the composer with it. -->
+			<button
+				type="submit"
+				class="send"
+				disabled={!text.trim() || sending}
+				aria-label="Enviar"
+				onmousedown={(e) => e.preventDefault()}><Icon name="send" size={20} /></button
+			>
 		</form>
 	</div>
 </div>
@@ -142,6 +205,7 @@
 		width: 100%;
 		max-width: 560px;
 		height: min(82dvh, 720px);
+		max-height: 100%;
 		background: #181818;
 		border-radius: 16px 16px 0 0;
 		display: flex;
@@ -149,15 +213,18 @@
 		padding-bottom: var(--safe-bottom);
 		color: #fff;
 	}
+	.sheet:focus {
+		outline: none;
+	}
 	header {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
+		gap: 4px;
 		padding: 10px 8px 6px 16px;
 		border-bottom: 1px solid var(--line);
 	}
 	h2 {
-		margin: 0;
+		margin: 0 auto 0 0;
 		font-size: 17px;
 	}
 	.close {
@@ -253,8 +320,10 @@
 		border-radius: 10px;
 		cursor: pointer;
 	}
-	.emojis button:hover {
-		background: #2a2a2a;
+	@media (hover: hover) and (pointer: fine) {
+		.emojis button:hover {
+			background: #2a2a2a;
+		}
 	}
 	.emoji-btn {
 		width: 44px;
@@ -324,20 +393,25 @@
 	.send:disabled {
 		opacity: 0.4;
 	}
-	/* On desktop the chat slides in as a panel on the right, full height, so the game
-	   or the lobby stays in view beside it. */
+	/* On desktop the chat is a panel on the right, full height, beside the game or the lobby:
+	   no dimming, and clicks go through to the page, which moves over to make room for it. */
+	.backdrop.panel {
+		justify-content: flex-end;
+		align-items: stretch;
+		background: none;
+		pointer-events: none;
+	}
+	.panel .sheet {
+		pointer-events: auto;
+		max-width: 400px;
+		height: 100dvh;
+		border-radius: 0;
+		border-left: 1px solid var(--line);
+		padding-bottom: 0;
+	}
 	@media (min-width: 900px) {
-		.backdrop {
-			justify-content: flex-end;
-			align-items: stretch;
-			background: rgba(0, 0, 0, 0.35);
-		}
-		.sheet {
-			max-width: 400px;
-			height: 100dvh;
-			border-radius: 0;
-			border-left: 1px solid var(--line);
-			padding-bottom: 0;
+		:global(html.chat-panel body) {
+			padding-right: 400px;
 		}
 	}
 </style>
