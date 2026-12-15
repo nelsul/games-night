@@ -13,6 +13,7 @@
 	import { Announcer, type Announcement } from '$lib/announcer.svelte';
 	import Announcements from '$lib/components/Announcements.svelte';
 	import Commits from './Commits.svelte';
+	import { dialog } from '$lib/dialog';
 	import { roleInfo, type MatchView } from './types';
 
 	let {
@@ -169,6 +170,12 @@
 	let busy = $state(false);
 	let showBadge = $state(false);
 	let confirmStop = $state(false);
+	// The badge and the "Encerrar a partida?" sheets: Esc, Android's back, the backdrop and their
+	// own buttons close them.
+	function closeSheets() {
+		showBadge = false;
+		confirmStop = false;
+	}
 
 	async function act(action: Record<string, unknown>) {
 		error = '';
@@ -578,22 +585,25 @@
 
 <Announcements {announcer} {people} />
 
+<!-- Esc closes a sheet even when focus left it, and so does Android's back (lib/app-shell.ts). -->
+<svelte:window onkeydown={(e) => e.key === 'Escape' && closeSheets()} />
+
 {#if showBadge}
-	<div class="sheet" role="dialog" aria-modal="true" aria-label="Seu crachá">
-		<div class="sheet-card bd">
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && closeSheets()}>
+		<div class="sheet-card bd" role="dialog" aria-modal="true" aria-label="Seu crachá" use:dialog={closeSheets}>
 			<Badge {match} {people} />
-			<button class="btn bd-primary btn-block" onclick={() => (showBadge = false)}>Fechar</button>
+			<button class="btn bd-primary btn-block" onclick={closeSheets}>Fechar</button>
 		</div>
 	</div>
 {/if}
 
 {#if confirmStop}
-	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="stop-title">
-		<div class="sheet-card bd">
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && closeSheets()}>
+		<div class="sheet-card bd" role="dialog" aria-modal="true" aria-labelledby="stop-title" use:dialog={closeSheets}>
 			<h2 id="stop-title">Encerrar a partida?</h2>
 			<p class="muted">Todo mundo volta para o lobby e a partida não conta.</p>
 			<button class="btn bd-red btn-block" onclick={stop}>Encerrar</button>
-			<button class="btn bd-ghost btn-block" onclick={() => (confirmStop = false)}>Continuar jogando</button>
+			<button class="btn bd-ghost btn-block" onclick={closeSheets}>Continuar jogando</button>
 		</div>
 	</div>
 {/if}
@@ -1235,8 +1245,23 @@
 		padding: 20px 16px calc(20px + var(--safe-bottom));
 		gap: 14px;
 	}
+	.sheet-card:focus {
+		outline: none;
+	}
 	.sheet-card h2 {
 		margin: 0;
 		font-size: 20px;
+	}
+	/* On desktop a sheet becomes a dialog in the middle of the screen. */
+	@media (min-width: 900px) {
+		.sheet {
+			align-items: center;
+			padding: 24px;
+		}
+		.sheet-card {
+			max-width: 460px;
+			border-radius: 24px;
+			padding: 24px;
+		}
 	}
 </style>
