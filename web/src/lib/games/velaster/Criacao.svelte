@@ -2,6 +2,7 @@
 	// Character creation: a name, a house, a class (which sets the attributes, vigor and
 	// starting items), a ready-made look of that house, what drives the character and,
 	// maybe, someone from the cast they already knew. The server checks everything again.
+	import { reducedMotion } from '$lib/feel.svelte';
 	import { C, ART, itemSrc, retratoSrc, type Jogador } from './types';
 
 	let {
@@ -26,12 +27,34 @@
 	let motivacao = $state('');
 	let laco = $state('');
 	const visuais = $derived(C.retratos_jogador.filter((r) => r.casa === casa));
-	const ok = $derived(nome.trim().length >= 2 && !!casa && !!classe && visuais.some((v) => v.id === retrato) && !!motivacao);
+	// What's still missing, in the form's order: said above the button, and a tap on the
+	// button goes to the first of them (the look only shows up once there's a house, halfway
+	// down a long form, and is easy to miss).
+	const faltam = $derived(
+		[
+			{ id: 'vel-nome', nome: 'nome', falta: nome.trim().length < 2 },
+			{ id: 'vel-casa', nome: 'casa', falta: !casa },
+			{ id: 'vel-classe', nome: 'classe', falta: !classe },
+			{ id: 'vel-visual', nome: 'visual', falta: !visuais.some((v) => v.id === retrato) },
+			{ id: 'vel-motivo', nome: 'o que move você', falta: !motivacao }
+		].filter((c) => c.falta)
+	);
+	const ok = $derived(faltam.length === 0);
+	const lista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}` : xs[0]);
 	const sinal = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 	function enviar(e: SubmitEvent) {
 		e.preventDefault();
-		if (ok) onenviar({ type: 'personagem', nome: nome.trim(), casa, classe, retrato, motivacao, laco });
+		if (busy) return;
+		if (faltam.length) return irPara(faltam[0].id);
+		onenviar({ type: 'personagem', nome: nome.trim(), casa, classe, retrato, motivacao, laco });
+	}
+	function irPara(id: string) {
+		const campo = document.getElementById(id);
+		if (!campo) return;
+		campo.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+		const alvo = campo instanceof HTMLInputElement ? campo : campo.querySelector<HTMLElement>('button, input');
+		alvo?.focus({ preventScroll: true });
 	}
 </script>
 
@@ -59,7 +82,7 @@
 			<input id="vel-nome" bind:value={nome} maxlength="20" autocomplete="off" placeholder="Como você se chama?" />
 		</label>
 
-		<fieldset>
+		<fieldset id="vel-casa">
 			<legend>Casa</legend>
 			<div class="casas">
 				{#each Object.entries(C.casas) as [id, c] (id)}
@@ -72,7 +95,7 @@
 			</div>
 		</fieldset>
 
-		<fieldset>
+		<fieldset id="vel-classe">
 			<legend>Classe</legend>
 			<div class="classes">
 				{#each C.classes as k (k.id)}
@@ -92,7 +115,7 @@
 			</div>
 		</fieldset>
 
-		<fieldset>
+		<fieldset id="vel-visual">
 			<legend>Visual</legend>
 			{#if casa}
 				<div class="retratos">
@@ -107,7 +130,7 @@
 			{/if}
 		</fieldset>
 
-		<fieldset>
+		<fieldset id="vel-motivo">
 			<legend>O que move você</legend>
 			<div class="motivos">
 				{#each C.motivacoes as m (m.id)}
@@ -134,7 +157,10 @@
 			</div>
 		</fieldset>
 
-		<button class="btn btn-primary btn-block" disabled={!ok || busy}>Entrar na academia</button>
+		<div class="entrar">
+			{#if !ok}<p class="falta" id="vel-falta">{faltam.length > 1 ? 'Faltam' : 'Falta'}: {lista(faltam.map((c) => c.nome))}.</p>{/if}
+			<button class="btn btn-primary btn-block" class:incompleto={!ok} aria-disabled={!ok} aria-describedby={ok ? undefined : 'vel-falta'} disabled={busy}>Entrar na academia</button>
+		</div>
 	</form>
 {/if}
 
@@ -145,6 +171,24 @@
 		color: #2a1a10;
 		font-family: 'Pixelify Sans', var(--sans);
 		font-size: 17px;
+	}
+	/* Not ready yet: it looks off (the gold dimmed on the night, solid, so nothing scrolling
+	   under the sticky button shows through), but a tap still goes to what's missing. */
+	.btn-primary.incompleto {
+		background: #776747;
+		color: #1d130b;
+	}
+	.entrar {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.falta {
+		margin: 0;
+		font-size: 14px;
+		line-height: 1.4;
+		color: var(--vel-muted);
+		text-align: center;
 	}
 	.criar,
 	.espera {
@@ -412,11 +456,19 @@
 		.lacos {
 			grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
 		}
-		/* The way in stays on screen while the sheet scrolls. */
-		.criar > .btn-primary {
+		/* The way in (and what it still needs) stays on screen while the sheet scrolls. */
+		.criar > .entrar {
 			position: sticky;
 			bottom: 16px;
+		}
+		.entrar .btn-primary {
 			box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+		}
+		.falta {
+			align-self: center;
+			padding: 4px 12px;
+			border-radius: 14px;
+			background: var(--vel-bg);
 		}
 		.espera {
 			max-width: 520px;
