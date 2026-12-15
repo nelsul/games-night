@@ -85,6 +85,13 @@
 			busy = false;
 		}
 	}
+	// Ending the campaign is for good: it asks first, in a sheet that shows wherever the page
+	// is scrolled to.
+	let confirmar = $state(false);
+	async function encerrar() {
+		confirmar = false;
+		await send({ type: 'encerrar' });
+	}
 	// The host ended it early: no epilogue to wait for, so the end shows at once (the stage
 	// skips what it hadn't played yet).
 	const encerrada = $derived(match.fase === 'fim' && !match.final);
@@ -131,7 +138,6 @@
 	// ---- panels
 	let fichaAberta = $state<Jogador | null>(null);
 	let diario = $state(false);
-	let confirmar = $state(false);
 
 	const sinal = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 	const coracoes = (v: number) => (v > 0 ? '\u2665\uFE0E'.repeat(v) : v < 0 ? '✕'.repeat(-v) : '—');
@@ -161,12 +167,13 @@
 	// On a computer: Esc closes a panel, and space, Enter or the right arrow move the story on
 	// (unless you're typing or on a button, which take those keys themselves).
 	function tecla(e: KeyboardEvent) {
-		if (e.key === 'Escape' && (fichaAberta || diario)) {
+		if (e.key === 'Escape' && (fichaAberta || diario || confirmar)) {
 			fichaAberta = null;
 			diario = false;
+			confirmar = false;
 			return;
 		}
-		if (parado || fichaAberta || diario || e.metaKey || e.ctrlKey || e.altKey) return;
+		if (parado || fichaAberta || diario || confirmar || e.metaKey || e.ctrlKey || e.altKey) return;
 		const alvo = e.target as HTMLElement | null;
 		if (alvo?.closest('input, textarea, select, button, a, [contenteditable]')) return;
 		if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
@@ -329,15 +336,7 @@
 			<button class="link" onclick={() => (diario = true)}><Icon name="book" size={16} />Diário</button>
 			{#if match.mestre.reserva}<span class="small muted" title="O último trecho foi contado pelo narrador de reserva">narrador reserva</span>{/if}
 			{#if isHost && match.fase !== 'fim'}
-				{#if confirmar}
-					<span class="confirm">
-						Encerrar a campanha?
-						<button class="link" onclick={() => (confirmar = false)}>Não</button>
-						<button class="link danger" onclick={() => ((confirmar = false), send({ type: 'encerrar' }))}>Sim</button>
-					</span>
-				{:else}
-					<button class="link" onclick={() => (confirmar = true)}>Encerrar</button>
-				{/if}
+				<button class="link" onclick={() => (confirmar = true)}>Encerrar a campanha</button>
 			{/if}
 		</nav>
 	{/if}
@@ -389,6 +388,23 @@
 	</div>
 {/if}
 
+{#if confirmar}
+	<!-- svelte-ignore a11y_click_events_have_key_events -->
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div class="veu" onclick={() => (confirmar = false)} transition:fade={{ duration: ms(150) }}>
+		<div class="painel confirmar" role="alertdialog" aria-modal="true" aria-labelledby="vel-encerrar" aria-describedby="vel-encerrar-desc" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+			<h3 id="vel-encerrar">Encerrar a campanha?</h3>
+			<p id="vel-encerrar-desc" class="muted">
+				Ela acaba para todo mundo, sem um final, e não dá para continuar depois.{match.fase === 'criacao' ? '' : ' O diário guarda a história até aqui.'}
+			</p>
+			<div class="escolha">
+				<button class="btn btn-perigo btn-block" disabled={busy} onclick={encerrar}>Encerrar a campanha</button>
+				<button class="btn btn-ghost btn-block" {@attach (el) => el.focus()} onclick={() => (confirmar = false)}>Continuar jogando</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
 {#if diario}
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -430,6 +446,13 @@
 		background: transparent;
 		border: 1px solid #3a3150;
 		color: inherit;
+	}
+	/* Ending the campaign: a red that white text still reads on (4.8:1). */
+	.btn-perigo {
+		background: #c8453a;
+		color: #fff;
+		font-family: 'Pixelify Sans', var(--sans);
+		font-size: 17px;
 	}
 	.vel {
 		/* Quick taps on choices must not zoom the page (Safari's double-tap zoom). */
@@ -724,15 +747,6 @@
 		gap: 4px;
 		min-height: 32px;
 	}
-	.link.danger {
-		color: #ff9a9a;
-	}
-	.confirm {
-		display: inline-flex;
-		gap: 8px;
-		align-items: center;
-		font-size: 14px;
-	}
 	.fim {
 		display: flex;
 		flex-direction: column;
@@ -793,6 +807,15 @@
 	.painel h3 {
 		margin: 0;
 		font: 22px 'Pixelify Sans', monospace;
+	}
+	.painel.confirmar p {
+		margin: 8px 0 18px;
+		line-height: 1.45;
+	}
+	.escolha {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
 	}
 	.painel h4 {
 		margin: 14px 0 6px;
