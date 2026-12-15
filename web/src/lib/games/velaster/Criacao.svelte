@@ -79,7 +79,19 @@
 
 		<label class="campo">
 			<span>Nome do personagem</span>
-			<input id="vel-nome" bind:value={nome} maxlength="20" autocomplete="off" placeholder="Como você se chama?" />
+			<!-- A character's name, not the person's: no contact autofill, no autocorrect on made-up
+			     names, and a capital to start each word. -->
+			<input
+				id="vel-nome"
+				name="personagem"
+				bind:value={nome}
+				maxlength="20"
+				autocomplete="off"
+				autocapitalize="words"
+				autocorrect="off"
+				spellcheck="false"
+				placeholder="Ex.: Lira"
+			/>
 		</label>
 
 		<fieldset id="vel-casa">
