@@ -27,6 +27,16 @@ export interface GameInfo {
 	howTo: string[];
 	roles: Role[];
 	/**
+	 * The game page's tab that lists roles, when they aren't characters: "Peças", "Cartas"…
+	 * Optional; "Personagens" when left out.
+	 */
+	rolesLabel?: string;
+	/**
+	 * Everyone plays on one side (the game's matches are never ranked): the match history calls
+	 * its matches "Cooperativo". Optional; left out, a match nobody won or lost reads as neutral.
+	 */
+	cooperative?: boolean;
+	/**
 	 * GitHub usernames (without @) of everyone who made the game, shown on its page.
 	 * Required, at least one; CI checks that each is a real GitHub user.
 	 */
@@ -86,14 +96,15 @@ export const gameList: GameModule[] = Object.values(games).sort((a, b) => a.info
 
 /**
  * Creates a room for game and opens it. Someone already in a room is asked first (one room at a
- * time); false when they kept their room.
+ * time); false when they kept their room. replaceState: the room takes the current page's place
+ * in history (a game's page, so back from the room doesn't land on its "Criar sala").
  */
-export async function createRoom(game: string): Promise<boolean> {
+export async function createRoom(game: string, opts: { replaceState?: boolean } = {}): Promise<boolean> {
 	const room = await enterRoom((switching) => api.post<Room>('/rooms', { game, switch: switching }), {
 		creating: true,
 		roomPath: (r) => `/sala/${r.code}`
 	});
 	if (!room) return false;
-	await goto(`/sala/${room.code}`);
+	await goto(`/sala/${room.code}`, { replaceState: !!opts.replaceState });
 	return true;
 }

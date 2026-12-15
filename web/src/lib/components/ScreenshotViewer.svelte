@@ -49,7 +49,8 @@
 		position: fixed;
 		inset: 0;
 		z-index: 90;
-		background: rgba(0, 0, 0, 0.94);
+		/* Opaque: the page's captions mustn't show through behind this one. */
+		background: #000;
 		display: flex;
 		flex-direction: column;
 		padding: calc(12px + var(--safe-top)) 12px calc(12px + var(--safe-bottom));
