@@ -1,20 +1,40 @@
 // The site's side of the Games Night app, wired once from the root layout and loaded only inside
 // the app: links that open the app (universal/app links, widgets) and notification taps open
-// their page, Android's back button walks back, going to the background closes the sockets and
-// coming back reconnects and refreshes, and signing in sets up push. See $lib/native for the plugins themselves.
+// their page, links to other sites open over the app, Android's back button and iOS's edge swipe
+// walk back, going to the background closes the sockets and coming back reconnects and
+// refreshes, the launch screen stays until the first page is drawn, and signing in sets up push
+// (asking for notifications in a lobby, $lib/notify-ask). See $lib/native for the plugins themselves.
+import type { EdgeGestureListenerEvent } from '@capacitor/app';
+import { mount } from 'svelte';
 import { goto } from '$app/navigation';
 import { background } from './api';
+import { canGoBack } from './back';
+import NotifyPrompt from './components/NotifyPrompt.svelte';
 import { refreshInbox } from './inbox.svelte';
 import { safePath } from './invite-links';
-import { endLiveMatches, matchToken, resumeLiveMatch } from './live-match';
-import { appInfo, appPlatform, appPlugin, clearWidget, gamesNight, isApp, preloadHaptics, pushPlugin, refreshWidget, widgetSignedIn } from './native';
+import { endLiveMatches, matchToken, onRoomScreen, resumeLiveMatch } from './live-match';
+import {
+	appInfo,
+	appPlatform,
+	appPlugin,
+	clearWidget,
+	gamesNight,
+	hideSplash,
+	isApp,
+	openExternal,
+	ownSheetOpen,
+	preloadHaptics,
+	pushPlugin,
+	refreshWidget,
+	widgetSignedIn
+} from './native';
+import { calmMoment, registerPush } from './notify-ask.svelte';
 import { session } from './session.svelte';
+import { openSheets } from './sheets';
 import { pauseSockets, reconnectSockets } from './socket';
 
 const APP_ID = 'com.nelsul.gamesnight';
 const SITE = 'gamesnight.nelsul.com';
-// Push permission is asked once per install; after that, only the system settings change it.
-const ASKED = 'gn-push-asked';
 // This phone's push token, to drop it from the server on sign-out (even after a reload).
 const TOKEN = 'gn-push-token';
 // iOS: the token that starts a match's Live Activity by push, sent along with the push token.
@@ -65,40 +85,102 @@ async function open(path: string | null): Promise<void> {
 	await goto(path).catch(() => {});
 }
 
-// ---- Android's back button ----
+// ---- Back: Android's back button, iOS's edge swipe ----
 
-function openSheets(): number {
-	return document.querySelectorAll('[aria-modal="true"], dialog[open]').length;
+/**
+ * The top open sheet closes the way Escape closes it. The Escape goes to the focused element when
+ * it is in that sheet, else to the sheet itself, so a game's overlay that never took focus still
+ * hears it. Sheets leave the page only after their fade (about 150 ms): this waits up to 400 ms for
+ * the count to drop, so the back is over only once the sheet is gone.
+ */
+async function closeSheet(): Promise<void> {
+	const open = openSheets();
+	const top = open.at(-1);
+	if (!top) return;
+	const focused = document.activeElement;
+	const el = focused instanceof HTMLElement && top.contains(focused) ? focused : top;
+	el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+	for (let waited = 0; waited < 400; waited += 25) {
+		await new Promise((r) => setTimeout(r, 25));
+		if (openSheets().length < open.length) return;
+	}
 }
 
 /**
- * An open sheet closes the way Escape closes it; true if one did. Sheets leave the page only after
- * their fade (about 150 ms), so this waits up to 400 ms for the count to drop: checked too soon,
- * one back press would close the sheet and leave the page as well.
+ * A back. With a sheet open it only ever closes the sheet: one that ignores Escape (some games'
+ * overlays) stays, and the page under it never goes, so a back can't drop someone out of a match
+ * with a sheet up. Else the site's history goes back, except from the home page, where Android
+ * goes to the background. (With a listener, Android's back no longer walks the WebView's history.)
  */
-async function closeSheet(): Promise<boolean> {
-	const before = openSheets();
-	if (!before) return false;
-	const el = document.activeElement instanceof HTMLElement ? document.activeElement : document.body;
-	const handled = !el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-	for (let waited = 0; waited < 400; waited += 25) {
-		await new Promise((r) => setTimeout(r, 25));
-		if (openSheets() < before) return true;
-	}
-	// A sheet that took the Escape but is still fading counts as closed.
-	return handled;
-}
-
-// With a listener, the back button no longer walks the WebView's history by itself.
 async function back(canGoBack: boolean): Promise<void> {
-	if (await closeSheet()) return;
+	if (openSheets().length) return closeSheet();
 	if (canGoBack && location.pathname !== '/') history.back();
-	else (await appPlugin())?.p.minimizeApp().catch(() => {});
+	else if (appPlatform() === 'android') (await appPlugin())?.p.minimizeApp().catch(() => {});
 }
 
-// ---- Foreground ----
+// iOS: how much of the screen's width a swipe from the left edge must cover to count.
+const SWIPE = 0.2;
+
+/** iOS: a swipe from the left edge is a back, as Android's back button (Safari's own gesture). */
+function edgeSwipe(e: EdgeGestureListenerEvent): void {
+	if (e.phase !== 'commit' || e.swipeEdge !== 'left' || (e.progress ?? 0) < SWIPE) return;
+	// The browser sheet (Cotinha, a link) is over the site: the swipe is its own.
+	if (ownSheetOpen()) return;
+	void back(canGoBack());
+}
+
+let swipeOn = false;
+
+/**
+ * iOS: the edge swipe is on everywhere but while a match I play in is on screen. There no swipe
+ * is taken at all: a drag that starts at the edge belongs to the game, and the match is never left
+ * by accident (the page's own back button still leaves it).
+ */
+async function swipeBack(on: boolean): Promise<void> {
+	if (on === swipeOn) return;
+	swipeOn = on;
+	await (await appPlugin())?.p.toggleEdgeGestureHandler({ enabled: on }).catch(() => {});
+}
+
+// ---- Links to other sites ----
+
+/**
+ * A link to another site (a creator's GitHub, the code on GitHub) opens over the app in the
+ * system's browser sheet, as Cotinha does, instead of switching out to Safari or Chrome. The
+ * site's own links stay in the app.
+ */
+function externalLink(e: MouseEvent): void {
+	if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+	const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
+	if (!(a instanceof HTMLAnchorElement) || a.hasAttribute('download')) return;
+	let url: URL;
+	try {
+		url = new URL(a.href);
+	} catch {
+		return;
+	}
+	if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.origin === location.origin || url.hostname === SITE) return;
+	e.preventDefault();
+	void openExternal(url.href);
+}
+
+// ---- Background and foreground ----
+
+// Android pauses the app under its own sheets too (the share sheet, a permission prompt, the
+// browser sheet): the sockets then stay open a while, so the room doesn't show "Reconectando…"
+// behind the share sheet, nor the person as away. Still away after this, they left for real (to
+// share in a chat app, say). iOS pauses only when the app really goes to the background.
+const SHEET_GRACE = 30_000;
+let pauseTimer: ReturnType<typeof setTimeout> | undefined;
+
+function paused(): void {
+	clearTimeout(pauseTimer);
+	if (appPlatform() === 'android' && ownSheetOpen()) pauseTimer = setTimeout(pauseSockets, SHEET_GRACE);
+	else pauseSockets();
+}
 
 function resumed(): void {
+	clearTimeout(pauseTimer);
 	reconnectSockets();
 	if (!session.me?.onboarded) return;
 	void refreshInbox(); // pokes sent while asleep were lost; it refreshes the widgets too
@@ -139,23 +221,6 @@ async function liveStartToken(token: string): Promise<void> {
 	if (push) await registered(push);
 }
 
-async function setUpPush(): Promise<void> {
-	const info = await appInfo();
-	const push = info?.push ? await pushPlugin() : null;
-	if (!push) return;
-	try {
-		let { receive } = await push.p.checkPermissions();
-		if (receive === 'prompt' || receive === 'prompt-with-rationale') {
-			if (getItem(ASKED)) return;
-			setItem(ASKED, '1');
-			({ receive } = await push.p.requestPermissions());
-		}
-		if (receive === 'granted') await push.p.register();
-	} catch {
-		/* no pushes on this phone */
-	}
-}
-
 /** A token as a path segment: APNs tokens are hex and FCM's use [A-Za-z0-9_:-]; anything else is escaped. */
 function tokenSegment(token: string): string {
 	return token.replace(/[^A-Za-z0-9_:.-]/g, (c) => encodeURIComponent(c));
@@ -170,9 +235,10 @@ async function listen(): Promise<void> {
 			await app.p.addListener('appUrlOpen', (e) => void open(linkPath(e.url)));
 			// In the background the sockets close, so the server knows the person isn't looking
 			// (that's when "sua vez" is pushed); on resume they reopen and everything catches up.
-			await app.p.addListener('pause', pauseSockets);
+			await app.p.addListener('pause', paused);
 			await app.p.addListener('resume', resumed);
 			if (appPlatform() === 'android') await app.p.addListener('backButton', (e) => void back(e.canGoBack));
+			if (appPlatform() === 'ios') await app.p.addListener('edgeGesture', edgeSwipe);
 		} catch {
 			/* without these the app still works as the site does */
 		}
@@ -229,6 +295,26 @@ export function startApp(): void {
 	started = true;
 	void preloadHaptics();
 	void listen();
+	document.addEventListener('click', externalLink);
+	mount(NotifyPrompt, { target: document.body });
+	onRoomScreen((s) => {
+		if (appPlatform() === 'ios') void swipeBack(!s.playing);
+		calmMoment(s.lobby);
+	});
+}
+
+let shown = false;
+
+/**
+ * The root layout drew its first page (or the sign-in): the launch screen, kept up until now so no
+ * blank screen shows between it and the site (capacitor.config.ts), can go.
+ */
+export function siteShown(): void {
+	if (shown || !isApp()) return;
+	shown = true;
+	// A moment for the page to paint under it. Not requestAnimationFrame: Android draws nothing of
+	// the app, the WebView included, while its launch screen is up.
+	setTimeout(() => void hideSplash(), 50);
 }
 
 let signedIn: string | null = null;
@@ -236,7 +322,8 @@ let signedIn: string | null = null;
 /**
  * Someone is signed in and past the login and welcome screens (once per person per launch):
  * the widgets get their data, a lock-screen view left from before is brought up to date or
- * ended, and a moment later push is set up, asking for permission the first time.
+ * ended, and a moment later push is set up if notifications are allowed (never asked here: the
+ * question comes in a lobby, $lib/notify-ask).
  */
 export function appSignedIn(userId: string): void {
 	if (!isApp() || signedIn === userId) return;
@@ -245,7 +332,7 @@ export function appSignedIn(userId: string): void {
 	// A cold start never gets 'resume', and the app may have been killed mid-match.
 	void resumeLiveMatch();
 	setTimeout(() => {
-		if (signedIn === userId) void setUpPush();
+		if (signedIn === userId) void registerPush();
 	}, 1500);
 }
 
