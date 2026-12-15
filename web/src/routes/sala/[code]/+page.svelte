@@ -1077,4 +1077,22 @@
 			padding: 28px 24px 24px;
 		}
 	}
+	/* The chat panel takes 400px on the right (RoomChat): too little room left for two columns,
+	   so the lobby goes back to one, as on phones. */
+	@media (min-width: 900px) and (max-width: 1299px) {
+		:global(html.chat-panel) .lobby {
+			display: flex;
+		}
+		:global(html.chat-panel) .side {
+			display: contents;
+		}
+		:global(html.chat-panel) .top {
+			align-items: center;
+		}
+		:global(html.chat-panel) .dock {
+			margin: auto -24px 0;
+			padding: 12px 24px 16px;
+			border-top: 1px solid var(--line);
+		}
+	}
 </style>
