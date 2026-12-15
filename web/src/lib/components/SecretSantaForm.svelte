@@ -84,7 +84,10 @@
 	</div>
 	<div class="field">
 		<label for="{uid}-date">Data da troca</label>
-		<input id="{uid}-date" class="input" type="date" min={minDay} max={maxDay} bind:value={exchangeOn} required />
+		<span class="date">
+			<input id="{uid}-date" class="input" type="date" min={minDay} max={maxDay} bind:value={exchangeOn} required />
+			{#if !exchangeOn}<span class="date-hint" aria-hidden="true">Escolha o dia</span>{/if}
+		</span>
 	</div>
 	<div class="field">
 		<label for="{uid}-budget">Valor sugerido <span class="optional">(opcional)</span></label>
@@ -158,6 +161,26 @@
 	}
 	input[type='date']::-webkit-date-and-time-value {
 		text-align: left;
+	}
+	/* iPhones draw an empty date input as a blank box, with no format to fill in like other
+	   browsers show: a placeholder says what it's for. Only there (the feature query is iOS's). */
+	.date {
+		position: relative;
+		display: block;
+	}
+	.date-hint {
+		display: none;
+	}
+	@supports (-webkit-touch-callout: none) {
+		.date-hint {
+			display: block;
+			position: absolute;
+			left: 15px;
+			top: 50%;
+			transform: translateY(-50%);
+			color: #8c8c8c;
+			pointer-events: none;
+		}
 	}
 	.buttons {
 		display: flex;
