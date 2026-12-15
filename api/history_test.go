@@ -52,7 +52,7 @@ func TestMatchHistoryRankingAchievements(t *testing.T) {
 	start := func() {
 		st.exec(`UPDATE rooms SET status = 'playing' WHERE id = $1`, roomID)
 		inTx(func(tx pgx.Tx) error {
-			return recordMatchStart(ctx, tx, roomID, "backdoor", []string{ana, bia, caio, bot})
+			return recordMatchStart(ctx, tx, roomID, "backdoor", []string{ana, bia, caio})
 		})
 	}
 	end := func() {
@@ -66,12 +66,12 @@ func TestMatchHistoryRankingAchievements(t *testing.T) {
 		t.Fatalf("%d open matches", n)
 	}
 
-	// It ends: Ana's devs win; Bia and Caio (and the bot) lose. Ana earns the game's own
-	// achievement; an id the game doesn't have is ignored.
+	// It ends: Ana's devs win; Bia and Caio lose. Ana earns the game's own achievement; an id
+	// the game doesn't have is ignored, and so is someone who didn't play.
 	g.over = true
 	g.out = &games.Outcome{Ranked: true, Summary: "Os devs venceram: a Engenharia Social errou o palpite",
 		Results: []games.Result{{UserID: ana, Place: 1, Won: true, Team: "Devs"}, {UserID: bia, Place: 2, Team: "Hackers"},
-			{UserID: caio, Place: 2, Team: "Hackers"}, {UserID: bot, Place: 1, Won: true, Team: "Devs"}},
+			{UserID: caio, Place: 2, Team: "Hackers"}},
 		Earned: map[string][]string{ana: {"analista-invisivel", "made-up"}, bot: {"analista-invisivel"}}}
 	end()
 	end() // Over keeps saying true: recorded once
@@ -89,7 +89,7 @@ func TestMatchHistoryRankingAchievements(t *testing.T) {
 			}
 		}
 	}
-	has(ana, "geral/primeira-partida", "geral/primeira-vitoria", "geral/contra-as-maquinas", "backdoor/estreia", "backdoor/primeira-vitoria", "backdoor/analista-invisivel")
+	has(ana, "geral/primeira-partida", "geral/primeira-vitoria", "backdoor/estreia", "backdoor/primeira-vitoria", "backdoor/analista-invisivel")
 	has(bia, "geral/primeira-partida", "backdoor/estreia")
 	if n := st.count(`SELECT count(*) FROM achievements WHERE user_id = $1 AND key IN ('geral/primeira-vitoria', 'backdoor/primeira-vitoria')`, bia); n != 0 {
 		t.Error("bia lost and still won something")
@@ -101,7 +101,7 @@ func TestMatchHistoryRankingAchievements(t *testing.T) {
 	// Ana's history, with everyone and how each did.
 	hist := decodeAs[[]MatchEntry](t, st.do("GET", "/api/me/matches", "ana", "", 200))
 	if len(hist) != 1 || hist[0].Game != "backdoor" || hist[0].Status != "finished" || !hist[0].Ranked || hist[0].Me.Won == nil || !*hist[0].Me.Won ||
-		hist[0].Me.Team != "Devs" || len(hist[0].Players) != 4 || hist[0].Unlocked != 6 || hist[0].Room != room.Code {
+		hist[0].Me.Team != "Devs" || len(hist[0].Players) != 3 || hist[0].Unlocked != 5 || hist[0].Room != room.Code {
 		t.Fatalf("history %+v", hist)
 	}
 
@@ -114,7 +114,7 @@ func TestMatchHistoryRankingAchievements(t *testing.T) {
 		t.Fatalf("history after a stop %+v", hist)
 	}
 
-	// The ranking: wins, then win rate; bots never in it. Friends only: Ana and her friends.
+	// The ranking: wins, then win rate. Friends only: Ana and her friends.
 	type ranking struct {
 		Ranked bool
 		Rows   []RankingRow
