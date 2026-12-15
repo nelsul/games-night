@@ -4,6 +4,7 @@
 	import { fly } from 'svelte/transition';
 	import { accounts, api, ApiError, type UserWithRelation } from '$lib/api';
 	import { refreshInbox } from '$lib/inbox.svelte';
+	import { dialog } from '$lib/dialog';
 	import { haptic, ms, sound } from '$lib/feel.svelte';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
@@ -48,16 +49,10 @@
 			busy = false;
 		}
 	}
-
-	function onKey(e: KeyboardEvent) {
-		if (e.key === 'Escape') onclose();
-	}
 </script>
 
-<svelte:window onkeydown={onKey} />
-
 <div class="backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
-	<div class="card" role="dialog" aria-modal="true" aria-labelledby="player-name" tabindex="-1" in:fly={{ y: 40, duration: ms(220) }}>
+	<div class="card" role="dialog" aria-modal="true" aria-labelledby="player-name" use:dialog={onclose} in:fly={{ y: 40, duration: ms(220) }}>
 		<button class="close" onclick={onclose} aria-label="Fechar"><Icon name="close" size={20} /></button>
 		{#if error && !user}
 			<p class="error" role="alert">{error}</p>
@@ -117,6 +112,9 @@
 		align-items: center;
 		gap: 8px;
 		text-align: center;
+	}
+	.card:focus {
+		outline: none;
 	}
 	.close {
 		position: absolute;

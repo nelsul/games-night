@@ -5,6 +5,7 @@
 	import { api, ApiError, type FeedbackItem, type FeedbackKind } from '$lib/api';
 	import { games } from '$lib/games';
 	import { session } from '$lib/session.svelte';
+	import { dialog } from '$lib/dialog';
 	import { haptic, ms } from '$lib/feel.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -158,10 +159,17 @@
 </main>
 
 {#if deleting}
-	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="del-title">
-		<div class="sheet-card">
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (deleting = null)}>
+		<div
+			class="sheet-card"
+			role="alertdialog"
+			aria-modal="true"
+			aria-labelledby="del-title"
+			aria-describedby="del-text"
+			use:dialog={() => (deleting = null)}
+		>
 			<h2 id="del-title">Excluir este feedback?</h2>
-			<p class="muted">Ele some de vez, para todos os admins. Não dá para desfazer.</p>
+			<p id="del-text" class="muted">Ele some de vez, para todos os admins. Não dá para desfazer.</p>
 			<button class="btn btn-primary btn-block danger" onclick={remove}>Excluir</button>
 			<button class="btn btn-ghost btn-block" onclick={() => (deleting = null)}>Cancelar</button>
 		</div>
@@ -359,6 +367,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
+	}
+	.sheet-card:focus {
+		outline: none;
 	}
 	.sheet-card h2 {
 		margin: 0;

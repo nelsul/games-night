@@ -20,6 +20,7 @@
 	import { liveMatch, type LiveMatch } from '$lib/live-match';
 	import { shareSheet } from '$lib/native';
 	import { backInRoom, enterRoom, leaveRoom, leftFromHere, showRoomNote } from '$lib/rooms.svelte';
+	import { dialog } from '$lib/dialog';
 	import UnlockToast from '$lib/components/UnlockToast.svelte';
 	import MaintenanceNotice from '$lib/components/MaintenanceNotice.svelte';
 
@@ -348,16 +349,7 @@
 		}
 		await afterLeft(c, l);
 	}
-
-	// Esc closes the room's own dialogs (the chat and the player card close themselves).
-	function onKey(e: KeyboardEvent) {
-		if (e.key !== 'Escape') return;
-		showInvite = false;
-		showQR = false;
-	}
 </script>
-
-<svelte:window onkeydown={onKey} />
 
 <!-- Matches with bots don't count for achievements (api/achievements.go). The host reads it in
      the bots card, everyone else under the room's status. -->
@@ -519,8 +511,8 @@
 {/if}
 
 {#if showInvite}
-	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="invite-title">
-		<div class="sheet-card invite-card">
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (showInvite = false)}>
+		<div class="sheet-card invite-card" role="dialog" aria-modal="true" aria-labelledby="invite-title" use:dialog={() => (showInvite = false)}>
 			<h2 id="invite-title">Convidar amigos</h2>
 			{#if friends === null}
 				<p class="muted">Carregando…</p>
@@ -554,8 +546,8 @@
 {/if}
 
 {#if showQR}
-	<div class="sheet" role="dialog" aria-modal="true" aria-label="QR da sala {code}">
-		<div class="sheet-card">
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (showQR = false)}>
+		<div class="sheet-card" role="dialog" aria-modal="true" aria-label="QR da sala {code}" use:dialog={() => (showQR = false)}>
 			<img src={qr} alt="QR code que abre a sala {code}" width="280" height="280" />
 			<p class="sheet-code">{code}</p>
 			<p class="muted">Aponte a câmera para entrar na sala.</p>
@@ -902,6 +894,9 @@
 		align-items: center;
 		gap: 12px;
 	}
+	.sheet-card:focus {
+		outline: none;
+	}
 	.sheet-card img {
 		border-radius: 8px;
 		background: #fff;
@@ -926,6 +921,7 @@
 		flex-direction: column;
 		gap: 6px;
 		overflow-y: auto;
+		overscroll-behavior: contain;
 	}
 	.friends li {
 		display: flex;
