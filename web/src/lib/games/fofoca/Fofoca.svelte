@@ -79,6 +79,10 @@
 		}
 	}
 
+	function onkeydown(e: KeyboardEvent) {
+		if (confirmStop && e.key === 'Escape') confirmStop = false;
+	}
+
 	function toggleSound() {
 		feel.sound = !feel.sound;
 		saveFeel();
@@ -225,6 +229,8 @@
 		return `A turma do ${g.short} está abrindo janelas…`;
 	});
 </script>
+
+<svelte:window {onkeydown} />
 
 <div class="ff" style="--c0:{groups[0].color}; --c1:{groups[1].color}; --now:{group(playing).color}">
 	<header class="bar">
@@ -389,30 +395,37 @@
 		{/if}
 
 		{#if isHost && match.phase !== 'over'}
-			{#if confirmStop}
-				<div class="confirm">
-					<p class="small center">Encerrar a partida para todo mundo?</p>
-					<div class="row">
-						<button class="btn ghost" onclick={() => (confirmStop = false)}>Voltar</button>
-						<button class="btn primary" onclick={stop}>Encerrar</button>
-					</div>
-				</div>
-			{:else}
-				<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
-			{/if}
+			<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
 		{/if}
 	</div>
 </div>
 
+<!-- Asked in the middle of the screen: the link is at the very end of the page. -->
+{#if confirmStop && isHost && match.phase !== 'over'}
+	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ff-stop-title" transition:fade={{ duration: ms(150) }}>
+		<button class="sheet-close" tabindex="-1" aria-label="Fechar" onclick={() => (confirmStop = false)}></button>
+		<div class="sheet-card" in:fly={{ y: 60, duration: ms(260) }}>
+			<h2 id="ff-stop-title">Encerrar a partida?</h2>
+			<p class="muted">Todo mundo volta para o lobby e a partida não conta.</p>
+			<button class="btn danger block" onclick={stop}>Encerrar</button>
+			<button class="btn ghost block" onclick={() => (confirmStop = false)} {@attach (b) => b.focus()}>Continuar jogando</button>
+		</div>
+	</div>
+{/if}
+
 <Announcements {announcer} {people} />
 
 <style>
-	.ff {
+	/* The game's colors, also for the dialog, which sits outside .ff. */
+	.ff,
+	.sheet {
 		--night: #120d24;
 		--wall: #2b2142;
 		--brick: #3b2f55;
 		--cream: #fff3d6;
 		--muted-f: #b9acd6;
+	}
+	.ff {
 		min-height: 100dvh;
 		padding: calc(4px + var(--safe-top)) 14px calc(24px + var(--safe-bottom));
 		background:
@@ -915,15 +928,54 @@
 		cursor: pointer;
 		padding: 8px;
 	}
-	.confirm {
+	.btn.danger {
+		background: #e5383b;
+		color: #fff;
+	}
+
+	/* The end-the-match question: a sheet from the bottom on a phone, a dialog in the
+	   middle on a computer. */
+	.sheet {
+		position: fixed;
+		inset: 0;
+		z-index: 60;
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+		background: rgba(0, 0, 0, 0.65);
+		font-family: var(--sans);
+	}
+	.sheet-close {
+		position: absolute;
+		inset: 0;
+		border: none;
+		background: none;
+		cursor: default;
+	}
+	.sheet-card {
+		position: relative;
+		width: 100%;
+		max-width: 560px;
+		padding: 22px 20px calc(22px + var(--safe-bottom));
+		border-radius: 20px 20px 0 0;
+		border: 1px solid #4a3d6a;
+		border-bottom: none;
+		background: #1b1530;
+		color: var(--cream);
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: 12px;
+		text-align: center;
 	}
-	.confirm .row {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 8px;
+	.sheet-card h2 {
+		margin: 0;
+		font-family: var(--display);
+		font-weight: 400;
+		font-size: 30px;
+		letter-spacing: 1px;
+	}
+	.sheet-card p {
+		margin: 0;
 	}
 	/* On a phone everything is one column, the building in the middle. */
 	.top,
@@ -934,6 +986,9 @@
 	@media (hover: hover) and (pointer: fine) {
 		.picking .win:not(.open):not(.sel):hover {
 			border-color: color-mix(in srgb, #ffd166 70%, #4a3d6a);
+		}
+		.link:hover {
+			color: var(--cream);
 		}
 	}
 
@@ -1007,6 +1062,18 @@
 		}
 		.g-sub {
 			display: none;
+		}
+	}
+	@media (min-width: 900px) {
+		.sheet {
+			align-items: center;
+			padding: 24px;
+		}
+		.sheet-card {
+			max-width: 420px;
+			padding: 26px 24px 24px;
+			border-radius: 18px;
+			border-bottom: 1px solid #4a3d6a;
 		}
 	}
 
