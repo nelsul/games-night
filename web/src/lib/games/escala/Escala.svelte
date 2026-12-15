@@ -499,7 +499,7 @@
 				</section>
 			{:else if match.phase === 'order' || match.phase === 'reveal'}
 				<div class="line-head">
-					<h2>{match.phase === 'order' ? 'Montem a fila' : 'Revelando…'}</h2>
+					<h2>{match.phase === 'order' ? 'Montem a fila' : allShown ? 'Resultado' : 'Revelando…'}</h2>
 					{#if match.phase === 'order'}
 						<p class="small">
 							Combinem de viva voz. {myPos < 0 ? 'Toque num + para colocar a sua carta.' : 'Dá para mover a sua carta até revelar.'}
@@ -574,7 +574,11 @@
 
 				{#if match.phase === 'reveal' && allShown}
 					<p class="verdict" class:good={perfect} in:scale={{ start: 0.8, duration: motion(360), easing: backOut }}>
-						{perfect ? 'Ordem perfeita! Rodada certa.' : 'Algumas cartas ficaram fora de ordem. Na próxima vocês acertam.'}
+						{perfect
+							? 'Ordem perfeita! Rodada certa.'
+							: lastRound
+								? 'Algumas cartas ficaram fora de ordem.'
+								: 'Algumas cartas ficaram fora de ordem. Na próxima vocês acertam.'}
 					</p>
 				{/if}
 
