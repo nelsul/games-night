@@ -9,7 +9,8 @@ The site finds out it runs in the app with `Capacitor.isNativePlatform()` and ca
 | Path | What |
 |---|---|
 | `capacitor.config.ts` | App id, `server.url` (`GN_APP_URL` overrides it), the offline page, plugin settings |
-| `www/` | What the app carries itself: `offline.html` (no connection) and `server.js`, written by every sync (git-ignored) |
+| `offline.html` | The page shown with no connection. Every sync writes it into `www/` (git-ignored) with the site's address inside |
+| `www/` | What the app carries itself: `index.html` and the written `offline.html` |
 | `ios/project.yml` | The iOS project, for XcodeGen. `App.xcodeproj` is generated and not in git |
 | `ios/App/App/` | The app: SwiftUI entry, `AppDelegate`, `BridgeViewController` (in `CapacitorView.swift`), `GamesNightPlugin.swift` |
 | `ios/GamesNightWidgets/` | The widget extension: "Amigo oculto", "Partida", and the match's Live Activity |
@@ -110,7 +111,11 @@ Widgets count the days to `exchangeOn` in the phone's calendar ("Faltam 12 dias"
 - **Apple Watch and CarPlay:** the Live Activity has a small layout (`supplementalActivityFamilies([.small])`) for the Watch's Smart Stack and CarPlay.
 - **iOS 26 is the floor.** `Package.swift` (written by `cap sync`) can only say `.v26` from Swift tools 6.2, so `capacitor.config.ts` sets `experimental.ios.spm.swiftToolsVersion`; Capacitor and its plugins still compile as Swift 5.
 - **The splash plugin opens `LaunchScreen.storyboard` by name:** it has to stay (it is the dark launch screen with the GN mark).
-- **The offline page** comes from the app (`capacitor://localhost`), so it can't learn the site's address from its own location. `capacitor.config.ts` writes `www/server.js` on every sync.
+- **The offline page** comes from the app (`capacitor://localhost`), so it can't learn the site's address from its own location, and Android serves only that one file. `capacitor.config.ts` writes `www/offline.html` from `offline.html` on every sync, with the address in it, so "Tentar de novo" opens the site the build opens (a dev build's too).
+- **The launch screen** stays until the site has drawn its first page (`siteShown` in `web/src/lib/app-shell.ts`) or the offline page shows, at most 5 s (`SplashScreen` in `capacitor.config.ts`): no blank dark screen in between.
+- **Back:** a swipe from the left edge is a back, as Android's back button: an open sheet only closes (and the page under it never goes), else the site's history goes back, never from the home page. It uses the App plugin's edge gesture (`toggleEdgeGestureHandler`), turned off while a match the person plays in is on screen, so a game's drag from the edge stays the game's and a match is never left by accident.
+- **Notifications** are asked for in the site's own words first (`web/src/lib/notify-ask.svelte.ts`): in a room's lobby, "Avisar quando for sua vez?", and only after "Ativar avisos" does the system ask. "Agora não" waits a month. Live Activities need no permission.
+- **Links to other sites** (a creator's GitHub) open over the app in Safari's sheet (SFSafariViewController; a Custom Tab on Android), as Cotinha does: `externalLink` in `web/src/lib/app-shell.ts`.
 - **The look** of the widgets and the Live Activity follows the site: `#141414`, the brand red `#E5383B`, condensed heavy type in place of Bebas Neue (`GamesNightWidgets/Theme.swift`).
 
 <table>

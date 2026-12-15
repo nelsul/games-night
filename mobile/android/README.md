@@ -77,7 +77,10 @@ The small icon is `drawable/ic_notification`, the GN in one color.
 ## Behavior worth knowing
 
 **Live match**
-- `startMatch` asks for the notification permission the first time, since iOS shows Live Activities without asking. After a refusal it returns `started: false`.
+- It needs the notification permission (iOS shows Live Activities without asking), and `startMatch` never asks for it: without it, it returns `started: false`. The site asks in its own words first, in a room's lobby ("Avisar quando for sua vez?", `web/src/lib/notify-ask.svelte.ts`), and only after "Ativar avisos" does the system ask, through the push plugin. Never over a match's board.
+- On my turn the title starts with "Sua vez" ("Sua vez · Rodada 9 de 20"), and the status bar chip says it too.
+- A game without a glance on the server (no `games.Glancer`) has nothing to follow but "Partida em andamento": that view stays a plain ongoing notification ("Sala WJT2"), not promoted to the chip or the top of the lock screen.
+- A match the host stops (back to the lobby) just goes; one that ends shows its final state.
 - Android 16.0 gets the promotion request through the notification extra; `setRequestPromotedOngoing` only exists from 16 QPR2 (36.1).
 - Swiping the live match away ends it, as on iOS. Later `updateMatch` calls for that room stay quiet until the next `startMatch`.
 - `endMatch` with a state shows that final state for 30 minutes. The notification is no longer ongoing then, so it can be swiped away.
@@ -88,7 +91,7 @@ The small icon is `drawable/ic_notification`, the GN in one color.
 - `WidgetClock` redraws them just after local midnight, using a non-waking alarm with a 10-minute window. It also redraws when the clock or the time zone changes.
 - A match snapshot older than 12 hours isn't shown: the app hasn't been opened to say whether the match is over.
 - Tapping opens `gamesnight://amigo-oculto/<id>`, `gamesnight://sala/<room>`, or `gamesnight://` (the home page).
-- The picker's previews are generated (`setWidgetPreview`): the widgets' own drawing code with sample data ("Natal da turma", "Faltam 12 dias"; "Banco Manaux", "Sua vez"). The system allows about two calls an hour per widget and drops generated previews when the app is updated, so the app publishes them once per installed build (version code and install time, in prefs) and tries again on the next start if refused. The layouts' sample texts (`previewLayout`) are the fallback.
+- The picker's previews are generated (`setWidgetPreview`): the widgets' own drawing code with sample data ("Natal da turma", "Faltam 12 dias"; "Banco Manaux", "Rodada 7 de 20", "Sua vez"). The system allows about two calls an hour per widget and drops generated previews when the app is updated, so the app publishes them once per installed build (version code and install time, in prefs) and tries again on the next start if refused. The layouts' sample texts (`previewLayout`) are the fallback.
 
 **Shortcuts**
 - Static, in `res/xml/shortcuts.xml`: "Entrar com código" (`/codigo`) and "Amigo oculto" (`/amigo-oculto`).
@@ -97,14 +100,17 @@ The small icon is `drawable/ic_notification`, the GN in one color.
 - Android starts static shortcuts with `CLEAR_TASK`, so one opened while the app runs reloads the site, then opens the page. Dynamic ones reach the running app (`appUrlOpen`) without a reload.
 
 **Back**
-- The App plugin's back callback hands every back to the site (`web/src/lib/app-shell.ts`: close a sheet, else `history.back()` unless on the home page, else minimize). While it is on, Android can't preview the gesture.
-- So `PredictiveBack` keeps it on only while the site would stay: an open sheet (`[aria-modal="true"], dialog[open]`), or WebView history to go back to away from `/`. `res/raw/predictive_back.js` runs at the start of every page and reports the sheet, the home page and each new history entry as `gnBack` messages; `WebView.canGoBack()` is read natively, since it is the value the site gets. Chromium skips history entries added without a user gesture (a deep link's `goto`), so the Navigation API's `canGoBack` can't stand in for it.
+- The App plugin's back callback hands every back to the site (`web/src/lib/app-shell.ts`: with a sheet open, only close it, never leaving the page under it; else `history.back()` unless on the home page, else minimize). While it is on, Android can't preview the gesture.
+- So `PredictiveBack` keeps it on only while the site would stay: an open sheet (`[aria-modal="true"], dialog[open], [role="dialog"], [role="alertdialog"]` on screen, as `web/src/lib/sheets.ts`), or WebView history to go back to away from `/`. `res/raw/predictive_back.js` runs at the start of every page and reports the sheet, the home page and each new history entry as `gnBack` messages; `WebView.canGoBack()` is read natively, since it is the value the site gets. Chromium skips history entries added without a user gesture (a deep link's `goto`), so the Navigation API's `canGoBack` can't stand in for it.
 - The rest of the time Android takes the back: the back-to-home animation, and the app goes to the background.
 - `adb logcat -s GamesNight` shows each change ("back handled by the site: …").
 
+**In the background**
+- Going to the background closes the site's sockets, so the server sees the person as away ("sua vez" pushes). Android also pauses the app under its own sheets: the share sheet, a permission prompt, the browser sheet. Then the sockets stay open up to 30 s (`paused` in `web/src/lib/app-shell.ts`), so the lobby doesn't show "Reconectando…" behind the share sheet.
+
 ## Testing
 
-- Unit tests: `./gradlew testDebugUnitTest` (countdown, dates, deep links, stale matches, the shortcuts' plan, the previews' sample).
+- Unit tests: `./gradlew testDebugUnitTest` (countdown, dates, deep links, stale matches, the shortcuts' plan, the live match's texts).
 - Debug builds can pin a widget without the picker:
   `adb shell am start -n com.nelsul.gamesnight/.PinWidgetActivity --es widget santa` (or `match`).
 - The WebView is inspectable in debug builds, through chrome://inspect or the DevTools protocol:
