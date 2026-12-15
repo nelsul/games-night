@@ -89,7 +89,7 @@
 
 <svelte:head><title>Jogos em manutenção · Games Night</title></svelte:head>
 
-<main class="page admin">
+<main class="page wide admin">
 	<header>
 		<a href="/perfil" aria-label="Voltar"><Icon name="back" /></a>
 	</header>
@@ -363,11 +363,20 @@
 		align-self: flex-end;
 		font-size: 12px;
 	}
-	/* On desktop the sheet becomes a dialog in the middle of the screen. */
+	/* On desktop the games sit side by side, and the sheet becomes a dialog in the middle of
+	   the screen. */
 	@media (min-width: 900px) {
+		.intro {
+			max-width: 640px;
+		}
+		.list {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+			align-items: start;
+		}
 		.sheet {
 			align-items: center;
-			padding: 24px;
+			padding: calc(24px + var(--safe-top)) 24px calc(24px + var(--safe-bottom));
 		}
 		.sheet-card {
 			border-radius: 16px;

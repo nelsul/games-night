@@ -5,6 +5,7 @@
 	import { api, type RoomSummary } from '$lib/api';
 	import Icon from '$lib/components/Icon.svelte';
 	import RoomCard from '$lib/components/RoomCard.svelte';
+	import { openTab } from '$lib/tabs';
 
 	let rooms = $state<RoomSummary[] | null>(null);
 	onMount(async () => {
@@ -14,30 +15,36 @@
 
 <svelte:head><title>Salas · Games Night</title></svelte:head>
 
-<main class="page rooms">
+<main class="page wide rooms">
 	<h1>{rooms && rooms.length > 1 ? 'Suas salas' : 'Sua sala'}</h1>
-	{#if rooms === null}
-		<p class="muted">Carregando…</p>
-	{:else if rooms.length === 0}
-		<p class="muted">Você não está em nenhuma sala. Crie uma no início ou entre com o código de um amigo.</p>
-	{:else}
-		{#if rooms.length > 1}
-			<p class="muted">Agora é uma sala por vez. Saia das que você não vai usar.</p>
+	<!-- One column on a phone; on desktop the rooms on the left, the ways in on the right. -->
+	<div class="held">
+		{#if rooms === null}
+			<p class="muted">Carregando…</p>
+		{:else if rooms.length === 0}
+			<p class="muted">Você não está em nenhuma sala. Escolha um jogo para criar uma, ou entre com o código de um amigo.</p>
+			<a class="btn btn-primary btn-block" href="/" onclick={(e) => openTab(e, '/')}><Icon name="play" size={18} />Escolher um jogo</a>
+		{:else}
+			{#if rooms.length > 1}
+				<p class="muted">Agora é uma sala por vez. Saia das que você não vai usar.</p>
+			{/if}
+			{#each rooms as room (room.code)}
+				<RoomCard {room} onleft={(code) => (rooms = (rooms ?? []).filter((r) => r.code !== code))} />
+			{/each}
 		{/if}
-		{#each rooms as room (room.code)}
-			<RoomCard {room} onleft={(code) => (rooms = (rooms ?? []).filter((r) => r.code !== code))} />
-		{/each}
-	{/if}
-	<a class="btn btn-block {rooms?.length ? 'btn-ghost' : 'btn-primary'}" href="/codigo"><Icon name="plus" size={18} />Entrar com código</a>
+	</div>
+	<div class="ways">
+		<a class="btn btn-block {rooms?.length ? 'btn-ghost' : 'btn-secondary'}" href="/codigo"><Icon name="plus" size={18} />Entrar com código</a>
 
-	<a class="santa" href="/amigo-oculto">
-		<span class="santa-icon" aria-hidden="true"><Icon name="gift" size={22} /></span>
-		<span class="text">
-			<strong>Amigo oculto</strong>
-			<span class="muted">Seus grupos, o sorteio e as fotos da troca</span>
-		</span>
-		<Icon name="next" size={18} />
-	</a>
+		<a class="santa" href="/amigo-oculto">
+			<span class="santa-icon" aria-hidden="true"><Icon name="gift" size={22} /></span>
+			<span class="text">
+				<strong>Amigo oculto</strong>
+				<span class="muted">Seus grupos, o sorteio e as fotos da troca</span>
+			</span>
+			<Icon name="next" size={18} />
+		</a>
+	</div>
 </main>
 
 <style>
@@ -45,6 +52,35 @@
 		display: flex;
 		flex-direction: column;
 		gap: 18px;
+	}
+	.held,
+	.ways {
+		display: contents;
+	}
+	@media (min-width: 900px) {
+		.rooms {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+			align-items: start;
+			/* The page is at least as tall as the screen: rows stay at the top. */
+			align-content: start;
+			gap: 18px 48px;
+		}
+		.rooms h1 {
+			grid-column: 1 / -1;
+		}
+		.held,
+		.ways {
+			display: flex;
+			flex-direction: column;
+			gap: 18px;
+		}
+		/* The button to pick a game, not a bar across the column. */
+		.held > .btn {
+			align-self: flex-start;
+			width: auto;
+			min-width: 240px;
+		}
 	}
 	h1 {
 		margin: 8px 0 0;

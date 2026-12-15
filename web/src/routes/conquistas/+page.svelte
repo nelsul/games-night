@@ -22,7 +22,7 @@
 
 <svelte:head><title>Conquistas · Games Night</title></svelte:head>
 
-<main class="page achievements">
+<main class="page wide achievements">
 	<header>
 		<a href="/perfil" aria-label="Voltar ao perfil"><Icon name="back" /></a>
 	</header>
@@ -105,6 +105,16 @@
 		font-size: 26px;
 		letter-spacing: 1px;
 		line-height: 1;
+	}
+	/* On desktop each group's achievements sit side by side instead of one long column. */
+	@media (min-width: 900px) {
+		.intro p {
+			max-width: 640px;
+		}
+		.group :global(.list) {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+		}
 	}
 	.count {
 		flex-shrink: 0;
