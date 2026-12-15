@@ -1,7 +1,8 @@
 <script lang="ts">
 	// Shows a game's announcements (lib/announcer.svelte.ts) full screen. The backdrop
 	// stays up while one follows another; only the content swaps. A double tap skips
-	// (a single tap doesn't, so a stray touch can't), and a bar shows the time left.
+	// (a single tap doesn't, so a stray touch can't), and so do Esc and the space bar on a
+	// keyboard. A bar shows the time left.
 	import type { Snippet } from 'svelte';
 	import { fade, fly, scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
@@ -33,6 +34,17 @@
 		return () => clearTimeout(t);
 	});
 
+	// Esc or space skips (a dialog open on top answers Esc first). Space typed in a field
+	// stays there; anywhere else it would press whatever button behind had focus.
+	function onKey(e: KeyboardEvent) {
+		if (!item || e.defaultPrevented || e.repeat) return;
+		const typing = e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]');
+		if (e.key === 'Escape' || (e.key === ' ' && !typing)) {
+			e.preventDefault();
+			announcer.next();
+		}
+	}
+
 	let lastTap = 0;
 	function tap() {
 		const now = Date.now();
@@ -45,13 +57,15 @@
 	}
 </script>
 
+<svelte:window onkeydown={onKey} />
+
 {#if item}
 	<button
 		class="announce"
 		style="--tone: {item.tone ?? '#4493f8'}"
 		onclick={tap}
 		aria-live="assertive"
-		aria-label="{item.kicker}. {item.title}. {item.text ?? ''} Toque duas vezes para fechar."
+		aria-label="{item.kicker}. {item.title}. {item.text ?? ''} Toque duas vezes ou aperte Esc para fechar."
 		in:fade={{ duration: ms(140) }}
 		out:fade={{ duration: ms(220) }}
 	>
@@ -72,7 +86,9 @@
 			{/if}
 			<strong class="title" in:scale={{ start: 0.7, duration: ms(360), delay: ms(120), easing: backOut }}>{item.title}</strong>
 			{#if item.text}<span class="text" in:fly={{ y: 12, duration: ms(260), delay: ms(260) }}>{item.text}</span>{/if}
-			<span class="hint" aria-hidden="true">Toque duas vezes para pular</span>
+			<span class="hint" aria-hidden="true"
+				><span class="toque">Toque duas vezes para pular</span><span class="clique">Clique duas vezes ou aperte Esc para pular</span></span
+			>
 			<span class="bar" aria-hidden="true" style="animation-duration: {hold}ms"></span>
 		{/key}
 	</button>
@@ -159,6 +175,17 @@
 		bottom: calc(18px + var(--safe-bottom));
 		font-size: 12px;
 		color: #6e7681;
+	}
+	.hint .clique {
+		display: none;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.hint .toque {
+			display: none;
+		}
+		.hint .clique {
+			display: inline;
+		}
 	}
 	.bar {
 		position: absolute;
