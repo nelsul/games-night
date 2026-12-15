@@ -4,6 +4,7 @@
 	import { fade } from 'svelte/transition';
 	import Card from './Card.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import { dialog } from '$lib/dialog';
 	import { sealColor, sealHelp, sealNames, type CardInfo } from './types';
 
 	let {
@@ -47,7 +48,7 @@
 	]);
 </script>
 
-<div class="dv" role="dialog" aria-label="Deck {title}" transition:fade={{ duration: 160 }}>
+<div class="dv" role="dialog" aria-modal="true" aria-label="Deck {title}" use:dialog={onclose} transition:fade={{ duration: 160 }}>
 	<header>
 		<strong>{title}</strong>
 		<span class="pager">{page === 0 ? 'Como ler' : `${page} de ${cards.length}`}</span>
