@@ -12,6 +12,7 @@
 	import { Announcer } from '$lib/announcer.svelte';
 	import Title from './Title.svelte';
 	import WindowArt from './art/WindowArt.svelte';
+	import { fit, split } from './fit';
 	import { groups, sindicoColor, type GameEvent, type MatchView, type WindowView } from './types';
 
 	let {
@@ -207,11 +208,8 @@
 	const recent = $derived([...match.events].reverse().slice(0, 3));
 
 	// ---- Looks ----
-	// Bebas is narrow, but a window is ~57px wide on a phone: long words get a smaller
-	// size instead of breaking in the middle.
-	function wordSize(w: string) {
-		return Math.min(19, Math.floor(128 / [...w].length));
-	}
+	// Where each word may break in two, if its window is too narrow for it (fit.ts).
+	const pieces = $derived(match.windows.map((w) => split(w.word)));
 	function ownerColor(w: WindowView): string | undefined {
 		if (w.owner === 'team0') return groups[0].color;
 		if (w.owner === 'team1') return groups[1].color;
@@ -290,6 +288,7 @@
 	<section class="facade" class:picking={canOpen} aria-label="Fachada do prédio">
 		{#each match.windows as w, i (i)}
 			{@const color = ownerColor(w)}
+			{@const p = pieces[i]}
 			<button
 				class="win {w.owner ?? 'unknown'}"
 				class:open={w.open}
@@ -306,7 +305,9 @@
 						<WindowArt kind={w.owner === 'team0' || w.owner === 'team1' || w.owner === 'sindico' ? w.owner : 'nobody'} size={30} />
 					</span>
 				{/if}
-				<span class="word" style="font-size:{wordSize(w.word)}px">{w.word}</span>
+				<span class="word" use:fit={`${w.word} ${w.open}`}
+					>{#if p}{p.head}<span class="dash" class:soft={!p.hard}>-</span><span class="tail">{p.tail}</span>{:else}{w.word}{/if}</span
+				>
 			</button>
 		{/each}
 	</section>
@@ -631,6 +632,8 @@
 		overflow: hidden;
 		cursor: default;
 		font: inherit;
+		/* Its word is sized against it (cqi below, and fit.ts). */
+		container-type: inline-size;
 		transition:
 			transform 0.15s,
 			border-color 0.15s,
@@ -689,12 +692,24 @@
 	.word {
 		position: relative;
 		max-width: 100%;
+		/* At most about a third of the window; fit.ts shrinks it (--fit) until it fits. */
+		font-size: calc(var(--fit, 1) * min(34cqi, 30px));
 		font-family: var(--display);
 		letter-spacing: 0.5px;
 		line-height: 1;
 		text-transform: uppercase;
 		text-align: center;
 		white-space: nowrap;
+	}
+	/* A long word on two lines (fit.ts): the dash ends the first, the tail is the second. */
+	.dash.soft {
+		display: none;
+	}
+	.word:global(.two) .dash {
+		display: inline;
+	}
+	.word:global(.two) .tail {
+		display: block;
 	}
 
 	.dock {
