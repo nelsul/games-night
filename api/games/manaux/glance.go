@@ -11,7 +11,8 @@ import (
 )
 
 // Glance is the match as a lock screen shows it (games.Glancer): the round, whose turn
-// it is, the leader and the river for everyone, and each player's own cash and place.
+// it is, the leader and the river for everyone, and each player's own cash and place. At
+// the end, who won, and each player's own place and worth (what the ranking counts).
 // All of it is public at the table. The game never learns people's names (they live
 // in the hub), so a player is called by their character: "Vez da Onça".
 func (*Game) Glance(ctx context.Context, q games.Querier, roomID string) (*games.Glance, error) {
@@ -51,7 +52,6 @@ func GlanceAt(s *State) *games.Glance {
 		g.Progress = 1
 		if w := s.player(s.Winner); w != nil {
 			g.Status = cap1(charName(s, w.ID, false)) + " venceu!"
-			g.Shared = append(g.Shared, games.Row{Label: "Venceu", Value: charName(s, w.ID, false) + " · " + money(s.Worth(w.ID))})
 		} else {
 			g.Status = "Fim de jogo"
 		}
@@ -74,9 +74,17 @@ func GlanceAt(s *State) *games.Glance {
 			g.Rows[p.ID] = []games.Row{{Label: "Seu saldo", Value: "Faliu"}}
 			continue
 		}
-		rows := []games.Row{{Label: "Seu saldo", Value: money(p.Cash)}}
-		if s.Phase != PhasePick && alive > 1 {
-			rows = append(rows, games.Row{Label: "Sua posição", Value: fmt.Sprintf("%dº de %d", s.Rank(p.ID), alive)})
+		place := games.Row{Label: "Sua posição", Value: fmt.Sprintf("%dº de %d", s.Rank(p.ID), alive)}
+		var rows []games.Row
+		switch {
+		case s.Phase == PhaseOver && alive > 1:
+			rows = []games.Row{place, {Label: "Seu patrimônio", Value: money(s.Worth(p.ID))}}
+		case s.Phase == PhaseOver:
+			rows = []games.Row{{Label: "Seu patrimônio", Value: money(s.Worth(p.ID))}}
+		case s.Phase != PhasePick && alive > 1:
+			rows = []games.Row{{Label: "Seu saldo", Value: money(p.Cash)}, place}
+		default:
+			rows = []games.Row{{Label: "Seu saldo", Value: money(p.Cash)}}
 		}
 		g.Rows[p.ID] = rows
 	}
