@@ -4,12 +4,15 @@
 	// between two fine rules, MANAUX, and a guilloche of two crossing waves underneath, gold
 	// and river blue, for the Rio Negro and the Solimões meeting. Smaller, it runs on one
 	// line and wraps between the words when there is no room. Only these letters are loaded.
+	// The board's title plaque uses it too, and the 3D board paints the same (paintTitle).
+	import { WORDMARK_CSS } from './wordmark';
+
 	let { size = 60 }: { size?: number } = $props();
 	const big = $derived(size >= 40);
 </script>
 
 <svelte:head>
-	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,900;1,6..96,700&text=BancoMANUX&display=swap" />
+	<link rel="stylesheet" href={WORDMARK_CSS} />
 </svelte:head>
 
 <span class="bm-title" class:big style="font-size: {big ? size : size * 0.84}px" aria-label="Banco Manaux">

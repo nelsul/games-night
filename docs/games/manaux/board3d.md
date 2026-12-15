@@ -37,6 +37,7 @@ With the setting on 'auto', the device remembers a missing WebGL2 or slow frames
 | Piece | How |
 |---|---|
 | Spaces | Painted on four canvas strips (`board3d/paint.ts`) and repainted one space at a time, only when what it shows changes (owner, rent, mortgage, embargo, the pot). Labels wait for the fonts. |
+| Title plaque | The wordmark of `Title.svelte` (the CSS board puts the component itself on its plaque), painted on a canvas with the same proportions. The serif (Bodoni Moda, only the letters of "Banco MANAUX") is loaded with `document.fonts.load` after its stylesheet; the plaque waits a moment for it, falls back to Didot or Georgia, and is painted again if the serif comes later. |
 | Map | The same SVG as the CSS board, as a texture. The water over the rivers (`board3d/water.ts`) is a mask of how deep inside the Negro or the Solimões each point is, and a level. In the cheia the water spreads over the banks; in the vazante it pulls back and leaves sand. The boats float with it. |
 | Landmarks and constructions | Low-poly, vertex-colored meshes built in code (`board3d/models.ts`), one draw call per landmark set or construction. Roofs are in the owner's color, and riverside constructions stand on stilts. |
 | Dice | Real cubes. They fly in from the viewer's side, bounce and land on the server's values near where the camera is heading, within `Pacing.Roll` (`api/games/manaux/pace.go`), then go back to the map. |
