@@ -31,6 +31,12 @@
 		}
 	});
 
+	// Each step has one field: with a keyboard it's ready for typing. On a phone it waits for a
+	// tap, rather than the keyboard covering the page before it has been read.
+	function ready(node: HTMLInputElement) {
+		if (matchMedia('(pointer: fine)').matches) node.focus();
+	}
+
 	async function sendCode(e?: SubmitEvent) {
 		e?.preventDefault();
 		error = '';
@@ -118,6 +124,7 @@
 						inputmode="email"
 						required
 						bind:value={email}
+						use:ready
 					/>
 				</div>
 				{#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -139,6 +146,7 @@
 						required
 						bind:value={code}
 						oninput={onCodeInput}
+						use:ready
 					/>
 				</div>
 				{#if error}<p class="error" role="alert">{error}</p>{/if}
