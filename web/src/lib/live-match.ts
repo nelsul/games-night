@@ -1,8 +1,9 @@
 // The lock-screen view of a match, in the app only: a Live Activity on iOS, a live ongoing
 // notification on Android (the GamesNight plugin). The room page starts it when a match I play
-// in is running, keeps it in step with the room's snapshots and ends it with the final state.
-// Leaving the page doesn't end it while the match runs: on iOS the server keeps it current by
-// push (with the token app-shell sends), and coming back to the app refreshes it.
+// in is running, keeps it in step with the room's snapshots and ends it with the final state
+// (a match the host stopped just goes). Leaving the page doesn't end it while the match runs: on
+// iOS the server keeps it current by push (with the token app-shell sends), and coming back to the
+// app refreshes it. The room pages on screen also tell app-shell what they show (onRoomScreen).
 import { background, type Room } from './api';
 import { isApp, refreshWidget, withGamesNight, type MatchState } from './native';
 
@@ -79,9 +80,12 @@ async function glance(code: string): Promise<{ state: MatchState | null; status:
 	return { state: r.status === 200 && isState(r.data) ? r.data : null, status: r.status };
 }
 
-/** The last state, marked over, for when the server has no final one to give. */
+/**
+ * The last state, marked over, for when the server couldn't be asked for the final one: it reads
+ * "Fim de jogo" as the server's own does (api/apps.go), not the running title over the old status.
+ */
 function finalFrom(state: MatchState): MatchState {
-	return { ...state, status: 'Fim de jogo', yourTurn: false, endsAt: null, over: true };
+	return { ...state, title: 'Fim de jogo', status: '', yourTurn: false, endsAt: null, over: true };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -95,8 +99,33 @@ export interface LiveMatch {
 	stop(): void;
 }
 
-// The rooms open on a page right now: their page keeps the view current.
-const onPage = new Set<string>();
+/** What the room pages on screen show me, for app-shell. */
+export interface RoomScreen {
+	/** A match I play in is running. */
+	playing: boolean;
+	/** I'm in a room's lobby: a calm moment. */
+	lobby: boolean;
+}
+
+// The rooms open on a page right now, and what each shows: their page keeps the view current.
+const onPage = new Map<string, RoomScreen>();
+let screen: RoomScreen = { playing: false, lobby: false };
+const screenWatchers = new Set<(s: RoomScreen) => void>();
+
+function screenChanged(): void {
+	const all = [...onPage.values()];
+	const next = { playing: all.some((s) => s.playing), lobby: all.some((s) => s.lobby) };
+	if (next.playing === screen.playing && next.lobby === screen.lobby) return;
+	screen = next;
+	for (const fn of screenWatchers) fn(next);
+}
+
+/** Calls fn with what the room pages on screen show (now, and on each change). In the app only. */
+export function onRoomScreen(fn: (s: RoomScreen) => void): () => void {
+	screenWatchers.add(fn);
+	fn(screen);
+	return () => screenWatchers.delete(fn);
+}
 
 /** Follows one room page's match on the lock screen. Does nothing outside the app. */
 export function liveMatch(): LiveMatch {
@@ -109,7 +138,8 @@ export function liveMatch(): LiveMatch {
 	// A view left from before (the app was closed mid-match): ended if the match is over.
 	let stale = false;
 	let started = false;
-	// The system said no (Live Activities off, notifications denied): not asked again here.
+	// The system said no (Live Activities off, no notification permission): not tried again
+	// until this match is over.
 	let refused = false;
 	// Leaving for good: end without a final state.
 	let gone = false;
@@ -171,8 +201,10 @@ export function liveMatch(): LiveMatch {
 		} else if (!want && (started || stale)) {
 			let state: MatchState | undefined;
 			if (!gone) {
+				// Over (the server's final state), or stopped by the host and back in the lobby (204):
+				// nothing to show for a match that doesn't count, so the view just goes.
 				const g = await glance(code);
-				state = g.state ? { ...g.state, over: true } : last ? finalFrom(last) : undefined;
+				state = g.state ? { ...g.state, over: true } : g.status === 204 ? undefined : last ? finalFrom(last) : undefined;
 			}
 			await withGamesNight((gn) => gn.endMatch({ room: code, state }));
 			started = stale = false;
@@ -186,14 +218,21 @@ export function liveMatch(): LiveMatch {
 			if (stopped || !room?.code) return;
 			if (!code) {
 				code = room.code;
-				onPage.add(code);
-				stale = tracked() === code;
+				const other = tracked();
+				stale = other === code;
+				// A view left from another room (I switched rooms elsewhere, leaving that one): ended
+				// if I'm out of it or its match is over.
+				if (other && other !== code && !onPage.has(other)) void resumeLiveMatch();
 			}
 			if (room.code !== code) return;
 			gameId = room.game.id;
 			const player = room.players.some((p) => p.id === me && !p.is_bot);
 			want = room.status === 'playing' && player;
 			gone = !player;
+			// A no stands for this match only: the next one asks again (permission may be on by then).
+			if (!want) refused = false;
+			onPage.set(code, { playing: want, lobby: room.status === 'lobby' && player });
+			screenChanged();
 			void sync();
 		},
 		left() {
@@ -209,6 +248,7 @@ export function liveMatch(): LiveMatch {
 		stop() {
 			stopped = true;
 			onPage.delete(code);
+			screenChanged();
 		}
 	};
 }
@@ -228,7 +268,7 @@ export async function resumeLiveMatch(): Promise<void> {
 	} else if (state || status === 204 || status === 403 || status === 404) {
 		// Over, or I'm no longer in the room.
 		await withGamesNight((gn) => gn.endMatch({ room: code, state: state ?? undefined }));
-		track(null);
+		if (tracked() === code) track(null); // unless another room's view started meanwhile
 	}
 }
 
