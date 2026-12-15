@@ -11,7 +11,10 @@ export interface MatchPlayer {
 	name: string;
 	avatar_url: string;
 	is_bot: boolean;
-	/** 1 for the winners (who share it), then 2, 3…; 0 in cooperative games; null when the game doesn't say. */
+	/**
+	 * 1 for the winners (who share it), then 2, 3…; 0 when the game doesn't place anyone (cooperative
+	 * games, a match that ended without a ranking); null when the game doesn't say.
+	 */
 	place: number | null;
 	won: boolean | null;
 	/** The side, when the game has sides ("Devs"), or "". */
@@ -58,11 +61,20 @@ function teamName(team: string): string {
 	return /^(time|turma|equipe|os|as)\s/i.test(team) ? team : `Time ${team}`;
 }
 
-/** How a match went for me, in a few words. */
+/**
+ * How a match went for me, in a few words. A match that wasn't ranked had no winners and losers:
+ * a cooperative game's (its GameInfo says so), or a competitive one that ended without a
+ * ranking (a host ending Banco Manaux early). Both report place 0 for everyone, so the game's
+ * own word decides which; the summary tells the rest.
+ */
 export function matchResult(m: MatchEntry): MatchResult {
 	const me = m.me;
 	if (m.status === 'stopped') return { label: 'Encerrada antes do fim', detail: '', tone: 'stopped' };
-	if (me.place === 0) return { label: 'Cooperativo', detail: m.summary, tone: 'coop' };
+	if (!m.ranked) {
+		return games[m.game]?.info.cooperative
+			? { label: 'Cooperativo', detail: m.summary, tone: 'coop' }
+			: { label: 'Partida concluída', detail: m.summary, tone: 'done' };
+	}
 	if (me.team && me.won !== null) {
 		return me.won
 			? { label: `${teamName(me.team)} venceu`, detail: '', tone: 'win' }
@@ -75,7 +87,7 @@ export function matchResult(m: MatchEntry): MatchResult {
 		return { label: placed ? `${me.place}º lugar` : 'Perdeu', detail: '', tone: 'lose' };
 	}
 	if (me.won === false) return { label: 'Perdeu', detail: '', tone: 'lose' };
-	// The game didn't say how it ended.
+	// The game didn't say how it went for me.
 	return { label: 'Partida concluída', detail: m.summary, tone: 'done' };
 }
 
