@@ -4,6 +4,53 @@
 	// smaller it's one line (two where it doesn't fit), for headers and room cards. Only these letters are loaded.
 	let { size = 60 }: { size?: number } = $props();
 	const stacked = $derived(size >= 40);
+
+	// Stacked, CAPYBARAS can't break, so where its container is narrower than the word
+	// (the home billboard's text column between 900 and ~1280 px) the letters shrink to fit
+	// instead of running off the side. The wordmark asks for the word's full width and gets
+	// at most its container's (max-width: 100%); where that is less, the size scales down.
+	function fit(node: HTMLElement, px: number) {
+		const word = node.querySelector<HTMLElement>('.name');
+		let room = 0;
+		let frame = 0;
+		const measure = () => {
+			if (!word) return;
+			node.style.width = '';
+			node.style.fontSize = `${px}px`;
+			const full = word.getBoundingClientRect().width;
+			// Not laid out yet (hidden): measure again once it shows up.
+			if (!full) {
+				room = -1;
+				return;
+			}
+			node.style.width = `${full}px`;
+			room = node.getBoundingClientRect().width;
+			node.style.fontSize = room < full - 0.5 ? `${(px * room) / full}px` : `${px}px`;
+		};
+		// Only a new width matters, and the next frame applies it (changing the size inside
+		// the observer's callback would trip its loop limit).
+		const resized = () => {
+			if (Math.abs(node.getBoundingClientRect().width - room) < 0.5) return;
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(measure);
+		};
+		const observer = new ResizeObserver(resized);
+		measure();
+		observer.observe(node);
+		// The word's width changes once Lilita One arrives.
+		document.fonts?.addEventListener('loadingdone', measure);
+		return {
+			update(next: number) {
+				px = next;
+				measure();
+			},
+			destroy() {
+				observer.disconnect();
+				cancelAnimationFrame(frame);
+				document.fonts?.removeEventListener('loadingdone', measure);
+			}
+		};
+	}
 	// Tilt and lift of each letter of CAPYBARAS, in degrees and em.
 	const bounce: [number, number][] = [
 		[0, 0],
@@ -23,7 +70,7 @@
 </svelte:head>
 
 {#if stacked}
-	<span class="cc-title stacked" style="font-size: {size}px">
+	<span class="cc-title stacked" style="font-size: {size}px" use:fit={size}>
 		<span class="tag">CRAZY</span>
 		<span class="name">
 			{#each 'CAPYBARAS' as ch, i (i)}
@@ -49,6 +96,7 @@
 		display: inline-flex;
 		flex-direction: column;
 		align-items: center;
+		max-width: 100%;
 		font-size: inherit;
 	}
 	.tag {
