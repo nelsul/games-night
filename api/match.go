@@ -107,6 +107,13 @@ func (a *App) handleStartMatch(w http.ResponseWriter, r *http.Request) {
 		if status != "lobby" {
 			return &startError{"A partida já começou."}
 		}
+		// Not while the game is in maintenance (maintenance.go); matches already being
+		// played finish as usual.
+		if m, err := gameMaintenance(ctx, tx, rr.GameID); err != nil {
+			return err
+		} else if m != nil {
+			return errMaintenance
+		}
 		rows, err := tx.Query(ctx, `SELECT user_id::text FROM room_players WHERE room_id = $1 ORDER BY joined_at, user_id`, rr.ID)
 		if err != nil {
 			return err
@@ -134,6 +141,10 @@ func (a *App) handleStartMatch(w http.ResponseWriter, r *http.Request) {
 		// The history keeps who sat down: membership is gone once people leave.
 		return recordMatchStart(ctx, tx, rr.ID, e.Info().ID, players)
 	})
+	if errors.Is(err, errMaintenance) {
+		writeError(w, 409, maintenanceMsg)
+		return
+	}
 	if err != nil {
 		a.gameError(w, r, err)
 		return

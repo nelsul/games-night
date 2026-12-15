@@ -7,11 +7,14 @@ import (
 	_ "github.com/nelsul/games-night/api/games/all" // registers every game
 )
 
-// Game is a catalog entry as the site sees it: the game's own Info, and whether bots can sit
-// at its table (only a games.BotPlayer knows how to play them).
+// Game is a catalog entry as the site sees it: the game's own Info, whether bots can sit
+// at its table (only a games.BotPlayer knows how to play them) and, in the catalog and in a
+// room's view, whether it is in maintenance (maintenance.go). Elsewhere maintenance is
+// left out.
 type Game struct {
 	games.Info
-	Bots bool `json:"bots"`
+	Bots        bool         `json:"bots"`
+	Maintenance *Maintenance `json:"maintenance,omitempty"`
 }
 
 func gameOf(e games.Engine) Game {
@@ -37,9 +40,16 @@ func findGame(id string) (Game, bool) {
 }
 
 func (a *App) handleListGames(w http.ResponseWriter, r *http.Request) {
+	maint, err := a.maintenanceByGame(r.Context())
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
 	out := []Game{}
 	for _, e := range games.All() {
-		out = append(out, gameOf(e))
+		g := gameOf(e)
+		g.Maintenance = maint[g.ID]
+		out = append(out, g)
 	}
 	writeJSON(w, 200, out)
 }
