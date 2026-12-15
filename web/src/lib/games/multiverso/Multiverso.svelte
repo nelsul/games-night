@@ -13,6 +13,7 @@
 	import Dice6 from './Dice6.svelte';
 	import SpaceArt from './SpaceArt.svelte';
 	import { feel, haptic, ms, reducedMotion, saveFeel, sound } from '$lib/feel.svelte';
+	import { dialog } from '$lib/dialog';
 	import { burst, centerOf, confetti, ring, streak } from './fx';
 	import { cardSfx, sfx } from './sfx';
 	import { api, ApiError, type Room } from '$lib/api';
@@ -983,7 +984,7 @@
 	{/if}
 
 	{#if histOpen}
-		<div class="builder grave-view" role="dialog" aria-label="Histórico" transition:fade={{ duration: motion(160) }}>
+		<div class="builder grave-view" role="dialog" aria-modal="true" aria-label="Histórico" use:dialog={() => (histOpen = false)} transition:fade={{ duration: motion(160) }}>
 			<header>
 				<strong>O que aconteceu</strong>
 				<button class="pill" onclick={() => (histOpen = false)} aria-label="Fechar"><Icon name="close" size={18} /></button>
@@ -1007,7 +1008,7 @@
 
 	{#if graveOf !== null && match.players[graveOf]}
 		{@const gp = match.players[graveOf]}
-		<div class="builder grave-view" role="dialog" aria-label="Cemitério" transition:fade={{ duration: motion(160) }}>
+		<div class="builder grave-view" role="dialog" aria-modal="true" aria-label="Cemitério" use:dialog={() => (graveOf = null)} transition:fade={{ duration: motion(160) }}>
 			<header>
 				<strong>{gp.index === match.me ? 'Seu cemitério' : 'Cemitério de ' + first(gp.id)} ({gp.graveyard.length})</strong>
 				<button class="pill" onclick={() => (graveOf = null)} aria-label="Fechar"><Icon name="close" size={18} /></button>
@@ -1038,7 +1039,7 @@
 	{/if}
 
 	{#if tutorial}
-		<div class="tutorial" role="dialog" aria-label="Como jogar" transition:fade={{ duration: motion(160) }}>
+		<div class="tutorial" role="dialog" aria-modal="true" aria-label="Como jogar" use:dialog={closeTutorial} transition:fade={{ duration: motion(160) }}>
 			<div class="tut-body" in:scale={{ start: 0.92, duration: motion(220), easing: cubicOut }}>
 				{#each tutorialSteps as step, i (i)}
 					{#if i === tutorialStep}
@@ -1072,7 +1073,7 @@
 	{/if}
 
 	{#if builder}
-		<div class="builder" role="dialog" aria-label="Montar o deck" transition:fade={{ duration: motion(160) }}>
+		<div class="builder" role="dialog" aria-modal="true" aria-label="Montar o deck" use:dialog={() => (builder = null)} transition:fade={{ duration: motion(160) }}>
 			<header>
 				<strong>Montar deck</strong>
 				<span class="count" class:ok={builderTotal === deckSize}>{builderTotal}/{deckSize}</span>
@@ -1106,7 +1107,9 @@
 
 	{#if zoom && match.cards[zoom]}
 		{@const z = match.cards[zoom]}
-		<div class="zoom" role="dialog" aria-label={z.name} tabindex="-1" onclick={() => (zoom = null)} onkeydown={(e) => e.key === 'Escape' && (zoom = null)} transition:fade={{ duration: motion(160) }}>
+		<!-- a click anywhere closes it; the keyboard's Escape (and Android's back) come through the dialog action -->
+		<!-- svelte-ignore a11y_click_events_have_key_events -->
+		<div class="zoom" role="dialog" aria-modal="true" aria-label={z.name} tabindex="-1" onclick={() => (zoom = null)} use:dialog={() => (zoom = null)} transition:fade={{ duration: motion(160) }}>
 			<div class="zoom-body" in:scale={{ start: 0.85, duration: motion(220), easing: cubicOut }}>
 				<Card card={z} width={300} shine />
 				<ul class="kw">
