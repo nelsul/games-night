@@ -109,6 +109,8 @@
 				await goto('/', { replaceState: true }).catch(() => {});
 			} finally {
 				ready = true;
+				// The app keeps its launch screen up until the first page is drawn.
+				shell?.then((m) => m?.siteShown());
 			}
 		})();
 	}

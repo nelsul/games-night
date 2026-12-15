@@ -118,22 +118,60 @@ export const pushPlugin = lazy('PushNotifications', async () => ({ p: (await imp
 const sharePlugin = lazy('Share', async () => ({ p: (await import('@capacitor/share')).Share }));
 const hapticsPlugin = lazy('Haptics', async () => ({ p: await import('@capacitor/haptics') }));
 const browserPlugin = lazy('Browser', async () => ({ p: (await import('@capacitor/browser')).Browser }));
+// Only hide() is used, so no npm package: the native plugin is in the app (mobile/package.json).
+const splashPlugin = lazy('SplashScreen', async ({ registerPlugin }) => ({ p: registerPlugin<{ hide(): Promise<void> }>('SplashScreen') }));
+
+// ---- The app's own sheets ----
+
+// The share sheet, a system permission prompt or the browser sheet over the site. Android pauses
+// the app under them (the share sheet and the prompt leave the page in sight), which isn't the
+// person leaving it; iOS's edge swipe must not reach the page under them either.
+let sheets = 0;
+let browsing = false;
+let browserWatched = false;
+
+/** True while one of the app's own sheets covers the site. */
+export function ownSheetOpen(): boolean {
+	return sheets > 0 || browsing;
+}
+
+/** Runs work (a share sheet, a permission prompt) as one of the app's own sheets. */
+export async function asOwnSheet<T>(work: () => Promise<T>): Promise<T> {
+	sheets++;
+	try {
+		return await work();
+	} finally {
+		sheets--;
+	}
+}
 
 /**
- * Another site's page (another nelsul.com app, say): over the app, in the system's browser sheet
- * (Safari's on iOS, a Chrome tab on Android), so closing it comes back here. A new tab on the web.
+ * Another site's page (another nelsul.com app, a creator's GitHub): over the app, in the system's
+ * browser sheet (Safari's on iOS, a Chrome Custom Tab on Android), so closing it comes back here.
+ * A new tab on the web.
  */
 export async function openExternal(url: string): Promise<void> {
 	const browser = await browserPlugin();
 	if (browser) {
 		try {
+			if (!browserWatched) {
+				browserWatched = true;
+				await browser.p.addListener('browserFinished', () => (browsing = false)).catch(() => {});
+			}
+			browsing = true;
 			await browser.p.open({ url, presentationStyle: 'fullscreen', toolbarColor: '#141414' });
 			return;
 		} catch {
-			/* falls back to a new window */
+			browsing = false; /* falls back to a new window */
 		}
 	}
 	window.open(url, '_blank', 'noopener');
+}
+
+/** The launch screen goes: the site has drawn its first page (or the offline page shows). */
+export async function hideSplash(): Promise<void> {
+	const splash = await splashPlugin();
+	await splash?.p.hide().catch(() => {});
 }
 
 /** Calls the GamesNight plugin when the app has it. Undefined otherwise, or when the call fails. */
@@ -215,7 +253,7 @@ export async function shareSheet(data: { title?: string; text?: string; url?: st
 		const box = await sharePlugin();
 		if (box) {
 			try {
-				await box.p.share({ ...data, dialogTitle: 'Compartilhar' });
+				await asOwnSheet(() => box.p.share({ ...data, dialogTitle: 'Compartilhar' }));
 				return 'shared';
 			} catch {
 				return 'cancelled'; // closing the sheet rejects, and it's by far the most common failure

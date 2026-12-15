@@ -1,29 +1,18 @@
 package com.nelsul.gamesnight
 
-import android.Manifest
 import com.getcapacitor.JSObject
-import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
-import com.getcapacitor.annotation.Permission
-import com.getcapacitor.annotation.PermissionCallback
 import com.google.firebase.FirebaseApp
 
 /**
  * The app's own plugin, `GamesNight` in JS, with the same API as the iOS one: app info, the widgets' snapshot and the
  * live match. The web calls it only when Capacitor.isNativePlatform().
  */
-@CapacitorPlugin(
-	name = "GamesNight",
-	permissions = [Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = GamesNightPlugin.NOTIFICATIONS)],
-)
+@CapacitorPlugin(name = "GamesNight")
 class GamesNightPlugin : Plugin() {
-	companion object {
-		const val NOTIFICATIONS = "notifications"
-	}
-
 	@PluginMethod
 	fun info(call: PluginCall) {
 		val p = context.packageManager.getPackageInfo(context.packageName, 0)
@@ -46,22 +35,17 @@ class GamesNightPlugin : Plugin() {
 		call.resolve()
 	}
 
+	/**
+	 * Needs the notification permission, unlike iOS's Live Activity, and never asks for it: over a match's board the
+	 * system's prompt would come out of the blue. The site asks first in its own words, in a lobby (notify-ask.svelte.ts),
+	 * then through the push plugin. Without it this answers started: false.
+	 */
 	@PluginMethod
 	fun startMatch(call: PluginCall) {
-		if (call.getString("room").isNullOrEmpty() || call.getObject("state") == null) return call.reject("room and state are required")
-		// iOS shows a Live Activity without asking; here the notification permission is needed, so ask the first time.
-		if (getPermissionState(NOTIFICATIONS) == PermissionState.PROMPT) {
-			requestPermissionForAlias(NOTIFICATIONS, call, "startAfterPermission")
-			return
-		}
-		start(call)
-	}
-
-	@PermissionCallback
-	private fun startAfterPermission(call: PluginCall) = start(call)
-
-	private fun start(call: PluginCall) {
-		val started = LiveMatch.start(context, call.getString("room")!!, call.getString("gameId") ?: "", MatchState.parse(call.getObject("state")))
+		val room = call.getString("room")
+		val state = call.getObject("state")
+		if (room.isNullOrEmpty() || state == null) return call.reject("room and state are required")
+		val started = LiveMatch.start(context, room, call.getString("gameId") ?: "", MatchState.parse(state))
 		call.resolve(JSObject().put("started", started))
 	}
 

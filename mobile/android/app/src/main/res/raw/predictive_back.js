@@ -4,7 +4,8 @@
 // WebView's history again after each navigation). gnBack is the app's WebMessageListener.
 (() => {
 	if (window !== window.top) return;
-	const SHEETS = '[aria-modal="true"], dialog[open]';
+	// The hub's sheets and the games' overlays (some without aria-modal), as web/src/lib/sheets.ts tells them apart.
+	const SHEETS = '[aria-modal="true"], dialog[open], [role="dialog"], [role="alertdialog"]';
 	let sent = '';
 	let queued = false;
 
@@ -12,7 +13,7 @@
 		queued = false;
 		if (!window.gnBack) return;
 		const state = JSON.stringify({
-			sheet: document.querySelector(SHEETS) !== null,
+			sheet: [...document.querySelectorAll(SHEETS)].some((el) => el.getClientRects().length > 0),
 			root: location.pathname === '/',
 			entry: window.navigation?.currentEntry?.id ?? location.href
 		});
@@ -35,7 +36,7 @@
 		subtree: true,
 		childList: true,
 		attributes: true,
-		attributeFilter: ['aria-modal', 'open']
+		attributeFilter: ['aria-modal', 'open', 'role']
 	});
 	queue();
 })();
