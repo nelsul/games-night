@@ -14,6 +14,7 @@
 	import { nextGroup, numericDay, people, statusLine } from '$lib/secret-santa';
 	import RecentMatches from '$lib/components/RecentMatches.svelte';
 	import UnlockToast from '$lib/components/UnlockToast.svelte';
+	import { MAINTENANCE_MSG, maintenance, refreshMaintenance } from '$lib/maintenance.svelte';
 
 	// The billboard is a carousel of every game. It starts on a different game each day,
 	// moves on by itself every few seconds, and stops moving once someone swipes it.
@@ -108,6 +109,8 @@
 		} catch (err) {
 			error = err instanceof ApiError ? err.message : 'Algo deu errado.';
 			creating = '';
+			// Put in maintenance since the page loaded: its slide says so now.
+			if (err instanceof ApiError && err.message === MAINTENANCE_MSG) refreshMaintenance();
 		}
 	}
 </script>
@@ -194,9 +197,17 @@
 								<span class="tags">{g.info.tags} · {g.info.players}</span>
 								<p class="synopsis">{g.info.synopsis}</p>
 								<div class="actions">
-									<button class="btn btn-primary" onclick={() => create(g.info.id)} disabled={!!creating}>
-										<Icon name="play" size={18} />{creating === g.info.id ? 'Criando…' : 'Criar sala'}
-									</button>
+									{#if maintenance.games[g.info.id]}
+										<!-- Listed, but nobody can open a table for it until an admin puts it back. -->
+										<button class="btn btn-maint" disabled aria-describedby="maint-{g.info.id}">
+											<Icon name="wrench" size={18} />Em manutenção
+										</button>
+										<span class="sr-only" id="maint-{g.info.id}">Não dá para criar sala deste jogo agora. Tente de novo mais tarde.</span>
+									{:else}
+										<button class="btn btn-primary" onclick={() => create(g.info.id)} disabled={!!creating}>
+											<Icon name="play" size={18} />{creating === g.info.id ? 'Criando…' : 'Criar sala'}
+										</button>
+									{/if}
 									<a class="btn btn-secondary" href="/codigo"><Icon name="plus" size={18} />Código</a>
 								</div>
 							</div>
@@ -262,7 +273,11 @@
 		<div class="scroller posters">
 			{#each gameList as g (g.info.id)}
 				<a class="poster" href="/jogos/{g.info.id}">
-					<span class="poster-art"><g.KeyArt height={200} /><span class="poster-title"><g.Title size={30} /></span></span>
+					<span class="poster-art"
+						><g.KeyArt height={200} /><span class="poster-title"><g.Title size={30} /></span>{#if maintenance.games[g.info.id]}<span class="maint-badge"
+								><Icon name="wrench" size={12} />Em manutenção</span
+							>{/if}</span
+					>
 					<span class="poster-caption">{g.info.tagline}</span>
 				</a>
 			{/each}
@@ -501,6 +516,30 @@
 		position: absolute;
 		inset: 0;
 		height: 100%;
+	}
+	.maint-badge {
+		position: absolute;
+		top: 8px;
+		left: 8px;
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 3px 7px;
+		border-radius: 999px;
+		background: rgba(20, 20, 20, 0.85);
+		border: 1px solid rgba(227, 179, 65, 0.6);
+		color: var(--gold);
+		font-family: var(--sans);
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0;
+	}
+	.btn-maint:disabled {
+		background: rgba(227, 179, 65, 0.12);
+		border: 1px solid rgba(227, 179, 65, 0.5);
+		color: var(--gold);
+		opacity: 1;
+		cursor: not-allowed;
 	}
 	.poster-caption {
 		padding: 8px;

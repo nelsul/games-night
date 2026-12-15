@@ -12,6 +12,7 @@
 	import { tapFeedback } from '$lib/feel.svelte';
 	import { arrive, nextPath, rememberBounce } from '$lib/invite-links';
 	import { isApp } from '$lib/native';
+	import { refreshMaintenance } from '$lib/maintenance.svelte';
 
 	let { children } = $props();
 
@@ -34,6 +35,16 @@
 	const tabPaths = ['/', '/salas', '/cotinha', '/amigos', '/perfil'];
 
 	let ready = $state(false);
+
+	// Which games are in maintenance: on opening, and each time the site comes back to the screen.
+	onMount(() => {
+		refreshMaintenance();
+		const onShow = () => {
+			if (document.visibilityState === 'visible') refreshMaintenance();
+		};
+		document.addEventListener('visibilitychange', onShow);
+		return () => document.removeEventListener('visibilitychange', onShow);
+	});
 
 	// Every tap on a button or button-like link gets a light haptic tick and a soft click.
 	onMount(() => {

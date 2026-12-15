@@ -21,6 +21,7 @@
 	import { shareSheet } from '$lib/native';
 	import { backInRoom, enterRoom, leaveRoom, leftFromHere, showRoomNote } from '$lib/rooms.svelte';
 	import UnlockToast from '$lib/components/UnlockToast.svelte';
+	import MaintenanceNotice from '$lib/components/MaintenanceNotice.svelte';
 
 	const code = $derived((page.params.code ?? '').toUpperCase());
 
@@ -48,6 +49,9 @@
 	const match = $derived(room?.status === 'playing' || room?.status === 'finished' ? room.match : null);
 	// A game-specific reason the host can't start yet (the server checks it too).
 	const notReady = $derived(room && game?.whyNotStart ? game.whyNotStart(room) : null);
+	// An admin put the game in maintenance: no match starts until it's back (the server
+	// refuses too). Every room snapshot says it, so this follows along live.
+	const maint = $derived(room?.status === 'lobby' ? room.game.maintenance : undefined);
 	const onlineCount = $derived(room ? room.players.filter((p) => p.online).length : 0);
 
 	// Switching between the lobby and a match swaps the whole screen: start the new one
@@ -451,7 +455,9 @@
 			<div class="bottom">
 				<p class="muted center">
 					{room.players.length} de {room.game.max_players} ·
-					{#if missing > 0}
+					{#if maint}
+						jogo em manutenção
+					{:else if missing > 0}
 						{missing === 1 ? 'falta 1 pessoa' : `faltam ${missing} pessoas`} para começar
 					{:else if notReady}
 						{notReady}
@@ -463,11 +469,17 @@
 						esperando o host começar
 					{/if}
 				</p>
-				{#if startError}<p class="error center" role="alert">{startError}</p>{/if}
+				{#if maint}
+					<MaintenanceNotice
+						maintenance={maint}
+						text="A partida só pode começar quando o jogo sair da manutenção. Tente de novo mais tarde."
+					/>
+				{/if}
+				{#if startError && !maint}<p class="error center" role="alert">{startError}</p>{/if}
 				{#if isHost}
 					<button
 						class="btn btn-primary btn-block"
-						disabled={missing > 0 || !!notReady || !room.game.available || starting}
+						disabled={missing > 0 || !!notReady || !!maint || !room.game.available || starting}
 						onclick={start}
 					>
 						<Icon name="play" size={18} />{starting ? 'Distribuindo crachás…' : 'Começar partida'}
