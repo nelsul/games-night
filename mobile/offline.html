@@ -5,9 +5,12 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<meta name="color-scheme" content="dark" />
 		<title>Games Night</title>
-		<!-- Shown by Capacitor (server.errorPath) when the site can't load. It is served from the app,
-		     so the site's address comes from server.js, written by capacitor.config.ts on each sync. -->
-		<script src="server.js"></script>
+		<!-- Shown by Capacitor (server.errorPath) when the site can't load. It is served from the app, so it can't learn
+		     the site's address from its own location, and Android serves this one file and nothing next to it: every
+		     sync writes it into www/ with the address the build opens in place of the line below (capacitor.config.ts). -->
+		<script>
+			window.GN_SERVER_URL = 'https://gamesnight.nelsul.com/'; // GN_SERVER_URL
+		</script>
 		<style>
 			html,
 			body {
@@ -82,13 +85,11 @@
 			<button id="retry" type="button">Tentar de novo</button>
 		</main>
 		<script>
-			// The site to go back to: the address from the Capacitor config, else this page's own origin
-			// when it is the site's, else production.
-			function siteURL() {
-				if (window.GN_SERVER_URL) return window.GN_SERVER_URL;
-				var origin = window.location.origin;
-				if (/^https?:/.test(origin) && !/\/\/localhost(:\d+)?$/.test(origin)) return origin + '/';
-				return 'https://gamesnight.nelsul.com/';
+			// The app opened on this page: its launch screen goes now, as the site's first page makes it go.
+			try {
+				window.Capacitor.Plugins.SplashScreen.hide();
+			} catch (e) {
+				/* it goes by itself after a few seconds */
 			}
 
 			var button = document.getElementById('retry');
@@ -97,7 +98,7 @@
 				if (button.disabled) return;
 				button.disabled = true;
 				button.textContent = 'Abrindo…';
-				window.location.replace(siteURL());
+				window.location.replace(window.GN_SERVER_URL);
 				// If it fails again Capacitor brings this page back; if it hangs, let the person try again.
 				setTimeout(function () {
 					button.disabled = false;
