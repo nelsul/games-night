@@ -30,7 +30,7 @@ export const info: GameInfo = {
 		'Comprou uma Onça? Se tiver um Mergulho, você se salva e esconde a onça de volta no monte, onde quiser, sem ninguém ver. Se não tiver, está fora.',
 		'Correnteza, Soneca, Binóculo e Redemoinho ajudam a fugir da onça, e o Cafuné pede uma carta a alguém. Pares de capivaras iguais roubam cartas, trincas pedem a carta que você quiser.',
 		'Qualquer carta jogada pode levar um Nem Vem de qualquer pessoa nos 3 segundos seguintes. E Nem Vem cancela Nem Vem.',
-		'Na dúvida, segure uma carta para ler o que ela faz. Quem a onça pegou continua vendo a mesa, com as cartas de todo mundo abertas.'
+		'Na dúvida, segure uma carta (no computador, clique nela com o botão direito) para ler o que ela faz. Quem a onça pegou continua vendo a mesa, com as cartas de todo mundo abertas.'
 	],
 	roles: [
 		{ name: 'Onça', team: 'Perigo', tone: 'bad', art: RoleJaguar, text: 'Comprou sem um Mergulho? Fora do jogo.' },
