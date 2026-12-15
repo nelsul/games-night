@@ -344,9 +344,12 @@
 					{:else}
 						<p>Nenhuma carta neste turno.</p>
 					{/if}
-					<button class="btn primary block big" onclick={() => send({ type: 'next' })} disabled={busy}>
-						{match.turn + 1 >= match.turns ? 'Ver o resultado' : `Próximo turno: time ${teamName(nextTeam)}`}
-					</button>
+					<!-- A good turn makes a long list: the button stays on screen below it. -->
+					<div class="dock">
+						<button class="btn primary block big" onclick={() => send({ type: 'next' })} disabled={busy}>
+							{match.turn + 1 >= match.turns ? 'Ver o resultado' : `Próximo turno: time ${teamName(nextTeam)}`}
+						</button>
+					</div>
 				</section>
 			{:else}
 				<section class="panel hero over" style="--c:{color(match.winners?.[0] ?? 0)}">
@@ -743,6 +746,13 @@
 		margin: -10px -16px;
 		padding: 10px 16px max(10px, var(--safe-bottom));
 		background: linear-gradient(180deg, #1f103800, #1f1038f0 10px);
+	}
+	/* Inside a panel (the end of a turn) it covers the panel's padding, in its color. */
+	.panel .dock {
+		margin: -6px -18px -18px;
+		padding: 6px 18px max(18px, var(--safe-bottom));
+		border-radius: 0 0 17px 17px;
+		background: linear-gradient(180deg, #2a185000, #2a1850 6px);
 	}
 	.actions {
 		display: grid;
