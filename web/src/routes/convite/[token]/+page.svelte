@@ -21,6 +21,9 @@
 	import Logo from '$lib/components/Logo.svelte';
 
 	const token = $derived(page.params.token ?? '');
+	// On desktop the invite is a card in the middle of the screen, with taller art.
+	let width = $state(0);
+	const artHeight = $derived(width >= 900 ? 280 : 220);
 	const here = $derived(`/convite/${token}`);
 
 	let preview = $state<InvitePreview | null>(null);
@@ -135,6 +138,7 @@
 </script>
 
 <svelte:head><title>Convite · Games Night</title></svelte:head>
+<svelte:window bind:innerWidth={width} />
 
 {#if loadError}
 	<main class="page gone">
@@ -153,104 +157,106 @@
 	<main class="page"><p class="muted center">Abrindo o convite…</p></main>
 {:else}
 	<main class="invite" class:santa={!isRoom}>
-		<div class="hero">
-			{#if mod}
-				<mod.KeyArt height={220} />
-			{:else}
-				<div class="gift" aria-hidden="true"><Icon name="gift" size={64} /></div>
-			{/if}
-			<span class="logo"><Logo size={24} /></span>
-		</div>
-
-		<div class="body">
-			<p class="from">
-				<Avatar user={preview.inviter} size={44} radius={22} />
-				<span>
-					<strong>{first}</strong> te chamou
-					{isRoom ? 'para jogar' : 'para o amigo oculto'}
-					<span class="handle">@{preview.inviter.handle}</span>
-				</span>
-			</p>
-
-			{#if preview.room}
-				<h1>
-					{#if mod}<mod.Title size={48} /><span class="sr-only">{preview.room.game.name}</span>{:else}{preview.room.game.name}{/if}
-				</h1>
-				{#if mod}<p class="tagline">{mod.info.tagline}</p>{/if}
-				<ul class="facts">
-					<li><Icon name="door" size={18} />Sala <strong class="code">{preview.room.code}</strong></li>
-					<li><Icon name="friends" size={18} />{people(preview.room.players)} na sala</li>
-					{#if mod}<li><Icon name="play" size={18} />{mod.info.players} · {mod.info.minutes}</li>{/if}
-				</ul>
-			{:else if preview.santa}
-				<h1 class="santa-name">{preview.santa.name}</h1>
-				<ul class="facts">
-					<li><Icon name="calendar" size={18} />Troca em {longDay(preview.santa.exchange_on)}</li>
-					{#if preview.santa.budget}<li><Icon name="gift" size={18} />Valor sugerido: {money(preview.santa.budget)}</li>{/if}
-					<li><Icon name="friends" size={18} />{people(preview.santa.members)} · organizado por {preview.santa.organizer}</li>
-				</ul>
-			{/if}
-
-			{#if preview.closed && preview.waiting}
-				<p class="closed" role="status">{preview.closed}</p>
-				{#if signedIn}
-					<p class="muted small waiting"><span class="spinner" aria-hidden="true"></span>Esta página confere sozinha a cada poucos segundos.</p>
-					<a class="btn btn-ghost btn-block" href="/">Ir para o início</a>
+		<div class="card">
+			<div class="hero">
+				{#if mod}
+					<mod.KeyArt height={artHeight} />
 				{:else}
-					<button class="btn btn-primary btn-block" onclick={signUp}>Criar conta enquanto isso</button>
-					<p class="muted small">
-						Só seu e-mail, sem senha. Já tem conta no Games Night ou no Cotinha? Use o mesmo e-mail. Quem já está na partida
-						volta direto.
-					</p>
+					<div class="gift" aria-hidden="true"><Icon name="gift" size={64} /></div>
 				{/if}
-			{:else if preview.closed}
-				<p class="closed" role="status">{preview.closed}</p>
-				{#if !session.me}
-					<!-- Someone already in, on a new phone or logged out: back in after logging in. -->
-					<button class="btn btn-ghost btn-block" onclick={signUp}>
-						{isRoom ? 'Já está nessa sala? Entre' : 'Já participa? Entre'}
+				<span class="logo"><Logo size={24} /></span>
+			</div>
+
+			<div class="body">
+				<p class="from">
+					<Avatar user={preview.inviter} size={44} radius={22} />
+					<span>
+						<strong>{first}</strong> te chamou
+						{isRoom ? 'para jogar' : 'para o amigo oculto'}
+						<span class="handle">@{preview.inviter.handle}</span>
+					</span>
+				</p>
+
+				{#if preview.room}
+					<h1>
+						{#if mod}<mod.Title size={48} /><span class="sr-only">{preview.room.game.name}</span>{:else}{preview.room.game.name}{/if}
+					</h1>
+					{#if mod}<p class="tagline">{mod.info.tagline}</p>{/if}
+					<ul class="facts">
+						<li><Icon name="door" size={18} />Sala <strong class="code">{preview.room.code}</strong></li>
+						<li><Icon name="friends" size={18} />{people(preview.room.players)} na sala</li>
+						{#if mod}<li><Icon name="play" size={18} />{mod.info.players} · {mod.info.minutes}</li>{/if}
+					</ul>
+				{:else if preview.santa}
+					<h1 class="santa-name">{preview.santa.name}</h1>
+					<ul class="facts">
+						<li><Icon name="calendar" size={18} />Troca em {longDay(preview.santa.exchange_on)}</li>
+						{#if preview.santa.budget}<li><Icon name="gift" size={18} />Valor sugerido: {money(preview.santa.budget)}</li>{/if}
+						<li><Icon name="friends" size={18} />{people(preview.santa.members)} · organizado por {preview.santa.organizer}</li>
+					</ul>
+				{/if}
+
+				{#if preview.closed && preview.waiting}
+					<p class="closed" role="status">{preview.closed}</p>
+					{#if signedIn}
+						<p class="muted small waiting"><span class="spinner" aria-hidden="true"></span>Esta página confere sozinha a cada poucos segundos.</p>
+						<a class="btn btn-ghost btn-block" href="/">Ir para o início</a>
+					{:else}
+						<button class="btn btn-primary btn-block" onclick={signUp}>Criar conta enquanto isso</button>
+						<p class="muted small">
+							Só seu e-mail, sem senha. Já tem conta no Games Night ou no Cotinha? Use o mesmo e-mail. Quem já está na partida
+							volta direto.
+						</p>
+					{/if}
+				{:else if preview.closed}
+					<p class="closed" role="status">{preview.closed}</p>
+					{#if !session.me}
+						<!-- Someone already in, on a new phone or logged out: back in after logging in. -->
+						<button class="btn btn-ghost btn-block" onclick={signUp}>
+							{isRoom ? 'Já está nessa sala? Entre' : 'Já participa? Entre'}
+						</button>
+					{/if}
+					<a class="btn btn-ghost btn-block" href="/">Ir para o início</a>
+				{:else if signedIn && current && !current.can_leave}
+					<p class="closed" role="status">
+						A partida na sua sala, a {current.code} ({current.game.name}), está rolando. Volte para ela ou peça para o host
+						encerrar antes de entrar nesta.
+					</p>
+					<a class="btn btn-primary btn-block" href="/sala/{current.code}"><Icon name="play" size={18} />Voltar para a sala {current.code}</a>
+				{:else if signedIn}
+					{#if current && held.length > 1}
+						<p class="muted small">
+							Você está nas salas <strong>{codeList(held)}</strong>. Agora é uma sala por vez: entrando nesta, você sai de todas.
+						</p>
+					{:else if current}
+						<p class="muted small">
+							Você está na sala <strong class="code">{current.code}</strong> ({current.game.name}). É uma sala por vez: entrando nesta,
+							você sai de lá.
+						</p>
+					{/if}
+					{#if warning}<p class="warning" role="note">{warning}</p>{/if}
+					{#if error}<p class="error" role="alert">{error}</p>{/if}
+					<button class="btn btn-primary btn-block" onclick={() => accept(!!current)} disabled={busy}>
+						{#if isRoom}<Icon name="play" size={18} />{busy
+								? 'Entrando…'
+								: !current
+									? 'Entrar na sala'
+									: held.length > 1
+										? 'Sair de todas e entrar'
+										: `Sair da ${current.code} e entrar`}
+						{:else}<Icon name="gift" size={18} />{busy ? 'Entrando…' : 'Participar'}{/if}
 					</button>
-				{/if}
-				<a class="btn btn-ghost btn-block" href="/">Ir para o início</a>
-			{:else if signedIn && current && !current.can_leave}
-				<p class="closed" role="status">
-					A partida na sua sala, a {current.code} ({current.game.name}), está rolando. Volte para ela ou peça para o host
-					encerrar antes de entrar nesta.
-				</p>
-				<a class="btn btn-primary btn-block" href="/sala/{current.code}"><Icon name="play" size={18} />Voltar para a sala {current.code}</a>
-			{:else if signedIn}
-				{#if current && held.length > 1}
+					{#if current}<a class="btn btn-ghost btn-block" href="/sala/{current.code}">Voltar para a sala {current.code}</a>{/if}
+				{:else}
+					<button class="btn btn-primary btn-block" onclick={signUp}>
+						{isRoom ? 'Criar conta e entrar na sala' : 'Criar conta e participar'}
+					</button>
 					<p class="muted small">
-						Você está nas salas <strong>{codeList(held)}</strong>. Agora é uma sala por vez: entrando nesta, você sai de todas.
-					</p>
-				{:else if current}
-					<p class="muted small">
-						Você está na sala <strong class="code">{current.code}</strong> ({current.game.name}). É uma sala por vez: entrando nesta,
-						você sai de lá.
+						É rapidinho: só seu e-mail, sem senha. Já tem conta no Games Night ou no Cotinha? Use o mesmo e-mail e você entra
+						direto.
 					</p>
 				{/if}
-				{#if warning}<p class="warning" role="note">{warning}</p>{/if}
-				{#if error}<p class="error" role="alert">{error}</p>{/if}
-				<button class="btn btn-primary btn-block" onclick={() => accept(!!current)} disabled={busy}>
-					{#if isRoom}<Icon name="play" size={18} />{busy
-							? 'Entrando…'
-							: !current
-								? 'Entrar na sala'
-								: held.length > 1
-									? 'Sair de todas e entrar'
-									: `Sair da ${current.code} e entrar`}
-					{:else}<Icon name="gift" size={18} />{busy ? 'Entrando…' : 'Participar'}{/if}
-				</button>
-				{#if current}<a class="btn btn-ghost btn-block" href="/sala/{current.code}">Voltar para a sala {current.code}</a>{/if}
-			{:else}
-				<button class="btn btn-primary btn-block" onclick={signUp}>
-					{isRoom ? 'Criar conta e entrar na sala' : 'Criar conta e participar'}
-				</button>
-				<p class="muted small">
-					É rapidinho: só seu e-mail, sem senha. Já tem conta no Games Night ou no Cotinha? Use o mesmo e-mail e você entra
-					direto.
-				</p>
-			{/if}
+			</div>
 		</div>
 	</main>
 {/if}
@@ -409,5 +415,40 @@
 		margin: 0;
 		font-size: 14px;
 		line-height: 1.45;
+	}
+	@media (min-width: 900px) {
+		.invite {
+			max-width: none;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			padding: calc(40px + var(--safe-top)) 24px 40px;
+		}
+		:global(.tabbar) ~ .invite {
+			min-height: calc(100dvh - var(--topbar));
+			padding-top: 40px;
+		}
+		.card {
+			width: 100%;
+			max-width: 480px;
+			border-radius: 16px;
+			overflow: hidden;
+			background: var(--surface);
+			box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+			padding-bottom: 28px;
+		}
+		.gift {
+			height: 240px;
+		}
+		.logo {
+			top: 12px;
+		}
+		.body {
+			padding: 20px 28px 0;
+		}
+		.closed,
+		.warning {
+			background: var(--surface-2);
+		}
 	}
 </style>
