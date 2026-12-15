@@ -81,7 +81,7 @@ The hub finds the game by itself (Go `init()` registration and Vite's `import.me
   - `Ranked`: true only for competitive games, where a match has winners and losers. Cooperative games (Escala) report false and `Place` 0 for everyone: their matches show in the history, with no ranking.
   - `Results`: one per player, bots included, in seat order, with `Place` (1 for the winners, who share it, then 2, 3…), `Won` (first place, or on the winning team), and `Team` ("Devs", "Time Azul") and `Score` (money, points) when the game has them.
   - `Summary`: one short pt-BR line for the history, like "Os hackers venceram com 3 rollbacks".
-  - `Earned`: by user id, the ids of the game's own achievements each player earned in this match. Unknown ids and bots are ignored; earning one again is fine.
+  - `Earned`: by user id, the ids of the game's own achievements each player earned in this match. Unknown ids and bots are ignored; earning one again is fine. A match with bots earns no achievements at all, the game's own included, so the hub ignores `Earned` then.
 - **Achievements** have a kebab-case `ID`, unique in the game, and a pt-BR `Name` and `Description` (how to earn it). The id is stored for everyone who earns it, so it is **stable**: never rename or reuse one. `estreia`, `primeira-vitoria` and `veterano` are the hub's.
 - **Glance** is short pt-BR text: a `Title` ("Rodada 7 de 20"), a `Status` ("Vez de Ana"), `Waiting` (each player the table waits on, with their push text), up to 4 rows (`Shared`, then that player's `Rows`), `Progress` and a timer's `EndsAt`.
 

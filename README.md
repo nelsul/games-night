@@ -169,7 +169,7 @@ Every match that ends is kept, with each player's result as the game tells it.
 
 - **Match history:** the home page shows your last matches: the game, when, how it went for you, who played and achievements earned. A match the host stopped early shows as *encerrada antes do fim*.
 - **Rankings:** a game with winners and losers gets a ranking on its page once it has had a ranked match (most wins, then win rate), of everyone or just you and your friends. Bots, cooperative games and matches stopped early don't count.
-- **Achievements:** earned when a match ends: general ones (*Geral*, like a first match or a match of every game) and each game's (a first match, a first win and ten matches of it, plus the game's own). A toast tells you when you unlock one; each game's page and *Conquistas* (from your profile) list them.
+- **Achievements:** earned when a match ends: general ones (*Geral*, like a first match or a match of every game) and each game's (a first match, a first win and ten matches of it, plus the game's own). Matches with bots don't count: they earn none and don't add up toward any (the lobby says so once a bot sits down). A toast tells you when you unlock one; each game's page and *Conquistas* (from your profile) list them.
 
 <table>
   <tr>
