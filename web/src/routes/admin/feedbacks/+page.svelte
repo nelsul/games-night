@@ -132,7 +132,7 @@
 						<div class="author">
 							{#if it.author}
 								<Avatar user={it.author} size={24} radius={12} />
-								<span>{it.author.name} <span class="muted">@{it.author.handle}</span></span>
+								<span>{it.author.name} {#if it.author.handle}<span class="muted">@{it.author.handle}</span>{/if}</span>
 							{:else}
 								<span class="mask"><Icon name="mask" size={15} /></span>
 								<span class="muted">Anônimo</span>
