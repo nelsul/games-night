@@ -7,11 +7,14 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import PhotoPicker from '$lib/components/PhotoPicker.svelte';
 	import HandleField from '$lib/components/HandleField.svelte';
-	import { feel, haptic, saveFeel, sound, type Graphics } from '$lib/feel.svelte';
+	import { canVibrate, feel, haptic, saveFeel, sound, type Graphics } from '$lib/feel.svelte';
 	import { isApp } from '$lib/native';
 	import { myAchievements, recentlyUnlocked, type Achievements } from '$lib/history';
 	import AchievementList from '$lib/components/AchievementList.svelte';
 	import AchievementProgress from '$lib/components/AchievementProgress.svelte';
+
+	// No vibration setting where nothing vibrates (a computer).
+	const vibrates = canVibrate();
 
 	const graphicsOptions: { value: Graphics; label: string }[] = [
 		{ value: 'auto', label: 'Automático' },
@@ -77,107 +80,114 @@
 
 <svelte:head><title>Perfil · Games Night</title></svelte:head>
 
-<main class="page profile">
+<main class="page wide profile">
 	<h1>Perfil</h1>
-	<PhotoPicker />
-	{#if session.me?.avatar_url}
-		<button type="button" class="link" onclick={removePhoto}>Remover foto</button>
-	{/if}
-	<form onsubmit={save}>
-		<div class="field">
-			<label for="name">Nome</label>
-			<input id="name" class="input" maxlength="24" required bind:value={name} oninput={() => (saved = false)} />
-		</div>
-		<HandleField bind:handle bind:ok={handleOk} current={session.me?.handle ?? ''} />
-		<p class="muted email">{session.me?.email}</p>
-		{#if error}<p class="error" role="alert">{error}</p>{/if}
-		<button class="btn btn-primary btn-block" disabled={busy || !name.trim() || (!nameChanged && !handleChanged) || (handleChanged && !handleOk)}>
-			{saved ? 'Salvo' : 'Salvar'}
-		</button>
-	</form>
-	{#if achievements}
-		<a class="achievements" href="/conquistas">
-			<span class="ach-head">
-				<span class="ach-icon" aria-hidden="true"><Icon name="trophy" size={22} /></span>
-				<strong>Conquistas</strong>
-				<span class="ach-more">Ver todas<Icon name="next" size={18} /></span>
-			</span>
-			<AchievementProgress unlocked={achievements.unlocked} total={achievements.total} />
-			{#if recent.length}
-				<AchievementList items={recent} showGame compact />
-			{:else}
-				<span class="muted ach-empty">Termine uma partida para ganhar a primeira.</span>
-			{/if}
-		</a>
-	{/if}
-	<section class="prefs" aria-labelledby="prefs-title">
-		<h2 id="prefs-title">Nos jogos</h2>
-		<label class="pref">
-			<span><strong>Sons</strong><span class="muted">Efeitos de votos, deploys, rollbacks e chat.</span></span>
-			<input
-				type="checkbox"
-				role="switch"
-				bind:checked={feel.sound}
-				onchange={() => {
-					saveFeel();
-					if (feel.sound) sound('select');
-				}}
-			/>
-		</label>
-		<label class="pref">
-			<span><strong>Vibração</strong><span class="muted">Ao tocar nos botões e nos momentos importantes.</span></span>
-			<input
-				type="checkbox"
-				role="switch"
-				bind:checked={feel.haptics}
-				onchange={() => {
-					saveFeel();
-					if (feel.haptics) haptic('select');
-				}}
-			/>
-		</label>
-		<div class="pref graphics" role="radiogroup" aria-labelledby="graphics-title" aria-describedby="graphics-hint">
-			<span>
-				<strong id="graphics-title">Gráficos</strong>
-				<span class="muted" id="graphics-hint">Caprichados são mais bonitos e gastam mais bateria. No automático, cada aparelho usa o que roda bem nele.</span>
-			</span>
-			<div class="choices">
-				{#each graphicsOptions as o (o.value)}
-					<label class:on={feel.graphics === o.value}>
-						<input
-							type="radio"
-							name="graphics"
-							value={o.value}
-							bind:group={feel.graphics}
-							onchange={() => {
-								saveFeel();
-								haptic('select');
-							}}
-						/>{o.label}
-					</label>
-				{/each}
+	<!-- One column on a phone; on desktop the account on the left, the rest on the right. -->
+	<div class="account">
+		<PhotoPicker />
+		{#if session.me?.avatar_url}
+			<button type="button" class="link" onclick={removePhoto}>Remover foto</button>
+		{/if}
+		<form onsubmit={save}>
+			<div class="field">
+				<label for="name">Nome</label>
+				<input id="name" class="input" maxlength="24" required bind:value={name} oninput={() => (saved = false)} />
 			</div>
-		</div>
-	</section>
-
-	<nav class="links" aria-label="Mais">
-		<a href="/feedback">
-			<Icon name="chat" size={20} /><span><strong>Feedback, bugs e ideias</strong><span class="muted">Conte o que achou ou sugira um jogo.</span></span><Icon name="next" size={18} />
-		</a>
-		{#if session.me?.is_admin}
-			<a href="/admin/feedbacks">
-				<Icon name="inbox" size={20} /><span><strong>Feedbacks recebidos</strong><span class="muted">Só admins veem.</span></span><Icon name="next" size={18} />
-			</a>
-			<a href="/admin/jogos">
-				<Icon name="wrench" size={20} /><span><strong>Jogos em manutenção</strong><span class="muted">Tire um jogo da mesa por um tempo. Só admins veem.</span></span><Icon
-					name="next"
-					size={18}
-				/>
+			<HandleField bind:handle bind:ok={handleOk} current={session.me?.handle ?? ''} />
+			<p class="muted email">{session.me?.email}</p>
+			{#if error}<p class="error" role="alert">{error}</p>{/if}
+			<button class="btn btn-primary btn-block" disabled={busy || !name.trim() || (!nameChanged && !handleChanged) || (handleChanged && !handleOk)}>
+				{saved ? 'Salvo' : 'Salvar'}
+			</button>
+		</form>
+	</div>
+	<div class="side">
+		{#if achievements}
+			<a class="achievements" href="/conquistas">
+				<span class="ach-head">
+					<span class="ach-icon" aria-hidden="true"><Icon name="trophy" size={22} /></span>
+					<strong>Conquistas</strong>
+					<span class="ach-more">Ver todas<Icon name="next" size={18} /></span>
+				</span>
+				<AchievementProgress unlocked={achievements.unlocked} total={achievements.total} />
+				{#if recent.length}
+					<AchievementList items={recent} showGame compact />
+				{:else}
+					<span class="muted ach-empty">Termine uma partida para ganhar a primeira.</span>
+				{/if}
 			</a>
 		{/if}
-	</nav>
+		<section class="prefs" aria-labelledby="prefs-title">
+			<h2 id="prefs-title">Nos jogos</h2>
+			<label class="pref">
+				<span><strong>Sons</strong><span class="muted">Efeitos sonoros dos jogos e do chat.</span></span>
+				<input
+					type="checkbox"
+					role="switch"
+					bind:checked={feel.sound}
+					onchange={() => {
+						saveFeel();
+						if (feel.sound) sound('select');
+					}}
+				/>
+			</label>
+			{#if vibrates}
+				<label class="pref">
+					<span><strong>Vibração</strong><span class="muted">Ao tocar nos botões e nos momentos importantes.</span></span>
+					<input
+						type="checkbox"
+						role="switch"
+						bind:checked={feel.haptics}
+						onchange={() => {
+							saveFeel();
+							if (feel.haptics) haptic('select');
+						}}
+					/>
+				</label>
+			{/if}
+			<div class="pref graphics" role="radiogroup" aria-labelledby="graphics-title" aria-describedby="graphics-hint">
+				<span>
+					<strong id="graphics-title">Gráficos</strong>
+					<span class="muted" id="graphics-hint">Caprichados são mais bonitos e gastam mais bateria. No automático, cada aparelho usa o que roda bem nele.</span>
+				</span>
+				<div class="choices">
+					{#each graphicsOptions as o (o.value)}
+						<label class:on={feel.graphics === o.value}>
+							<input
+								type="radio"
+								name="graphics"
+								value={o.value}
+								bind:group={feel.graphics}
+								onchange={() => {
+									saveFeel();
+									haptic('select');
+								}}
+							/>{o.label}
+						</label>
+					{/each}
+				</div>
+			</div>
+		</section>
 
-	<button type="button" class="btn btn-ghost btn-block" onclick={logout}><Icon name="logout" size={20} />Sair</button>
+		<nav class="links" aria-label="Mais">
+			<a href="/feedback">
+				<Icon name="chat" size={20} /><span><strong>Feedback, bugs e ideias</strong><span class="muted">Conte o que achou ou sugira um jogo.</span></span><Icon name="next" size={18} />
+			</a>
+			{#if session.me?.is_admin}
+				<a href="/admin/feedbacks">
+					<Icon name="inbox" size={20} /><span><strong>Feedbacks recebidos</strong><span class="muted">Só admins veem.</span></span><Icon name="next" size={18} />
+				</a>
+				<a href="/admin/jogos">
+					<Icon name="wrench" size={20} /><span><strong>Jogos em manutenção</strong><span class="muted">Tire um jogo da mesa por um tempo. Só admins veem.</span></span><Icon
+						name="next"
+						size={18}
+					/>
+				</a>
+			{/if}
+		</nav>
+
+		<button type="button" class="btn btn-ghost btn-block" onclick={logout}><Icon name="logout" size={20} />Sair</button>
+	</div>
 </main>
 
 <style>
@@ -185,6 +195,29 @@
 		display: flex;
 		flex-direction: column;
 		gap: 22px;
+	}
+	.account,
+	.side {
+		display: contents;
+	}
+	@media (min-width: 900px) {
+		.profile {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			align-items: start;
+			/* The page is at least as tall as the screen: rows stay at the top. */
+			align-content: start;
+			gap: 22px 48px;
+		}
+		.profile h1 {
+			grid-column: 1 / -1;
+		}
+		.account,
+		.side {
+			display: flex;
+			flex-direction: column;
+			gap: 22px;
+		}
 	}
 	h1 {
 		margin: 8px 0 0;

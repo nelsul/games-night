@@ -68,6 +68,14 @@ function iosTick() {
 	iosSwitch.click();
 }
 
+/**
+ * Whether anything here can vibrate: the app, or a touch screen (Android browsers vibrate, an
+ * iPhone ticks). A computer can't, though its browser may say it has navigator.vibrate.
+ */
+export function canVibrate(): boolean {
+	return isApp() || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+}
+
 export function haptic(kind: Haptic = 'tap') {
 	if (!feel.haptics) return;
 	if (nativeHaptic(kind)) return;
