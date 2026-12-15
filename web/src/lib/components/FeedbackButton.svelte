@@ -1,15 +1,17 @@
 <script lang="ts">
-	// A small tab on the right edge of a room (lobby or match): it opens the feedback form
-	// over the game, so nobody has to leave the match to report a bug. The game being
-	// played goes along with it. It sits below the games' own sheets (z-index 40), so it
-	// never covers a choice the game is asking for.
+	// A button in a room (the lobby's header, and the chat's, which every match opens) that
+	// opens the feedback form over the game, so nobody has to leave the match to report a bug.
+	// The game being played goes along with it. It used to float on the screen's right edge,
+	// where it covered the games' own buttons and cards.
 	import { fade, fly } from 'svelte/transition';
+	import { dialog } from '$lib/dialog';
 	import { ms } from '$lib/feel.svelte';
 	import FeedbackForm from './FeedbackForm.svelte';
 	import Icon from './Icon.svelte';
 	import type { FeedbackKind } from '$lib/api';
 
-	let { game }: { game?: { id: string; name: string } } = $props();
+	let { game, label = false }: { game?: { id: string; name: string }; /** Says "Feedback" beside the icon. */ label?: boolean } =
+		$props();
 
 	let open = $state(false);
 	let sent = $state<null | { anonymous: boolean }>(null);
@@ -20,22 +22,23 @@
 		kind = 'bug';
 		open = true;
 	}
-
-	function onkeydown(e: KeyboardEvent) {
-		if (open && e.key === 'Escape') open = false;
-	}
 </script>
 
-<svelte:window {onkeydown} />
-
-<button class="tab" onclick={show} aria-label="Mandar feedback ou reportar um bug" title="Feedback ou bug">
-	<Icon name="bug" size={18} />
+<button class="trigger" class:label onclick={show} aria-label="Mandar feedback ou reportar um bug" title="Feedback ou bug">
+	<Icon name="bug" size={label ? 18 : 22} />{#if label}<span aria-hidden="true">Feedback</span>{/if}
 </button>
 
 {#if open}
-	<div class="fb-sheet" role="dialog" aria-modal="true" aria-labelledby="fb-title" transition:fade={{ duration: ms(150) }}>
-		<button class="backdrop" onclick={() => (open = false)} aria-label="Fechar"></button>
-		<div class="card" in:fly={{ y: 60, duration: ms(260) }}>
+	<div class="fb-sheet" role="presentation" transition:fade={{ duration: ms(150) }}>
+		<button class="backdrop" onclick={() => (open = false)} aria-label="Fechar" tabindex="-1"></button>
+		<div
+			class="card"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="fb-title"
+			use:dialog={() => (open = false)}
+			in:fly={{ y: 60, duration: ms(260) }}
+		>
 			<header>
 				<h2 id="fb-title">{sent ? 'Valeu!' : 'Fale com a gente'}</h2>
 				<button class="close" onclick={() => (open = false)} aria-label="Fechar"><Icon name="close" size={20} /></button>
@@ -51,28 +54,27 @@
 {/if}
 
 <style>
-	.tab {
-		position: fixed;
-		right: 0;
-		top: 42%;
-		z-index: 40;
-		width: 30px;
+	.trigger {
+		min-width: 44px;
 		height: 44px;
-		padding: 0 0 0 4px;
-		border: 1px solid rgba(255, 255, 255, 0.18);
-		border-right: none;
-		border-radius: 12px 0 0 12px;
-		background: rgba(20, 20, 20, 0.72);
-		color: rgba(255, 255, 255, 0.8);
+		padding: 0;
+		border: none;
+		border-radius: 22px;
+		background: none;
+		color: var(--muted);
 		display: flex;
 		align-items: center;
 		justify-content: center;
+		gap: 6px;
 		cursor: pointer;
-		-webkit-backdrop-filter: blur(6px);
-		backdrop-filter: blur(6px);
+		font-size: 14px;
+		font-weight: 600;
 	}
-	.tab:active {
-		background: rgba(40, 40, 40, 0.9);
+	.trigger.label {
+		padding: 0 12px;
+	}
+	.trigger:active {
+		background: var(--surface-2);
 	}
 	.fb-sheet {
 		position: fixed;
@@ -106,6 +108,9 @@
 		flex-direction: column;
 		gap: 14px;
 	}
+	.card:focus {
+		outline: none;
+	}
 	header {
 		display: flex;
 		align-items: center;
@@ -129,6 +134,12 @@
 	}
 	p {
 		margin: 0;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.trigger:hover {
+			background: var(--surface-2);
+			color: var(--text);
+		}
 	}
 	/* On desktop the sheet becomes a dialog in the middle of the screen. */
 	@media (min-width: 900px) {
