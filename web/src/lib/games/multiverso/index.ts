@@ -39,7 +39,7 @@ const game: GameModule = {
 	Match,
 	LobbyOptions,
 	screenshots: [
-		{ src: '/games/multiverso/screens/escolha.webp', caption: 'Deslize entre as coleções, escolha o deck e o tapete da sua mesa' },
+		{ src: '/games/multiverso/screens/escolha.webp', caption: 'Escolha a coleção do seu deck e o tapete da sua mesa' },
 		{ src: '/games/multiverso/screens/deck.webp', caption: 'Ver deck: uma carta por vez, com o que cada selo significa' },
 		{ src: '/games/multiverso/screens/tutorial.webp', caption: 'Um tutorial de 3 passos na primeira partida' },
 		{ src: '/games/multiverso/screens/mesa.webp', caption: 'A mesa cabe na tela, com selos legíveis embaixo de cada carta' },

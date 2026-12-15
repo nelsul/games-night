@@ -1,6 +1,7 @@
 <script lang="ts">
 	// A deck read card by card. The first page explains how to read a card; then there is one
 	// page for each card, with what its seals mean. Swipe sideways or use the arrows.
+	import { MediaQuery } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
 	import Card from './Card.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -23,6 +24,8 @@
 		chosen?: boolean;
 	} = $props();
 
+	// a mouse can't swipe the pages: it uses the buttons below
+	const mouse = new MediaQuery('(hover: hover) and (pointer: fine)');
 	let track = $state<HTMLElement | null>(null);
 	let page = $state(0);
 	const total = $derived(cards.length + 1);
@@ -82,7 +85,7 @@
 					<li><b>{p.n}</b><span><strong>{p.name}</strong> {p.text}</span></li>
 				{/each}
 			</ol>
-			<p class="swipe">Deslize para ver as cartas do deck →</p>
+			<p class="swipe">{mouse.current ? 'Clique em Próxima para ver as cartas do deck' : 'Deslize para ver as cartas do deck →'}</p>
 		</section>
 
 		{#each cards as c (c.id)}

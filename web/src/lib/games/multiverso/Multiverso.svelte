@@ -60,8 +60,10 @@
 	const slotW = $derived(Math.max(46, Math.min(Math.floor((boxH - 20) / 1.4), Math.floor((boxW - 6 * (match.slots - 1)) / match.slots) - 2, wide ? 150 : 124)));
 	const handW = $derived(wide ? Math.max(64, Math.min(Math.floor(vh * 0.15), 120)) : Math.max(54, Math.min(Math.floor(vh * 0.095), 110)));
 	let viewDeck = $state<string | null>(null);
-	// A mouse or trackpad, not a finger: it can't swipe the row of decks, so it gets arrows.
+	// A mouse or trackpad, not a finger: it can't swipe the row of decks, so it gets arrows,
+	// and the hints say "clique" instead of "toque".
 	const mouse = new MediaQuery('(hover: hover) and (pointer: fine)');
+	const tapWord = $derived(mouse.current ? 'Clique' : 'Toque');
 	// From 900 px the collections sit side by side instead of in a row you swipe.
 	const roomy = new MediaQuery('(min-width: 900px)');
 	let carousel = $state<HTMLElement | null>(null);
@@ -78,11 +80,11 @@
 	setContext('mv-quick', () => !!match.quick);
 
 	// ---- How to play, shown once on this phone in the quick game ----
-	const tutorialSteps = [
+	const tutorialSteps = $derived([
 		{ title: 'Jogue até 2 cartas', text: 'Todo turno você compra 1 carta e pode jogar até 2. Criaturas ficam na mesa (até 3), ações funcionam na hora e a reação fica virada até a hora certa.' },
-		{ title: 'Ataque!', text: 'As criaturas atacam no mesmo turno em que entram. Toque numa criatura sua e depois no alvo, ou arraste a criatura até ele.' },
+		{ title: 'Ataque!', text: `As criaturas atacam no mesmo turno em que entram. ${tapWord} numa criatura sua e depois no alvo, ou arraste a criatura até ele.` },
 		{ title: 'Zere a vida do outro', text: 'Todo mundo começa com 20 de vida. Quem joga primeiro joga só 1 carta no primeiro turno. Quem chegar a zero perde. Cartas com dado rolam 1D6 e o resultado decide o efeito.' }
-	];
+	]);
 	let tutorial = $state(false);
 	let tutorialStep = $state(0);
 	let tutorialOffered = false; // once per match screen, so a new snapshot doesn't start it over
@@ -816,7 +818,7 @@
 					{/if}
 				</div>
 			{:else if count > 2}
-				<p class="small center hintline">Toque num adversário para ver a mesa dele.</p>
+				<p class="small center hintline">{tapWord} num adversário para ver a mesa dele.</p>
 			{/if}
 
 			<div class="midline" aria-live="polite" role="button" tabindex="0" onclick={() => (histOpen = true)} onkeydown={(e) => e.key === 'Enter' && (histOpen = true)} title="Ver o histórico">
@@ -945,13 +947,13 @@
 				{/if}
 			</div>
 			{#if aiming === 'own'}
-				<p class="small center">Toque numa criatura sua para ser o alvo.</p>
+				<p class="small center">{tapWord} numa criatura sua para ser o alvo.</p>
 			{:else if aiming === 'player'}
-				<p class="small center">Toque no adversário que vai levar.</p>
+				<p class="small center">{tapWord} no adversário que vai levar.</p>
 			{:else if aiming === 'foe'}
-				<p class="small center">Toque na criatura inimiga que será o alvo. Em arena, toque antes no adversário para ver a mesa dele.</p>
+				<p class="small center">{tapWord} na criatura inimiga que será o alvo. Em arena, {tapWord.toLowerCase()} antes no adversário para ver a mesa dele.</p>
 			{:else if attacker !== null}
-				<p class="small center">Toque numa criatura do adversário, ou no botão para atacar o jogador.{bet ? ' A aposta rola 1D6: 4 ou mais dá +2 de ataque; senão -1.' : ''}</p>
+				<p class="small center">{tapWord} numa criatura do adversário, ou no botão para atacar o jogador.{bet ? ' A aposta rola 1D6: 4 ou mais dá +2 de ataque; senão -1.' : ''}</p>
 			{/if}
 		{/if}
 		</div>
@@ -1133,7 +1135,7 @@
 				<ul class="kw">
 					{#each z.seals ?? [] as k (k)}<li><strong>{sealNames[k]}</strong> {sealHelp[k]}</li>{/each}
 				</ul>
-				<p class="small center">Toque para fechar</p>
+				<p class="small center">{mouse.current ? 'Clique ou aperte Esc para fechar' : 'Toque para fechar'}</p>
 			</div>
 		</div>
 	{/if}
