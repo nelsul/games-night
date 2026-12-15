@@ -15,7 +15,7 @@
     <string name="widget_santa_sample_note">24 de dez. · Sorteio feito</string>
     <string name="widget_match_sample_label">Partida · WJT2</string>
     <string name="widget_match_sample_title">Banco Manaux</string>
-    <string name="widget_match_sample_line">Rodada 7 de 20 · Vez de Ana</string>
+    <string name="widget_match_sample_line">Rodada 7 de 20</string>
     <string name="widget_match_sample_chip">Sua vez</string>
     <string name="widget_match_sample_note">2 novidades</string>
     <!-- Launcher shortcuts (xml/shortcuts.xml). The short label is for tight spots, such as a shortcut pinned to the home screen. -->
