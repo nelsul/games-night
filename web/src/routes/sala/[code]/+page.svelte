@@ -446,16 +446,14 @@
 							<p class="muted">Completam a mesa e jogam sozinhos, com uma estratégia simples.</p>
 						{/if}
 					</div>
+					<!-- Always the same buttons in the same places, so a second click never lands on
+					     one that moved under the pointer (Tirar bots right after Completar). -->
 					<div class="bots-actions">
-						{#if missing > 0}
-							<button class="btn btn-primary" onclick={() => addBots(missing)} disabled={botsBusy}>
-								Completar com {missing} {missing === 1 ? 'bot' : 'bots'}
-							</button>
-						{/if}
 						<button class="btn btn-ghost" onclick={() => addBots(1)} disabled={botsBusy || full}>+ 1 bot</button>
-						{#if withBots}
-							<button class="btn btn-ghost" onclick={() => removeBots()} disabled={botsBusy}>Tirar bots</button>
-						{/if}
+						<button class="btn btn-ghost" onclick={() => removeBots()} disabled={botsBusy || !withBots}>Tirar bots</button>
+						<button class="btn btn-primary" onclick={() => addBots(missing)} disabled={botsBusy || missing === 0}>
+							{missing > 0 ? `Completar com ${missing} ${missing === 1 ? 'bot' : 'bots'}` : 'Completar com bots'}
+						</button>
 					</div>
 					{#if botsError}<p class="error" role="alert">{botsError}</p>{/if}
 				</section>
@@ -465,7 +463,23 @@
 				<game.LobbyOptions {room} {isHost} onchange={took} />
 			{/if}
 
-			<div class="bottom">
+			{#if (withBots && !botsCard) || maint}
+				<div class="notes">
+					{#if withBots && !botsCard}
+						{@render noAchievements()}
+					{/if}
+					{#if maint}
+						<MaintenanceNotice
+							maintenance={maint}
+							text="A partida só pode começar quando o jogo sair da manutenção. Tente de novo mais tarde."
+						/>
+					{/if}
+				</div>
+			{/if}
+
+			<!-- Where things stand and what to do about it, always in reach: it sticks to the
+			     bottom of the screen while the lobby's options scroll by. -->
+			<div class="dock">
 				<p class="muted center">
 					{room.players.length} de {room.game.max_players} ·
 					{#if maint}
@@ -482,28 +496,21 @@
 						esperando o host começar
 					{/if}
 				</p>
-				{#if withBots && !botsCard}
-					{@render noAchievements()}
-				{/if}
-				{#if maint}
-					<MaintenanceNotice
-						maintenance={maint}
-						text="A partida só pode começar quando o jogo sair da manutenção. Tente de novo mais tarde."
-					/>
-				{/if}
 				{#if startError && !maint}<p class="error center" role="alert">{startError}</p>{/if}
-				{#if isHost}
-					<button
-						class="btn btn-primary btn-block"
-						disabled={missing > 0 || !!notReady || !!maint || !room.game.available || starting}
-						onclick={start}
-					>
-						<Icon name="play" size={18} />{starting ? 'Distribuindo crachás…' : 'Começar partida'}
+				<div class="dock-actions">
+					<button class="btn btn-danger-ghost leave" onclick={() => (leaving = { code, live })} aria-label="Sair da sala">
+						<Icon name="door" size={18} />{isHost ? 'Sair' : 'Sair da sala'}
 					</button>
-				{/if}
-				<button class="btn btn-danger-ghost btn-block" onclick={() => (leaving = { code, live })}>
-					<Icon name="door" size={18} />Sair da sala
-				</button>
+					{#if isHost}
+						<button
+							class="btn btn-primary start"
+							disabled={missing > 0 || !!notReady || !!maint || !room.game.available || starting}
+							onclick={start}
+						>
+							<Icon name="play" size={18} />{starting ? 'Começando…' : 'Começar partida'}
+						</button>
+					{/if}
+				</div>
 			</div>
 		</div>
 	{/if}
@@ -603,7 +610,8 @@
 		display: flex;
 		flex-direction: column;
 		gap: 20px;
-		padding-bottom: calc(24px + var(--safe-bottom));
+		/* The dock at the bottom keeps clear of the home indicator itself. */
+		padding-bottom: 0;
 	}
 	header {
 		height: 44px;
@@ -788,6 +796,13 @@
 		justify-content: center;
 		cursor: pointer;
 	}
+	/* A 48px target around the small round button. */
+	.remove::before {
+		content: '';
+		position: absolute;
+		inset: -9px;
+		border-radius: 50%;
+	}
 	.bots {
 		background: var(--surface);
 		border-radius: var(--radius);
@@ -811,7 +826,7 @@
 		gap: 8px;
 	}
 	.bots-actions .btn {
-		height: 42px;
+		height: 44px;
 		font-size: 14px;
 		padding: 0 14px;
 	}
@@ -855,13 +870,13 @@
 		color: #fff;
 		font-weight: 600;
 	}
-	.bottom {
-		margin-top: auto;
+	.notes {
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
 	}
-	.bottom p {
+	.notes p,
+	.dock p {
 		margin: 0;
 		font-size: 13px;
 	}
@@ -870,9 +885,34 @@
 		align-items: center;
 		gap: 6px;
 	}
-	.bottom .no-achievements {
+	.notes .no-achievements {
 		justify-content: center;
 		text-align: center;
+	}
+	/* Stuck to the bottom of the screen, across the page's side padding, so the lobby scrolls
+	   under it. At the end of a short lobby it rests at the bottom of the page. */
+	.dock {
+		position: sticky;
+		bottom: 0;
+		z-index: 5;
+		margin: auto -16px 0;
+		padding: 12px 16px calc(12px + var(--safe-bottom));
+		background: var(--bg);
+		border-top: 1px solid var(--line);
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.dock-actions {
+		display: flex;
+		gap: 10px;
+	}
+	.dock-actions .btn {
+		flex: 1;
+	}
+	.dock-actions .leave:not(:only-child) {
+		flex: 0 0 auto;
+		padding: 0 18px;
 	}
 	.sheet {
 		position: fixed;
@@ -987,7 +1027,7 @@
 			grid-template-rows: auto auto 1fr;
 			align-content: start;
 			gap: 28px 56px;
-			padding-bottom: 48px;
+			padding-bottom: 32px;
 		}
 		header,
 		.problem,
@@ -1020,8 +1060,11 @@
 			flex-direction: column;
 			gap: 20px;
 		}
-		.bottom {
-			margin-top: 0;
+		/* At the bottom of the column, and of the screen while the column runs past it. */
+		.dock {
+			margin: 0;
+			padding: 12px 0 16px;
+			border-top: none;
 		}
 		/* Bottom sheets become dialogs in the middle of the screen. */
 		.sheet {
