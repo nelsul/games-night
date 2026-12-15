@@ -33,7 +33,7 @@ func setup(t *testing.T, n int, opts Options) *State {
 	return s
 }
 
-// deal replaces p's castles with fresh cards of the given characters.
+// deal replaces p's cards with fresh cards of the given characters.
 func deal(s *State, p string, roles ...Role) {
 	s.Hands[p] = nil
 	for _, r := range roles {
@@ -84,7 +84,7 @@ func TestSetupDealsTheDeck(t *testing.T) {
 			count[c.Role]++
 		}
 		for _, p := range s.Players {
-			if len(s.Hands[p]) != Castles || s.Coins[p] != 2 {
+			if len(s.Hands[p]) != HandSize || s.Coins[p] != 2 {
 				t.Fatalf("%d players: %s got %v and %d coins", n, p, s.Hands[p], s.Coins[p])
 			}
 			total += len(s.Hands[p])
@@ -191,7 +191,7 @@ func TestChallengeLostSwapsTheProvenCard(t *testing.T) {
 	deal(s, "p1", Guardian)
 	must(t, s, "p0", Action{Type: Tax}, t0)
 	must(t, s, "p1", Action{Type: "challenge"}, t0)
-	// p1 had one castle: it falls at once and p1 is out; the tax goes through.
+	// p1 had one card: it falls at once and p1 is out; the tax goes through.
 	if s.Alive("p1") || s.Coins["p0"] != 5 || s.Current() != "p2" {
 		t.Fatalf("alive %v coins %d turn %s", s.Alive("p1"), s.Coins["p0"], s.Current())
 	}
@@ -285,7 +285,7 @@ func TestStealTakesWhatThereIs(t *testing.T) {
 	mustFail(t, s, "p1", Action{Type: Steal, Target: "p1"}, t0)
 }
 
-func TestAmbushCanTakeBothCastles(t *testing.T) {
+func TestAmbushCanTakeBothCards(t *testing.T) {
 	s := setup(t, 3, DefaultOptions())
 	deal(s, "p0", Mercenary, Baron)
 	deal(s, "p1", Knight, Herald)
@@ -295,7 +295,7 @@ func TestAmbushCanTakeBothCastles(t *testing.T) {
 		t.Fatal("the Ambush is paid up front")
 	}
 	must(t, s, "p1", Action{Type: "challenge"}, t0)
-	// p1 doubted a real Mercenary: one castle for the doubt, then one for the Ambush.
+	// p1 doubted a real Mercenary: one card for the doubt, then one for the Ambush.
 	must(t, s, "p1", Action{Type: "lose", Card: cardOf(s, "p1", Knight)}, t0)
 	if s.Phase != PhaseBlock {
 		t.Fatalf("p1 may still block with a Guardian: %s", s.Phase)
@@ -314,7 +314,7 @@ func TestAmbushBlockedKeepsTheCoinsSpent(t *testing.T) {
 	must(t, s, "p2", Action{Type: "block", Claim: Guardian}, t0)
 	passAll(t, s)
 	if s.Coins["p0"] != 1 || s.Hidden("p2") != 2 {
-		t.Fatal("blocked Ambush: coins stay spent, castle stands")
+		t.Fatal("blocked Ambush: coins stay spent, the card stands")
 	}
 	s2 := setup(t, 3, DefaultOptions())
 	s2.Coins["p0"] = 2
@@ -362,7 +362,7 @@ func TestSiegeWithTheWrongGuessWastesTheCoins(t *testing.T) {
 	s.Coins["p0"] = 7
 	must(t, s, "p0", Action{Type: Siege, Target: "p1", Guess: Baron}, t0)
 	if s.Coins["p0"] != 0 || s.Hidden("p1") != 2 || s.Current() != "p1" {
-		t.Fatal("a wrong guess: coins gone, castles stand")
+		t.Fatal("a wrong guess: coins gone, cards stand")
 	}
 	e := s.Events[len(s.Events)-1]
 	if e.Type != "siege" || e.OK || e.Role != Baron {
@@ -482,7 +482,7 @@ func TestViewKeepsSecrets(t *testing.T) {
 	}
 }
 
-func TestViewShowsFallenCastlesAndCan(t *testing.T) {
+func TestViewShowsFallenCardsAndCan(t *testing.T) {
 	s := setup(t, 3, DefaultOptions())
 	deal(s, "p1", Knight, Guardian)
 	s.Coins["p0"] = 7
