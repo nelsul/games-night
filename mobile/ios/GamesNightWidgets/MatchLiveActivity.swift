@@ -228,13 +228,19 @@ struct CompactTrailing: View {
 	}
 }
 
-/// When another app shares the Dynamic Island: a red dot on my turn, else the progress or the mark.
+/// When another app shares the Dynamic Island: on my turn the GN mark in white on a red disc (a plain red dot would read
+/// as the system's recording light), else the progress or the red mark.
 struct Minimal: View {
 	let state: MatchAttributes.ContentState
 
 	var body: some View {
 		if state.yourTurn, !state.over {
-			Circle().fill(GN.red).frame(width: 12, height: 12)
+			Text("GN")
+				.font(GN.display(12))
+				.foregroundStyle(.white)
+				.frame(width: 22, height: 22)
+				.background(Circle().fill(GN.red))
+				.accessibilityLabel("Sua vez")
 		} else if let progress = state.progress {
 			Ring(value: state.over ? 1 : progress).frame(width: 16, height: 16)
 		} else {

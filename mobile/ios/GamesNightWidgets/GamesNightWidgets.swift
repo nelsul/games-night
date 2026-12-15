@@ -60,7 +60,7 @@ extension WidgetData {
 		return WidgetData(
 			updatedAt: "",
 			santa: Santa(id: "", name: "Natal da Família", exchangeOn: exchangeOn, drawn: true),
-			match: Match(room: "WJT2", game: "Banco Manaux", gameId: "manaux", status: "playing", yourTurn: true, line: "Rodada 7 de 20 · Vez de Ana"),
+			match: Match(room: "WJT2", game: "Banco Manaux", gameId: "manaux", status: "playing", yourTurn: true, line: "Rodada 7 de 20"),
 			inbox: 2
 		)
 	}
