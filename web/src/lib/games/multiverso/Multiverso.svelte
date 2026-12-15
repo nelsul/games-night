@@ -6,6 +6,7 @@
 	// Playing: tap a card in your hand and press "Jogar". To attack, tap one of your creatures,
 	// then a creature of theirs (or the button to hit the player). Hold any card to read it.
 	import { onDestroy, setContext } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { fade, fly, scale } from 'svelte/transition';
 	import { cubicOut, backOut } from 'svelte/easing';
 	import Title from './Title.svelte';
@@ -59,8 +60,16 @@
 	const slotW = $derived(Math.max(46, Math.min(Math.floor((boxH - 20) / 1.4), Math.floor((boxW - 6 * (match.slots - 1)) / match.slots) - 2, wide ? 150 : 124)));
 	const handW = $derived(wide ? Math.max(64, Math.min(Math.floor(vh * 0.15), 120)) : Math.max(54, Math.min(Math.floor(vh * 0.095), 110)));
 	let viewDeck = $state<string | null>(null);
+	// A mouse or trackpad, not a finger: it can't swipe the row of decks, so it gets arrows.
+	const mouse = new MediaQuery('(hover: hover) and (pointer: fine)');
+	// From 900 px the collections sit side by side instead of in a row you swipe.
+	const roomy = new MediaQuery('(min-width: 900px)');
 	let carousel = $state<HTMLElement | null>(null);
 	let carouselIdx = $state(0);
+	function showDeck(i: number) {
+		const el = carousel?.children[Math.max(0, Math.min(carousel.children.length - 1, i))];
+		if (carousel && el instanceof HTMLElement) carousel.scrollTo({ left: el.offsetLeft, behavior: reducedMotion ? 'auto' : 'smooth' });
+	}
 	const deckCards = $derived(
 		Object.values(match.cards)
 			.filter((c) => c.collection === viewDeck)
@@ -658,7 +667,7 @@
 	</div>
 {/snippet}
 
-<div class="mv" class:quake class:isquick={quick} class:playing={match.phase === 'play'}>
+<div class="mv" class:quake class:isquick={quick} class:picking={match.phase === 'pick'} class:playing={match.phase === 'play'}>
 	<header class="bar">
 		<a href="/" aria-label="Voltar ao início"><Icon name="back" /></a>
 		<Title size={vw < 380 ? 18 : 22} />
@@ -677,7 +686,7 @@
 
 	{#if match.phase === 'pick'}
 		<h1 class="title">Escolha o seu deck</h1>
-		<p class="small center">Deslize para ver as coleções. Qualquer deck enfrenta qualquer outro.</p>
+		<p class="small center">{roomy.current ? '' : mouse.current ? 'Use as setas para ver as coleções. ' : 'Deslize para ver as coleções. '}Qualquer deck enfrenta qualquer outro.</p>
 		<div class="carousel" bind:this={carousel} onscroll={() => carousel && (carouselIdx = Math.round(carousel.scrollLeft / carousel.clientWidth))}>
 			{#each match.collections ?? [] as c (c.id)}
 				{@const chosen = mine.collection === c.id}
@@ -703,8 +712,17 @@
 			{/each}
 		</div>
 		{#if (match.collections?.length ?? 0) > 1}
-			<div class="dots" aria-hidden="true">
-				{#each match.collections ?? [] as c, i (c.id)}<i class:on={i === carouselIdx}></i>{/each}
+			{@const last = (match.collections?.length ?? 1) - 1}
+			<div class="dots" role="group" aria-label="Coleções">
+				{#if mouse.current}
+					<button class="arrow" disabled={carouselIdx <= 0} onclick={() => showDeck(carouselIdx - 1)} aria-label="Coleção anterior"><Icon name="back" size={20} /></button>
+				{/if}
+				{#each match.collections ?? [] as c, i (c.id)}
+					<button class="dot" class:on={i === carouselIdx} aria-current={i === carouselIdx} aria-label={c.name} onclick={() => showDeck(i)}><i></i></button>
+				{/each}
+				{#if mouse.current}
+					<button class="arrow" disabled={carouselIdx >= last} onclick={() => showDeck(carouselIdx + 1)} aria-label="Próxima coleção"><Icon name="next" size={20} /></button>
+				{/if}
 			</div>
 		{/if}
 		<h2 class="subtitle">Tapete da sua mesa</h2>
@@ -2100,6 +2118,7 @@
 	}
 	/* ---- the deck carousel ---- */
 	.carousel {
+		position: relative; /* the decks' offsetLeft counts from here */
 		display: flex;
 		gap: 12px;
 		overflow-x: auto;
@@ -2118,16 +2137,76 @@
 	.dots {
 		display: flex;
 		justify-content: center;
-		gap: 8px;
+		align-items: center;
 	}
-	.dots i {
-		width: 9px;
-		height: 9px;
+	.dot {
+		width: 44px;
+		height: 44px;
+		display: grid;
+		place-items: center;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
+	}
+	.dot i {
+		width: 10px;
+		height: 10px;
 		border-radius: 50%;
 		background: #2a4064;
+		transition: background 0.2s;
 	}
-	.dots i.on {
+	.dot.on i {
 		background: #ffd24a;
+	}
+	.arrow {
+		width: 44px;
+		height: 44px;
+		margin: 0 6px;
+		display: grid;
+		place-items: center;
+		border-radius: 999px;
+		border: 1px solid #2a4064;
+		background: #0e1730aa;
+		color: inherit;
+		cursor: pointer;
+	}
+	.arrow:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.dot:hover:not(.on) i {
+			background: #4a6894;
+		}
+		.arrow:hover:not(:disabled) {
+			background: #1a2848;
+			border-color: #3c5a8a;
+		}
+	}
+	/* computers and big tablets: the collections side by side, nothing to swipe */
+	@media (min-width: 900px) {
+		.mv.picking {
+			max-width: 1120px;
+		}
+		.carousel {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+			overflow: visible;
+		}
+		.carousel .deck .two {
+			margin-top: auto;
+		}
+		.dots {
+			display: none;
+		}
+		.picking .mats {
+			grid-template-columns: repeat(4, 1fr);
+		}
+		.picking .who {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		}
 	}
 	.zoom-body .kw li {
 		margin-bottom: 4px;
