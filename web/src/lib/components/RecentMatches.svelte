@@ -73,6 +73,9 @@
 		gap: 10px;
 	}
 	.scroller {
+		/* Positioned, so the cards' visually hidden text (absolutely positioned) is clipped by
+		   the scroller like the cards are, instead of widening the whole page. */
+		position: relative;
 		display: flex;
 		gap: 8px;
 		overflow-x: auto;
@@ -87,6 +90,7 @@
 		display: none;
 	}
 	.card {
+		position: relative;
 		width: 172px;
 		flex-shrink: 0;
 		border-radius: var(--radius);
