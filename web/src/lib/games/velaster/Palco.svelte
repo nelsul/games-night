@@ -4,7 +4,7 @@
 	// the text typing out, the dice, the effects, the mood's music and each character's
 	// voice. It remembers on this phone which beat was seen last, so a reconnect only plays
 	// what's new (and a long absence skips to the last few beats; the Diário has the rest).
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { fade, scale } from 'svelte/transition';
 	import { ms, reducedMotion } from '$lib/feel.svelte';
 	import { atributoNome, bonusTexto, C, cenaSrc, cenarioSrc, lugar, resultadoNome, retratoSrc, visual, type Batida, type Jogador, type Palco, type Presente, type Rolagem } from './types';
@@ -16,6 +16,7 @@
 		jogadores,
 		som,
 		chave,
+		encerrada = false,
 		onidle,
 		onvisto
 	}: {
@@ -24,6 +25,8 @@
 		jogadores: Jogador[];
 		som: Sound;
 		chave: string;
+		/** The host ended the campaign: there's nothing left worth playing. */
+		encerrada?: boolean;
 		onidle?: (idle: boolean) => void;
 		onvisto?: (seq: number) => void;
 	} = $props();
@@ -144,6 +147,16 @@
 	// pace with the story. Declared after the first load, so its first report is where this
 	// phone stopped, not the 0 before it.
 	$effect(() => onvisto?.(visto));
+
+	// The host ended the campaign: what was still to play is dropped (the Diário keeps it
+	// all) and the box says so at once, rather than playing on to an end that tells nothing.
+	// A real ending's epilogue plays as any beat does.
+	let fechada = false;
+	$effect(() => {
+		if (fechada || !encerrada || !iniciado) return;
+		fechada = true;
+		untrack(() => pular(true));
+	});
 
 	// New beats arrive: play them. With Auto off, dice that have landed wait for a tap like
 	// any beat does: the master's beats come a moment after them and mustn't sweep the result
@@ -291,8 +304,9 @@
 		else tocando = false;
 	}
 
-	/** Skip everything still to play. */
-	export function pular() {
+	/** Skip everything still to play. fim: the campaign was ended, and the box keeps the last
+	 *  word, the card that says so. */
+	export function pular(fim = false) {
 		clearTimeout(timer);
 		clearInterval(typing);
 		clearInterval(girando);
@@ -302,7 +316,7 @@
 		visto = lastSeq;
 		salvarVisto(visto);
 		stage = ate(visto);
-		atual = batidas.findLast((b) => b.tipo === 'fala' || b.tipo === 'narracao') ?? null;
+		atual = batidas.findLast((b) => b.tipo === 'fala' || b.tipo === 'narracao' || (fim && b.tipo === 'capitulo')) ?? null;
 		mostrados = atual?.texto.length ?? 0;
 		pronto = true;
 		tocando = false;
