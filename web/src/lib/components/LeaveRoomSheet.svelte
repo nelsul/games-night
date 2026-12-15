@@ -1,8 +1,9 @@
 <script lang="ts">
 	// "Sair da sala?": the confirmation before leaving a room, from the lobby, the home page or
-	// Salas. The server may refuse (a match being played): the reason shows here.
+	// Salas. The server may refuse (a match being played): the reason shows here. The host of a
+	// match being played ends it first, from here.
 	import { fly } from 'svelte/transition';
-	import { ApiError, type RoomStatus } from '$lib/api';
+	import { api, ApiError, type RoomStatus } from '$lib/api';
 	import { dialog } from '$lib/dialog';
 	import { ms } from '$lib/feel.svelte';
 	import { leaveRoom } from '$lib/rooms.svelte';
@@ -31,14 +32,19 @@
 	let busy = $state(false);
 	let error = $state('');
 
+	// The host of a match being played ends it on the way out.
+	const ending = $derived(status === 'playing' && isHost);
+
 	const note = $derived(
-		status === 'playing'
-			? 'Com a partida rolando, só dá para sair depois que o host encerrar, ou se ninguém jogar por 1 hora (aí ela acaba para todos).'
-			: alone
-				? 'Você é a última pessoa na sala, então ela fecha.'
-				: isHost
-					? 'Você é o host: quem entrou depois de você assume.'
-					: 'Dá para voltar com o código enquanto a sala estiver aberta.'
+		ending
+			? 'Você é o host, então a partida acaba para todo mundo quando você sai.'
+			: status === 'playing'
+				? 'Com a partida rolando, só dá para sair depois que o host encerrar, ou se ninguém jogar por 1 hora (aí ela acaba para todos).'
+				: alone
+					? 'Você é a última pessoa na sala, então ela fecha.'
+					: isHost
+						? 'Você é o host: quem entrou depois de você assume.'
+						: 'Dá para voltar com o código enquanto a sala estiver aberta.'
 	);
 
 	function close() {
@@ -49,6 +55,12 @@
 		busy = true;
 		error = '';
 		try {
+			if (ending) {
+				// Already over (409) is fine: leaving is all that's left.
+				await api.post(`/rooms/${code}/stop`).catch((err) => {
+					if (!(err instanceof ApiError && err.status === 409)) throw err;
+				});
+			}
 			await leaveRoom(code);
 		} catch (err) {
 			error = err instanceof ApiError ? err.message : 'Não deu para sair da sala. Tente de novo.';
@@ -73,7 +85,7 @@
 		<p id="leave-text" class="muted"><strong>{game}</strong>. {note}</p>
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 		<button class="btn btn-danger btn-block" onclick={leave} disabled={busy}>
-			<Icon name="door" size={18} />{busy ? 'Saindo…' : 'Sair da sala'}
+			<Icon name="door" size={18} />{busy ? 'Saindo…' : ending ? 'Encerrar a partida e sair' : 'Sair da sala'}
 		</button>
 		<button class="btn btn-ghost btn-block" onclick={close} disabled={busy}>Cancelar</button>
 	</div>

@@ -50,6 +50,8 @@ type CurrentRoom struct {
 	// CanLeave says switching takes them out of it: false while its match is being played
 	// (unless nobody has moved in it for an hour).
 	CanLeave bool `json:"can_leave"`
+	// IsHost says they host it: a match they can't leave is theirs to end.
+	IsHost bool `json:"is_host"`
 }
 
 // roomConflict is the 409 for someone who is already in another room.
@@ -75,6 +77,8 @@ func newConflict(held []heldRoom) *roomConflict {
 		return r.Code + " (" + r.Game.Name + ")"
 	}
 	switch {
+	case !c.Current.CanLeave && c.Current.IsHost:
+		c.Error = "A partida na sala " + name(c.Current) + " está rolando, e você é o host. Encerre a partida antes de entrar em outra sala."
 	case !c.Current.CanLeave:
 		c.Error = "A partida na sala " + name(c.Current) + " está rolando. Volte para ela ou peça para o host encerrar antes de entrar em outra sala."
 	case len(held) == 1:
@@ -104,7 +108,7 @@ type rowsQuerier interface {
 // who joined several before the one-room rule.
 func roomsOf(ctx context.Context, q rowsQuerier, uid, except string) ([]heldRoom, error) {
 	rows, err := q.Query(ctx, `
-		SELECT r.id::text, r.code, r.game, r.status, r.status <> 'playing' OR r.updated_at < now() - `+staleMatch+`
+		SELECT r.id::text, r.code, r.game, r.status, r.status <> 'playing' OR r.updated_at < now() - `+staleMatch+`, r.host_id = $1
 		FROM rooms r JOIN room_players p ON p.room_id = r.id AND p.user_id = $1
 		WHERE r.status IN ('lobby', 'playing', 'finished') AND r.id::text <> $2::text
 		ORDER BY r.status = 'playing' DESC, r.updated_at DESC, r.id`, uid, except)
@@ -116,7 +120,7 @@ func roomsOf(ctx context.Context, q rowsQuerier, uid, except string) ([]heldRoom
 	for rows.Next() {
 		var h heldRoom
 		var gameID string
-		if err := rows.Scan(&h.id, &h.Code, &gameID, &h.Status, &h.CanLeave); err != nil {
+		if err := rows.Scan(&h.id, &h.Code, &gameID, &h.Status, &h.CanLeave, &h.IsHost); err != nil {
 			return nil, err
 		}
 		h.Game, _ = findGame(gameID)

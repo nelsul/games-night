@@ -217,7 +217,10 @@ export interface RoomSummary {
 	game: Game;
 	status: RoomStatus;
 	is_host: boolean;
+	/** Everyone at the table, bots included. */
 	players: number;
+	/** Only the people: the room closes when the last one leaves, whatever bots are left. */
+	people: number;
 	updated_at: string;
 }
 
@@ -231,6 +234,8 @@ export interface CurrentRoom {
 	status: RoomStatus;
 	/** Switching takes them out of it: false while its match is being played. */
 	can_leave: boolean;
+	/** They host it: a match they can't leave is theirs to end. */
+	is_host: boolean;
 }
 
 /** GET /api/links/{token}: what an invite link shows, logged in or not. */

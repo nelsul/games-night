@@ -299,26 +299,31 @@ func (a *App) createRoom(ctx context.Context, code, game, hostID string, switchi
 }
 
 type RoomSummary struct {
-	Code      string    `json:"code"`
-	Game      Game      `json:"game"`
-	Status    string    `json:"status"`
-	IsHost    bool      `json:"is_host"`
+	Code   string `json:"code"`
+	Game   Game   `json:"game"`
+	Status string `json:"status"`
+	IsHost bool   `json:"is_host"`
+	// Players counts everyone at the table, bots included; People only the people. The room
+	// closes when the last person leaves, whatever bots are left.
 	Players   int       `json:"players"`
+	People    int       `json:"people"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // handleListRooms lists the open rooms the person is in, their current room first (the same
 // one a conflict names). One at most, except for people who joined several before the
-// one-room rule: they can still open and leave each.
+// one-room rule: they can still open and leave each, so every one of them is listed (a
+// conflict names them all).
 func (a *App) handleListRooms(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	uid := currentUser(ctx)
 	rows, err := a.db.Query(ctx, `
 		SELECT r.code, r.game, r.status, r.host_id = $1, r.updated_at,
-			(SELECT count(*) FROM room_players x WHERE x.room_id = r.id)
+			(SELECT count(*) FROM room_players x WHERE x.room_id = r.id),
+			(SELECT count(*) FROM room_players x JOIN users u ON u.id = x.user_id WHERE x.room_id = r.id AND NOT u.is_bot)
 		FROM rooms r JOIN room_players p ON p.room_id = r.id AND p.user_id = $1
 		WHERE r.status IN ('lobby', 'playing', 'finished')
-		ORDER BY r.status = 'playing' DESC, r.updated_at DESC LIMIT 20`, uid)
+		ORDER BY r.status = 'playing' DESC, r.updated_at DESC`, uid)
 	if err != nil {
 		a.serverError(w, r, err)
 		return
@@ -328,7 +333,7 @@ func (a *App) handleListRooms(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var s RoomSummary
 		var gameID string
-		if err := rows.Scan(&s.Code, &gameID, &s.Status, &s.IsHost, &s.UpdatedAt, &s.Players); err != nil {
+		if err := rows.Scan(&s.Code, &gameID, &s.Status, &s.IsHost, &s.UpdatedAt, &s.Players, &s.People); err != nil {
 			a.serverError(w, r, err)
 			return
 		}
@@ -528,7 +533,11 @@ func (a *App) handleLeaveRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if l.refused {
-		writeError(w, 409, "A partida está rolando. Peça para o host encerrar antes de sair. Se ninguém jogar por 1 hora, você pode sair.")
+		if rr.HostID == uid {
+			writeError(w, 409, "A partida está rolando, e você é o host. Encerre a partida antes de sair.")
+		} else {
+			writeError(w, 409, "A partida está rolando. Peça para o host encerrar antes de sair. Se ninguém jogar por 1 hora, você pode sair.")
+		}
 		return
 	}
 	a.afterLeave(l, uid)

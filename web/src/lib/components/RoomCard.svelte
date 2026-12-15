@@ -10,6 +10,8 @@
 	let { room, onleft }: { room: RoomSummary; onleft: (code: string) => void } = $props();
 	const game = $derived(games[room.game.id]);
 	const fill = $derived(Math.min(100, Math.round((room.players / room.game.max_players) * 100)));
+	// Bots fill seats but don't keep a room open: it closes when the last person leaves.
+	const bots = $derived(room.players - room.people);
 	let leaving = $state(false);
 </script>
 
@@ -22,8 +24,8 @@
 	<div class="body">
 		<h3 id="room-{room.code}">{room.game.name} · Sala {room.code}</h3>
 		<p class="muted">
-			{roomStatusLabel(room.status)} · {room.players}
-			{room.players === 1 ? 'pessoa' : 'pessoas'}{room.is_host ? ' · você é host' : ''}
+			{roomStatusLabel(room.status)} · {room.people}
+			{room.people === 1 ? 'pessoa' : 'pessoas'}{bots ? ` e ${bots} ${bots === 1 ? 'bot' : 'bots'}` : ''}{room.is_host ? ' · você é host' : ''}
 		</p>
 		<div class="actions">
 			<a class="btn btn-primary" href="/sala/{room.code}"><Icon name="play" size={18} />Voltar</a>
@@ -38,7 +40,7 @@
 		game={room.game.name}
 		status={room.status}
 		isHost={room.is_host}
-		alone={room.players === 1}
+		alone={room.people === 1}
 		onleft={() => {
 			leaving = false;
 			onleft(room.code);

@@ -150,6 +150,33 @@ export async function switchRooms(): Promise<void> {
 	await goto(p.roomPath(r)).catch(() => {});
 }
 
+/**
+ * "Encerrar a partida e criar/entrar", for the host of the match being played in their room: ends
+ * it for everyone, as the match's own "Encerrar partida" would, and then switches.
+ */
+export async function endMatchAndSwitch(): Promise<void> {
+	const p = pending;
+	const code = roomSwitch.current?.code;
+	if (!p || !code || roomSwitch.busy) return;
+	roomSwitch.busy = true;
+	roomSwitch.error = '';
+	try {
+		await api.post(`/rooms/${code}/stop`);
+	} catch (err) {
+		// Already over (409): switching is all that's left.
+		if (!(err instanceof ApiError && err.status === 409)) {
+			if (pending === p) {
+				roomSwitch.error = err instanceof ApiError ? err.message : 'Não deu para encerrar a partida. Tente de novo.';
+				roomSwitch.busy = false;
+			}
+			return;
+		}
+	}
+	if (pending !== p) return;
+	roomSwitch.busy = false;
+	await switchRooms();
+}
+
 /** "Voltar para a sala XXXX": there first, then the page that asked hears it was declined. */
 export async function backToCurrentRoom(): Promise<void> {
 	const code = roomSwitch.current?.code;
