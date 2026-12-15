@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { ApiError } from '$lib/api';
+	import { ApiError, background, type Game } from '$lib/api';
 	import { createRoom, games } from '$lib/games';
 	import { gameRanking, myAchievements, type Achievements, type Ranking } from '$lib/history';
 	import Icon from '$lib/components/Icon.svelte';
@@ -29,6 +29,9 @@
 	// This game's achievements, loaded when their tab first opens.
 	let achievements = $state<Achievements | null>(null);
 	let achievementsError = $state('');
+	// Whether bots can sit at this game's table (the catalog, GET /api/games, as the lobby
+	// knows it): only then does the Conquistas tab say matches with bots don't count.
+	let bots = $state(false);
 
 	// Another game opened in place: start over on the first tab.
 	$effect(() => {
@@ -39,6 +42,7 @@
 			tab = 'roles';
 			ranking = achievements = null;
 			achievementsError = '';
+			bots = false;
 		});
 		gameRanking(id, 'all').then(
 			(r) => {
@@ -46,6 +50,9 @@
 			},
 			() => {}
 		);
+		background<Game[]>('GET', '/games').then(({ data }) => {
+			if (!done) bots = !!data?.some((g) => g.id === id && g.bots);
+		});
 		return () => {
 			done = true;
 		};
@@ -170,7 +177,7 @@
 						<p class="muted">Este jogo ainda não tem conquistas.</p>
 					{:else}
 						<AchievementProgress unlocked={achievements.unlocked} total={achievements.total} label="Conquistas de {game.name}" />
-						<p class="muted no-bots">Partidas com bots não valem conquistas.</p>
+						{#if bots}<p class="muted no-bots">Partidas com bots não valem conquistas.</p>{/if}
 						<AchievementList items={achievements.items} />
 					{/if}
 				</div>
