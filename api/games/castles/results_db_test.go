@@ -68,9 +68,9 @@ func testDB(t *testing.T) *pgxpool.Pool {
 	return db
 }
 
-// Outcome reads the room's open match: nothing before the end, then the
+// Outcome and Glance read the room's open match: nothing before the end, then the
 // places, the summary and the achievements; a closed match is no longer the room's.
-func TestOutcomeThroughTheDatabase(t *testing.T) {
+func TestOutcomeAndGlanceThroughTheDatabase(t *testing.T) {
 	db := testDB(t)
 	ctx := context.Background()
 	g := New()
@@ -82,6 +82,9 @@ func TestOutcomeThroughTheDatabase(t *testing.T) {
 	if o, err := g.Outcome(ctx, db, room); o != nil || err != nil {
 		t.Fatalf("no match: %+v %v", o, err)
 	}
+	if gl, err := g.Glance(ctx, db, room); gl != nil || err != nil {
+		t.Fatalf("no match: %+v %v", gl, err)
+	}
 
 	s := setup(t, 3, DefaultOptions())
 	state, _ := json.Marshal(s)
@@ -90,6 +93,10 @@ func TestOutcomeThroughTheDatabase(t *testing.T) {
 	}
 	if o, err := g.Outcome(ctx, db, room); o != nil || err != nil {
 		t.Fatalf("still playing: %+v %v", o, err)
+	}
+	gl, err := g.Glance(ctx, db, room)
+	if err != nil || gl == nil || gl.Waiting["p0"] != waitTurn {
+		t.Fatalf("glance %+v %v", gl, err)
 	}
 
 	state, _ = json.Marshal(played(t))
