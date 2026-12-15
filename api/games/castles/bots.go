@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Bot strategy: only what a person in the bot's seat could know (its own castles, the
+// Bot strategy: only what a person in the bot's seat could know (its own cards, the
 // fallen ones, coins and the table's story), with some randomness. It mostly tells the
 // truth, bluffs now and then, and doubts claims that the open cards make unlikely.
 
@@ -49,7 +49,7 @@ func BotAction(s *State, bot string, now time.Time, rng *rand.Rand) *Action {
 
 func (s *State) has(p string, r Role) bool { return s.holds(p, r) >= 0 }
 
-// rivals are the other lords still in, the strongest first: more castles, then more coins.
+// rivals are the other lords still in, the strongest first: more cards, then more coins.
 func rivals(s *State, bot string, rng *rand.Rand) []string {
 	out := s.others(bot)
 	rng.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
@@ -92,8 +92,8 @@ func botTurn(s *State, bot string, rng *rand.Rand) *Action {
 	return &Action{Type: Income}
 }
 
-// seen is how many cards of r the bot can see: its own standing castles and every
-// fallen castle at the table.
+// seen is how many cards of r the bot can see: its own standing cards and every
+// fallen card at the table.
 func seen(s *State, bot string, r Role) int {
 	n := 0
 	for _, p := range s.Players {
@@ -107,7 +107,7 @@ func seen(s *State, bot string, r Role) int {
 }
 
 // botDoubts: a claim whose every copy is already in sight is a sure bluff. Otherwise the
-// more copies in sight, the likelier a doubt, and a bot about to lose its last castle
+// more copies in sight, the likelier a doubt, and a bot about to lose its last card
 // to an Ambush gambles.
 func botDoubts(s *State, bot string, rng *rand.Rand) bool {
 	pd := s.Pending
@@ -200,7 +200,7 @@ func botGuess(s *State, bot, target string, rng *rand.Rand) Role {
 // botValue is how much the bot likes holding r.
 var botValue = map[Role]int{Baron: 5, Mercenary: 4, Guardian: 3, Knight: 3, Herald: 2}
 
-// botGiveUp is the standing castle the bot minds losing least.
+// botGiveUp is the standing card the bot minds losing least.
 func botGiveUp(s *State, bot string) int {
 	best, id := 1<<30, 0
 	for _, c := range s.Hands[bot] {

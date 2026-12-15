@@ -1,10 +1,10 @@
 // Package castles is the rules engine of Castles, a medieval bluffing game. Each lord
-// rules two castles, each one guarded by a character kept face down. On your turn you
+// holds two cards, each one a character kept face down. On your turn you
 // take an action, and many actions claim a character: you may claim one you don't
-// have. Anyone may doubt a claim; whoever is wrong loses a castle. The last lord with a
-// castle standing wins.
+// have. Anyone may doubt a claim; whoever is wrong loses a card. The last lord with a
+// card standing wins.
 //
-// The Siege is this game's own twist: it only brings a castle down when the attacker
+// The Siege is this game's own twist: it only brings a card down when the attacker
 // names a character the defender really has.
 //
 // The engine is pure: Setup deals a match, Apply validates and applies one action and
@@ -20,19 +20,19 @@ import (
 const (
 	MinPlayers = 3
 	MaxPlayers = 7
-	Castles    = 2  // cards dealt to each lord
+	HandSize   = 2  // cards dealt to each lord
 	SiegeCost  = 7  // coins for a Siege
 	AmbushCost = 3  // coins for an Ambush
 	ForcedAt   = 10 // with this many coins, a lord must lay siege (when the option is on)
 	keepEvents = 40
 )
 
-// Role is a character that guards a castle.
+// Role is the character on a card.
 type Role string
 
 const (
 	Baron     Role = "baron"     // Tributo: +3. Blocks the Dízimo.
-	Mercenary Role = "mercenary" // Emboscada: pay 3, a castle falls. Blocked by the Guardian.
+	Mercenary Role = "mercenary" // Emboscada: pay 3, a card falls. Blocked by the Guardian.
 	Knight    Role = "knight"    // Saque: take 2 coins. Blocks the Saque.
 	Herald    Role = "herald"    // Diplomacia: draw 2, give back 2. Blocks the Saque.
 	Guardian  Role = "guardian"  // Blocks the Emboscada.
@@ -48,10 +48,10 @@ const (
 	Income   = "income"   // Colheita: +1, nobody can stop it
 	Aid      = "aid"      // Dízimo do Povo: +2, a Baron blocks it
 	Tax      = "tax"      // Tributo (Baron): +3
-	Ambush   = "ambush"   // Emboscada (Mercenary): pay 3, the target loses a castle
+	Ambush   = "ambush"   // Emboscada (Mercenary): pay 3, the target loses a card
 	Steal    = "steal"    // Saque (Knight): take up to 2 coins from the target
 	Exchange = "exchange" // Diplomacia (Herald): draw 2 cards, give 2 back
-	Siege    = "siege"    // Cerco: pay 7, the target loses a castle (if the guess is right)
+	Siege    = "siege"    // Cerco: pay 7, the target loses a card (if the guess is right)
 )
 
 // Kinds is every turn action.
@@ -71,7 +71,7 @@ const (
 	PhaseChallenge      = "challenge"       // the table may doubt the action's character
 	PhaseBlock          = "block"           // the target (or anyone, for the Dízimo) may block
 	PhaseBlockChallenge = "block_challenge" // the table may doubt the block's character
-	PhaseLose           = "lose"            // a lord picks which castle falls
+	PhaseLose           = "lose"            // a lord picks which card falls
 	PhaseExchange       = "exchange"        // the Herald picks which cards to keep
 	PhaseOver           = "over"
 )
@@ -132,7 +132,7 @@ func Copies(players int) int {
 type Card struct {
 	ID   int  `json:"id"`
 	Role Role `json:"role"`
-	Lost bool `json:"lost"` // the castle fell: the card is face up for everyone
+	Lost bool `json:"lost"` // the card fell: it is face up for everyone
 }
 
 // Pending is the action being played out this turn.
@@ -148,7 +148,7 @@ type Pending struct {
 	Deadline   time.Time       `json:"deadline"` // zero when there is no time limit
 }
 
-// Loss is a lord who owes a castle.
+// Loss is a lord who owes a card.
 type Loss struct {
 	Player string `json:"player"`
 	Reason string `json:"reason"` // challenge, ambush, siege
@@ -177,7 +177,7 @@ type State struct {
 	Phase          string            `json:"phase"`
 	Turn           int               `json:"turn"` // index into Players
 	Pending        *Pending          `json:"pending,omitempty"`
-	Losses         []Loss            `json:"losses"`          // lords who still owe a castle, in order
+	Losses         []Loss            `json:"losses"`          // lords who still owe a card, in order
 	Next           string            `json:"next,omitempty"`  // what happens once the losses are paid
 	Drawn          []Card            `json:"drawn,omitempty"` // the Herald's 2 cards
 	Events         []Event           `json:"events"`
@@ -187,7 +187,7 @@ type State struct {
 	PhaseStartedAt time.Time         `json:"phase_started_at"`
 }
 
-// Setup shuffles the deck, deals 2 castles and the starting coins to everyone, and
+// Setup shuffles the deck, deals 2 cards and the starting coins to everyone, and
 // picks who plays first.
 func Setup(players []string, opts Options, rng *rand.Rand, now time.Time) (*State, error) {
 	if err := opts.CheckStart(len(players)); err != nil {
@@ -212,8 +212,8 @@ func Setup(players []string, opts Options, rng *rand.Rand, now time.Time) (*Stat
 	}
 	shuffle(s.Deck, rng)
 	for _, p := range players {
-		s.Hands[p] = slices.Clone(s.Deck[:Castles])
-		s.Deck = s.Deck[Castles:]
+		s.Hands[p] = slices.Clone(s.Deck[:HandSize])
+		s.Deck = s.Deck[HandSize:]
 		s.Coins[p] = opts.StartCoins
 	}
 	s.Deck = slices.Clone(s.Deck)
@@ -258,7 +258,7 @@ func (s *State) log(e Event) {
 // Current is whose turn it is.
 func (s *State) Current() string { return s.Players[s.Turn] }
 
-// Hidden is how many castles p still has standing.
+// Hidden is how many cards p still has standing.
 func (s *State) Hidden(p string) int {
 	n := 0
 	for _, c := range s.Hands[p] {
@@ -269,7 +269,7 @@ func (s *State) Hidden(p string) int {
 	return n
 }
 
-// Alive reports whether p still has a castle.
+// Alive reports whether p still has a card.
 func (s *State) Alive(p string) bool { return s.Hidden(p) > 0 }
 
 func (s *State) alivePlayers() []string {
@@ -282,7 +282,7 @@ func (s *State) alivePlayers() []string {
 	return out
 }
 
-// holds is the index in p's hand of a standing castle guarded by r, or -1.
+// holds is the index in p's hand of a standing card of r, or -1.
 func (s *State) holds(p string, r Role) int {
 	return slices.IndexFunc(s.Hands[p], func(c Card) bool { return !c.Lost && c.Role == r })
 }
@@ -293,7 +293,7 @@ type Action struct {
 	Target string `json:"target,omitempty"`
 	Guess  Role   `json:"guess,omitempty"` // the Siege's guess
 	Claim  Role   `json:"claim,omitempty"` // the character a block claims
-	Card   int    `json:"card,omitempty"`  // the castle that falls (lose)
+	Card   int    `json:"card,omitempty"`  // the card that falls (lose)
 	Cards  []int  `json:"cards,omitempty"` // the cards the Herald keeps (keep)
 }
 
@@ -383,9 +383,9 @@ func (s *State) declare(p string, a Action, now time.Time) error {
 	return nil
 }
 
-// siege pays 7 and, with the guessing rule, brings down the castle the attacker named,
+// siege pays 7 and, with the guessing rule, brings down the card the attacker named,
 // if the target has one; a wrong guess wastes the coins. Without the rule, the target
-// picks which castle falls.
+// picks which card falls.
 func (s *State) siege(p string, a Action, now time.Time) error {
 	s.Coins[p] -= SiegeCost
 	if !s.Options.SiegeGuess {
@@ -569,7 +569,7 @@ func (s *State) challenge(p string, now time.Time, rng *rand.Rand) error {
 	s.log(Event{Type: "challenge", Player: p, Target: claimant, Role: role, OK: i < 0})
 	if i >= 0 {
 		// The claim was true: the card goes back into the deck for a fresh one, so it
-		// can't be tracked, and the doubter loses a castle.
+		// can't be tracked, and the doubter loses a card.
 		s.Deck = append(s.Deck, s.Hands[claimant][i])
 		shuffle(s.Deck, rng)
 		s.Hands[claimant][i] = s.Deck[0]
@@ -613,12 +613,12 @@ func (s *State) block(p string, claim Role, now time.Time) error {
 	return nil
 }
 
-// owe queues a castle that p must give up.
+// owe queues a card that p must give up.
 func (s *State) owe(p, reason string) {
 	s.Losses = append(s.Losses, Loss{Player: p, Reason: reason})
 }
 
-// settle collects the castles owed: a lord with one castle left loses it at once; one
+// settle collects the cards owed: a lord with one card left loses it at once; one
 // with two picks. Once nobody owes anything, the turn goes on as s.Next says.
 func (s *State) settle(now time.Time) {
 	for len(s.Losses) > 0 && s.Phase != PhaseOver {
@@ -657,7 +657,7 @@ func (s *State) holdsAny(p string) int {
 	return slices.IndexFunc(s.Hands[p], func(c Card) bool { return !c.Lost })
 }
 
-// reveal brings down p's castle at index i, for everyone to see.
+// reveal brings down p's card at index i, for everyone to see.
 func (s *State) reveal(p string, i int, reason string) {
 	s.Hands[p][i].Lost = true
 	s.log(Event{Type: "lose", Player: p, Role: s.Hands[p][i].Role, Kind: reason})
@@ -691,7 +691,7 @@ func (s *State) lose(p string, id int, now time.Time) error {
 	return nil
 }
 
-// keep ends the Herald's Diplomacy: of their standing castles plus the 2 drawn cards,
+// keep ends the Herald's Diplomacy: of their standing cards plus the 2 drawn cards,
 // they keep as many as they had standing; the rest go back into the deck.
 func (s *State) keep(p string, ids []int, now time.Time, rng *rand.Rand) error {
 	if s.Phase != PhaseExchange || s.Pending == nil || s.Pending.Actor != p {
@@ -748,7 +748,7 @@ func hasDupInt(xs []int) bool {
 	return false
 }
 
-// endTurn passes the turn to the next lord with a castle standing.
+// endTurn passes the turn to the next lord with a card standing.
 func (s *State) endTurn(now time.Time) {
 	if s.Phase == PhaseOver {
 		return

@@ -5,8 +5,8 @@ import (
 	"time"
 )
 
-// PlayerView is what everyone sees of a lord: coins, how many castles still stand and
-// the characters of the ones that fell. Standing castles stay face down.
+// PlayerView is what everyone sees of a lord: coins, how many cards still stand and
+// the characters of the ones that fell. Standing cards stay face down.
 type PlayerView struct {
 	ID       string `json:"id"`
 	Coins    int    `json:"coins"`
@@ -29,25 +29,25 @@ type PendingView struct {
 
 // Me is what only this player sees.
 type Me struct {
-	Hand  []Card `json:"hand"`  // standing and fallen castles, characters included
+	Hand  []Card `json:"hand"`  // standing and fallen cards, characters included
 	Drawn []Card `json:"drawn"` // the Herald's 2 cards, while choosing
 	Keep  int    `json:"keep"`  // how many to keep in the Diplomacy
 	Out   bool   `json:"out"`
 	// Can lists what this player may do right now: turn kinds, "challenge", "pass",
 	// "block:<role>", "lose" or "keep". Screens and tips read it.
 	Can []string `json:"can"`
-	// Owe is why this player must give up a castle now (challenge, ambush, siege).
+	// Owe is why this player must give up a card now (challenge, ambush, siege).
 	Owe string `json:"owe,omitempty"`
 }
 
-// View is what one player may see. The deck's order, other people's standing castles
+// View is what one player may see. The deck's order, other people's standing cards
 // and the Herald's draw never leave the server (until the end, when every hand opens).
 type View struct {
 	Phase      string            `json:"phase"`
 	Players    []PlayerView      `json:"players"`
 	Turn       string            `json:"turn"`
 	Pending    *PendingView      `json:"pending,omitempty"`
-	Loser      string            `json:"loser,omitempty"` // who is picking a castle to lose
+	Loser      string            `json:"loser,omitempty"` // who is picking a card to lose
 	Deck       int               `json:"deck"`
 	Copies     int               `json:"copies"` // cards of each character in the game
 	Events     []Event           `json:"events"`
