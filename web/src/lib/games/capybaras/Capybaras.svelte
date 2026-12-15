@@ -10,6 +10,7 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Announcements from '$lib/components/Announcements.svelte';
 	import { Announcer } from '$lib/announcer.svelte';
+	import { dialog } from '$lib/dialog';
 	import Icon from '$lib/components/Icon.svelte';
 	import Title from './Title.svelte';
 	import CardFace from './CardFace.svelte';
@@ -268,6 +269,13 @@
 	}
 
 	// ---- Hiding the jaguar back ----
+	const hiding = $derived(match.phase === 'defuse' && match.turn === me);
+	// Esc (or Android's back button) tucks the sheet away to look at the table; the dock
+	// brings it back, since the turn can't go on until the jaguar is hidden.
+	let hideAway = $state(false);
+	$effect(() => {
+		if (!hiding) hideAway = false;
+	});
 	let hideAt = $state(0);
 	const hideLabel = (i: number) =>
 		i === 0 ? 'No topo: a próxima carta' : i === match.deck ? 'No fundo do monte' : `${i + 1}ª carta de cima`;
@@ -439,7 +447,21 @@
 	});
 
 	const ranking = $derived(match.winner ? [match.winner, ...[...match.out].reverse()] : [...match.out].reverse());
+
+	// Esc closes the sheet on top. With focus inside a sheet its dialog action already did;
+	// this covers focus left on the page behind (Android's back button sends an Esc too).
+	function onkeydown(e: KeyboardEvent) {
+		if (e.key !== 'Escape') return;
+		if (confirmStop) confirmStop = false;
+		else if (reading) reading = null;
+		else if (showPeek) showPeek = false;
+		else if (hiding && !hideAway) hideAway = true;
+		else return;
+		e.preventDefault();
+	}
 </script>
+
+<svelte:window {onkeydown} />
 
 <div class="cc">
 	<header class="bar">
@@ -635,6 +657,8 @@
 					<button class="btn draw block" disabled={busy} onclick={draw}>
 						Comprar carta{#if match.turns_left > 1} <span class="small">(vez 1 de {match.turns_left})</span>{/if}
 					</button>
+				{:else if hiding && hideAway}
+					<button class="btn primary block" onclick={() => (hideAway = false)}>Esconder a onça</button>
 				{/if}
 			</div>
 		{/if}
@@ -646,9 +670,16 @@
 	{/if}
 </div>
 
-{#if match.phase === 'defuse' && match.turn === me}
-	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="hide-title" transition:fade={{ duration: ms(150) }}>
-		<div class="sheet-card" in:fly={{ y: 60, duration: ms(260) }}>
+{#if hiding && !hideAway}
+	<div class="sheet" role="presentation" transition:fade={{ duration: ms(150) }}>
+		<div
+			class="sheet-card"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="hide-title"
+			use:dialog={() => (hideAway = true)}
+			in:fly={{ y: 60, duration: ms(260) }}
+		>
 			<CardArt kind="jaguar" size={72} />
 			<h2 id="hide-title">Esconda a onça</h2>
 			<p class="muted">Ninguém vê onde. Bem no topo, a próxima capivara compra ela.</p>
@@ -668,8 +699,8 @@
 {/if}
 
 {#if showPeek && match.me.peek.length}
-	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="peek-title" transition:fade={{ duration: ms(150) }}>
-		<div class="sheet-card">
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (showPeek = false)} transition:fade={{ duration: ms(150) }}>
+		<div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="peek-title" use:dialog={() => (showPeek = false)}>
 			<h2 id="peek-title">Topo do monte</h2>
 			<p class="muted">Só você está vendo. A primeira é a próxima a sair.</p>
 			<div class="peek">
@@ -685,9 +716,15 @@
 {/if}
 
 {#if reading}
-	<div class="sheet" role="dialog" aria-modal="true" aria-label={cardName(reading)} transition:fade={{ duration: ms(150) }}>
-		<button class="sheet-close" onclick={() => (reading = null)} aria-label="Fechar"></button>
-		<div class="sheet-card reading" in:fly={{ y: 40, duration: ms(220) }}>
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (reading = null)} transition:fade={{ duration: ms(150) }}>
+		<div
+			class="sheet-card reading"
+			role="dialog"
+			aria-modal="true"
+			aria-label={cardName(reading)}
+			use:dialog={() => (reading = null)}
+			in:fly={{ y: 40, duration: ms(220) }}
+		>
 			<CardFace kind={reading} width={190} text />
 			<button class="btn primary block" onclick={() => (reading = null)}>Fechar</button>
 		</div>
@@ -707,8 +744,8 @@
 </Announcements>
 
 {#if confirmStop}
-	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="stop-title">
-		<div class="sheet-card">
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (confirmStop = false)}>
+		<div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="stop-title" use:dialog={() => (confirmStop = false)}>
 			<h2 id="stop-title">Encerrar a partida?</h2>
 			<p class="muted">Todo mundo volta para o lobby e a partida não conta.</p>
 			<button class="btn danger block" onclick={stop}>Encerrar</button>
@@ -1055,16 +1092,6 @@
 		user-select: none;
 		-webkit-user-select: none;
 	}
-	.sheet-close {
-		position: absolute;
-		inset: 0;
-		border: none;
-		background: none;
-		cursor: default;
-	}
-	.sheet-card.reading {
-		position: relative;
-	}
 	.seats li.pickable button {
 		border-color: var(--sand);
 		background: rgba(246, 231, 200, 0.12);
@@ -1334,6 +1361,9 @@
 		gap: 12px;
 		text-align: center;
 	}
+	.sheet-card:focus {
+		outline: none;
+	}
 	.sheet-card h2 {
 		margin: 0;
 		font-size: 22px;
@@ -1390,6 +1420,21 @@
 		border-radius: 50%;
 		background: #fbf1dc;
 		padding: 10px;
+	}
+	/* On desktop the sheets are dialogs in the middle of the screen. */
+	@media (min-width: 900px) {
+		.sheet {
+			align-items: center;
+			padding: 24px;
+		}
+		.sheet-card {
+			max-width: 460px;
+			border-radius: 20px;
+			padding-bottom: 22px;
+		}
+		.sheet-card.reading {
+			max-width: 340px;
+		}
 	}
 	@keyframes bob {
 		0%,
