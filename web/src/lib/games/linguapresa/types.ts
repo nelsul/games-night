@@ -47,9 +47,11 @@ export interface Options {
 	seconds: number;
 }
 
+/** The hints follow the server's rules (Setup in api/games/linguapresa/engine.go): 4 to 16
+ *  people, an even number for pairs, a multiple of 3 from 6 for trios. */
 export const modeChoices: { id: Options['mode']; label: string; hint: string }[] = [
-	{ id: 'two', label: 'Dois times', hint: 'Qualquer número de pessoas, de 4 a 10' },
-	{ id: 'pairs', label: 'Duplas', hint: 'Número par de pessoas: 4, 6, 8 ou 10' },
+	{ id: 'two', label: 'Dois times', hint: 'Qualquer número de pessoas, de 4 a 16' },
+	{ id: 'pairs', label: 'Duplas', hint: 'Número par de pessoas, de 4 a 16' },
 	{ id: 'trios', label: 'Trios', hint: '6, 9, 12 ou 15 pessoas' }
 ];
 export const lapChoices = [1, 2];
