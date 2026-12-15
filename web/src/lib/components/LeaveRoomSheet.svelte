@@ -59,8 +59,6 @@
 	}
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && close()} />
-
 <div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && close()}>
 	<div
 		class="sheet-card"
