@@ -1,5 +1,5 @@
 import type { CapacitorConfig } from '@capacitor/cli';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 // The app is a native shell around the live site: the WebView opens gamesnight.nelsul.com
 // (server.url), so login, API calls, sockets and uploads work exactly as in the browser, and
@@ -12,8 +12,14 @@ const url = process.env.GN_APP_URL || 'https://gamesnight.nelsul.com';
 const local = url.startsWith('http://');
 
 // The offline page is served from the app itself (capacitor://localhost, https://localhost), so it
-// can't learn the site's address from its own location. Every sync writes it next to the page.
-writeFileSync('www/server.js', `window.GN_SERVER_URL = ${JSON.stringify(url)};\n`);
+// can't learn the site's address from its own location, and Android serves that one file and
+// nothing next to it. Every sync writes it into www/ from offline.html, with the address inside.
+const offline = readFileSync('offline.html', 'utf8');
+const marked = /^.*\/\/ GN_SERVER_URL$/m;
+if (!marked.test(offline)) throw new Error('offline.html: the GN_SERVER_URL line is missing');
+// As a JS string inside <script>: "<" escaped, so no address can close the tag.
+const site = JSON.stringify(url.endsWith('/') ? url : url + '/').replace(/</g, '\\u003c');
+writeFileSync('www/offline.html', offline.replace(marked, `\t\t\twindow.GN_SERVER_URL = ${site};`));
 
 const config: CapacitorConfig = {
 	appId: 'com.nelsul.gamesnight',
@@ -33,7 +39,9 @@ const config: CapacitorConfig = {
 	experimental: { ios: { spm: { swiftToolsVersion: '6.2' } } },
 	android: { path: 'android' },
 	plugins: {
-		SplashScreen: { launchShowDuration: 0, backgroundColor: '#141414' },
+		// The launch screen stays until the site has drawn its first page (app-shell.ts siteShown, or the
+		// offline page): no blank dark screen between the two. If neither says so, it goes after 5 s.
+		SplashScreen: { launchAutoHide: true, launchShowDuration: 5000, backgroundColor: '#141414' },
 		PushNotifications: { presentationOptions: ['badge', 'sound', 'banner', 'list'] },
 		// A dark UI: light status bar text. The site sets viewport-fit=cover, so Android can lay it out
 		// edge to edge from the first frame.
