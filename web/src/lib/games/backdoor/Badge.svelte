@@ -83,7 +83,7 @@
 						><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg
 					>
 				</span>
-				<strong>Segure para ver</strong>
+				<strong><span class="touch">Segure para ver</span><span class="mouse">Clique e segure para ver</span></strong>
 				<span class="muted small">Esconda a tela dos outros. Solte e o crachá fecha.</span>
 			</span>
 		{/if}
@@ -141,6 +141,18 @@
 	}
 	.lock {
 		color: var(--bd-muted);
+	}
+	/* With a mouse, "segure" means holding the click. */
+	.mouse {
+		display: none;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.touch {
+			display: none;
+		}
+		.mouse {
+			display: inline;
+		}
 	}
 	.role,
 	.text,
