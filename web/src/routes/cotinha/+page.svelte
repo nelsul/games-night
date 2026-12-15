@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
+	import { api, ApiError } from '$lib/api';
 	import { money, openCotinha, type CotinhaView } from '$lib/cotinha';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import CotinhaMark from '$lib/components/CotinhaMark.svelte';
@@ -13,6 +13,8 @@
 	// new tab on the web).
 	let view = $state<CotinhaView | null>(null);
 	let error = $state('');
+	// 404: this site isn't set up to reach Cotinha. Nothing a retry can change.
+	let unavailable = $state(false);
 	let loading = false;
 
 	// A push from Cotinha opens /cotinha?abrir=/pagamento/<id>: that page of the full Cotinha, once.
@@ -33,6 +35,7 @@
 			if (pushed) open(pushed);
 		} catch (e) {
 			error = (e as Error).message || 'Não deu para abrir o Cotinha agora.';
+			unavailable = e instanceof ApiError && e.status === 404;
 		} finally {
 			loading = false;
 		}
@@ -42,7 +45,7 @@
 		void load();
 		// Back from the full Cotinha (or from the background): what changed there shows here.
 		const again = () => {
-			if (document.visibilityState === 'visible') void load();
+			if (document.visibilityState === 'visible' && !unavailable) void load();
 		};
 		document.addEventListener('visibilitychange', again);
 		window.addEventListener('focus', again);
@@ -75,9 +78,9 @@
 	</header>
 
 	{#if error && !view}
-		<div class="card problem" role="alert">
+		<div class="card problem" role={unavailable ? 'status' : 'alert'}>
 			<p>{error}</p>
-			<button class="btn btn-ghost" onclick={load}>Tentar de novo</button>
+			{#if !unavailable}<button class="btn btn-ghost" onclick={load}>Tentar de novo</button>{/if}
 		</div>
 	{:else if !view}
 		<div class="card balance skeleton" aria-busy="true" aria-label="Carregando o Cotinha"></div>
