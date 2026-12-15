@@ -10,6 +10,7 @@ import Player from './art/Player.svelte';
 export const info: GameInfo = {
 	id: 'escala',
 	name: 'Escala',
+	cooperative: true,
 	creators: ['EmmusSouza'],
 	tagline: 'Todo mundo no mesmo time, cada um com um número',
 	tags: 'Cooperativo · Dicas · Conversa',
