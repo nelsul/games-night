@@ -14,6 +14,7 @@ Terms used in code, issues and PRs. The site shows the Portuguese word in parent
 - **Match history** (*histórico de partidas*, `matches`): the matches someone played that ended, each with every player's result as the game tells it; one the host stopped early shows as *encerrada antes do fim* and never counts for a ranking.
 - **Ranking** (*ranking*): a game's players ordered by wins in its ranked matches (ones with winners and losers), then win rate; of everyone or of you and your friends. Bots never count.
 - **Achievement** (*conquista*): a goal earned when a match ends, general (*Geral*) or a game's own. Shown once as a toast, then listed on `/conquistas`.
+- **Maintenance** (*manutenção*): a game an admin took off the table for a while (`/admin/jogos`). It stays listed with its page, but nobody can create a room for it or start a match of it; matches already being played finish.
 - **Job** (*trabalho*): slow work a game hands the hub, like a call to a language model (`games.Worker`). The hub runs it outside any transaction, gives the result back to the game and updates the screens. One job at a time per room.
 
 ## Apps
@@ -87,6 +88,29 @@ A hub feature, not a game: friends draw names to swap gifts (`/amigo-oculto`, ta
 - **Tigrinho**: before rolling, a bet of up to 10% of your worth on three dice that don't move the pawn. Once per turn.
 - **Cofrinho** (*Cofrinho CDB*): savings that grow 2% at the start of each of your turns. Every deposit locks it for two of your turns; locked, it only opens to pay a debt, with a 10% fee.
 
+## CardVerse
+
+The id and schema are still `multiverso`, its first name (Multiverso Clash).
+
+- **Collection** (*coleção*): a universe of cards with its own way of playing: **Gatos Espaciais** (luck and damage to the whole table), **Cães do Velho Oeste** (duels and bounties) and **Macacos Cyberpunk** (control and sabotage). Every collection plays by the same rules.
+- **Deck**: the collection's ready-made deck of 15 cards. There is only the quick game: no energy, up to 2 plays a turn, 20 PV.
+- **Creatures** (*criaturas*) have ATQ and PV and stay on the table; **actions** (*ações*) work at once; **reactions** (*reações*) are played face down and go off by themselves.
+- **Keywords**: **Escudo** (must be attacked first, the player included) and **Sorteio** (rolls 1D6 for the effect). **Seals** (*selos*) under each card say when its effect happens.
+- **Trunfo** and **anti-trunfo**: the legendary card of a collection (cost 6 or more), and the card that destroys any creature of cost 6 or more.
+- **Silence** (*silenciar*): a creature loses its shield and effects for good.
+- Modes by table size: **Duelo** (2), all against all (3–4) and **2 contra 2** (4, the host's choice).
+- **Playmat** (*Tapete*): the look of each person's side of the table.
+
+## Castles
+
+- **Lord** (*lorde*): a player. Each holds two face-down **cards**, each a **character** (*personagem*): Barão, Mercenário, Cavaleiro, Arauto, Guardiã. Losing both puts a lord **out** (*fora*).
+- **Claim** (*afirmar*): taking a character's action (or block), whether you hold it or not. A claim that isn't true is a **bluff** (*blefe*).
+- **Doubt** (*duvidar*): calling a claim. If it was a bluff the claimer loses a card; if it was true the doubter does, and the claimer swaps the card shown for a fresh one.
+- **Block** (*bloquear*): stopping an action by claiming a character that blocks it; a block can be doubted too.
+- **Reaction window** (*janela de reação*): the time the table has to doubt or block, with a deadline the host picks (or none).
+- **Siege** (*Cerco*): 7 coins to take a card; with the host's rule on (the default) the attacker must also name the character. Forced at 10 coins.
+- **Diplomacy** (*Diplomacia*): the Arauto's action: draw 2 cards, keep as many as you had standing and return the rest.
+
 ## Crazy Capybaras
 
 - **Deck** (*monte*): where everyone draws at the end of their turn. **Hand** (*mão*): your cards.
@@ -120,13 +144,3 @@ A hub feature, not a game: friends draw names to swap gifts (`/amigo-oculto`, ta
 - **Card** (*carta*): a word and its five **forbidden words** (*proibidas*). Only the narrator and the other teams see it.
 - **Hit** (*acertou*, +1), **skip** (*pular*, up to 3 per turn) and **buzz** (*Proibida!*, the other teams' button when they hear a forbidden word: −1 and the card is dropped, then the buzzer rests 5 seconds).
 - **Turn** (*vez*): the narrator's clock (45, 60 or 90 seconds), then a **summary** of the cards played.
-
-## Multiverso Clash
-
-- **Collection** (*coleção*): a universe of cards, like **Gatos Espaciais** or **Cães do Velho Oeste**. Every collection plays by the same rules.
-- **Deck**: the cards a person plays with: ready-made, built card by card, or (quick game) a **draft**, taking one of three cards eight times.
-- **Creatures** (*criaturas*) have ATQ and PV and stay on the table; **actions** (*ações*) work at once; **reactions** (*reações*) are played face down and go off by themselves.
-- **Keywords**: **Escudo** (must be attacked first), **Rápido** (attacks the turn it comes in), **Sorteio** (rolls 1D6 for the effect), **Impacto** (extra damage goes through to the owner).
-- **Bet** (*aposta*): once per turn before an attack, roll 1D6 for +2 or −1 ATQ (full game).
-- **Quick game** (*Rápido*, the default) and **full game** (*Completo*, with energy, the bet and built decks). Modes by table size: **Duelo** (2), **Arena do Caos** (3–4, all against all, with a **crown** for whoever has the most PV) and **2 contra 2** (4, the host's choice).
-- **Playmat** (*Tapete*): the look of each person's side of the table.

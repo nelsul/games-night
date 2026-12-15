@@ -40,11 +40,12 @@ Live at **https://gamesnight.nelsul.com**. Mobile first (Safari and Chrome), wit
 |---|---|---|---|
 | **Backdoor** | 5–16 | Social deduction. The devs at Cudia ship sprints for their client Samgung while hidden hackers in the squad try to slip in a backdoor. Squads are reviewed like pull requests, and each sprint is pushed in secret: Deploy or Rollback. | [nelsul](https://github.com/nelsul) |
 | **Banco Manaux** | 2–6 | A property trading game across Manaus on a 3D board: buy neighborhoods, build up to a prédio, charge rent, and watch the river change the rents every three rounds. Bet on the Tigrinho or save in the Cofrinho before rolling. | [nelsul](https://github.com/nelsul) |
+| **CardVerse** | 2–4 | A quick card game, about five minutes a match: pick a collection (Gatos Espaciais, Cães do Velho Oeste or Macacos Cyberpunk), each with its own way of playing under the same rules, and fight with creatures, actions, face-down reactions and dice. Free-for-all or 2 against 2. | [EmmusSouza](https://github.com/EmmusSouza) |
+| **Castles** | 3–7 | Medieval bluffing. Each lord holds two secret character cards: claim any character's action, bluff if you like, and doubt whoever looks like they're bluffing. A Siege must name the character it takes. The last lord with a card wins. | [Icaro4fonso](https://github.com/Icaro4fonso) |
 | **Crazy Capybaras** | 2–8 | A card game of luck and mischief: there are jaguars in the deck, and whoever draws one without a Mergulho is out. The last capybara standing wins. | [nelsul](https://github.com/nelsul), [sisouza](https://github.com/sisouza) |
 | **Escala** | 3–16 | Cooperative. Everyone gets a secret number from 1 to 100 and a theme, gives a creative clue, and the table tries to line up from lowest to highest. | [EmmusSouza](https://github.com/EmmusSouza) |
 | **Fofoca** | 4–12 | Two teams of neighbors race to find where their own people live behind 25 windows, from a one-word, one-number gossip. Opening the síndico's window loses on the spot. | [nelsul](https://github.com/nelsul), [estherVS](https://github.com/estherVS) |
 | **Língua Presa** | 4–16 | Teams take turns getting their partners to say a word without using its five forbidden words, while the other teams listen with a buzzer. | [EmmusSouza](https://github.com/EmmusSouza) |
-| **Multiverso Clash** | 2–4 | A quick duel card game: decks from different universes play by the same rules, with creatures, actions, face-down reactions and dice. | [EmmusSouza](https://github.com/EmmusSouza) |
 | **Vel Aster** | 1–5 | Cooperative. A tabletop RPG campaign at a fortress academy, told by a language-model game master: each player makes a character and writes what they do, the server rolls the dice, and the master tells what happens. The party's choices pick the road through the chapters, move the world and decide the ending. | [nelsul](https://github.com/nelsul) |
 
 Every game except Fofoca and Vel Aster can fill empty seats with bots. Each game's page on the site has its full rules, its achievements and, for competitive games, a ranking (Escala and Vel Aster are cooperative, so they have none). Some games also have rules and notes in `docs/games/<id>/`.
@@ -53,25 +54,31 @@ Every game except Fofoca and Vel Aster can fill empty seats with bots. Each game
   <tr>
     <td><img src="web/static/games/backdoor/screens/review.jpg" alt="Backdoor: the squad as a pull request, to approve or request changes" width="180"></td>
     <td><img src="docs/screenshots/manaux.jpg" alt="Banco Manaux: the 3D board, the players' money and the turn's actions" width="180"></td>
-    <td><img src="web/static/games/capybaras/screens/mesa.jpg" alt="Crazy Capybaras: the deck, the jaguars left and your hand" width="180"></td>
-    <td><img src="web/static/games/escala/screens/fila.jpg" alt="Escala: the table lines up the cards from lowest to highest" width="180"></td>
+    <td><img src="web/static/games/multiverso/screens/mesa.webp" alt="CardVerse: creatures, a face-down reaction and the graveyard" width="180"></td>
   </tr>
   <tr>
     <td align="center"><b>Backdoor</b><br>The squad as a pull request</td>
     <td align="center"><b>Banco Manaux</b><br>The 3D board on your turn</td>
+    <td align="center"><b>CardVerse</b><br>The table mid-duel</td>
+  </tr>
+  <tr>
+    <td><img src="web/static/games/castles/screens/reacao.jpg" alt="Castles: a lord claims the Barão, and the table can doubt or let it pass" width="180"></td>
+    <td><img src="web/static/games/capybaras/screens/mesa.jpg" alt="Crazy Capybaras: the deck, the jaguars left and your hand" width="180"></td>
+    <td><img src="web/static/games/escala/screens/fila.jpg" alt="Escala: the table lines up the cards from lowest to highest" width="180"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Castles</b><br>Doubt or let it pass</td>
     <td align="center"><b>Crazy Capybaras</b><br>The deck and your hand</td>
     <td align="center"><b>Escala</b><br>Lining up the clues</td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/fofoca.jpg" alt="Fofoca: the gossip and the building's 25 windows" width="180"></td>
     <td><img src="web/static/games/linguapresa/screens/narrador.jpg" alt="Língua Presa: the word, the five forbidden words and the timer" width="180"></td>
-    <td><img src="web/static/games/multiverso/screens/mesa.webp" alt="Multiverso Clash: creatures, a face-down reaction and the graveyard" width="180"></td>
     <td><img src="web/static/games/velaster/screens/dialogo.jpg" alt="Vel Aster: a line of the game master's story on the stage, under the threat clocks" width="180"></td>
   </tr>
   <tr>
     <td align="center"><b>Fofoca</b><br>The gossip and the windows</td>
     <td align="center"><b>Língua Presa</b><br>The narrator's card</td>
-    <td align="center"><b>Multiverso Clash</b><br>The table mid-duel</td>
     <td align="center"><b>Vel Aster</b><br>The master tells the scene</td>
   </tr>
 </table>
@@ -89,6 +96,7 @@ What every game gets for free, plus a few things outside the games. Sign-in and 
 - **Playing:** the server runs the match and sends each person only what they may see; reconnecting after the phone locks picks up where it left off. Room chat works in the lobby and during matches.
 - **Finding games:** a carousel of every game on the home page, your room to go back to (or leave), and a page per game with its synopsis, characters, rules, screenshots, creators, achievements and ranking.
 - **Feedback:** a button inside every room and a page to send feedback, bug reports or game ideas, with your name or anonymously. Admins read them at `/admin/feedbacks`.
+- **Maintenance:** admins can put a game in maintenance at `/admin/jogos`, with an optional note. It stays listed and its page stays open, with an *Em manutenção* badge, but nobody can create a room for it or start a match of it until it's back; matches already being played finish as usual.
 
 <table>
   <tr>
