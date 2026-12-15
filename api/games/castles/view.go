@@ -56,6 +56,7 @@ type View struct {
 	ServerTime time.Time         `json:"server_time"`
 	Me         Me                `json:"me"`
 	Hands      map[string][]Card `json:"hands,omitempty"` // every hand, once the match is over
+	Out        []string          `json:"out"`             // who lost their last card, in order
 }
 
 func ViewFor(s *State, p string, now time.Time) View {
@@ -66,6 +67,7 @@ func ViewFor(s *State, p string, now time.Time) View {
 		Copies:     Copies(len(s.Players)),
 		Events:     append([]Event{}, s.Events...),
 		Winner:     s.Winner,
+		Out:        nonNil(slices.Clone(s.Out)),
 		Options:    s.Options,
 		ServerTime: now,
 	}

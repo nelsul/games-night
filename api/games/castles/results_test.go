@@ -54,6 +54,10 @@ func TestStatsCountWhatTheTableSaw(t *testing.T) {
 	if !slices.Equal(s.Out, []string{"p1", "p2"}) {
 		t.Fatalf("out %v", s.Out)
 	}
+	// The order is public: the end screen ranks by it, as Outcome does.
+	if v := ViewFor(s, "p1", t0); !slices.Equal(v.Out, s.Out) {
+		t.Fatalf("view out %v", v.Out)
+	}
 }
 
 func TestOutcomePlacesInReverseOrderOut(t *testing.T) {

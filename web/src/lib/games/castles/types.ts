@@ -78,6 +78,8 @@ export interface MatchView {
 		owe?: 'challenge' | 'ambush' | 'siege';
 	};
 	hands?: Record<string, Card[]>;
+	/** Who lost their last card, in order (absent in matches from before it was kept). */
+	out?: string[];
 }
 
 export const roles: Role[] = ['baron', 'mercenary', 'knight', 'herald', 'guardian'];
