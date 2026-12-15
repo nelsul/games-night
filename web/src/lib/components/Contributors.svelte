@@ -221,9 +221,6 @@
 		color: var(--muted);
 		transition: transform 0.2s ease;
 	}
-	.repo:hover .arrow {
-		transform: translateX(4px);
-	}
 	.head {
 		display: flex;
 		align-items: center;
@@ -354,11 +351,9 @@
 		background: var(--surface-2);
 		transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
 	}
-	.upright a:hover img,
 	.upright a:focus-visible img {
 		transform: scale(1.18);
 	}
-	.upright a:hover,
 	.upright a:focus-visible {
 		z-index: 3;
 	}
@@ -381,10 +376,25 @@
 			transform 0.15s ease;
 		z-index: 1;
 	}
-	.upright a:hover .tip,
 	.upright a:focus-visible .tip {
 		opacity: 1;
 		transform: translateX(-50%);
+	}
+	/* A mouse gets the same as focus when it's over a face; touch screens never get stuck there. */
+	@media (hover: hover) and (pointer: fine) {
+		.repo:hover .arrow {
+			transform: translateX(4px);
+		}
+		.upright a:hover img {
+			transform: scale(1.18);
+		}
+		.upright a:hover {
+			z-index: 3;
+		}
+		.upright a:hover .tip {
+			opacity: 1;
+			transform: translateX(-50%);
+		}
 	}
 	@property --ring {
 		syntax: '<angle>';

@@ -15,14 +15,20 @@
 	import RecentMatches from '$lib/components/RecentMatches.svelte';
 	import UnlockToast from '$lib/components/UnlockToast.svelte';
 	import { MAINTENANCE_MSG, maintenance, refreshMaintenance } from '$lib/maintenance.svelte';
+	import { openTab } from '$lib/tabs';
 
 	// The billboard is a carousel of every game. It starts on a different game each day,
-	// moves on by itself every few seconds, and stops moving once someone swipes it.
+	// moves on by itself every few seconds, and stops moving once someone swipes it. It waits
+	// while the mouse is over it or focus is in it: a slide moving away would take the focus
+	// (and the button about to be clicked) with it.
 	const start = Math.floor(Date.now() / 86_400_000) % Math.max(gameList.length, 1);
 	let current = $state(start);
 	let track = $state<HTMLElement>();
+	let billboard = $state<HTMLElement>();
 	let touched = false;
+	let hovered = false;
 	const AUTOPLAY_MS = 6000;
+	const waiting = () => touched || hovered || document.hidden || !!billboard?.contains(document.activeElement);
 
 	function go(i: number, smooth = true) {
 		if (!track) return;
@@ -34,6 +40,23 @@
 	function onScroll() {
 		if (!track) return;
 		current = Math.round(track.scrollLeft / track.clientWidth);
+	}
+
+	// The dots are one stop for the keyboard (the current game's); the arrow keys move along.
+	let dots = $state<HTMLButtonElement[]>([]);
+	function onDotKey(e: KeyboardEvent) {
+		const last = gameList.length - 1;
+		const to =
+			e.key === 'ArrowRight' ? (current + 1) % gameList.length
+			: e.key === 'ArrowLeft' ? (current + last) % gameList.length
+			: e.key === 'Home' ? 0
+			: e.key === 'End' ? last
+			: -1;
+		if (to < 0) return;
+		e.preventDefault();
+		touched = true;
+		go(to);
+		dots[to]?.focus();
 	}
 
 	// A swipe (or a wheel) means someone is looking: stop the autoplay.
@@ -56,7 +79,7 @@
 		untrack(() => go(start, false));
 		if (gameList.length < 2) return;
 		const t = setInterval(() => {
-			if (!touched && !document.hidden) go(untrack(() => current) + 1);
+			if (!waiting()) go(untrack(() => current) + 1);
 		}, AUTOPLAY_MS);
 		return () => clearInterval(t);
 	});
@@ -122,7 +145,7 @@
 	<header>
 		<Logo />
 		{#if session.me}
-			<a href="/perfil" aria-label="Seu perfil"><Avatar user={session.me} size={32} /></a>
+			<a href="/perfil" aria-label="Seu perfil" onclick={(e) => openTab(e, '/perfil')}><Avatar user={session.me} size={32} /></a>
 		{/if}
 	</header>
 
@@ -182,7 +205,14 @@
 	{/if}
 
 	{#if gameList.length}
-		<section class="billboard" aria-roledescription="carrossel" aria-label="Jogos em destaque">
+		<section
+			class="billboard"
+			aria-roledescription="carrossel"
+			aria-label="Jogos em destaque"
+			bind:this={billboard}
+			onpointerenter={(e) => (hovered = e.pointerType === 'mouse')}
+			onpointerleave={() => (hovered = false)}
+		>
 			<div class="stage">
 				<div
 					class="track"
@@ -190,7 +220,14 @@
 					onscroll={onScroll}
 				>
 					{#each gameList as g, i (g.info.id)}
-						<div class="slide" role="group" aria-roledescription="slide" aria-label="{i + 1} de {gameList.length}: {g.info.name}" inert={i !== current}>
+						<div
+							class="slide"
+							id="slide-{g.info.id}"
+							role={gameList.length > 1 ? 'tabpanel' : 'group'}
+							aria-roledescription="slide"
+							aria-label="{i + 1} de {gameList.length}: {g.info.name}"
+							inert={i !== current}
+						>
 							<a href="/jogos/{g.info.id}" aria-label="Ver o {g.info.name}" class="art"><g.KeyArt /></a>
 							<div class="info">
 								<span class="bb-title"><g.Title size={desktop ? 72 : undefined} /></span>
@@ -234,13 +271,18 @@
 				{/if}
 			</div>
 			{#if gameList.length > 1}
-				<div class="dots">
+				<div class="dots" role="tablist" aria-label="Escolher o jogo">
 					{#each gameList as g, i (g.info.id)}
 						<button
+							bind:this={dots[i]}
 							class="dot"
 							class:on={i === current}
-							aria-label="Mostrar {g.info.name}"
-							aria-current={i === current ? 'true' : undefined}
+							role="tab"
+							aria-label={g.info.name}
+							aria-selected={i === current}
+							aria-controls="slide-{g.info.id}"
+							tabindex={i === current ? 0 : -1}
+							onkeydown={onDotKey}
 							onclick={() => {
 								touched = true;
 								go(i);
@@ -389,19 +431,24 @@
 		min-height: 290px; /* the key art's own height */
 		position: relative;
 	}
-	.slide .art > :global(svg) {
+	/* The key art fills the slide, whatever it is drawn with (an SVG, or pictures in a box with
+	   a height of its own). */
+	.slide .art > :global(*) {
 		position: absolute;
 		inset: 0;
-		height: 100%;
+		height: 100% !important;
 	}
+	/* A tall hit area for each dot: as wide as 44px when the row has room, narrower on phones
+	   with many games (swiping is the main way there). */
 	.dots {
 		display: flex;
 		justify-content: center;
-		gap: 2px;
+		margin: -8px 0 -12px;
 	}
 	.dot {
-		width: 28px;
-		height: 24px;
+		flex: 0 1 44px;
+		min-width: 0;
+		height: 44px;
 		padding: 0;
 		border: none;
 		background: none;
@@ -514,10 +561,10 @@
 		justify-content: center;
 		background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
 	}
-	.poster-art > :global(svg) {
+	.poster-art > :global(:first-child) {
 		position: absolute;
 		inset: 0;
-		height: 100%;
+		height: 100% !important;
 	}
 	.maint-badge {
 		position: absolute;
@@ -702,6 +749,7 @@
 			height: 48px;
 			padding: 0 20px;
 		}
+		/* Always there on a touch screen; with a mouse they show when it's over the billboard. */
 		.arrow {
 			position: absolute;
 			top: 50%;
@@ -716,7 +764,6 @@
 			align-items: center;
 			justify-content: center;
 			cursor: pointer;
-			opacity: 0;
 			transition:
 				opacity 0.2s ease,
 				background-color 0.15s ease;
@@ -726,13 +773,6 @@
 		}
 		.arrow.next {
 			right: 12px;
-		}
-		.stage:hover .arrow,
-		.arrow:focus-visible {
-			opacity: 1;
-		}
-		.arrow:hover {
-			background: rgba(50, 50, 50, 0.9);
 		}
 		.arrow:active {
 			transform: translateY(-50%) scale(0.94);
@@ -762,9 +802,17 @@
 			font-size: 13px;
 			padding: 10px;
 		}
-		.santa,
-		.talk {
-			max-width: 560px;
+	}
+	@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+		.arrow {
+			opacity: 0;
+		}
+		.stage:hover .arrow,
+		.arrow:focus-visible {
+			opacity: 1;
+		}
+		.arrow:hover {
+			background: rgba(50, 50, 50, 0.9);
 		}
 	}
 	@media (min-width: 1200px) {
