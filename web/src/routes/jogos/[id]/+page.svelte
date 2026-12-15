@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { ApiError, background, type Game } from '$lib/api';
 	import { createRoom, games } from '$lib/games';
+	import { canGoBack } from '$lib/back';
 	import { gameRanking, myAchievements, type Achievements, type Ranking } from '$lib/history';
 	import Icon from '$lib/components/Icon.svelte';
 	import GameRanking from '$lib/components/GameRanking.svelte';
@@ -76,12 +77,22 @@
 		};
 	});
 
+	// Opened from another page of the site: × goes back there (Salas, a history card…). Opened
+	// straight from a link: × goes to Início.
+	function close(e: MouseEvent) {
+		if (!canGoBack() || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		history.back();
+	}
+
 	async function create() {
 		if (!game) return;
 		error = '';
 		creating = true;
 		try {
-			if (!(await createRoom(game.id))) creating = false;
+			// The room takes this page's place in history: back from the room (an edge swipe in the
+			// middle of a match) goes where the person was before, not to this page's "Criar sala".
+			if (!(await createRoom(game.id, { replaceState: true }))) creating = false;
 		} catch (err) {
 			error = err instanceof ApiError ? err.message : 'Algo deu errado.';
 			creating = false;
@@ -106,7 +117,7 @@
 	<main class="detail">
 		<div class="hero">
 			<mod.KeyArt height={240} />
-			<a href="/" class="close" aria-label="Fechar"><Icon name="close" size={18} /></a>
+			<a href="/" class="close" aria-label="Fechar" onclick={close}><Icon name="close" size={18} /></a>
 		</div>
 
 		<div class="body">
@@ -140,7 +151,7 @@
 			</div>
 
 			<div class="tabs" role="tablist">
-				<button role="tab" aria-selected={tab === 'roles'} onclick={() => (tab = 'roles')}>Personagens</button>
+				<button role="tab" aria-selected={tab === 'roles'} onclick={() => (tab = 'roles')}>{game.rolesLabel ?? 'Personagens'}</button>
 				<button role="tab" aria-selected={tab === 'how'} onclick={() => (tab = 'how')}>Como jogar</button>
 				{#if shots.length}
 					<button role="tab" aria-selected={tab === 'shots'} onclick={() => (tab = 'shots')}>Imagens</button>
@@ -213,7 +224,19 @@
 	.hero {
 		position: relative;
 	}
+	/* The art fades into the page at the bottom, so the line over it stays readable. */
+	.hero::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 72px;
+		background: linear-gradient(rgba(20, 20, 20, 0), var(--bg));
+		pointer-events: none;
+	}
 	.close {
+		z-index: 1;
 		position: absolute;
 		top: calc(12px + var(--safe-top));
 		right: 12px;
@@ -238,6 +261,7 @@
 		font-weight: 700;
 		letter-spacing: 2px;
 		color: var(--brand);
+		text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
 	}
 	h1 {
 		margin: 0;
@@ -313,6 +337,7 @@
 		background: var(--surface);
 	}
 	.tabs {
+		position: relative;
 		display: flex;
 		gap: 24px;
 		/* The top line as a shadow, under the selected tab's bar: the strip scrolls, and a
@@ -393,6 +418,7 @@
 		color: #ff7b72;
 	}
 	.shots {
+		position: relative;
 		display: flex;
 		gap: 12px;
 		overflow-x: auto;
@@ -470,25 +496,31 @@
 		}
 	}
 	@media (min-width: 900px) {
-		/* The poster on the left stays put while the details scroll on the right. */
+		/* The poster on the left stays put while the details scroll on the right. Narrower
+		   screens give the details more of the room. */
 		.detail {
 			max-width: 1120px;
 			padding: 40px 32px 64px;
 			display: grid;
-			grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
-			gap: 48px;
+			grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+			gap: 40px;
 			align-items: start;
 		}
 		.hero {
 			position: sticky;
-			top: 40px;
+			top: calc(var(--topbar) + 24px);
 			aspect-ratio: 358 / 290;
 			border-radius: 12px;
 			overflow: hidden;
 			box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
 		}
-		.hero > :global(svg) {
-			height: 100%;
+		.hero::after {
+			display: none;
+		}
+		/* The key art fills the poster, whatever it is drawn with (an SVG, or pictures in a box
+		   with a height of its own). */
+		.hero > :global(:first-child) {
+			height: 100% !important;
 		}
 		.close {
 			top: 12px;
@@ -506,10 +538,11 @@
 		.tabs {
 			margin: 8px 0 0;
 			padding: 0;
+			gap: 20px;
 		}
 		.roles {
 			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
+			grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
 			gap: 20px 24px;
 		}
 		.shots {
@@ -523,6 +556,12 @@
 		}
 		.shot img {
 			width: 160px;
+		}
+	}
+	@media (min-width: 1100px) {
+		.detail {
+			grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+			gap: 48px;
 		}
 	}
 </style>
