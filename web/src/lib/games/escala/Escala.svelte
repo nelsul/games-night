@@ -341,6 +341,9 @@
 	</form>
 {/snippet}
 
+<!-- Words for a tap on a touch screen, or for a click with a mouse (CSS picks one). -->
+{#snippet tap(touch: string, mouse: string)}<span class="touch">{touch}</span><span class="mouse">{mouse}</span>{/snippet}
+
 <svelte:window onkeydown={(e) => stopOpen && e.key === 'Escape' && (confirmStop = false)} />
 
 <div class="es">
@@ -473,7 +476,13 @@
 							<span class="face back"><span class="logo">ES<br />CA<br />LA</span></span>
 						</span>
 					</button>
-					<span class="hint">{faceDown ? 'Toque para virar a carta' : 'Seu número secreto · toque para esconder'}</span>
+					<span class="hint">
+						{#if faceDown}
+							{@render tap('Toque para virar a carta', 'Clique para virar a carta')}
+						{:else}
+							Seu número secreto · {@render tap('toque para esconder', 'clique para esconder')}
+						{/if}
+					</span>
 					<div class="notes" aria-live="polite">
 						{#each notes as n (n.id)}
 							<div class="note" class:still={reducedMotion} style="--lane:{n.lane}; --ms:{NOTE_MS}ms" onanimationend={() => dropNote(n.id)}>
@@ -508,7 +517,12 @@
 					<h2>{match.phase === 'order' ? 'Montem a fila' : allShown ? 'Resultado' : 'Revelando…'}</h2>
 					{#if match.phase === 'order'}
 						<p class="small">
-							Combinem de viva voz. {myPos < 0 ? 'Toque num + para colocar a sua carta.' : 'Dá para mover a sua carta até revelar.'}
+							Combinem de viva voz.
+							{#if myPos < 0}
+								{@render tap('Toque num + para colocar a sua carta.', 'Clique num + para colocar a sua carta.')}
+							{:else}
+								Dá para mover a sua carta até revelar.
+							{/if}
 						</p>
 					{/if}
 				</div>
@@ -1726,7 +1740,17 @@
 		color: #fff;
 	}
 
+	/* A phone says "toque"; a mouse says "clique". */
+	.mouse {
+		display: none;
+	}
 	@media (hover: hover) and (pointer: fine) {
+		.touch {
+			display: none;
+		}
+		.mouse {
+			display: inline;
+		}
 		.btn:hover:not(:disabled) {
 			filter: brightness(1.08);
 		}
