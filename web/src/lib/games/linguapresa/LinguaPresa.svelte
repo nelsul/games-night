@@ -296,7 +296,9 @@
 							<Icon name="check" size={22} />Acertou
 						</button>
 					</div>
-					<p class="small center">Quando o seu time disser a palavra, toque em Acertou. Não diga as proibidas.</p>
+					<p class="small center">
+						Quando o seu time disser a palavra, <span class="touch">toque</span><span class="mouse">clique</span> em Acertou. Não diga as proibidas.
+					</p>
 				{:else if match.role === 'watcher'}
 					<button class="btn buzz block" onclick={() => send({ type: 'buzz', seq: match.card_seq })} disabled={busy || reading || buzzSeconds > 0}>
 						{buzzSeconds > 0 ? `Proibida! · ${buzzSeconds}` : 'Proibida!'}
@@ -734,6 +736,18 @@
 	}
 	.center {
 		text-align: center;
+	}
+	/* Words for a finger on phones and for a mouse on computers. */
+	.mouse {
+		display: none;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.touch {
+			display: none;
+		}
+		.mouse {
+			display: inline;
+		}
 	}
 	.btn {
 		min-height: 52px;
