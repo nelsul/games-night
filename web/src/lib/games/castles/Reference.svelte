@@ -2,6 +2,7 @@
 	// The quick reference: every character with its action and block, the actions anyone
 	// may take, and the rules the host picked for this match.
 	import { fade, fly } from 'svelte/transition';
+	import { dialog } from '$lib/dialog';
 	import { ms } from '$lib/feel.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import ActionIcon from './art/ActionIcon.svelte';
@@ -13,12 +14,30 @@
 		copies,
 		onclose,
 		onintro,
+		ongone,
 		tipsOff,
 		ontips
-	}: { options: Options; copies: number; onclose: () => void; onintro: () => void; tipsOff: boolean; ontips: () => void } = $props();
+	}: {
+		options: Options;
+		copies: number;
+		onclose: () => void;
+		onintro: () => void;
+		/** Once it has faded out and handed the focus back. */
+		ongone?: () => void;
+		tipsOff: boolean;
+		ontips: () => void;
+	} = $props();
 </script>
 
-<div class="veil ct-theme" role="dialog" aria-modal="true" aria-labelledby="ct-ref-title" transition:fade={{ duration: ms(150) }}>
+<div
+	class="veil ct-theme"
+	role="dialog"
+	aria-modal="true"
+	aria-labelledby="ct-ref-title"
+	use:dialog={onclose}
+	transition:fade={{ duration: ms(150) }}
+	onoutroend={() => ongone?.()}
+>
 	<button class="close-area" aria-label="Fechar" onclick={onclose}></button>
 	<div class="sheet ct-vellum" in:fly={{ y: 60, duration: ms(240) }}>
 		<div class="head">
@@ -75,6 +94,9 @@
 		display: flex;
 		align-items: flex-end;
 		justify-content: center;
+	}
+	.veil:focus {
+		outline: none;
 	}
 	.close-area {
 		position: absolute;

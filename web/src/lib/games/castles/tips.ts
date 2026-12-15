@@ -10,6 +10,8 @@ export interface Tip {
 	anchor: string;
 	title: string;
 	text: string;
+	/** The text for a mouse, when it tells to tap something (Tip shows it on computers). */
+	click?: string;
 	when: (m: MatchView, me: string) => boolean;
 }
 
@@ -23,6 +25,7 @@ export const tips: Tip[] = [
 		anchor: 'hand',
 		title: 'Suas cartas',
 		text: 'Você tem 2 cartas, cada uma com um personagem que só você vê. Cada carta mostra o que ela faz; toque para virá-la e escondê-la de quem espia. Perdeu as duas? Está fora.',
+		click: 'Você tem 2 cartas, cada uma com um personagem que só você vê. Cada carta mostra o que ela faz; clique para virá-la e escondê-la de quem espia. Perdeu as duas? Está fora.',
 		when: (m) => m.phase !== 'over' && !m.me.out
 	},
 	{
@@ -93,6 +96,7 @@ export const tips: Tip[] = [
 		anchor: 'notes',
 		title: 'Anote seus palpites',
 		text: 'Toque nas cartas de um rival para anotar quem você acha que ele tem. Só você vê, e não é obrigatório.',
+		click: 'Clique nas cartas de um rival para anotar quem você acha que ele tem. Só você vê, e não é obrigatório.',
 		when: (m, me) => m.phase !== 'over' && !m.me.out && !!m.pending?.claim && m.pending.actor !== me
 	},
 	{
