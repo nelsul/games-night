@@ -59,7 +59,7 @@
 	</header>
 
 	<div class="track" bind:this={track} {onscroll}>
-		<section class="page">
+		<section class="leaf">
 			<h2>Como ler uma carta</h2>
 			<svg class="mock" viewBox="0 0 220 300" role="img" aria-label="Uma carta com as partes numeradas">
 				<rect x="4" y="4" width="212" height="292" rx="14" fill="#10142a" stroke="#ffffff33" stroke-width="2" />
@@ -89,7 +89,7 @@
 		</section>
 
 		{#each cards as c (c.id)}
-			<section class="page">
+			<section class="leaf">
 				<Card card={c} width={236} />
 				<ul class="help">
 					{#each c.seals ?? [] as s (s)}
@@ -171,7 +171,9 @@
 	.track::-webkit-scrollbar {
 		display: none;
 	}
-	.page {
+	/* not .page: that is the hub's page column (max-width 560px), which on a computer made the
+	   leaves narrower than the track and the arrows skip cards */
+	.leaf {
 		flex: 0 0 100%;
 		scroll-snap-align: center;
 		overflow-y: auto;
