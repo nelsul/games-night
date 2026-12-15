@@ -706,12 +706,24 @@
 		display: flex;
 		gap: 8px;
 	}
-	/* The main button stays in reach on short phones, at the bottom of the screen. */
+	/* The main button stays in reach on short phones, at the bottom of the screen. What scrolls
+	   under it (the round's question, the attributes) fades out above it and never shows
+	   through the buttons, the ghost one included. */
 	.acao .row {
 		position: sticky;
 		bottom: 0;
 		padding: 8px 0 calc(8px + var(--safe-bottom));
-		background: linear-gradient(transparent, var(--vel-bg) 30%);
+		background: var(--vel-bg);
+	}
+	.acao .row::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 100%;
+		height: 16px;
+		background: linear-gradient(transparent, var(--vel-bg));
+		pointer-events: none;
 	}
 	.grow {
 		flex: 1;
