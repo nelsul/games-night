@@ -105,7 +105,8 @@ func TestGlanceWhilePicking(t *testing.T) {
 	}
 }
 
-// The end shows who won, and a player who went broke sees it.
+// The end shows who won once (no row repeats it), each player's place and worth, and a
+// player who went broke sees it.
 func TestGlanceAtTheEnd(t *testing.T) {
 	s := started(t, 3)
 	s.Players[1].Out = true
@@ -118,8 +119,11 @@ func TestGlanceAtTheEnd(t *testing.T) {
 	if g.Title != "Fim de jogo" || g.Status != "Tucano venceu!" || g.Progress != 1 || len(g.Waiting) != 0 {
 		t.Fatalf("status %q progress %v waiting %v", g.Status, g.Progress, g.Waiting)
 	}
-	if row(g.Shared, "Venceu") == "" || row(g.Shared, "Rio") != "" {
+	if len(g.Shared) != 0 {
 		t.Fatalf("shared %v", g.Shared)
+	}
+	if rows := g.Rows["p2"]; len(rows) != 2 || rows[0] != (games.Row{Label: "Sua posição", Value: "1º de 2"}) || rows[1] != (games.Row{Label: "Seu patrimônio", Value: money(s.Worth("p2"))}) {
+		t.Fatalf("winner's rows %v", rows)
 	}
 	if got := row(g.Rows["p1"], "Seu saldo"); got != "Faliu" {
 		t.Fatalf("broke player's row %q", got)
