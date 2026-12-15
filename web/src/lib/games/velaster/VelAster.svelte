@@ -85,6 +85,9 @@
 			busy = false;
 		}
 	}
+	// The host ended it early: no epilogue to wait for, so the end shows at once (the stage
+	// skips what it hadn't played yet).
+	const encerrada = $derived(match.fase === 'fim' && !match.final);
 	async function stop() {
 		try {
 			onroom(await api.post<Room>(`/rooms/${room.code}/stop`));
@@ -222,6 +225,7 @@
 				jogadores={match.jogadores}
 				{som}
 				chave="velaster:visto:{room.code}:{me}"
+				{encerrada}
 				onidle={(v) => (parado = v)}
 				onvisto={(seq) => (vistoPalco = seq)}
 			/>
@@ -243,10 +247,8 @@
 
 		<!-- What happens now -->
 		<div class="agora">
-			{#if !parado}
-				<p class="dica"><span class="toque">Toque na caixa para avançar.</span><span class="clique">Clique na caixa ou aperte espaço para avançar.</span></p>
-			{:else if match.fase === 'fim'}
-				<!-- Only once the last beats (the epilogue) have played. -->
+			{#if match.fase === 'fim' && (parado || encerrada)}
+				<!-- Once the last beats (the epilogue) have played, or at once when the host ended it. -->
 				<section class="fim" in:fly={{ y: 12, duration: ms(300) }}>
 					<h2>{match.final ?? 'Fim da campanha'}</h2>
 					<p class="muted">{match.final ? 'Um dos finais da Academia de Vel Aster. Outras escolhas levam a outros.' : 'A campanha foi encerrada.'} A história de vocês está no diário.</p>
@@ -254,6 +256,8 @@
 					{#if isHost}<button class="btn btn-primary btn-block" onclick={stop}>Voltar ao lobby</button>{/if}
 					<button class="btn btn-ghost btn-block" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
 				</section>
+			{:else if !parado}
+				<p class="dica"><span class="toque">Toque na caixa para avançar.</span><span class="clique">Clique na caixa ou aperte espaço para avançar.</span></p>
 			{:else if match.fase === 'rumo' && match.rumo}
 				<!-- A crossroads: everyone votes; a tie goes the host's way. -->
 				<section class="rumo" in:fade={{ duration: ms(200) }}>
