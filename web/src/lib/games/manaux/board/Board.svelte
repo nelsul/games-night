@@ -330,22 +330,74 @@
 				<i class="slab" style="left:0;top:{SIZE}px;width:{SIZE}px;transform:rotateX(-90deg)"></i>
 				<i class="slab v" style="left:0;top:0;height:{SIZE}px;transform:rotateY(90deg);box-shadow:inset 0 0 0 99px rgba(0,0,0,0.15)"></i>
 				<i class="slab v" style="left:{SIZE}px;top:0;height:{SIZE}px;transform:rotateY(90deg);box-shadow:inset 0 0 0 99px rgba(0,0,0,0.4)"></i>
-				<i class="inner" style="left:{FRAME - 2}px;top:{FRAME - 2}px;width:{RING + 4}px;height:{RING + 4}px"></i>
 
-				<!-- the map, its plaques and 3D landmarks -->
-				<div class="center" style="left:{CENTER_AT}px;top:{CENTER_AT}px;transform:scale3d({MAP_SCALE},{MAP_SCALE},{MAP_SCALE})">
-					<img class="map" src={svgUrl(ART.map)} alt="" draggable="false" />
-					<div class="plaque title">
-						<Title size={48} />
-						<div class="b3">Rodada {match.round} de {match.max_rounds}{match.inflation > 100 ? ` · IPCA +${match.inflation - 100}%` : ''}</div>
-					</div>
-					<div class="plaque gauge">
-						<div class="hd">Rio <b>{match.cheia ? 'Cheia' : 'Vazante'}</b></div>
-						<div class="bars">
-							{#each riverBars as on, k (k)}<i class:on class:low={!match.cheia}></i>{/each}
+				<!-- Everything lying flat on the board, in one layer: in a 3D scene each element is a
+				     compositing layer of its own, and the 40 spaces, the map and its plaques as
+				     separate ones ran phones out of memory. -->
+				<div class="ground" style="width:{SIZE}px;height:{SIZE}px">
+					<i class="inner" style="left:{FRAME - 2}px;top:{FRAME - 2}px;width:{RING + 4}px;height:{RING + 4}px"></i>
+
+					<!-- the map and its plaques -->
+					<div class="center" style="left:{CENTER_AT}px;top:{CENTER_AT}px;transform:scale({MAP_SCALE})">
+						<img class="map" src={svgUrl(ART.map)} alt="" draggable="false" />
+						<Landmarks ground />
+						<div class="plaque title">
+							<Title size={48} />
+							<div class="b3">Rodada {match.round} de {match.max_rounds}{match.inflation > 100 ? ` · IPCA +${match.inflation - 100}%` : ''}</div>
 						</div>
-						<div class="sm">Vira em {match.river_in} {match.river_in === 1 ? 'rodada' : 'rodadas'}</div>
+						<div class="plaque gauge">
+							<div class="hd">Rio <b>{match.cheia ? 'Cheia' : 'Vazante'}</b></div>
+							<div class="bars">
+								{#each riverBars as on, k (k)}<i class:on class:low={!match.cheia}></i>{/each}
+							</div>
+							<div class="sm">Vira em {match.river_in} {match.river_in === 1 ? 'rodada' : 'rodadas'}</div>
+						</div>
 					</div>
+
+					<!-- the 40 spaces; an owned one takes its owner's color and shows their character -->
+					{#snippet price(i: number)}
+						{#if match.owner[i]}
+							<span class="pr owner"><img src={ownerArt(i)} alt="" draggable="false" />{subFor(i)}</span>
+						{:else}
+							<span class="pr">{subFor(i)}</span>
+						{/if}
+					{/snippet}
+					{#each board as sp, i (i)}
+						{@const r = rect(i)}
+						<div
+							class="cell {r.side} {sp.kind}"
+							class:sel={selected === i}
+							class:mort={match.mortgaged[i]}
+							class:owned={!!match.owner[i]}
+							data-space={i}
+							style="left:{r.x + 1}px;top:{r.y + 1}px;width:{r.w - 2}px;height:{r.h - 2}px;--own:{ownerColor(i)}"
+						>
+							{#if sp.kind === 'prop'}
+								<img class="sky" src={SKY} alt="" draggable="false" />
+								<div class="band" style="background:{groups[sp.group].color}">{groups[sp.group].name}</div>
+								<div class="txt">
+									<b class="nm">{sp.name}</b>
+									{#if sp.river}<span class="rv">≈ beira-rio</span>{/if}
+									{@render price(i)}
+								</div>
+							{:else if r.side === 'corner'}
+								<img class="art" src={svgUrl(ART.corner[cornerArt[sp.kind]])} alt="" draggable="false" />
+								<div class="plate"><b>{sp.name}</b><span>{cornerSub(i)}</span></div>
+							{:else}
+								<div class="txt special">
+									<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+									<span class="ico" style="background:{iconColor(i)}">{@html icon(iconFor(i))}</span>
+									<b class="nm">{sp.name}</b>
+									{@render price(i)}
+								</div>
+							{/if}
+							{#if match.embargo && sp.kind === 'prop' && sp.group === match.embargo.group}<i class="emb">Embargo</i>{/if}
+						</div>
+					{/each}
+				</div>
+
+				<!-- what stands on the map: the landmarks, the decks and the dice -->
+				<div class="center solid" style="left:{CENTER_AT}px;top:{CENTER_AT}px;transform:scale3d({MAP_SCALE},{MAP_SCALE},{MAP_SCALE})">
 					<Landmarks />
 					{#each order as d, k (d)}
 						{@const n = match.deck_sizes[d] ?? 0}
@@ -368,47 +420,6 @@
 						</div>
 					{/each}
 				</div>
-
-				<!-- the 40 spaces; an owned one takes its owner's color and shows their character -->
-				{#snippet price(i: number)}
-					{#if match.owner[i]}
-						<span class="pr owner"><img src={ownerArt(i)} alt="" draggable="false" />{subFor(i)}</span>
-					{:else}
-						<span class="pr">{subFor(i)}</span>
-					{/if}
-				{/snippet}
-				{#each board as sp, i (i)}
-					{@const r = rect(i)}
-					<div
-						class="cell {r.side} {sp.kind}"
-						class:sel={selected === i}
-						class:mort={match.mortgaged[i]}
-						class:owned={!!match.owner[i]}
-						data-space={i}
-						style="left:{r.x + 1}px;top:{r.y + 1}px;width:{r.w - 2}px;height:{r.h - 2}px;--own:{ownerColor(i)}"
-					>
-						{#if sp.kind === 'prop'}
-							<img class="sky" src={SKY} alt="" draggable="false" />
-							<div class="band" style="background:{groups[sp.group].color}">{groups[sp.group].name}</div>
-							<div class="txt">
-								<b class="nm">{sp.name}</b>
-								{#if sp.river}<span class="rv">≈ beira-rio</span>{/if}
-								{@render price(i)}
-							</div>
-						{:else if r.side === 'corner'}
-							<img class="art" src={svgUrl(ART.corner[cornerArt[sp.kind]])} alt="" draggable="false" />
-							<div class="plate"><b>{sp.name}</b><span>{cornerSub(i)}</span></div>
-						{:else}
-							<div class="txt special">
-								<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-								<span class="ico" style="background:{iconColor(i)}">{@html icon(iconFor(i))}</span>
-								<b class="nm">{sp.name}</b>
-								{@render price(i)}
-							</div>
-						{/if}
-						{#if match.embargo && sp.kind === 'prop' && sp.group === match.embargo.group}<i class="emb">Embargo</i>{/if}
-					</div>
-				{/each}
 
 				<!-- constructions -->
 				{#each board as sp, i (i)}
@@ -482,12 +493,18 @@
 		top: 0;
 		transform-origin: 0 0;
 		transform-style: preserve-3d;
+		font-family: var(--sans);
+	}
+	/* Flat: what is inside paints into this one layer. */
+	.ground {
+		position: absolute;
+		left: 0;
+		top: 0;
 		border-radius: 14px;
 		background: #4a3424;
 		background-image:
 			repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0 2px, transparent 2px 23px),
 			repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 9px);
-		font-family: var(--sans);
 	}
 	.slab {
 		position: absolute;
@@ -510,6 +527,8 @@
 		width: 744px;
 		height: 744px;
 		transform-origin: 0 0;
+	}
+	.center.solid {
 		transform-style: preserve-3d;
 	}
 	.map {
