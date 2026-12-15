@@ -46,7 +46,14 @@ const game: GameModule = {
 	Title,
 	KeyArt,
 	Match,
-	LobbyOptions
+	LobbyOptions,
+	screenshots: [
+		{ src: '/games/castles/screens/vez.jpg', caption: 'Na sua vez, escolha uma ação, com ou sem blefe' },
+		{ src: '/games/castles/screens/reacao.jpg', caption: 'Alguém diz ser o Barão: duvidar ou deixar passar?' },
+		{ src: '/games/castles/screens/perder.jpg', caption: 'Perdeu a disputa? Escolha a carta que vai perder' },
+		{ src: '/games/castles/screens/cerco.jpg', caption: 'O Cerco: escolha o alvo e adivinhe o personagem' },
+		{ src: '/games/castles/screens/fim.jpg', caption: 'O último lorde com cartas vence' }
+	]
 };
 
 export default game;
