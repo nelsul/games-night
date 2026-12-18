@@ -15,8 +15,8 @@
 	const path = $derived(page.url.pathname);
 	// The tab lit up: this page's, or the one the page was reached from (Conquistas: Perfil).
 	const section = $derived(tabOf(path));
-	// Room invites and Secret Santa invites both wait on the home page.
-	const invites = $derived(inbox.invites.length + inbox.santaInvites.length);
+	// Invites to rooms, Secret Santa groups and retrospectives all wait on the home page.
+	const invites = $derived(inbox.invites.length + inbox.santaInvites.length + inbox.retroInvites.length);
 
 	const current = (href: string) => (path === href ? 'page' : undefined);
 </script>

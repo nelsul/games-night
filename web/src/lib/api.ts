@@ -124,6 +124,8 @@ export interface Inbox {
 	invites: Invite[];
 	/** Pending Secret Santa invites (GET /api/inbox's secret_santa_invites). */
 	santaInvites: SecretSantaInvite[];
+	/** Pending invites to retrospectives still open (GET /api/inbox's retro_invites). */
+	retroInvites: RetroInvite[];
 }
 
 export interface InvitableFriend extends PublicUser {
@@ -240,7 +242,7 @@ export interface CurrentRoom {
 
 /** GET /api/links/{token}: what an invite link shows, logged in or not. */
 export interface InvitePreview {
-	kind: 'room' | 'santa';
+	kind: 'room' | 'santa' | 'retro';
 	inviter: PublicUser;
 	/** The person opening it is already in the room or group. */
 	member: boolean;
@@ -258,10 +260,105 @@ export interface InvitePreview {
 		organizer: string;
 		members: number;
 	};
+	retro?: {
+		name: string;
+		/** The host's name. */
+		host: string;
+		members: number;
+		awards: number;
+	};
 	/** For a room link: the other room a signed-in visitor is in, which accepting leaves. */
 	current?: CurrentRoom;
 	/** The rest of their rooms, for someone in several from before the rule: accepting leaves them all. */
 	others?: CurrentRoom[];
+}
+
+// ---- Retrospectives (retrospectivas) ----
+
+/**
+ * open: people join and add awards. voting: the host closed it and everyone votes. reveal: the
+ * host shows the winners, one award at a time. done: every award was shown.
+ */
+export type RetroStatus = 'open' | 'voting' | 'reveal' | 'done';
+
+export interface RetroSummary {
+	id: string;
+	name: string;
+	host: PublicUser;
+	is_host: boolean;
+	status: RetroStatus;
+	members: number;
+	awards: number;
+	/** Awards I voted in. */
+	my_votes: number;
+	/** Awards shown so far. */
+	revealed: number;
+}
+
+export interface RetroMember extends PublicUser {
+	is_host: boolean;
+	/** Voted in every award. Whom they voted for never leaves the server. */
+	voted: boolean;
+}
+
+export interface RetroResult {
+	user: PublicUser;
+	votes: number;
+}
+
+export interface RetroAward {
+	id: string;
+	title: string;
+	/** Who added it; null once that account is gone. */
+	created_by: PublicUser | null;
+	/** While the retrospective is open: whoever added it, and the host. */
+	can_delete: boolean;
+	/** The member I voted for, or "". Only my own vote is ever sent. */
+	my_vote: string;
+	revealed: boolean;
+	revealed_at: string | null;
+	/** Until the host reveals the award these three stay empty. The most voted; several on a tie. */
+	winners: PublicUser[];
+	/** Everyone who got a vote, most voted first. */
+	results: RetroResult[];
+	votes: number;
+}
+
+export interface Retro {
+	id: string;
+	name: string;
+	host: PublicUser;
+	is_host: boolean;
+	/** 'invited': a pending invite, not in yet (a preview without the awards). */
+	state: 'member' | 'invited';
+	/** With state 'invited'. */
+	invite_id?: string;
+	status: RetroStatus;
+	/** Sorted by name. */
+	members: RetroMember[];
+	/** In the order they were added. */
+	awards: RetroAward[];
+	award_count: number;
+	/** During the reveal, the award on stage ("" between awards): in suspense until it's revealed. */
+	stage_award_id: string;
+	max_members: number;
+	/** How many people it takes to close it and vote. */
+	min_members: number;
+	max_awards: number;
+	created_at: string;
+}
+
+export interface RetroInvite {
+	id: string;
+	retro_id: string;
+	name: string;
+	from: PublicUser;
+	members: number;
+	created_at: string;
+}
+
+export interface RetroFriend extends PublicUser {
+	state: 'member' | 'invited' | 'none';
 }
 
 export interface ChatMessage {

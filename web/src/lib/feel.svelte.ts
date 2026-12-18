@@ -151,7 +151,22 @@ function note(ac: AudioContext, freq: number, at: number, len: number, type: Osc
 	osc.stop(t + len + 0.02);
 }
 
-export type Sound = 'tap' | 'select' | 'vote' | 'push' | 'deploy' | 'rollback' | 'turn' | 'chat' | 'join' | 'win' | 'lose' | 'reveal';
+export type Sound =
+	| 'tap'
+	| 'select'
+	| 'vote'
+	| 'push'
+	| 'deploy'
+	| 'rollback'
+	| 'turn'
+	| 'chat'
+	| 'join'
+	| 'win'
+	| 'lose'
+	| 'reveal'
+	| 'tick'
+	| 'drumroll'
+	| 'fanfare';
 
 export function sound(name: Sound) {
 	const ac = audio();
@@ -197,6 +212,21 @@ export function sound(name: Sound) {
 			break;
 		case 'lose':
 			[392, 370, 349, 262].forEach((f, i) => note(ac, f, i * 0.2, 0.35, 'sawtooth', 0.06));
+			break;
+		case 'tick':
+			// One click of a wheel going round.
+			note(ac, 1400, 0, 0.03, 'square', 0.03);
+			break;
+		case 'drumroll':
+			// A snare-ish roll that swells for about three seconds, then one hit.
+			for (let i = 0; i < 64; i++) note(ac, i % 2 ? 150 : 170, i * 0.05, 0.05, 'triangle', 0.02 + (i / 64) * 0.07);
+			note(ac, 90, 3.2, 0.5, 'triangle', 0.16, 45);
+			break;
+		case 'fanfare':
+			// Ta-da: three rising notes into a held chord.
+			[523, 659, 784].forEach((f, i) => note(ac, f, i * 0.12, 0.16, 'sawtooth', 0.07));
+			[523, 784, 1047, 1319].forEach((f) => note(ac, f, 0.36, 0.9, 'triangle', 0.08));
+			[1568, 2093].forEach((f, i) => note(ac, f, 0.5 + i * 0.12, 0.5, 'sine', 0.05));
 			break;
 	}
 }

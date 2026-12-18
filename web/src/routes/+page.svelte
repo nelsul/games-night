@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { api, ApiError, type RoomSummary, type SecretSantaSummary } from '$lib/api';
+	import { api, ApiError, type RetroSummary, type RoomSummary, type SecretSantaSummary } from '$lib/api';
 	import { createRoom, gameList } from '$lib/games';
 	import { session } from '$lib/session.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
@@ -12,6 +12,7 @@
 	import { goto } from '$app/navigation';
 	import { reducedMotion } from '$lib/feel.svelte';
 	import { nextGroup, numericDay, people, statusLine } from '$lib/secret-santa';
+	import { currentRetro, retroStatusLine } from '$lib/retro';
 	import RecentMatches from '$lib/components/RecentMatches.svelte';
 	import UnlockToast from '$lib/components/UnlockToast.svelte';
 	import { MAINTENANCE_MSG, maintenance, refreshMaintenance } from '$lib/maintenance.svelte';
@@ -95,7 +96,14 @@
 	// Secret Santa: the next exchange's status on its card.
 	let santas = $state<SecretSantaSummary[]>([]);
 	const upcoming = $derived(nextGroup(santas));
+	// Retrospectives: the one going on, on its card.
+	let retros = $state<RetroSummary[]>([]);
+	const retroNow = $derived(currentRetro(retros));
 	const loadSantas = async () => {
+		api
+			.get<RetroSummary[]>('/retrospectives')
+			.then((r) => (retros = r))
+			.catch(() => {});
 		santas = await api.get<SecretSantaSummary[]>('/secret-santas').catch(() => santas);
 	};
 
@@ -117,6 +125,11 @@
 	async function decline(id: string) {
 		await api.post(`/invites/${id}/decline`).catch(() => {});
 		await refreshInbox();
+	}
+
+	async function declineRetro(id: string) {
+		await api.post(`/retrospective-invites/${id}/decline`).catch(() => {});
+		refreshInbox();
 	}
 
 	async function declineSanta(id: string) {
@@ -149,7 +162,7 @@
 		{/if}
 	</header>
 
-	{#if inbox.invites.length || inbox.santaInvites.length}
+	{#if inbox.invites.length || inbox.santaInvites.length || inbox.retroInvites.length}
 		<section class="invites" aria-label="Convites">
 			{#each inbox.invites as inv (inv.id)}
 				<div class="invite">
@@ -182,6 +195,25 @@
 							<Icon name="close" size={18} />
 						</button>
 						<button class="btn btn-primary small" onclick={() => goto(`/amigo-oculto/${inv.secret_santa_id}`)}>Ver</button>
+					</span>
+				</div>
+			{/each}
+			{#each inbox.retroInvites as inv (inv.id)}
+				<div class="invite">
+					<Avatar user={inv.from} size={44} />
+					<span class="invite-text">
+						<strong>{inv.from.name} te chamou para a retrospectiva {inv.name}</strong>
+						<span class="muted">Crie prêmios e vote · {people(inv.members)}</span>
+					</span>
+					<span class="invite-actions">
+						<button
+							class="btn btn-ghost small"
+							onclick={() => declineRetro(inv.id)}
+							aria-label="Recusar convite de {inv.from.name} para a retrospectiva {inv.name}"
+						>
+							<Icon name="close" size={18} />
+						</button>
+						<button class="btn btn-primary small" onclick={() => goto(`/retrospectivas/${inv.retro_id}`)}>Ver</button>
 					</span>
 				</div>
 			{/each}
@@ -303,6 +335,19 @@
 				<span class="muted">{upcoming.name} · {statusLine(upcoming)}</span>
 			{:else}
 				<span class="muted">Sorteie com os amigos e guarde as fotos da troca</span>
+			{/if}
+		</span>
+		<Icon name="next" size={18} />
+	</a>
+
+	<a class="santa retro" href={retroNow ? `/retrospectivas/${retroNow.id}` : '/retrospectivas'}>
+		<span class="santa-icon" aria-hidden="true"><Icon name="trophy" size={24} /></span>
+		<span class="santa-text">
+			<strong>Retrospectivas</strong>
+			{#if retroNow}
+				<span class="muted">{retroNow.name} · {retroStatusLine(retroNow)}</span>
+			{:else}
+				<span class="muted">Criem prêmios, votem e revelem quem levou cada um</span>
 			{/if}
 		</span>
 		<Icon name="next" size={18} />
@@ -617,6 +662,14 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
+	}
+	.retro {
+		background: linear-gradient(100deg, #2a2110, var(--surface) 70%);
+		border-left-color: var(--gold);
+	}
+	.retro .santa-icon {
+		background: rgba(227, 179, 65, 0.16);
+		color: var(--gold);
 	}
 	.santa-text {
 		flex: 1;

@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The room you're in (one at a time; several only for people who joined them before the
-	// rule), entering another by code, and the way to Amigo oculto.
+	// rule), entering another by code, and the ways to Amigo oculto and Retrospectivas.
 	import { onMount } from 'svelte';
 	import { api, type RoomSummary } from '$lib/api';
 	import Icon from '$lib/components/Icon.svelte';
@@ -41,6 +41,15 @@
 			<span class="text">
 				<strong>Amigo oculto</strong>
 				<span class="muted">Seus grupos, o sorteio e as fotos da troca</span>
+			</span>
+			<Icon name="next" size={18} />
+		</a>
+
+		<a class="santa" href="/retrospectivas">
+			<span class="santa-icon gold" aria-hidden="true"><Icon name="trophy" size={22} /></span>
+			<span class="text">
+				<strong>Retrospectivas</strong>
+				<span class="muted">Prêmios entre amigos, votação e revelação</span>
 			</span>
 			<Icon name="next" size={18} />
 		</a>
@@ -114,6 +123,10 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
+	}
+	.santa-icon.gold {
+		background: #2a2110;
+		color: var(--gold);
 	}
 	.text {
 		display: flex;
