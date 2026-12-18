@@ -49,6 +49,20 @@ func NewHub() *Hub {
 	return &Hub{rooms: map[string]map[*client]struct{}{}, left: map[string]map[string]time.Time{}, started: time.Now(), now: time.Now}
 }
 
+// People is how many people have the site open right now: a socket of any kind (their own,
+// a room's, a Secret Santa group's, a retrospective's).
+func (h *Hub) People() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	people := map[string]struct{}{}
+	for _, clients := range h.rooms {
+		for c := range clients {
+			people[c.userID] = struct{}{}
+		}
+	}
+	return len(people)
+}
+
 func (h *Hub) add(roomID string, c *client) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
