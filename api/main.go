@@ -98,6 +98,7 @@ type App struct {
 	db            *pgxpool.Pool
 	accounts      Accounts
 	links         linked
+	seen          lastSeen
 	hub           *Hub
 	bots          *botRunner
 	work          *workRunner
@@ -311,6 +312,7 @@ func (a *App) routes() http.Handler {
 				r.Get("/feedback", a.handleListFeedback)
 				r.Post("/feedback/{id}/done", a.handleFinishFeedback)
 				r.Delete("/feedback/{id}", a.handleDeleteFeedback)
+				r.Get("/stats", a.handleAdminStats)
 				r.Get("/games", a.handleAdminGames)
 				r.Put("/games/{id}/maintenance", a.handleStartMaintenance)
 				r.Delete("/games/{id}/maintenance", a.handleEndMaintenance)

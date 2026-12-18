@@ -254,6 +254,7 @@ func (a *App) requireUser(next http.Handler) http.Handler {
 			a.serverError(w, r, err)
 			return
 		}
+		a.touchSeen(r.Context(), userID)
 		ctx := context.WithValue(r.Context(), userKey, userID)
 		ctx = context.WithValue(ctx, accountKey, acc.ID)
 		ctx = context.WithValue(ctx, tokenKey, c.Value)
