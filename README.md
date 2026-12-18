@@ -28,6 +28,7 @@ Live at **https://gamesnight.nelsul.com**. Mobile first (Safari and Chrome), wit
   - [Friends, invites and notifications](#friends-invites-and-notifications)
   - [History, rankings and achievements](#history-rankings-and-achievements)
   - [Amigo oculto](#amigo-oculto)
+  - [Retrospectivas](#retrospectivas)
   - [Cotinha](#cotinha)
 - [Apps](#apps)
 - [Stack](#stack)
@@ -146,7 +147,7 @@ Match screens are each game's own: most keep their phone layout, centered.
 
 Friends are found by their @. Friend requests and room invites arrive live, and as push notifications in the [iOS app](#apps) (Android's wait on Firebase).
 
-**Invite links:** anyone in a room or a Secret Santa group can share a link (WhatsApp, e-mail…) that works for people without an account too. It shows who invited them to what, takes them through sign-up, with an @ made from their name, and straight into the room or group, even if they close the browser to read the login code.
+**Invite links:** anyone in a room, a Secret Santa group or a retrospective can share a link (WhatsApp, e-mail…) that works for people without an account too. It shows who invited them to what, takes them through sign-up, with an @ made from their name, and straight into the room or group, even if they close the browser to read the login code.
 
 <table>
   <tr>
@@ -213,6 +214,27 @@ A Secret Santa for friends, outside the games. Create a group with the exchange 
   </tr>
 </table>
 
+### Retrospectivas
+
+An awards night for friends, outside the games. Someone opens a retrospective and brings friends in, by invite or by link. While it's open everyone adds awards ("quem mais dorme", "mais falante"…): whoever added one can delete it, and the host can delete any. When the host closes it, nobody else joins and the voting starts: in each award, everyone votes for someone in the room, in secret. Then the host reveals the winners one award at a time, in the order they choose, live on everyone's phone: the award goes on stage under the spotlights, faces spin in the frame, and on the host's tap the spin slows down over a drum roll until it lands on the winner, with confetti and how the votes went. Ties share the award. Until an award is revealed nobody sees its votes, the host included, and who voted for whom is never shown.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/retrospectivas/premios.jpg" alt="An open retrospective as its host sees it: the three steps, the Fechar a sala card, the field to add an award with ideas to tap, and the awards so far" width="180"></td>
+    <td><img src="docs/screenshots/retrospectivas/votacao.jpg" alt="Voting: the award Mais falante, everyone in the room to pick from, Bruno chosen, 2 de 3 votados" width="180"></td>
+    <td><img src="docs/screenshots/retrospectivas/no-palco.jpg" alt="An award on stage in suspense, under two spotlights: Quem mais dorme, E o prêmio vai para…, a face spinning in a golden frame and the host's Revelar button" width="180"></td>
+    <td><img src="docs/screenshots/retrospectivas/vencedor.jpg" alt="The winner revealed: Carla, 4 de 5 votos, with a trophy, golden rays, confetti and the votes as bars" width="180"></td>
+    <td><img src="docs/screenshots/retrospectivas/premiados.jpg" alt="The end: Os premiados, the three people with the most awards and who won each one" width="180"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Prêmios</b><br>Everyone adds them</td>
+    <td align="center"><b>Votação</b><br>Secret, one tap each</td>
+    <td align="center"><b>No palco</b><br>Live, led by the host</td>
+    <td align="center"><b>Vencedor</b><br>And how the votes went</td>
+    <td align="center"><b>Os premiados</b><br>Who won what</td>
+  </tr>
+</table>
+
 ### Cotinha
 
 A tab, on the site and in the apps, for [Cotinha](https://github.com/nelsul/cotinha), the bill-splitting app that shares the login: the balance, payments to confirm, who owes whom and the open cotinhas, in Games Night's look with Cotinha's logo and lime. Every tap opens that page of the full Cotinha: in a new tab on the web, over the app in the apps. In the apps, Cotinha's notifications arrive as pushes too.
@@ -235,10 +257,10 @@ A tab, on the site and in the apps, for [Cotinha](https://github.com/nelsul/coti
 Games Night also comes as an iOS and an Android app (`mobile/`), for iOS 26 and Android 16 on: older phones use the site, which does everything the app does. The iOS app is in TestFlight for invited testers (0.1.0, December 2026); neither app is in the App Store or Google Play yet. The app is a native shell around the site itself, so every deploy reaches it at once and friends adding games never need an app release. On top of the site it adds what a browser can't do:
 
 - **Haptics:** every vibration the games ask for is a real one on iPhones too, including the ones that come over the socket: your turn, an offer, the dice landing.
-- **Push:** room and Secret Santa invites, friend requests, the draw, a match starting, and "sua vez" when it's your turn and you haven't been looking for 20 seconds (never more than one per turn). [Cotinha](#cotinha)'s too: a new cotinha with you, a payment to confirm, yours confirmed or refused. On iPhones they're on; on Android they start once Firebase is set up ([mobile/android/README.md › Push](mobile/android/README.md#push-firebase)).
+- **Push:** room, Secret Santa and retrospective invites, friend requests, the draw, a retrospective's voting opening and its reveal starting, a match starting, and "sua vez" when it's your turn and you haven't been looking for 20 seconds (never more than one per turn). [Cotinha](#cotinha)'s too: a new cotinha with you, a payment to confirm, yours confirmed or refused. On iPhones they're on; on Android they start once Firebase is set up ([mobile/android/README.md › Push](mobile/android/README.md#push-firebase)).
 - **Lock screen:** a running match shows on the lock screen and the Dynamic Island as an iOS Live Activity, which the server keeps up to date while the phone sleeps (and on the Apple Watch and in CarPlay), or as a live notification on Android. On an iPhone it starts by itself when the host starts the match, even with the app closed. Widgets show the next Secret Santa and your match, also on tinted and clear home screens.
 - **Shortcuts:** "Minha partida", "Entrar com código" and "Amigo oculto" from Siri, Spotlight and the Action button, a "Minha partida" control for Control Center and the lock screen (iOS), and long-press shortcuts on the Android icon.
-- **Links:** taps on notifications, widgets and shortcuts open the right page in the app (`gamesnight://` links). Invite, room and Secret Santa links (`https://`) will open it too once the Apple team ID and the Android signing certificate are set ([mobile/README.md › Still to do](mobile/README.md#still-to-do-only-the-owner)); until then they open the site.
+- **Links:** taps on notifications, widgets and shortcuts open the right page in the app (`gamesnight://` links). Invite, room, Secret Santa and retrospective links (`https://`) will open it too once the Apple team ID and the Android signing certificate are set ([mobile/README.md › Still to do](mobile/README.md#still-to-do-only-the-owner)); until then they open the site.
 - **Graphics:** games can offer a richer version where the device can take it. Banco Manaux's board is WebGL 3D in the app and on desktops; a setting on the profile page picks *automático* (the default: rich in the app and on computers with WebGL2), *leves* or *caprichados*.
 
 Lock screens can be seen by anyone at the table, so nothing private ever goes there: no giftee, role, hand or vote. How to build and run them: [mobile/README.md](mobile/README.md).
@@ -297,7 +319,7 @@ The hub doesn't know any game's rules. Each game lives in its own folders and is
 
 A game can tell the hub more through optional interfaces: what a lock screen may show, how a match ended (for the history and the ranking), its own achievements, how bots play, and slow work for the hub to run outside the database (Vel Aster's game master asks a language model). See [CONTRIBUTING.md → Optional interfaces](CONTRIBUTING.md#optional-interfaces).
 
-Everything else is the hub: rooms, lobby, profiles, chat, history and achievements, Amigo oculto, the Cotinha tab, the apps, the site shell, CI and docs. Each pull request changes either the hub or exactly one game, and CI checks it.
+Everything else is the hub: rooms, lobby, profiles, chat, history and achievements, Amigo oculto, Retrospectivas, the Cotinha tab, the apps, the site shell, CI and docs. Each pull request changes either the hub or exactly one game, and CI checks it.
 
 ## Develop
 
