@@ -335,7 +335,7 @@ func TestWellKnown(t *testing.T) {
 	a.cfg.AppleTeamID = "ABCDE12345"
 	a.cfg.AndroidCertSHA256 = certList(" aa:bb:cc ,DD:EE:FF,, ")
 	code, ctype, body := get(a, "/.well-known/apple-app-site-association")
-	want := `{"applinks":{"details":[{"appIDs":["ABCDE12345.com.nelsul.gamesnight"],"components":[{"/":"/convite/*"},{"/":"/sala/*"},{"/":"/amigo-oculto/*"}]}]}}`
+	want := `{"applinks":{"details":[{"appIDs":["ABCDE12345.com.nelsul.gamesnight"],"components":[{"/":"/convite/*"},{"/":"/sala/*"},{"/":"/amigo-oculto/*"},{"/":"/retrospectivas/*"}]}]}}`
 	if code != 200 || ctype != "application/json" || strings.TrimSpace(body) != want {
 		t.Fatalf("aasa: %d %s %s", code, ctype, body)
 	}

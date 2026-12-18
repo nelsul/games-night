@@ -447,7 +447,7 @@ func (a *App) handleWidget(w http.ResponseWriter, r *http.Request) {
 		out.Match = m
 	}
 
-	// The same invites the inbox lists (handleInbox, santaInbox). Friend requests live at the
+	// The same invites the inbox lists (handleInbox, santaInbox, retroInbox). Friend requests live at the
 	// account service, which the browser asks itself: the app adds those.
 	err = a.db.QueryRow(ctx, `
 		SELECT
@@ -457,7 +457,11 @@ func (a *App) handleWidget(w http.ResponseWriter, r *http.Request) {
 			+
 			(SELECT count(*) FROM secret_santa_invites i JOIN secret_santas s ON s.id = i.secret_santa_id AND s.drawn_at IS NULL
 			 WHERE i.to_id = $1 AND i.status = 'pending'
-			   AND NOT EXISTS (SELECT 1 FROM secret_santa_members m WHERE m.secret_santa_id = s.id AND m.user_id = $1))`, me).Scan(&out.Inbox)
+			   AND NOT EXISTS (SELECT 1 FROM secret_santa_members m WHERE m.secret_santa_id = s.id AND m.user_id = $1))
+			+
+			(SELECT count(*) FROM retro_invites i JOIN retros t ON t.id = i.retro_id AND t.status = 'open'
+			 WHERE i.to_id = $1 AND i.status = 'pending'
+			   AND NOT EXISTS (SELECT 1 FROM retro_members m WHERE m.retro_id = t.id AND m.user_id = $1))`, me).Scan(&out.Inbox)
 	if err != nil {
 		a.serverError(w, r, err)
 		return
@@ -485,7 +489,7 @@ func joinLine(parts ...string) string {
 
 // The site's links open in the apps (universal links on iOS, app links on Android) only when
 // these two files vouch for them. Both are 404 until their settings exist.
-var appLinkPaths = []string{"/convite/*", "/sala/*", "/amigo-oculto/*"}
+var appLinkPaths = []string{"/convite/*", "/sala/*", "/amigo-oculto/*", "/retrospectivas/*"}
 
 // handleAppleAppSite is GET /.well-known/apple-app-site-association (APPLE_TEAM_ID).
 func (a *App) handleAppleAppSite(w http.ResponseWriter, r *http.Request) {

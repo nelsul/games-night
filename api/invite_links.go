@@ -14,8 +14,8 @@ import (
 )
 
 // Invite links are what people share outside the site (WhatsApp, e-mail…) to bring friends
-// into a room or a Secret Santa group, including friends who don't have an account yet. Each
-// member has one link per room or group. Opening it shows, without logging in, who invited
+// into a room, a Secret Santa group or a retrospective, including friends who don't have an
+// account yet. Each member has one link per room, group or retrospective. Opening it shows, without logging in, who invited
 // you to what (GET /api/links/{token}); once logged in, accepting it joins
 // (POST /api/links/{token}/accept). The site keeps the link through the sign-up, so a new
 // person lands in the room right after choosing their name.
@@ -49,7 +49,7 @@ type InviteLink struct {
 
 // InvitePreview is what an invite link shows before anyone logs in.
 type InvitePreview struct {
-	Kind    string     `json:"kind"` // room or santa
+	Kind    string     `json:"kind"` // room, santa or retro
 	Inviter PublicUser `json:"inviter"`
 	// Member says the person opening the link is already in (false when logged out).
 	Member bool `json:"member"`
@@ -60,6 +60,7 @@ type InvitePreview struct {
 	Waiting bool         `json:"waiting"`
 	Room    *InviteRoom  `json:"room,omitempty"`
 	Santa   *InviteSanta `json:"santa,omitempty"`
+	Retro   *InviteRetro `json:"retro,omitempty"`
 	// Current is the other room a signed-in viewer is in, for a room link they're not in yet:
 	// accepting takes them out of it (one room at a time), so the page asks first. Others are
 	// the rest, for people in several rooms from before the rule: accepting leaves them all.
@@ -82,8 +83,15 @@ type InviteSanta struct {
 	Members    int    `json:"members"`
 }
 
-// inviteLink is inviter's link to a room or group (column room_id or secret_santa_id),
-// made the first time they ask for it.
+type InviteRetro struct {
+	Name    string `json:"name"`
+	Host    string `json:"host"` // the host's name
+	Members int    `json:"members"`
+	Awards  int    `json:"awards"`
+}
+
+// inviteLink is inviter's link to a room, group or retrospective (column room_id,
+// secret_santa_id or retro_id), made the first time they ask for it.
 func (a *App) inviteLink(ctx context.Context, column, id, inviter string) (string, error) {
 	for attempt := 0; ; attempt++ {
 		token, err := newInviteToken()
@@ -133,9 +141,26 @@ func (a *App) handleSantaLink(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, InviteLink{Token: token})
 }
 
+func (a *App) handleRetroLink(w http.ResponseWriter, r *http.Request) {
+	rr, ok := a.memberRetro(w, r)
+	if !ok {
+		return
+	}
+	if rr.Status != retroOpen {
+		writeError(w, 409, retroClosedMsg)
+		return
+	}
+	token, err := a.inviteLink(r.Context(), "retro_id", rr.ID, currentUser(r.Context()))
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	writeJSON(w, 200, InviteLink{Token: token})
+}
+
 type inviteRow struct {
-	roomID, santaID *string
-	inviter         PublicUser
+	roomID, santaID, retroID *string
+	inviter                  PublicUser
 }
 
 // inviteFromPath loads the link in {token}, writing a 404 when there is none.
@@ -150,9 +175,9 @@ func (a *App) inviteFromPath(w http.ResponseWriter, r *http.Request) (inviteRow,
 	var id, name string
 	var handle, avatar *string
 	err := a.db.QueryRow(ctx, `
-		SELECT l.room_id::text, l.secret_santa_id::text, u.id, u.name, u.handle, u.avatar_url
+		SELECT l.room_id::text, l.secret_santa_id::text, l.retro_id::text, u.id, u.name, u.handle, u.avatar_url
 		FROM invite_links l JOIN users u ON u.id = l.inviter_id WHERE l.token = $1`, token).
-		Scan(&l.roomID, &l.santaID, &id, &name, &handle, &avatar)
+		Scan(&l.roomID, &l.santaID, &l.retroID, &id, &name, &handle, &avatar)
 	if isNoRows(err) {
 		writeError(w, 404, inviteNotFound)
 		return l, false
@@ -236,6 +261,40 @@ func (a *App) handleInvitePreview(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, out)
 		return
 	}
+	if l.retroID != nil {
+		out.Kind = "retro"
+		rr, err := a.loadRetro(ctx, a.db, *l.retroID, me, false)
+		if err != nil {
+			a.serverError(w, r, err) // the link goes with its retrospective (ON DELETE CASCADE)
+			return
+		}
+		retro := InviteRetro{Name: rr.Name}
+		var inviterIn, removed bool
+		err = a.db.QueryRow(ctx, `
+			SELECT (SELECT name FROM users WHERE id = $2), count(*), COALESCE(bool_or(user_id = $3), false),
+				EXISTS (SELECT 1 FROM retro_removals WHERE retro_id = $1 AND user_id = $4),
+				(SELECT count(*) FROM retro_awards WHERE retro_id = $1)
+			FROM retro_members WHERE retro_id = $1`, rr.ID, rr.HostID, l.inviter.ID, me).
+			Scan(&retro.Host, &retro.Members, &inviterIn, &removed, &retro.Awards)
+		if err != nil {
+			a.serverError(w, r, err)
+			return
+		}
+		out.Retro, out.Member = &retro, rr.Member
+		switch {
+		case rr.Member:
+		case rr.Status != retroOpen:
+			out.Closed = retroJoinClosedMsg
+		case !inviterIn && rr.InviteID == nil:
+			out.Closed = retroLinkGoneMsg
+		case removed && rr.InviteID == nil:
+			out.Closed = retroRemovedMsg
+		case retro.Members >= retroMaxMembers:
+			out.Closed = retroFullMsg
+		}
+		writeJSON(w, 200, out)
+		return
+	}
 	out.Kind = "santa"
 	s, err := a.loadSanta(ctx, a.db, *l.santaID, me, false)
 	if err != nil {
@@ -268,7 +327,7 @@ func (a *App) handleInvitePreview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
-// handleAcceptInvite joins the room or group of a link and says where it is. Someone in another
+// handleAcceptInvite joins the room, group or retrospective of a link and says where it is. Someone in another
 // room gets a 409 roomConflict, unless the body asks to switch ({"switch": true}).
 func (a *App) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 	l, ok := a.inviteFromPath(w, r)
@@ -303,6 +362,19 @@ func (a *App) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, 200, map[string]string{"path": "/sala/" + res.room.Code})
+		return
+	}
+	if l.retroID != nil {
+		status, msg, err := a.joinRetro(ctx, *l.retroID, me, l.inviter.ID)
+		if err != nil {
+			a.serverError(w, r, err)
+			return
+		}
+		if status != 0 {
+			writeError(w, status, msg)
+			return
+		}
+		writeJSON(w, 200, map[string]string{"path": "/retrospectivas/" + *l.retroID})
 		return
 	}
 	status, msg, err := a.joinSanta(ctx, *l.santaID, me, l.inviter.ID)
