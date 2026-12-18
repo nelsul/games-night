@@ -34,7 +34,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Invites, rooms and Secret Santa links open in the app (verified by the site's /.well-known/assetlinks.json).
+            <!-- Invites, rooms, Secret Santa and retrospective links open in the app (verified by the site's /.well-known/assetlinks.json).
                  The App plugin hands them to the web as appUrlOpen. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -45,6 +45,7 @@
                 <data android:pathPrefix="/convite/" />
                 <data android:pathPrefix="/sala/" />
                 <data android:pathPrefix="/amigo-oculto/" />
+                <data android:pathPrefix="/retrospectivas/" />
             </intent-filter>
 
             <!-- Widgets, the live match and the launcher shortcuts: gamesnight://sala/WJT2 is the path /sala/WJT2. -->
