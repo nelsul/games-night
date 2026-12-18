@@ -15,7 +15,7 @@ export const tabPaths = ['/', '/salas', '/cotinha', '/amigos', '/perfil'];
 export function tabOf(path: string): string | null {
 	if (tabPaths.includes(path)) return path;
 	if (path.startsWith('/jogos/')) return '/';
-	if (path === '/codigo' || path.startsWith('/amigo-oculto')) return '/salas';
+	if (path === '/codigo' || path.startsWith('/amigo-oculto') || path.startsWith('/retrospectivas')) return '/salas';
 	if (path === '/conquistas' || path === '/feedback' || path.startsWith('/admin/')) return '/perfil';
 	return null;
 }

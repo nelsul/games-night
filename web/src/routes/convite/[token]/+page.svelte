@@ -36,6 +36,7 @@
 	const mod = $derived(preview?.room ? games[preview.room.game.id] : undefined);
 	const first = $derived(preview?.inviter.name.split(' ')[0] ?? '');
 	const isRoom = $derived(preview?.kind === 'room');
+	const isRetro = $derived(preview?.kind === 'retro');
 	// The other room a signed-in visitor is in, which joining this one leaves (and the rest, for
 	// someone in several from before the rule: joining leaves them all).
 	const current = $derived(preview?.current);
@@ -162,7 +163,7 @@
 				{#if mod}
 					<mod.KeyArt height={artHeight} />
 				{:else}
-					<div class="gift" aria-hidden="true"><Icon name="gift" size={64} /></div>
+					<div class="gift" class:gold={isRetro} aria-hidden="true"><Icon name={isRetro ? 'trophy' : 'gift'} size={64} /></div>
 				{/if}
 				<span class="logo"><Logo size={24} /></span>
 			</div>
@@ -172,7 +173,7 @@
 					<Avatar user={preview.inviter} size={44} radius={22} />
 					<span>
 						<strong>{first}</strong> te chamou
-						{isRoom ? 'para jogar' : 'para o amigo oculto'}
+						{isRoom ? 'para jogar' : isRetro ? 'para a retrospectiva' : 'para o amigo oculto'}
 						<span class="handle">@{preview.inviter.handle}</span>
 					</span>
 				</p>
@@ -193,6 +194,13 @@
 						<li><Icon name="calendar" size={18} />Troca em {longDay(preview.santa.exchange_on)}</li>
 						{#if preview.santa.budget}<li><Icon name="gift" size={18} />Valor sugerido: {money(preview.santa.budget)}</li>{/if}
 						<li><Icon name="friends" size={18} />{people(preview.santa.members)} · organizado por {preview.santa.organizer}</li>
+					</ul>
+				{:else if preview.retro}
+					<h1 class="santa-name">{preview.retro.name}</h1>
+					<p class="tagline">Todo mundo cria prêmios, vota em segredo e o host revela quem levou cada um.</p>
+					<ul class="facts">
+						<li><Icon name="trophy" size={18} />{preview.retro.awards === 1 ? '1 prêmio' : `${preview.retro.awards} prêmios`} até agora</li>
+						<li><Icon name="friends" size={18} />{people(preview.retro.members)} · host: {preview.retro.host}</li>
 					</ul>
 				{/if}
 
@@ -244,7 +252,7 @@
 									: held.length > 1
 										? 'Sair de todas e entrar'
 										: `Sair da ${current.code} e entrar`}
-						{:else}<Icon name="gift" size={18} />{busy ? 'Entrando…' : 'Participar'}{/if}
+						{:else}<Icon name={isRetro ? 'trophy' : 'gift'} size={18} />{busy ? 'Entrando…' : 'Participar'}{/if}
 					</button>
 					{#if current}<a class="btn btn-ghost btn-block" href="/sala/{current.code}">Voltar para a sala {current.code}</a>{/if}
 				{:else}
@@ -301,6 +309,12 @@
 		background:
 			radial-gradient(circle at 50% 120%, rgba(229, 56, 59, 0.55), transparent 60%),
 			linear-gradient(160deg, #1b3a2a, #3a1013 70%, var(--bg));
+	}
+	.gift.gold {
+		color: var(--gold);
+		background:
+			radial-gradient(circle at 50% 120%, rgba(227, 179, 65, 0.5), transparent 60%),
+			linear-gradient(160deg, #2a2110, #1a1408 70%, var(--bg));
 	}
 	.logo {
 		position: absolute;

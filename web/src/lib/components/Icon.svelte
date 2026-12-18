@@ -40,7 +40,9 @@
 		| 'arrow'
 		| 'trophy'
 		| 'medal'
-		| 'wrench';
+		| 'wrench'
+		| 'lock'
+		| 'star';
 	let { name, size = 24, label }: { name: Name; size?: number; label?: string } = $props();
 </script>
 
@@ -97,5 +99,7 @@
 	{:else if name === 'trophy'}<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 21h8l-1-3H9z" />
 	{:else if name === 'medal'}<circle cx="12" cy="15" r="6" /><path d="M8 10.6L6 3h4l2 6M16 10.6L18 3h-4l-2 6M11 13.5l1-1v5" />
 	{:else if name === 'wrench'}<path d="M14.7 6.3a4 4 0 0 0 5 5L21 10a6 6 0 0 1-7.6 7.6L7 21a2.1 2.1 0 0 1-3-3l6.4-6.4A6 6 0 0 1 18 4l-1.3 1.3a4 4 0 0 0-2 1z" />
+	{:else if name === 'lock'}<rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2" />
+	{:else if name === 'star'}<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z" />
 	{/if}
 </svg>
