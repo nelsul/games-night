@@ -183,6 +183,41 @@ export interface AdminGame {
 	playing: number;
 }
 
+/** One count over the last 24 hours, 7 days and 30 days, and since the start. */
+export interface StatWindows {
+	day: number;
+	week: number;
+	month: number;
+	total: number;
+}
+
+/** GET /api/admin/stats: how much the site is being used (/admin/estatisticas). Only counts. */
+export interface AdminStats {
+	at: string;
+	rooms: {
+		/** Not closed: in the lobby, playing or just finished. */
+		open: number;
+		/** Of those, with a match being played. */
+		playing: number;
+		created: StatWindows;
+	};
+	/** Matches started, whatever became of them. */
+	matches: StatWindows;
+	secret_santas: StatWindows;
+	retros: StatWindows;
+	/** Bots are never counted. */
+	people: {
+		/** With the site open right now. */
+		online: number;
+		total: number;
+		/** Used the site in each window. */
+		active: StatWindows;
+		/** Arrived in each window. */
+		new: StatWindows;
+	};
+	games: { id: string; name: string; matches: StatWindows; playing: number }[];
+}
+
 export type RoomStatus = 'lobby' | 'playing' | 'finished' | 'closed';
 
 export interface RoomPlayer extends PublicUser {
