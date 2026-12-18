@@ -15,7 +15,8 @@ type InviteOut struct {
 }
 
 // handleInbox is what the badge and the home screen need from Games Night: invites to
-// rooms that are still waiting in the lobby, and to Secret Santa groups not drawn yet.
+// rooms that are still waiting in the lobby, to Secret Santa groups not drawn yet and to
+// retrospectives still open.
 // Friend requests come from the account service.
 func (a *App) handleInbox(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -52,7 +53,12 @@ func (a *App) handleInbox(w http.ResponseWriter, r *http.Request) {
 		a.serverError(w, r, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"invites": invites, "secret_santa_invites": santas})
+	retros, err := a.retroInbox(ctx, me)
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"invites": invites, "secret_santa_invites": santas, "retro_invites": retros})
 }
 
 type InvitableFriend struct {

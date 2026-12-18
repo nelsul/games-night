@@ -643,6 +643,50 @@ func (a *App) pushSantaDrawn(ctx context.Context, s santaRow, organizer string) 
 		Thread: santaThread(s.ID), Collapse: santaThread(s.ID) + "-sorteio", Channel: channelInvites, TTL: ttlInvite})
 }
 
+func retroThread(id string) string { return "retrospectiva-" + id }
+
+// pushRetroInvite: "Ana te convidou para a retrospectiva Firma 2026."
+func (a *App) pushRetroInvite(ctx context.Context, rr retroRow, from, to string) {
+	if a.push == nil {
+		return
+	}
+	a.queuePush(ctx, []string{to}, queuedPush{
+		Title: "Retrospectiva",
+		Body:  fmt.Sprintf("%s te convidou para a retrospectiva %s.", a.userLabel(ctx, from), rr.Name),
+		Path:  "/retrospectivas/" + rr.ID, Thread: retroThread(rr.ID), Channel: channelInvites, TTL: ttlInvite,
+	})
+}
+
+// What the push of each phase says. Neither says anything about the votes.
+const (
+	retroVotingText = "A votação abriu! Toque para votar em cada prêmio."
+	retroRevealText = "A revelação começou! Venha ver quem levou cada prêmio."
+)
+
+// pushRetroPhase tells every member but the host (who just did it) that the voting opened or
+// that the reveal started.
+func (a *App) pushRetroPhase(ctx context.Context, rr retroRow, phase string) {
+	if a.push == nil {
+		return
+	}
+	rows, err := a.db.Query(ctx, `SELECT user_id::text FROM retro_members WHERE retro_id = $1 AND user_id <> $2`, rr.ID, rr.HostID)
+	if err != nil {
+		a.log.Error("push: retro members", "err", err)
+		return
+	}
+	members, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		a.log.Error("push: retro members", "err", err)
+		return
+	}
+	body := retroVotingText
+	if phase == retroReveal {
+		body = retroRevealText
+	}
+	a.queuePush(ctx, members, queuedPush{Title: rr.Name, Body: body, Path: "/retrospectivas/" + rr.ID,
+		Thread: retroThread(rr.ID), Collapse: retroThread(rr.ID) + "-" + phase, Channel: channelInvites, TTL: ttlInvite})
+}
+
 // pushFriendRequest: "Duda te mandou um pedido de amizade." from and to are account ids; the
 // account service tells Games Night (handleAccountEvent).
 func (a *App) pushFriendRequest(ctx context.Context, fromAccount, toAccount string) {
