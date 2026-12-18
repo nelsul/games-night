@@ -97,6 +97,7 @@ What every game gets for free, plus a few things outside the games. Sign-in and 
 - **Playing:** the server runs the match and sends each person only what they may see; reconnecting after the phone locks picks up where it left off. Room chat works in the lobby and during matches.
 - **Finding games:** a carousel of every game on the home page, your room to go back to (or leave), and a page per game with its synopsis, characters, rules, screenshots, creators, achievements and ranking.
 - **Feedback:** a button inside every room and a page to send feedback, bug reports or game ideas, with your name or anonymously. Admins read them at `/admin/feedbacks`.
+- **Statistics:** admins see how much the site is being used at `/admin/estatisticas`: people with the site open and open rooms right now; rooms created, matches started, people who used the site, new people, Secret Santa groups and retrospectives over the last 24 hours, 7 days and 30 days; and the games ranked by matches. Only counts, and bots never count.
 - **Maintenance:** admins can put a game in maintenance at `/admin/jogos`, with an optional note. It stays listed and its page stays open, with an *Em manutenção* badge, but nobody can create a room for it or start a match of it until it's back; matches already being played finish as usual.
 
 <table>
