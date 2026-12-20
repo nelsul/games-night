@@ -111,6 +111,7 @@ const (
 const scalesLife = 12
 
 // GearDef is a piece of armor: a rule that bends in the hero's favor while it is worn.
+// Each piece has a picture named after its id (docs/games/poco/arte).
 type GearDef struct {
 	ID   string
 	Name string
@@ -118,31 +119,29 @@ type GearDef struct {
 	Slot Slot
 	// Rare armor only comes from guardians.
 	Rare bool
-	// Look is how the piece is drawn on the hero (the web's Hero.svelte knows them).
-	Look string
 }
 
 var gearList = []GearDef{
-	{ID: gearHelm, Slot: SlotHead, Look: "ferro", Name: "Elmo de ferro", Text: "Você começa cada turno com 2 de escudo."},
-	{ID: gearHood, Slot: SlotHead, Look: "capuz", Name: "Capuz da sorte", Text: "O primeiro estouro de cada combate é perdoado: o dado repetido sai da mesa e o turno continua."},
-	{ID: gearHorns, Slot: SlotHead, Look: "chifres", Name: "Elmo de chifres", Text: "Depois de estourar, o seu próximo turno dá 8 de dano a mais."},
-	{ID: gearCrown, Slot: SlotHead, Look: "coroa", Rare: true, Name: "Coroa enferrujada", Text: "Parar com 4 dados ou mais na mesa dobra o dano."},
+	{ID: gearHelm, Slot: SlotHead, Name: "Elmo de ferro", Text: "Você começa cada turno com 2 de escudo."},
+	{ID: gearHood, Slot: SlotHead, Name: "Capuz da sorte", Text: "O primeiro estouro de cada combate é perdoado: o dado repetido sai da mesa e o turno continua."},
+	{ID: gearHorns, Slot: SlotHead, Name: "Elmo de chifres", Text: "Depois de estourar, o seu próximo turno dá 8 de dano a mais."},
+	{ID: gearCrown, Slot: SlotHead, Rare: true, Name: "Coroa enferrujada", Text: "Parar com 4 dados ou mais na mesa dobra o dano."},
 
-	{ID: gearCloak, Slot: SlotBody, Look: "manto", Name: "Manto estrelado", Text: "Vencer um combate cura 3 de vida."},
-	{ID: gearMail, Slot: SlotBody, Look: "malha", Name: "Cota de malha", Text: "Ao estourar, o escudo que estava na mesa ainda vale."},
-	{ID: gearSpikes, Slot: SlotBody, Look: "espinhos", Name: "Armadura de espinhos", Text: "Quando um inimigo te machuca, ele leva 3 de dano."},
-	{ID: gearPlate, Slot: SlotBody, Look: "placas", Rare: true, Name: "Couraça do paladino", Text: "O escudo que sobra não some no fim do turno."},
-	{ID: gearScales, Slot: SlotBody, Look: "escamas", Rare: true, Name: "Escamas de dragão", Text: "12 de vida máxima a mais enquanto você vestir. Ao achar, cura 12."},
+	{ID: gearCloak, Slot: SlotBody, Name: "Manto estrelado", Text: "Vencer um combate cura 3 de vida."},
+	{ID: gearMail, Slot: SlotBody, Name: "Cota de malha", Text: "Ao estourar, o escudo que estava na mesa ainda vale."},
+	{ID: gearSpikes, Slot: SlotBody, Name: "Armadura de espinhos", Text: "Quando um inimigo te machuca, ele leva 3 de dano."},
+	{ID: gearPlate, Slot: SlotBody, Rare: true, Name: "Couraça do paladino", Text: "O escudo que sobra não some no fim do turno."},
+	{ID: gearScales, Slot: SlotBody, Rare: true, Name: "Escamas de dragão", Text: "12 de vida máxima a mais enquanto você vestir. Ao achar, cura 12."},
 
-	{ID: gearEdge, Slot: SlotHands, Look: "ferro", Name: "Manoplas afiadas", Text: "Cada dado de ataque na mesa vale 1 a mais."},
-	{ID: gearThief, Slot: SlotHands, Look: "couro", Name: "Luvas de larápio", Text: "Cada 1 ou 2 na mesa vale 3 a mais."},
-	{ID: gearTwins, Slot: SlotHands, Look: "bronze", Name: "Braçadeiras gêmeas", Text: "Parar com exatamente 2 dados na mesa dá 4 de dano a mais."},
-	{ID: gearLuck, Slot: SlotHands, Look: "verde", Rare: true, Name: "Luvas da sorte", Text: "Uma vez por turno, um dado que repetiria um valor rola de novo sozinho."},
-	{ID: gearGold, Slot: SlotHands, Look: "ouro", Rare: true, Name: "Manoplas douradas", Text: "Cada 6 na mesa vale 12."},
+	{ID: gearEdge, Slot: SlotHands, Name: "Manoplas afiadas", Text: "Cada dado de ataque na mesa vale 1 a mais."},
+	{ID: gearThief, Slot: SlotHands, Name: "Luvas de larápio", Text: "Cada 1 ou 2 na mesa vale 3 a mais."},
+	{ID: gearTwins, Slot: SlotHands, Name: "Braçadeiras gêmeas", Text: "Parar com exatamente 2 dados na mesa dá 4 de dano a mais."},
+	{ID: gearLuck, Slot: SlotHands, Rare: true, Name: "Luvas da sorte", Text: "Uma vez por turno, um dado que repetiria um valor rola de novo sozinho."},
+	{ID: gearGold, Slot: SlotHands, Rare: true, Name: "Manoplas douradas", Text: "Cada 6 na mesa vale 12."},
 
-	{ID: gearRun, Slot: SlotFeet, Look: "couro", Name: "Botas de corrida", Text: "O primeiro dado de cada turno vale 2 a mais."},
-	{ID: gearClimb, Slot: SlotFeet, Look: "ferro", Name: "Botas de escalar", Text: "Parar com 3 valores seguidos na mesa (como 2, 3 e 4) dá 8 de dano a mais."},
-	{ID: gearLeagues, Slot: SlotFeet, Look: "ouro", Rare: true, Name: "Botas de sete léguas", Text: "Sua mão tem 6 dados em vez de 5."},
+	{ID: gearRun, Slot: SlotFeet, Name: "Botas de corrida", Text: "O primeiro dado de cada turno vale 2 a mais."},
+	{ID: gearClimb, Slot: SlotFeet, Name: "Botas de escalar", Text: "Parar com 3 valores seguidos na mesa (como 2, 3 e 4) dá 8 de dano a mais."},
+	{ID: gearLeagues, Slot: SlotFeet, Rare: true, Name: "Botas de sete léguas", Text: "Sua mão tem 6 dados em vez de 5."},
 }
 
 // HeroDef is who goes down the well: their life, the dice they bring and the piece of

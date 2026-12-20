@@ -4,9 +4,10 @@
 	// (its events), and the screen plays them one after the other before showing the new state:
 	// the die tumbles, the table busts, the creature strikes back.
 	//
-	// Look: a dungeon under a castle, laid out like a turn-based RPG. The hero stands on the
-	// left wearing the armor found so far, the enemy on the right; the table is in the middle
-	// and the hand and the big button at the bottom, within thumb reach.
+	// Look: a dungeon under a castle, laid out like a turn-based RPG, with pixel-art figures.
+	// The hero stands on the left, more armored the more pieces they wear, the enemy on the
+	// right; the table is in the middle and the hand and the big button at the bottom, within
+	// thumb reach.
 	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { fade, fly, scale } from 'svelte/transition';
@@ -17,11 +18,12 @@
 	import Creature from './art/Creature.svelte';
 	import Hero from './art/Hero.svelte';
 	import SlotIcon from './art/SlotIcon.svelte';
+	import GearIcon from './art/GearIcon.svelte';
 	import { feel, haptic, ms, reducedMotion, saveFeel, sound } from '$lib/feel.svelte';
 	import { api, ApiError, type Room } from '$lib/api';
 	import { dialog } from '$lib/dialog';
 	import Icon from '$lib/components/Icon.svelte';
-	import { kindName, type Die, type Gear, type MatchView, type Option, type Slot } from './types';
+	import { kindName, type Die, type Gear, type MatchView, type Option } from './types';
 
 	let {
 		room,
@@ -273,9 +275,6 @@
 		act({ type: 'pick', choice: pending, stash });
 	}
 
-	// How the piece worn in a slot is drawn on the hero; '' with nothing there.
-	const look = (slot: Slot) => shown.worn.find((w) => w.slot === slot)?.gear?.look ?? '';
-	const lookOf = (g: Gear, slot: Slot) => (g.slot === slot ? g.look : '');
 	const wornCount = $derived(shown.worn.filter((w) => w.gear).length);
 
 	// Dice of the same kind together, with how many of each.
@@ -343,11 +342,11 @@
 
 <!-- The hero in what they wear now. -->
 {#snippet heroFig(size: number)}
-	<Hero hero={shown.hero} head={look('elmo')} body={look('peitoral')} hands={look('luvas')} feet={look('botas')} {size} label={shown.hero_name} />
+	<Hero hero={shown.hero} pieces={wornCount} {size} label={shown.hero_name} />
 {/snippet}
 
 {#snippet gearRow(g: Gear)}
-	<span class="amulet small" class:rare={g.rare} aria-hidden="true"><SlotIcon slot={g.slot} size={18} /></span>
+	<span class="amulet small" class:rare={g.rare} aria-hidden="true"><GearIcon id={g.id} size={34} /></span>
 	<span class="txt"><b>{g.name}</b><em>{g.slot_name}{g.rare ? ' · achado raro' : ''}</em><small>{g.text}</small></span>
 {/snippet}
 
@@ -362,7 +361,7 @@
 				{@render faces(o.die, false)}
 			</span>
 		{:else if o.type === 'gear' && o.gear}
-			<span class="amulet" class:steel={!o.gear.rare} aria-hidden="true"><SlotIcon slot={o.gear.slot} size={28} /></span>
+			<span class="amulet item" class:rare={o.gear.rare} aria-hidden="true"><GearIcon id={o.gear.id} size={44} /></span>
 			<span class="offer-text">
 				<b>{o.gear.name}</b>
 				<em>{o.gear.slot_name}{o.gear.rare ? ' · achado raro' : ''}</em>
@@ -418,7 +417,7 @@
 				{#each shown.heroes as h, i (h.id)}
 					<button class="offer hero-card" disabled={locked} onclick={() => act({ type: 'pick', choice: i })} in:fly={{ y: 18, duration: ms(260), delay: ms(80 * i), easing: cubicOut }}>
 						<span class="hero-fig">
-							<Hero hero={h.id} head={lookOf(h.gear, 'elmo')} body={lookOf(h.gear, 'peitoral')} hands={lookOf(h.gear, 'luvas')} feet={lookOf(h.gear, 'botas')} size={62} label={h.name} />
+							<Hero hero={h.id} size={104} label={h.name} />
 						</span>
 						<span class="offer-text">
 							<b>{h.name}</b>
@@ -445,7 +444,7 @@
 					</p>
 					{@render life(shown.hp, shown.max_hp, 'Sua vida')}
 				</div>
-				<button class="figure" onclick={() => (sheet = 'gear')} aria-label="Ver a sua armadura">{@render heroFig(80)}</button>
+				<button class="figure" onclick={() => (sheet = 'gear')} aria-label="Ver a sua armadura">{@render heroFig(0)}</button>
 				{#each floats.filter((f) => f.where === 'me') as f (f.id)}<span class="float {f.tone}" aria-hidden="true">{f.text}</span>{/each}
 			</div>
 			<div class="side foe" class:boss={foe.guardian} class:hurt={foeHurt} class:lunge={foeLunge} class:gone={foeGone}>
@@ -458,7 +457,7 @@
 				</div>
 				<button class="figure" onclick={() => (sheet = 'foe')} aria-label="Ver {foe.name}">
 					{#key foe.id}
-						<span in:scale={{ start: 0.6, duration: ms(320), easing: backOut }}><Creature id={foe.id} size={100} label={foe.name} /></span>
+						<span in:scale={{ start: 0.6, duration: ms(320), easing: backOut }}><Creature id={foe.id} label={foe.name} /></span>
 					{/key}
 				</button>
 				{#each floats.filter((f) => f.where === 'foe') as f (f.id)}<span class="float {f.tone}" aria-hidden="true">{f.text}</span>{/each}
@@ -536,7 +535,7 @@
 			<button class="link" disabled={locked} onclick={() => act({ type: 'skip' })}>Descer sem pegar nada</button>
 		</section>
 		<section class="camp" aria-label="Você">
-			<button class="figure" onclick={() => (sheet = 'gear')} aria-label="Ver a sua armadura">{@render heroFig(52)}</button>
+			<button class="figure" onclick={() => (sheet = 'gear')} aria-label="Ver a sua armadura">{@render heroFig(78)}</button>
 			<div class="plate">
 				<p class="who"><b>{shown.hero_name}</b></p>
 				{@render life(shown.hp, shown.max_hp, 'Sua vida')}
@@ -551,8 +550,8 @@
 	{:else if shown.phase === 'over'}
 		<section class="over" class:won={shown.won} in:fade={{ duration: ms(300) }}>
 			<div class="duel" aria-hidden="true">
-				<span class:fallen={!shown.won}>{@render heroFig(76)}</span>
-				{#if foe}<span class:fallen={shown.won}><Creature id={foe.id} size={96} /></span>{/if}
+				<span class:fallen={!shown.won}>{@render heroFig(116)}</span>
+				{#if foe}<span class:fallen={shown.won}><Creature id={foe.id} size={116} /></span>{/if}
 			</div>
 			<h2>{shown.won ? 'Você chegou ao fundo do poço!' : `Você caiu no andar ${shown.floor}`}</h2>
 			<p class="lead">
@@ -605,7 +604,7 @@
 					<button class="ghost block" onclick={() => (sheet = '')}>Entendi</button>
 				{:else if sheet === 'foe' && foe}
 					<h2 id="po-sheet-title">{foe.name}</h2>
-					<div class="doll"><Creature id={foe.id} size={120} label={foe.name} /></div>
+					<div class="doll"><Creature id={foe.id} size={150} label={foe.name} /></div>
 					<p class="small">{foe.text}</p>
 					{#if foe.shell}<p class="small">Casco {foe.shell}: cada golpe seu tira {foe.shell} a menos.</p>{/if}
 					{#if foe.rage}<p class="small">Está batendo {foe.rage} a mais do que no começo.</p>{/if}
@@ -628,7 +627,7 @@
 					<button class="link" onclick={() => (sheet = '')}>Voltar</button>
 				{:else if sheet === 'gear'}
 					<h2 id="po-sheet-title">Sua armadura</h2>
-					<div class="doll">{@render heroFig(104)}</div>
+					<div class="doll">{@render heroFig(160)}</div>
 					<ul class="list">
 						{#each shown.worn as w (w.slot)}
 							<li class:empty={!w.gear}>
@@ -869,7 +868,7 @@
 	.figure {
 		align-self: center;
 		/* Taller on a tall phone, where the table has room to spare. */
-		height: clamp(78px, 17dvh, 150px);
+		height: clamp(84px, 20dvh, 180px);
 		display: grid;
 		/* A row as tall as the figure, so what is inside can size itself by it. */
 		grid-template-rows: 100%;
@@ -879,14 +878,11 @@
 		background: none;
 		transition: transform 0.18s cubic-bezier(0.3, 1.4, 0.5, 1), opacity 0.5s;
 	}
+	/* What is inside is a sprite, sized as a share of the figure's height (art/Sprite.svelte). */
 	.figure > span {
-		display: block;
+		display: grid;
 		height: 100%;
-	}
-	.figure :global(svg) {
-		display: block;
-		height: 100%;
-		width: auto;
+		align-items: end;
 	}
 	.me.lunge .figure {
 		transform: translateX(46px) rotate(4deg);
@@ -1323,9 +1319,10 @@
 	}
 	.hero-fig {
 		flex: none;
-		width: 72px;
+		width: 78px;
 		display: grid;
 		place-items: center;
+		padding: 6px 0;
 		align-self: stretch;
 		border-radius: 12px;
 		background: radial-gradient(circle at 50% 40%, #5a4733, #1a140f);
@@ -1397,9 +1394,15 @@
 		color: #3a2a05;
 		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
 	}
-	.amulet.steel {
-		background: radial-gradient(circle at 35% 30%, #eef2f5, #a7b0b8 60%, #6b747c);
-		color: #1b2024;
+	/* A piece of armor in its own picture, on a slot of dark stone. */
+	.amulet.item {
+		border-radius: 12px;
+		background: #17110d;
+		border: 1px solid var(--edge);
+		box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
+	}
+	.amulet.item.rare {
+		border-color: var(--gold);
 	}
 	.amulet.heal {
 		background: radial-gradient(circle at 35% 30%, #d3f7d6, #86dd8f 60%, #3f9a55);
@@ -1410,10 +1413,11 @@
 		color: #151a18;
 	}
 	.amulet.small {
-		width: 36px;
-		height: 36px;
-		background: var(--stone-2);
-		color: var(--ink);
+		width: 44px;
+		height: 44px;
+		border-radius: 10px;
+		background: #17110d;
+		color: var(--dim);
 		box-shadow: none;
 		border: 1px solid var(--edge);
 	}
@@ -1429,7 +1433,7 @@
 		gap: 10px;
 	}
 	.camp .figure {
-		height: 66px;
+		height: auto;
 		align-self: auto;
 	}
 	.camp .plate {
@@ -1561,8 +1565,8 @@
 		align-self: center;
 		display: grid;
 		place-items: center;
-		width: 150px;
-		padding: 8px 0 4px;
+		min-width: 170px;
+		padding: 12px 16px 10px;
 		border-radius: 16px;
 		background: radial-gradient(circle at 50% 40%, #5a4733, #1a140f);
 	}
@@ -1665,7 +1669,7 @@
 			gap: 6px;
 		}
 		.figure {
-			height: 66px;
+			height: 70px;
 		}
 		.table {
 			min-height: 84px;
