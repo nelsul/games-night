@@ -125,7 +125,7 @@ def main():
     path = lambda i: os.path.join(RAW, f'{i}.jpg')
     first = [(path(p['id']), sprite_prompts(p, 'right')) for p in cat['herois'] if 'de' not in p and want(p)]
     first += [(path(p['id']), sprite_prompts(p, 'left')) for p in cat['inimigos'] if want(p)]
-    first += [(path(p['id']), item_prompts(p)) for p in cat['itens'] if want(p)]
+    first += [(path(p['id']), item_prompts(p)) for p in cat['itens'] + cat['dados'] if want(p)]
     with ThreadPoolExecutor(3) as ex:
         res = list(ex.map(lambda a: job(*a), first))
     # The edits need their base picture, so they come second.

@@ -1,5 +1,5 @@
 {
-  "nota": "Every picture of Fundo do Poço's heroes and enemies. gerar.py turns each entry into an AI source in raw/, and encaixar.py turns the sources into the pixel-art sprites the game serves. 'fundo' is the flat background asked for, picked so it is far from the subject's own colors; 'alto' and 'largo' are the most pixels the sprite may take. An entry with 'de' is an edit of that other picture. 'itens' are the pieces of armor, named after their ids in api/games/poco/content.go.",
+  "nota": "Every picture of Fundo do Poço's heroes and enemies. gerar.py turns each entry into an AI source in raw/, and encaixar.py turns the sources into the pixel-art sprites the game serves. 'fundo' is the flat background asked for, picked so it is far from the subject's own colors; 'alto' and 'largo' are the most pixels the sprite may take. An entry with 'de' is an edit of that other picture. 'itens' are the pieces of armor, named after their ids in api/games/poco/content.go. 'dados' are the dice, one picture per kind of die, named after its id.",
   "herois": [
     {
       "id": "cavaleiro",
@@ -300,6 +300,120 @@
       "alto": 36,
       "largo": 36,
       "desc": "a pair of ornate golden boots with small white wings on the heels"
+    }
+  ],
+  "dados": [
+    {
+      "id": "dado-espada",
+      "fundo": "green",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a steel short sword with a gold crossguard and a brown leather grip, pointing up diagonally"
+    },
+    {
+      "id": "dado-escudo",
+      "fundo": "green",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a round wooden shield with an iron rim and a round iron boss in the middle"
+    },
+    {
+      "id": "dado-flecha",
+      "fundo": "green",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a single wooden arrow with a steel tip and red feathers, pointing up diagonally"
+    },
+    {
+      "id": "dado-centelha",
+      "fundo": "green",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a crackling blue-white magic spark, a small star-shaped burst of lightning"
+    },
+    {
+      "id": "dado-entulho",
+      "fundo": "green",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a small pile of gray rubble stones and broken bricks"
+    },
+    {
+      "id": "dado-martelo",
+      "fundo": "green",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a heavy iron war hammer with a wooden handle, tilted"
+    },
+    {
+      "id": "dado-maca",
+      "fundo": "green",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a medieval mace with a big round iron head covered in short spikes, on a short wooden handle, tilted"
+    },
+    {
+      "id": "dado-mangual",
+      "fundo": "green",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a wooden handle held horizontally at the top, with a long iron chain of big links hanging down from its end to a spiked iron ball at the bottom; the chain is clearly visible"
+    },
+    {
+      "id": "dado-broquel",
+      "fundo": "green",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a small round steel buckler shield with a sharp spike in its center"
+    },
+    {
+      "id": "dado-besta",
+      "fundo": "green",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a round archery target with red and white rings and a crossbow bolt stuck right in its center"
+    },
+    {
+      "id": "dado-lanca",
+      "fundo": "green",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a long spear with a leaf-shaped steel tip and a red ribbon tied below it, pointing up diagonally"
+    },
+    {
+      "id": "dado-paves",
+      "fundo": "green",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a tall rectangular pavise shield painted red with a white cross"
+    },
+    {
+      "id": "dado-rodela",
+      "fundo": "green",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a small round bronze shield engraved with concentric rings"
+    },
+    {
+      "id": "dado-esquiva",
+      "fundo": "green",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a single white feather with a light blue swirl of wind around it"
+    },
+    {
+      "id": "dado-escudo-torre",
+      "fundo": "green",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a huge tall tower shield of dark steel with a gold lion emblem"
+    },
+    {
+      "id": "dado-ervas",
+      "fundo": "magenta",
+      "alto": 32,
+      "largo": 32,
+      "desc": "a bundle of green healing herbs with small white flowers, tied with a red string"
     }
   ]
 }

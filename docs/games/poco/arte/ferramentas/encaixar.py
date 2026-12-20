@@ -131,13 +131,17 @@ def sheet(done):
 def main():
     os.makedirs(OUT, exist_ok=True)
     done = []
-    os.makedirs(os.path.join(OUT, 'itens'), exist_ok=True)
-    items = {p['id'] for p in cat['itens']}
-    for p in cat['herois'] + cat['inimigos'] + cat['itens']:
+    for sub in ('itens', 'dados'): os.makedirs(os.path.join(OUT, sub), exist_ok=True)
+    # Armor icons and dice icons go to their own folders; a die's file drops the "dado-" of its catalog id.
+    items = {p['id'] for p in cat['itens'] + cat['dados']}
+    for p in cat['herois'] + cat['inimigos'] + cat['itens'] + cat['dados']:
         if not os.path.exists(os.path.join(RAW, p['id'] + '.jpg')): continue
         if ONLY and p['id'] not in ONLY: continue
         g = sprite(p)
-        save(os.path.join(OUT, 'itens' if p['id'] in items else '', p['id'] + '.png'), g)
+        name = p['id'] + '.png'
+        if p['id'].startswith('dado-'): where = os.path.join(OUT, 'dados', name[5:])
+        else: where = os.path.join(OUT, 'itens' if p['id'] in items else '', name)
+        save(where, g)
         done.append((p['id'], g))
         print(f"{p['id']}: {len(g[0])}x{len(g)}")
     if done: sheet(done)
