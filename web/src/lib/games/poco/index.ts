@@ -42,7 +42,15 @@ const game: GameModule = {
 	Title,
 	KeyArt,
 	Match,
-	LobbyOptions
+	LobbyOptions,
+	screenshots: [
+		{ src: '/games/poco/screens/herois.jpg', caption: 'Três heróis, cada um com seus dados e sua armadura' },
+		{ src: '/games/poco/screens/combate.jpg', caption: 'O herói de um lado, o inimigo do outro, e os dados na mesa' },
+		{ src: '/games/poco/screens/galerias.jpg', caption: 'As faces em vermelho estourariam o turno' },
+		{ src: '/games/poco/screens/premio.jpg', caption: 'Guardiões dão armaduras raras' },
+		{ src: '/games/poco/screens/armadura.jpg', caption: 'O que você veste aparece no herói' },
+		{ src: '/games/poco/screens/fim.jpg', caption: 'O fim de uma descida' }
+	]
 };
 
 export default game;
