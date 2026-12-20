@@ -29,10 +29,12 @@ import (
 var migrationsFS embed.FS
 
 type Config struct {
-	Addr         string
-	DatabaseURL  string
-	PublicURL    string
-	StaticDir    string
+	Addr        string
+	DatabaseURL string
+	PublicURL   string
+	StaticDir   string
+	// Where the Android APKs are (release.go), a volume deploys leave alone; empty: none served.
+	AppsDir      string
 	CookieSecure bool
 	// The account service's internal API (accounts.go) and the token both sides share.
 	AccountsURL   string
@@ -67,6 +69,7 @@ func loadConfig() (Config, error) {
 		DatabaseURL:   os.Getenv("DATABASE_URL"),
 		PublicURL:     strings.TrimRight(env("PUBLIC_URL", "http://localhost:5173"), "/"),
 		StaticDir:     os.Getenv("STATIC_DIR"),
+		AppsDir:       os.Getenv("APPS_DIR"),
 		CookieSecure:  env("COOKIE_SECURE", "false") == "true",
 		AccountsURL:   os.Getenv("ACCOUNTS_INTERNAL_URL"),
 		AccountsToken: os.Getenv("ACCOUNTS_TOKEN"),
@@ -122,6 +125,14 @@ type App struct {
 
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	// `games-night put-app <apk>`: puts the Android APK where the API serves it (release.go), then exits.
+	if len(os.Args) > 1 && os.Args[1] == "put-app" {
+		if err := runPutApp(log, os.Args[2:]); err != nil {
+			log.Error("put-app", "err", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(log); err != nil {
 		log.Error("fatal", "err", err)
 		os.Exit(1)
@@ -283,6 +294,9 @@ func (a *App) routes() http.Handler {
 		r.Get("/games", a.handleListGames)
 		r.Get("/contributors", a.handleContributors)
 		r.Post("/session/forget", a.handleForgetSession)
+		// The phone apps' newest builds and the Android APK (release.go): no session.
+		r.Get("/app/release", a.handleAppRelease)
+		r.Get("/app/android/{file}", a.handleAppFile)
 		// Public: an invite link shows who invited you to what before you have an account.
 		r.Get("/links/{token}", a.handleInvitePreview)
 		// A Live Activity the server started reports its token with its own key (no session).

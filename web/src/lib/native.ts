@@ -328,3 +328,63 @@ export function widgetSignedIn(): void {
 	widgetOff = false;
 	refreshWidget();
 }
+
+// ---- A newer version of the app ----
+
+/** One app's newest build (GET /api/app/release, api/release.json). */
+export interface AppRelease {
+	version: string;
+	build: number;
+	/** The APK on Android, the app's page in TestFlight on iOS. */
+	url: string;
+}
+
+/** A newer build than this app's, to tell people about. */
+export interface Update extends AppRelease {
+	platform: 'ios' | 'android';
+}
+
+let updateSkipped = false;
+
+/**
+ * The newest build of this app when it is newer than the one running, else null (also in a
+ * browser, or when the server can't say). Neither app updates by itself: Android's is an APK handed
+ * around, iOS's comes through TestFlight.
+ */
+export async function checkUpdate(): Promise<Update | null> {
+	if (!isApp() || updateSkipped) return null;
+	const info = await appInfo();
+	if (!info) return null;
+	try {
+		const r = await fetch('/api/app/release', { cache: 'no-store' });
+		if (!r.ok) return null;
+		const releases = (await r.json()) as Record<'ios' | 'android', AppRelease>;
+		const newest = releases[info.platform];
+		const mine = Number(info.build);
+		if (!newest || !Number.isFinite(mine) || !(newest.build > mine) || !/^https:\/\//.test(newest.url)) return null;
+		return { ...newest, platform: info.platform };
+	} catch {
+		return null;
+	}
+}
+
+/** "Depois": not again until the app opens again. */
+export function skipUpdate(): void {
+	updateSkipped = true;
+}
+
+/**
+ * Gets the update. Android: the APK's address goes to the browser, which downloads it, and opening
+ * it installs over this one. iOS: TestFlight's own address opens the TestFlight app; when nothing
+ * takes it (no TestFlight on the phone), the web page opens over the app.
+ */
+export async function openUpdate(u: Update): Promise<void> {
+	if (u.platform === 'android') return openExternal(u.url);
+	let left = false;
+	const away = () => (left = document.visibilityState === 'hidden' || left);
+	document.addEventListener('visibilitychange', away);
+	location.href = u.url.replace(/^https:/, 'itms-beta:');
+	await new Promise((r) => setTimeout(r, 1500));
+	document.removeEventListener('visibilitychange', away);
+	if (!left) await openExternal(u.url);
+}

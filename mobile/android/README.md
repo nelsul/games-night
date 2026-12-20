@@ -31,7 +31,7 @@ adb reverse tcp:5175 tcp:5175 && adb reverse tcp:8092 tcp:8092   # the emulator 
 
 - `GN_APP_URL=http://…` makes the Capacitor CLI allow cleartext: it adds `network_security_config.xml` and the manifest reference.
 - A sync without it removes both. **Sync without `GN_APP_URL` before committing**, so the committed manifest doesn't allow plain HTTP.
-- Release: `./gradlew assembleRelease` (minified). It is signed with `keystore.properties` when that file exists, otherwise with this Mac's debug key, as Albums does.
+- Release: `./gradlew assembleRelease` (minified). It is signed with `keystore.properties` when that file exists, otherwise with this Mac's debug key, as Albums does. See **Release** below.
 - Lint writes text, HTML and XML reports but no SARIF (`app/build.gradle`): its SARIF writer crashes on a warning it repeats inside the generated `capacitor.build.gradle`.
 
 `keystore.properties` and the keystore are git-ignored:
@@ -48,6 +48,27 @@ The App Links only verify when the server's `ANDROID_CERT_SHA256` lists the cert
 ```sh
 apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 ```
+
+## Release
+
+No store: people install the APK, and the app tells them when a newer one exists (as in Albums and Cotinha). `GET /api/app/release` (`api/release.json`) names the newest build, and an older app shows "Tem versão nova do Games Night" at the top of the home page with "Baixar", which hands the APK's address to the browser; opened, it installs over the one there (the same signing key, or Android refuses it). "Depois" hides it until the app opens again.
+
+Games Night has no bucket: the API serves the APK from `APPS_DIR` (`/app/apps`), a Docker volume (`apps` in `docker-compose.yml`) that deploys leave alone.
+
+1. Raise `versionCode` and `versionName` in `app/build.gradle`, sync without `GN_APP_URL`, and `./gradlew assembleRelease`.
+2. Put the APK in the volume from the server, with the API's `put-app`:
+
+   ```bash
+   V=0.1.0   # the version built
+   cp app/build/outputs/apk/release/app-release.apk /tmp/GamesNight-$V-android.apk
+   scp /tmp/GamesNight-$V-android.apk <server>:/tmp/
+   ssh <server> "cd ~/apps/games-night && docker compose run --rm --no-deps -v /tmp/GamesNight-$V-android.apk:/tmp/GamesNight-$V-android.apk:ro app /app/games-night put-app /tmp/GamesNight-$V-android.apk && rm /tmp/GamesNight-$V-android.apk"
+   curl -s -o /dev/null -w '%{http_code} %{size_download}\n' https://gamesnight.nelsul.com/api/app/android/GamesNight-$V-android.apk   # 200 and its size
+   ```
+
+3. Set `android` in `api/release.json` to that version, build and `https://gamesnight.nelsul.com/api/app/android/GamesNight-<version>-android.apk`, and merge (it deploys).
+
+To see the notice on the local stack, start the API with a higher build in `APP_RELEASE` (the same JSON).
 
 ## Push (Firebase)
 

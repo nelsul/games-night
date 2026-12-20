@@ -14,8 +14,10 @@ COPY api/ ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/games-night .
 
 FROM alpine:3.22
-RUN apk add --no-cache ca-certificates tzdata && adduser -D -u 10001 app
-ENV TZ=America/Sao_Paulo STATIC_DIR=/app/static ADDR=:8080
+# /app/apps holds the Android APKs (APPS_DIR, a volume in docker-compose.yml): the app user owns it, so a
+# fresh volume does too.
+RUN apk add --no-cache ca-certificates tzdata && adduser -D -u 10001 app && mkdir -p /app/apps && chown app /app/apps
+ENV TZ=America/Sao_Paulo STATIC_DIR=/app/static APPS_DIR=/app/apps ADDR=:8080
 COPY --from=api /out/games-night /app/games-night
 COPY --from=web /web/build /app/static
 USER app

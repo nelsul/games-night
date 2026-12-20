@@ -5,6 +5,7 @@
 	import { session } from '$lib/session.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import UpdateCard from '$lib/components/UpdateCard.svelte';
 	import Logo from '$lib/components/Logo.svelte';
 	import RoomCard from '$lib/components/RoomCard.svelte';
 	import Contributors from '$lib/components/Contributors.svelte';
@@ -161,6 +162,8 @@
 			<a href="/perfil" aria-label="Seu perfil" onclick={(e) => openTab(e, '/perfil')}><Avatar user={session.me} size={32} /></a>
 		{/if}
 	</header>
+
+	<UpdateCard />
 
 	{#if inbox.invites.length || inbox.santaInvites.length || inbox.retroInvites.length}
 		<section class="invites" aria-label="Convites">

@@ -187,6 +187,8 @@ The App IDs `com.nelsul.gamesnight` and `com.nelsul.gamesnight.widgets` with Pus
 
 Raise the build number, archive and upload as above, then install it from TestFlight on a real iPhone: send a push, start a match and lock the phone, add the widgets. Then lock a second iPhone signed in as another player and start a match: its Live Activity should appear by itself (push-to-start) and keep updating.
 
+**Then tell the apps** (as in Albums and Cotinha): once the build is processed, set `ios` in `api/release.json` to its version and build, and merge (it deploys). Every older build then shows, at the top of the home page, "Tem versão nova do Games Night" with "Abrir TestFlight" (`web/src/lib/components/UpdateCard.svelte`, `checkUpdate` in `web/src/lib/native.ts`, `GET /api/app/release`): TestFlight's own address first, its web page when the phone doesn't have TestFlight. "Depois" hides it until the app opens again. To see it on the local stack, start the API with a higher build in `APP_RELEASE` (the same JSON).
+
 ### Still to do (only the owner)
 
 - **Universal links:** the `APPLE_TEAM_ID` variable (not a secret) in the "production" environment, so `/.well-known/apple-app-site-association` serves them. Until then, `https://gamesnight.nelsul.com/…` links open the site, not the app.
