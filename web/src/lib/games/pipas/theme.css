@@ -1,0 +1,116 @@
+/*
+ * Céu de Pipas style guide: "Papel de seda". Tissue paper, bamboo and string over a sky of
+ * soft clouds whose light follows the match. docs/games/pipas/style.md explains the rules;
+ * these are the tokens and the few shared pieces. Everything is namespaced: .pp-theme on a
+ * root, ppx-* for the pieces.
+ *
+ * The one rule people rely on: anything raised (a solid edge under it that sinks when
+ * pressed) can be tapped. Flat things are information. Disabled things go flat and dashed.
+ *
+ * The colors of the sky and the rooftops (--sky-*) come from art/day.ts, at the hour the
+ * match is in.
+ */
+.pp-theme {
+	--pp-paper: #fff5e4;
+	--pp-paper-lo: #f2ddbd;
+	--pp-line: #d9bd94;
+	--pp-ink: #2b1a45;
+	--pp-ink-soft: #66547f;
+	--pp-plum: #3a2560;
+	--pp-plum-deep: #221338;
+	--pp-cream: #fff3df;
+	--pp-cream-soft: #d8c8e6;
+	--pp-gold: #ffc94a;
+	--pp-gold-deep: #a8650a;
+	--pp-coral: #ff7a63;
+	--pp-coral-deep: #a12f1c;
+	--pp-display: 'Londrina Solid', 'Arial Narrow', Impact, sans-serif;
+	--pp-r: 14px;
+	--pp-edge: 4px;
+	color: var(--pp-cream);
+}
+
+/* Paper: sheets, dialogs and balloons. Ink on cream, whatever the hour. */
+.pp-paper {
+	background: var(--pp-paper);
+	color: var(--pp-ink);
+}
+
+.ppx-btn {
+	--face: var(--pp-paper);
+	--edge: #b8925f;
+	--text: var(--pp-ink);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 48px;
+	padding: 0 16px var(--pp-edge);
+	box-sizing: border-box;
+	border: 0;
+	border-radius: var(--pp-r);
+	background: var(--face);
+	box-shadow: inset 0 calc(var(--pp-edge) * -1) 0 var(--edge);
+	color: var(--text);
+	font: 400 20px / 1.1 var(--pp-display);
+	letter-spacing: 0.02em;
+	text-align: center;
+	cursor: pointer;
+	transition:
+		translate 0.1s,
+		box-shadow 0.1s,
+		background-color 0.25s;
+}
+.ppx-btn:active:not(:disabled) {
+	translate: 0 2px;
+	box-shadow: inset 0 calc(var(--pp-edge) * -0.5) 0 var(--edge);
+}
+.ppx-btn:focus-visible {
+	outline: 3px solid var(--pp-gold);
+	outline-offset: 2px;
+}
+.ppx-btn:disabled {
+	background: transparent;
+	box-shadow: none;
+	border: 2px dashed currentColor;
+	padding-bottom: 0;
+	color: var(--pp-cream-soft);
+	cursor: default;
+}
+.pp-paper .ppx-btn:disabled {
+	color: var(--pp-ink-soft);
+}
+/* Darker paper, or it would get lost on a sheet. */
+:where(.pp-paper) .ppx-btn {
+	--face: var(--pp-paper-lo);
+}
+.ppx-gold {
+	--face: var(--pp-gold);
+	--edge: #cc8412;
+}
+.ppx-coral {
+	--face: #ff8f79;
+	--edge: #c04a34;
+}
+.ppx-plum {
+	--face: #5b3f8a;
+	--edge: #2d1b4c;
+	--text: var(--pp-cream);
+}
+.ppx-link {
+	min-height: 44px;
+	padding: 0 6px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: 14px;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+	.ppx-btn:hover:not(:disabled) {
+		background: color-mix(in oklab, var(--face) 88%, white);
+	}
+}
