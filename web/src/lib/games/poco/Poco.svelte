@@ -19,7 +19,10 @@
 	import Hero from './art/Hero.svelte';
 	import SlotIcon from './art/SlotIcon.svelte';
 	import GearIcon from './art/GearIcon.svelte';
-	import { feel, haptic, ms, reducedMotion, saveFeel, sound } from '$lib/feel.svelte';
+	import { feel, haptic, ms, reducedMotion, saveFeel } from '$lib/feel.svelte';
+	import { hush, unlock } from './audio/core';
+	import { sfx } from './audio/sfx';
+	import { Music, musicWanted, saveMusicWanted } from './audio/music';
 	import { api, ApiError, type Room } from '$lib/api';
 	import { dialog } from '$lib/dialog';
 	import Icon from '$lib/components/Icon.svelte';
@@ -71,6 +74,9 @@
 	const taken = $derived(new Set([...shown.stones, ...shown.table.map((d) => d.value)].filter((v) => v > 0)));
 
 	const pause = (n: number) => new Promise<void>((r) => setTimeout(r, reducedMotion ? n / 2 : n));
+	// Die.svelte's tumble: how long it takes, and when in it the die hits the table.
+	const TUMBLE = 820;
+	const LANDS = 640;
 
 	function float(where: Float['where'], text: string, tone: Float['tone']) {
 		const f = { id: ++floatSeq, where, text, tone };
@@ -121,9 +127,12 @@
 					die.value = e.value ?? 0;
 					shown.table.push(die);
 					rolling = die.id;
-					sound('tap');
+					sfx.roll();
 					haptic('tap');
-					await pause(520);
+					// The die lands (Die.svelte's tumble), then a beat to read it.
+					await pause(LANDS);
+					haptic('thud');
+					await pause(TUMBLE - LANDS + 90);
 					rolling = 0;
 					break;
 				}
@@ -131,18 +140,20 @@
 					if (!last) break;
 					deadDie = last.id;
 					note = 'Luvas da sorte: esse dado rola de novo';
+					sfx.charm();
 					await pause(650);
 					deadDie = 0;
 					last.value = e.value ?? 0;
 					rolling = last.id;
-					sound('tap');
-					await pause(520);
+					sfx.roll();
+					await pause(TUMBLE + 90);
 					rolling = 0;
 					break;
 				case 'forgiven':
 					if (!last) break;
 					deadDie = last.id;
 					note = 'Capuz da sorte: esse não contou';
+					sfx.charm();
 					haptic('select');
 					await pause(900);
 					shown.table.pop();
@@ -151,7 +162,7 @@
 				case 'bust':
 					if (last) deadDie = last.id;
 					bust = true;
-					sound('rollback');
+					sfx.bust();
 					haptic('warning');
 					await pause(1100);
 					bust = false;
@@ -162,12 +173,14 @@
 				case 'shield':
 					shown.block += e.amount ?? 0;
 					float('me', `+${e.amount} de escudo`, 'info');
-					await pause(260);
+					sfx.shield();
+					await pause(280);
 					break;
 				case 'heal':
 					shown.hp = Math.min(shown.max_hp, shown.hp + (e.amount ?? 0));
 					float('me', `+${e.amount} de vida`, 'good');
-					await pause(320);
+					sfx.heal();
+					await pause(380);
 					break;
 				case 'hit':
 					shown.table = [];
@@ -176,29 +189,32 @@
 					if (shown.enemy) shown.enemy.hp = Math.max(0, shown.enemy.hp - (e.amount ?? 0));
 					float('foe', e.amount ? `−${e.amount}` : 'Não passou', e.amount ? 'bad' : 'info');
 					foeHurt = true;
-					sound('push');
+					if (e.amount) sfx.hit(e.amount);
+					else sfx.clink();
 					haptic('thud');
 					await pause(520);
 					foeHurt = meLunge = false;
 					break;
 				case 'kill':
 					foeGone = true;
-					sound('deploy');
+					sfx.kill();
 					haptic('success');
 					await pause(800);
 					break;
 				case 'enemy_hit':
 					foeLunge = true;
+					sfx.whoosh();
 					await pause(240);
 					shown.block = Math.max(0, shown.block - (e.value ?? 0));
 					if (e.amount) {
 						shown.hp = Math.max(0, shown.hp - e.amount);
 						meHurt = true;
 						float('me', `−${e.amount}`, 'bad');
-						sound('tick');
+						sfx.hurt();
 						haptic('thud');
 					} else {
 						float('me', 'Seu escudo segurou', 'info');
+						sfx.block();
 						haptic('tap');
 					}
 					await pause(620);
@@ -207,28 +223,39 @@
 				case 'thorns':
 					if (shown.enemy) shown.enemy.hp = Math.max(0, shown.enemy.hp - (e.amount ?? 0));
 					float('foe', `−${e.amount}`, 'bad');
+					sfx.hit(e.amount ?? 0);
 					await pause(380);
 					break;
 				case 'enemy_heal':
 					if (shown.enemy) shown.enemy.hp += e.amount ?? 0;
 					float('foe', `+${e.amount} de vida`, 'good');
+					sfx.mend();
 					await pause(420);
 					break;
 				case 'rage':
 					float('foe', 'Ficou mais bravo', 'bad');
-					await pause(480);
+					sfx.growl();
+					await pause(560);
 					break;
 				case 'junk':
 					note = 'Entulho na sua bolsa';
+					sfx.junk();
 					await pause(700);
 					break;
+				case 'stones':
+					sfx.stones();
+					await pause(320);
+					break;
+				case 'floor':
+					sfx.stairs();
+					break;
 				case 'dead':
-					sound('lose');
+					sfx.lose();
 					haptic('warning');
 					await pause(500);
 					break;
 				case 'won':
-					sound('fanfare');
+					sfx.win();
 					haptic('success');
 					break;
 			}
@@ -260,7 +287,8 @@
 			sheet = o.type === 'toss' ? 'toss' : 'swap';
 			return;
 		}
-		sound('reveal');
+		if (o.type === 'gear') sfx.equip();
+		else sfx.pick();
 		act({ type: 'pick', choice: i });
 	}
 
@@ -271,7 +299,8 @@
 
 	function takeGear(stash: boolean) {
 		sheet = '';
-		sound('reveal');
+		if (stash) sfx.pick();
+		else sfx.equip();
 		act({ type: 'pick', choice: pending, stash });
 	}
 
@@ -316,8 +345,40 @@
 	function toggleSound() {
 		feel.sound = !feel.sound;
 		saveFeel();
-		if (feel.sound) sound('tap');
+		sfx.tap();
 	}
+
+	// ---- Music ----
+	// The tune follows the run: a calm one while choosing, a fight tune that gets lower with
+	// each layer of the well, one for the guardians and one for the dragon. It needs a tap
+	// before the browser lets it start, so every pointer down wakes the sound up.
+	const music = new Music();
+	let tunes = $state(musicWanted());
+	const SHIFT = [0, -2, -3];
+	const tune = $derived.by(() => {
+		if (!feel.sound || !tunes || shown.phase === 'over') return { id: '', shift: 0 };
+		if (shown.phase !== 'fight') return { id: 'camp', shift: 0 };
+		if (shown.floor >= shown.floors) return { id: 'dragon', shift: 0 };
+		if (shown.floor % 3 === 0) return { id: 'guardian', shift: 0 };
+		return { id: 'battle', shift: SHIFT[Math.floor((shown.floor - 1) / 3)] ?? 0 };
+	});
+	$effect(() => music.play(tune.id, tune.shift));
+	$effect(() => () => music.destroy());
+	function wake() {
+		if (unlock()) music.sync();
+		// The context may still be starting up on this very tap.
+		else setTimeout(() => music.sync(), 250);
+	}
+	function toggleMusic() {
+		tunes = !tunes;
+		saveMusicWanted(tunes);
+		sfx.tap();
+	}
+	$effect(() => {
+		const onhide = () => hush(document.hidden);
+		document.addEventListener('visibilitychange', onhide);
+		return () => document.removeEventListener('visibilitychange', onhide);
+	});
 
 	const bagGroups = $derived(grouped(shown.bag));
 
@@ -353,7 +414,7 @@
 {#snippet offerCard(o: Option, i: number)}
 	<button class="offer" class:rare={o.gear?.rare} disabled={locked} onclick={() => choose(o, i)} in:fly={{ y: 18, duration: ms(260), delay: ms(80 * i), easing: cubicOut }}>
 		{#if o.type === 'die' && o.die}
-			<DieTile kind={o.die.kind} size={52} />
+			<DieTile kind={o.die.kind} def={o.die.def} size={52} />
 			<span class="offer-text">
 				<b>{o.die.name}</b>
 				<em>Dado de {kindName[o.die.kind].toLowerCase()}</em>
@@ -386,12 +447,20 @@
 	</button>
 {/snippet}
 
+<svelte:window onpointerdown={wake} />
+
 <div class="po" class:shake={bust}>
 	<header class="bar">
 		<a href="/" aria-label="Voltar ao início"><Icon name="back" /></a>
 		<Title size={30} />
 		<span class="bar-actions">
 			<button class="pill" onclick={() => (sheet = 'help')} aria-label="Como jogar"><Icon name="book" size={18} /></button>
+			<button class="pill" class:muted={!tunes} onclick={toggleMusic} aria-label={tunes ? 'Desligar a música' : 'Ligar a música'} aria-pressed={tunes}>
+				<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" />
+					{#if !tunes}<path d="M3 3l18 18" />{/if}
+				</svg>
+			</button>
 			<button class="pill" onclick={toggleSound} aria-label={feel.sound ? 'Desligar sons' : 'Ligar sons'} aria-pressed={feel.sound}>
 				<Icon name={feel.sound ? 'sound' : 'mute'} size={18} />
 			</button>
@@ -425,7 +494,7 @@
 							<small>{h.text}</small>
 							<span class="kit">
 								{#each grouped(h.dice) as g (g.die.def)}
-									<span><DieTile kind={g.die.kind} size={20} />{g.count} {g.die.name}</span>
+									<span><DieTile kind={g.die.kind} def={g.die.def} size={24} />{g.count} {g.die.name}</span>
 								{/each}
 							</span>
 						</span>
@@ -480,7 +549,7 @@
 				{/each}
 				{#each shown.table as d (d.id)}
 					<span class="slot" animate:flip={{ duration: ms(200) }} out:fly={{ y: -50, duration: ms(260) }} role="img" aria-label="{d.name}: {d.value === 0 ? 'face lisa' : d.value}">
-						<DieTile kind={d.kind} value={d.value} size={54} tumbling={rolling === d.id} dead={deadDie === d.id} />
+						<DieTile kind={d.kind} value={d.value} faces={d.faces} size={54} tumbling={rolling === d.id} dead={deadDie === d.id} />
 					</span>
 				{/each}
 				{#if !shown.table.length && !shown.stones.length && !playing}
@@ -510,7 +579,7 @@
 					animate:flip={{ duration: ms(200) }}
 					in:fly={{ y: 30, duration: ms(240), easing: cubicOut }}
 				>
-					<DieTile kind={d.kind} size={46} />
+					<DieTile kind={d.kind} def={d.def} size={48} />
 					<span class="hd-name">{d.name}</span>
 					{#if d.kind !== 'entulho'}{@render faces(d, true)}{/if}
 				</button>
@@ -646,7 +715,7 @@
 							{#each shown.pack as g (g.id)}
 								<li>
 									{@render gearRow(g)}
-									<button class="wear" disabled={!shown.can_wear || locked} onclick={() => act({ type: 'wear', item: g.id })}>Vestir</button>
+									<button class="wear" disabled={!shown.can_wear || locked} onclick={() => (sfx.equip(), act({ type: 'wear', item: g.id }))}>Vestir</button>
 								</li>
 							{/each}
 						</ul>
@@ -663,7 +732,7 @@
 						<ul class="list">
 							{#each bagGroups as g (g.die.def)}
 								<li>
-									<DieTile kind={g.die.kind} size={36} />
+									<DieTile kind={g.die.kind} def={g.die.def} size={40} />
 									<span class="txt">
 										<b>{g.die.name}{#if g.count > 1}<i> ×{g.count}</i>{/if}</b>
 										<small>{kindName[g.die.kind]}. {g.die.text}</small>
@@ -679,7 +748,7 @@
 							{#each shown.bag as d (d.id)}
 								<li>
 									<button class="toss-row" onclick={() => toss(d)}>
-										<DieTile kind={d.kind} size={36} />
+										<DieTile kind={d.kind} def={d.def} size={40} />
 										<span class="txt"><b>{d.name}</b><small>{kindName[d.kind]}</small>{@render faces(d, false)}</span>
 									</button>
 								</li>
@@ -760,7 +829,7 @@
 	}
 	.bar-actions {
 		display: flex;
-		gap: 6px;
+		gap: 4px;
 	}
 	.pill {
 		border-radius: 999px;
@@ -769,6 +838,9 @@
 	}
 	.pill:active {
 		background: var(--stone-2);
+	}
+	.pill.muted {
+		color: var(--dim);
 	}
 	.depth {
 		display: flex;

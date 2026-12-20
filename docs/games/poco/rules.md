@@ -50,3 +50,12 @@ POCO_SIM=3000 go test ./games/poco -run TestSimReport -v
 ## Art
 
 Pixel art made offline: see [arte/README.md](arte/README.md).
+
+## Sound
+
+All of it is synthesized in the browser with Web Audio, with no audio files: `web/src/lib/games/poco/audio/`.
+
+- **Effects** (`sfx.ts`): the die rattling and landing, blows, a shield ringing, the bust, heals, an enemy falling, armor going on. They follow the hub's sound setting.
+- **Music** (`tracks.ts`, played by `music.ts`): four original tunes written as notes. A calm one while choosing a hero or a reward, a fight tune that drops lower with each layer of the well, one for the guardians of floors 3 and 6, and one for the dragon. The music has its own switch on the match screen, kept between visits.
+
+Sound only starts after the first tap, as browsers require, and stops while the page is hidden.
