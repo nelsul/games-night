@@ -312,11 +312,16 @@ export function paintSky(canvas: HTMLCanvasElement, opts: SkyOptions) {
 	const onback = () => void build().catch(() => {});
 
 	// The match comes first. While the graphics card is busy with its first frames, anything
-	// asked of it stops the whole page; a few frames later it is free, because the browser
-	// gives no more of them before it has caught up. The gradient is there meanwhile.
-	let frames = 6;
-	function start() {
-		if (frames--) {
+	// asked of it stops the whole page. A few frames in a row on time mean that it is free,
+	// because the browser gives no more of them before it has caught up. The gradient is
+	// there meanwhile, and phones that are never that smooth get their sky anyway.
+	const born = performance.now();
+	let before = born;
+	let smooth = 0;
+	function start(now: number) {
+		smooth = now - before < 50 ? smooth + 1 : 0;
+		before = now;
+		if (smooth < 6 && now - born < 8000) {
 			first = requestAnimationFrame(start);
 			return;
 		}
@@ -326,7 +331,7 @@ export function paintSky(canvas: HTMLCanvasElement, opts: SkyOptions) {
 	}
 
 	light();
-	start();
+	first = requestAnimationFrame(start);
 	const watch = new ResizeObserver(wake);
 	watch.observe(canvas);
 	document.addEventListener('visibilitychange', onhidden);
