@@ -10,6 +10,7 @@
 		| 'close'
 		| 'qr'
 		| 'share'
+		| 'download'
 		| 'book'
 		| 'logout'
 		| 'camera'
@@ -69,6 +70,7 @@
 	{:else if name === 'close'}<path d="M6 6l12 12M18 6L6 18" />
 	{:else if name === 'qr'}<rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><path d="M14 14h3v3h-3zM18 18h3v3" />
 	{:else if name === 'share'}<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13" />
+	{:else if name === 'download'}<path d="M12 3v12M7 10l5 5 5-5M5 20h14" />
 	{:else if name === 'book'}<path d="M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2zM8 7h6" />
 	{:else if name === 'logout'}<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11" />
 	{:else if name === 'camera'}<path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" />

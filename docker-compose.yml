@@ -32,6 +32,10 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
       CLOUDFLARE_AI_TOKEN: ${CLOUDFLARE_AI_TOKEN:-}
+    volumes:
+      # The Android APKs (APPS_DIR, api/release.go): a volume, so deploys (which sync this folder
+      # with --delete) leave them alone. `games-night put-app` puts one there.
+      - apps:/app/apps
     networks:
       default:
       nelsul:
@@ -61,3 +65,4 @@ networks:
 
 volumes:
   db:
+  apps:
