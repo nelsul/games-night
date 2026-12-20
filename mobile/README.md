@@ -165,7 +165,7 @@ Follow the owner's TestFlight notes (the same steps as Albums). The commands, fr
 
 ```bash
 # Production: no GN_APP_URL. Check: grep '"url"' ios/App/App/capacitor.config.json
-# First raise CURRENT_PROJECT_VERSION in ios/project.yml: each upload needs a new build number (0.1.0 (1) is on TestFlight, so the next is 2), and
+# First raise CURRENT_PROJECT_VERSION in ios/project.yml: each upload needs a new build number (0.1.1 (2) is on TestFlight, so the next is 3), and
 # xcodegen copies it into App.xcodeproj (raised later, generate again).
 npx cap sync ios
 cd ios/App && xcodegen generate

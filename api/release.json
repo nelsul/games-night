@@ -5,8 +5,8 @@
     "url": "https://gamesnight.nelsul.com/api/app/android/GamesNight-0.1.0-android.apk"
   },
   "ios": {
-    "version": "0.1.0",
-    "build": 1,
+    "version": "0.1.1",
+    "build": 2,
     "url": "https://beta.itunes.apple.com/v1/app/6846444408"
   }
 }

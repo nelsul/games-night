@@ -28,8 +28,8 @@ settings:
   base:
     # Capacitor and its plugins are Swift 5 code; the app's few files follow them.
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.1.1"
+    CURRENT_PROJECT_VERSION: "2"
     # The team is never in git: Config/Local.xcconfig (git-ignored) or DEVELOPMENT_TEAM=<id> on the
     # xcodebuild command line.
     CODE_SIGN_STYLE: Automatic
