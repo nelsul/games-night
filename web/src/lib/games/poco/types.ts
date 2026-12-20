@@ -18,7 +18,7 @@ export interface Die {
 
 export type Slot = 'elmo' | 'peitoral' | 'luvas' | 'botas';
 
-/** A piece of armor. `look` says how the hero's drawing shows it (art/Hero.svelte). */
+/** A piece of armor. Its picture is named after its id (art/GearIcon.svelte). */
 export interface Gear {
 	id: string;
 	name: string;
@@ -26,7 +26,6 @@ export interface Gear {
 	slot: Slot;
 	slot_name: string;
 	rare: boolean;
-	look: string;
 }
 
 export interface SlotView {

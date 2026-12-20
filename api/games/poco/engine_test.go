@@ -513,7 +513,7 @@ func TestContent(t *testing.T) {
 	}
 	looks := map[Slot]int{}
 	for _, g := range gearList {
-		if g.Name == "" || g.Text == "" || g.Look == "" || slotNames[g.Slot] == "" || !kebab.MatchString(g.ID) {
+		if g.Name == "" || g.Text == "" || slotNames[g.Slot] == "" || !kebab.MatchString(g.ID) {
 			t.Errorf("armor %+v is missing something", g)
 		}
 		looks[g.Slot]++

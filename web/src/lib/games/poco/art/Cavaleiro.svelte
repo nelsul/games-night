@@ -3,7 +3,7 @@
 	let { size = 80 }: { size?: number } = $props();
 </script>
 
-<span class="frame" style="width: {size}px; height: {size}px"><Hero hero="cavaleiro" size={size * 0.78} label="Cavaleiro" /></span>
+<span class="frame" style="width: {size}px; height: {size}px"><Hero hero="cavaleiro" size={size * 1.05} label="Cavaleiro" /></span>
 
 <style>
 	.frame {

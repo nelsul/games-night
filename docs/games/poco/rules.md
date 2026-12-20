@@ -25,7 +25,7 @@ Every die shows its six faces, and the ones that would bust right now are struck
 
 ## Armor
 
-Four slots: **elmo**, **peitoral**, **luvas** and **botas**, one piece each. A piece changes a rule in the hero's favor while it is worn, and it is drawn on the hero. A new piece for a slot already in use can be worn at once or kept in the pack; what is worn can be changed **between fights**, never in the middle of one. Rare pieces only come from guardians.
+Four slots: **elmo**, **peitoral**, **luvas** and **botas**, one piece each. A piece changes a rule in the hero's favor while it is worn, and the hero is drawn more armored the more pieces they wear (one, two or three, all four). A new piece for a slot already in use can be worn at once or kept in the pack; what is worn can be changed **between fights**, never in the middle of one. Rare pieces only come from guardians.
 
 ## The well
 
@@ -46,3 +46,7 @@ A run isn't ranked: the match history keeps whether the hero reached the bottom 
 ```bash
 POCO_SIM=3000 go test ./games/poco -run TestSimReport -v
 ```
+
+## Art
+
+Pixel art made offline: see [arte/README.md](arte/README.md).

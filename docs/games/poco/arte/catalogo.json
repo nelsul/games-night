@@ -1,0 +1,305 @@
+{
+  "nota": "Every picture of Fundo do Poço's heroes and enemies. gerar.py turns each entry into an AI source in raw/, and encaixar.py turns the sources into the pixel-art sprites the game serves. 'fundo' is the flat background asked for, picked so it is far from the subject's own colors; 'alto' and 'largo' are the most pixels the sprite may take. An entry with 'de' is an edit of that other picture. 'itens' are the pieces of armor, named after their ids in api/games/poco/content.go.",
+  "herois": [
+    {
+      "id": "cavaleiro",
+      "fundo": "green",
+      "alto": 84,
+      "largo": 76,
+      "desc": "a young knight with a friendly determined face, an open-faced iron helmet, a red tunic over light chain mail, brown trousers and boots, holding a steel sword upright in one hand and a round wooden shield with an iron rim on the other arm",
+      "espelha": true
+    },
+    {
+      "id": "cavaleiro_2",
+      "de": "cavaleiro",
+      "fundo": "green",
+      "alto": 84,
+      "largo": 76,
+      "muda": "the outfit: add steel shoulder plates, a steel breastplate over the red tunic and steel gauntlets",
+      "espelha": true
+    },
+    {
+      "id": "cavaleiro_3",
+      "de": "cavaleiro",
+      "fundo": "green",
+      "alto": 84,
+      "largo": 76,
+      "muda": "the outfit: dress the knight in a full suit of shining steel plate armor with gold trim, steel greaves and gauntlets, and a red plume on the helmet",
+      "espelha": true
+    },
+    {
+      "id": "arqueira",
+      "fundo": "magenta",
+      "alto": 84,
+      "largo": 76,
+      "desc": "a young woman archer with a confident smile and an auburn braid, wearing a forest-green hooded tunic with the hood up, brown trousers and boots and leather bracers, holding a wooden longbow in one hand, a quiver of arrows on her back"
+    },
+    {
+      "id": "arqueira_2",
+      "de": "arqueira",
+      "fundo": "magenta",
+      "alto": 84,
+      "largo": 76,
+      "muda": "the outfit: add a studded brown leather cuirass over the green tunic, steel bracers and steel knee guards"
+    },
+    {
+      "id": "arqueira_3",
+      "de": "arqueira",
+      "fundo": "magenta",
+      "alto": 84,
+      "largo": 76,
+      "muda": "the outfit: dress the archer in elegant light scale armor in green and gold over the tunic, with gold trim on the hood, steel bracers and steel greaves"
+    },
+    {
+      "id": "mago",
+      "fundo": "green",
+      "alto": 84,
+      "largo": 76,
+      "desc": "an old wizard with a kind face and a long white beard, a tall pointed purple hat, a dark blue cloak with small gold stars over purple robes, holding a wooden staff topped with a glowing light-blue crystal"
+    },
+    {
+      "id": "mago_2",
+      "de": "mago",
+      "fundo": "green",
+      "alto": 84,
+      "largo": 76,
+      "muda": "the outfit: add silver shoulder guards and a silver chest plate over the robes, and silver bracers"
+    },
+    {
+      "id": "mago_3",
+      "de": "mago",
+      "fundo": "green",
+      "alto": 84,
+      "largo": 76,
+      "muda": "the outfit: dress the wizard in ornate silver-and-gold battle-mage armor over the robes, with gold trim and a small gold star on the hat"
+    }
+  ],
+  "inimigos": [
+    {
+      "id": "goblin",
+      "fundo": "magenta",
+      "alto": 64,
+      "largo": 72,
+      "desc": "a small green goblin with big pointed ears, yellow eyes and a wicked toothy grin, in a ragged brown tunic, holding a rusty dagger"
+    },
+    {
+      "id": "morcego",
+      "fundo": "green",
+      "alto": 56,
+      "largo": 84,
+      "desc": "a purple cave bat flying with spread wings, big yellow eyes and two small fangs"
+    },
+    {
+      "id": "ratazana",
+      "fundo": "green",
+      "alto": 60,
+      "largo": 76,
+      "desc": "a big gray sewer rat with pink ears and a long pink tail, red eyes, crouching on all fours and snarling"
+    },
+    {
+      "id": "aranha",
+      "fundo": "green",
+      "alto": 60,
+      "largo": 84,
+      "desc": "a giant dark purple spider with eight hairy legs, a red mark on its abdomen and a cluster of glowing red eyes"
+    },
+    {
+      "id": "ogro",
+      "fundo": "blue",
+      "alto": 100,
+      "largo": 104,
+      "desc": "a huge fat olive-skinned ogre with a small head, tiny angry eyes and two tusks, wearing a fur loincloth, holding a big spiked wooden club over its shoulder"
+    },
+    {
+      "id": "armadura",
+      "fundo": "green",
+      "alto": 84,
+      "largo": 80,
+      "desc": "an empty animated suit of steel plate armor with nobody inside, two glowing blue lights in the dark visor, a red plume on the helmet, holding a longsword"
+    },
+    {
+      "id": "lobo",
+      "fundo": "green",
+      "alto": 68,
+      "largo": 92,
+      "desc": "a snarling gray dire wolf standing on four legs, with yellow eyes, bared teeth and bristling fur"
+    },
+    {
+      "id": "gosma",
+      "fundo": "magenta",
+      "alto": 68,
+      "largo": 80,
+      "desc": "a big green slime blob monster with two round eyes and a wide mouth, shiny and dripping, with a few small stones stuck inside its body"
+    },
+    {
+      "id": "gargula",
+      "fundo": "green",
+      "alto": 80,
+      "largo": 88,
+      "desc": "a gray stone gargoyle with bat wings, two horns and glowing red eyes, crouching and ready to pounce"
+    },
+    {
+      "id": "cavaleiro-negro",
+      "fundo": "green",
+      "alto": 100,
+      "largo": 100,
+      "desc": "a tall menacing knight in black plate armor with a horned helmet, a glowing red visor slit and a tattered dark red cape, holding a huge greatsword"
+    },
+    {
+      "id": "golem",
+      "fundo": "green",
+      "alto": 88,
+      "largo": 92,
+      "desc": "a massive golem made of stacked gray stone blocks, with glowing light-blue eyes and a light-blue rune on its chest, and two big stone fists"
+    },
+    {
+      "id": "fantasma",
+      "fundo": "magenta",
+      "alto": 80,
+      "largo": 76,
+      "desc": "a pale blue-white ghost in a tattered hooded shroud, with hollow dark eyes and an open wailing mouth, floating with its arms raised"
+    },
+    {
+      "id": "esqueletos",
+      "fundo": "green",
+      "alto": 80,
+      "largo": 92,
+      "desc": "two skeleton warriors standing side by side, each with a rusty sword, one with a round wooden shield, glowing eye sockets"
+    },
+    {
+      "id": "vampiro",
+      "fundo": "green",
+      "alto": 84,
+      "largo": 76,
+      "desc": "a pale elegant vampire lord with slicked-back black hair, red eyes and small fangs, a black suit and a high-collared dark red cape"
+    },
+    {
+      "id": "dragao",
+      "fundo": "magenta",
+      "alto": 108,
+      "largo": 116,
+      "desc": "a fearsome red dragon with two horns, golden eyes, large spread wings and a cream-colored belly, with smoke rising from its nostrils"
+    }
+  ],
+  "itens": [
+    {
+      "id": "elmo-de-ferro",
+      "fundo": "green",
+      "alto": 36,
+      "largo": 36,
+      "desc": "a plain iron helmet with a nose guard"
+    },
+    {
+      "id": "capuz-da-sorte",
+      "fundo": "magenta",
+      "alto": 36,
+      "largo": 36,
+      "desc": "a forest-green cloth hood with a small gold four-leaf clover pin"
+    },
+    {
+      "id": "elmo-de-chifres",
+      "fundo": "green",
+      "alto": 36,
+      "largo": 36,
+      "desc": "an iron helmet with two curved white horns"
+    },
+    {
+      "id": "coroa-enferrujada",
+      "fundo": "green",
+      "alto": 36,
+      "largo": 36,
+      "desc": "an old rusty bronze crown with one red gem"
+    },
+    {
+      "id": "manto-estrelado",
+      "fundo": "green",
+      "alto": 36,
+      "largo": 36,
+      "desc": "a folded dark blue cloak with small gold stars and a gold clasp"
+    },
+    {
+      "id": "cota-de-malha",
+      "fundo": "green",
+      "alto": 36,
+      "largo": 36,
+      "desc": "a gray chain mail shirt"
+    },
+    {
+      "id": "armadura-de-espinhos",
+      "fundo": "green",
+      "alto": 36,
+      "largo": 36,
+      "desc": "a dark iron breastplate covered in sharp spikes"
+    },
+    {
+      "id": "couraca-do-paladino",
+      "fundo": "green",
+      "alto": 36,
+      "largo": 36,
+      "desc": "a shining silver breastplate with gold trim and a gold sun emblem"
+    },
+    {
+      "id": "escamas-de-dragao",
+      "fundo": "green",
+      "alto": 36,
+      "largo": 36,
+      "desc": "a breastplate made of red dragon scales"
+    },
+    {
+      "id": "manoplas-afiadas",
+      "fundo": "green",
+      "alto": 36,
+      "largo": 36,
+      "desc": "a pair of steel gauntlets with sharp blades on the knuckles"
+    },
+    {
+      "id": "luvas-de-larapio",
+      "fundo": "green",
+      "alto": 36,
+      "largo": 36,
+      "desc": "a pair of brown leather fingerless gloves"
+    },
+    {
+      "id": "bracadeiras-gemeas",
+      "fundo": "green",
+      "alto": 36,
+      "largo": 36,
+      "desc": "a pair of matching bronze bracers"
+    },
+    {
+      "id": "luvas-da-sorte",
+      "fundo": "magenta",
+      "alto": 36,
+      "largo": 36,
+      "desc": "a pair of bright green gloves with a gold clover emblem"
+    },
+    {
+      "id": "manoplas-douradas",
+      "fundo": "green",
+      "alto": 36,
+      "largo": 36,
+      "desc": "a pair of ornate golden gauntlets"
+    },
+    {
+      "id": "botas-de-corrida",
+      "fundo": "green",
+      "alto": 36,
+      "largo": 36,
+      "desc": "a pair of light brown leather boots with red laces"
+    },
+    {
+      "id": "botas-de-escalar",
+      "fundo": "green",
+      "alto": 36,
+      "largo": 36,
+      "desc": "a pair of sturdy iron boots with spikes on the soles"
+    },
+    {
+      "id": "botas-de-sete-leguas",
+      "fundo": "green",
+      "alto": 36,
+      "largo": 36,
+      "desc": "a pair of ornate golden boots with small white wings on the heels"
+    }
+  ]
+}

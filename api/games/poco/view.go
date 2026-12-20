@@ -27,7 +27,6 @@ type GearView struct {
 	Slot     Slot   `json:"slot"`
 	SlotName string `json:"slot_name"`
 	Rare     bool   `json:"rare"`
-	Look     string `json:"look"`
 }
 
 // SlotView is one place on the hero's body and what is worn there, if anything.
@@ -142,7 +141,7 @@ func dieView(id int, def *DieDef) DieView {
 
 func gearView(id string) GearView {
 	g := gear[id]
-	return GearView{ID: g.ID, Name: g.Name, Text: g.Text, Slot: g.Slot, SlotName: slotNames[g.Slot], Rare: g.Rare, Look: g.Look}
+	return GearView{ID: g.ID, Name: g.Name, Text: g.Text, Slot: g.Slot, SlotName: slotNames[g.Slot], Rare: g.Rare}
 }
 
 func heroViews() []HeroView {
