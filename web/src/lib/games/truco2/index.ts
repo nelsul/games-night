@@ -19,7 +19,7 @@ export const info: GameInfo = {
 	creators: ['RonaldKauan', 'Icaro4fonso', 'r-fael', 'nelsul'],
 	tagline: 'Diga quantos turnos vai vencer. Quem erra o blefe perde uma carta',
 	tags: 'Cartas · Blefe · Eliminação',
-	players: '2 a 7 jogadores',
+	players: '2–7 jogadores',
 	minutes: '~15 min',
 	synopsis:
 		'Todo mundo começa com cinco cartas. A cada rodada vira uma carta na mesa, e a carta seguinte a ela é a manilha, que ganha de todas. Antes de jogar, cada um diz quantos turnos da rodada vai vencer: é o seu blefe. Depois é carta na mesa, a mais forte leva o turno. Quem não fizer exatamente o que disse perde uma carta para o resto da partida, e quem ficar sem carta está fora. Ganha quem sobrar.',
