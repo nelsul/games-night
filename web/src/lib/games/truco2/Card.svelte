@@ -105,32 +105,36 @@
 		box-sizing: content-box;
 		width: 3.3em;
 		height: 4.6em;
-		border: 1px solid #666;
-		border-radius: 0.3em;
+		border: 1px solid rgba(0, 0, 0, 0.3);
+		border-radius: 0.36em;
 		padding: 0.25em;
 		text-align: center;
 		font-size: 19.2px;
 		font-weight: normal;
 		font-family: Arial, sans-serif;
 		line-height: normal;
-		background-color: #fff;
-		box-shadow: 0.2em 0.2em 0.5em #333;
-		color: #000;
+		background: linear-gradient(180deg, #fff 0%, #f5f0e9 100%);
+		box-shadow:
+			0 0.05em 0.1em rgba(0, 0, 0, 0.4),
+			0 0.25em 0.6em rgba(0, 0, 0, 0.35);
+		color: #14100e;
 		user-select: none;
 	}
 	.red {
-		color: #f00;
+		color: #e01b1b;
 	}
 	.manilha {
 		border-color: #fe6b01;
 		box-shadow:
 			0 0 0 1.500px #fe6b01,
-			0 0 0.5em #db781c;
+			0 0 0.55em #fe6b01;
 	}
 	.back {
 		border-color: #7a3a10;
 		background: linear-gradient(160deg, #2e1c11 0%, #150d0a 55%, #0c0709 100%);
-		box-shadow: 0.15em 0.15em 0.4em rgba(0, 0, 0, 0.7);
+		box-shadow:
+			0 0.05em 0.1em rgba(0, 0, 0, 0.5),
+			0 0.2em 0.5em rgba(0, 0, 0, 0.55);
 	}
 	.back svg {
 		position: absolute;
