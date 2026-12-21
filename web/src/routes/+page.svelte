@@ -5,6 +5,7 @@
 	import { session } from '$lib/session.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import CotinhaMark from '$lib/components/CotinhaMark.svelte';
 	import UpdateCard from '$lib/components/UpdateCard.svelte';
 	import Logo from '$lib/components/Logo.svelte';
 	import RoomCard from '$lib/components/RoomCard.svelte';
@@ -138,6 +139,61 @@
 		await refreshInbox();
 	}
 
+	// ---- Entering a room with its code, right from here ----
+
+	const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+	let code = $state('');
+	let codeError = $state('');
+	function onCode() {
+		code = code
+			.toUpperCase()
+			.replace(/[^A-Z0-9]/g, '')
+			.slice(0, 4);
+		codeError = '';
+	}
+	async function join(e: SubmitEvent) {
+		e.preventDefault();
+		if (code.length < 4 || [...code].some((c) => !alphabet.includes(c))) {
+			codeError = 'Esse código não existe. Confira as letras com quem criou a sala.';
+			return;
+		}
+		await goto(`/sala/${code}`);
+	}
+
+	// ---- Every game, and the ones a group of a given size can play ----
+
+	const SIZES = [
+		{ id: 'all', label: 'Todos', lo: 0, hi: Infinity },
+		{ id: '1', label: 'Sozinho', lo: 1, hi: 1 },
+		{ id: '2', label: 'Em 2', lo: 2, hi: 2 },
+		{ id: '3', label: '3 a 4', lo: 3, hi: 4 },
+		{ id: '5', label: '5 a 8', lo: 5, hi: 8 },
+		{ id: '9', label: '9 ou mais', lo: 9, hi: Infinity }
+	];
+	// "5–16 jogadores" is from 5 to 16; "1 jogador" is 1 and no more.
+	function tableSize(players: string): [number, number] {
+		const n = (players.match(/\d+/g) ?? []).map(Number);
+		return n.length ? [n[0], n[n.length - 1]] : [1, Infinity];
+	}
+	let size = $state('all');
+	const shown = $derived.by(() => {
+		const pick = SIZES.find((s) => s.id === size) ?? SIZES[0];
+		return gameList.filter((g) => {
+			const [lo, hi] = tableSize(g.info.players);
+			return lo <= pick.hi && hi >= pick.lo;
+		});
+	});
+	// The sizes are one stop for the keyboard, like any group of radio buttons.
+	let sizeButtons = $state<HTMLButtonElement[]>([]);
+	function onSizeKey(e: KeyboardEvent) {
+		const i = SIZES.findIndex((s) => s.id === size);
+		const to = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? (i + 1) % SIZES.length : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? (i + SIZES.length - 1) % SIZES.length : -1;
+		if (to < 0) return;
+		e.preventDefault();
+		size = SIZES[to].id;
+		sizeButtons[to]?.focus();
+	}
+
 	async function create(id: string) {
 		error = '';
 		creating = id;
@@ -223,6 +279,28 @@
 		</section>
 	{/if}
 
+	<!-- Most people arrive with a code someone read out: it goes in right here. -->
+	<form class="join" onsubmit={join}>
+		<label class="sr-only" for="join-code">Código da sala</label>
+		<span class="join-field">
+			<Icon name="qr" size={20} />
+			<input
+				id="join-code"
+				bind:value={code}
+				oninput={onCode}
+				autocomplete="off"
+				autocapitalize="characters"
+				spellcheck="false"
+				enterkeyhint="go"
+				maxlength="4"
+				placeholder="Tem um código?"
+				aria-describedby={codeError ? 'join-error' : undefined}
+			/>
+		</span>
+		<button class="btn btn-secondary" disabled={code.length < 4}>Entrar</button>
+		{#if codeError}<p class="error" id="join-error" role="alert">{codeError}</p>{/if}
+	</form>
+
 	{#if rooms.length}
 		<!-- One room at a time: the one you're in, to go back to or leave. Several only for people
 		     who joined them before the rule. -->
@@ -280,7 +358,7 @@
 											<Icon name="play" size={18} />{creating === g.info.id ? 'Criando…' : 'Criar sala'}
 										</button>
 									{/if}
-									<a class="btn btn-secondary" href="/codigo"><Icon name="plus" size={18} />Código</a>
+									<a class="btn btn-secondary" href="/jogos/{g.info.id}">Sobre o jogo</a>
 								</div>
 							</div>
 						</div>
@@ -330,52 +408,88 @@
 		</section>
 	{/if}
 
-	<a class="santa" href="/amigo-oculto">
-		<span class="santa-icon" aria-hidden="true"><Icon name="gift" size={24} /></span>
-		<span class="santa-text">
-			<strong>Amigo oculto</strong>
-			{#if upcoming}
-				<span class="muted">{upcoming.name} · {statusLine(upcoming)}</span>
-			{:else}
-				<span class="muted">Sorteie com os amigos e guarde as fotos da troca</span>
-			{/if}
-		</span>
-		<Icon name="next" size={18} />
-	</a>
-
-	<a class="santa retro" href={retroNow ? `/retrospectivas/${retroNow.id}` : '/retrospectivas'}>
-		<span class="santa-icon" aria-hidden="true"><Icon name="trophy" size={24} /></span>
-		<span class="santa-text">
-			<strong>Retrospectivas</strong>
-			{#if retroNow}
-				<span class="muted">{retroNow.name} · {retroStatusLine(retroNow)}</span>
-			{:else}
-				<span class="muted">Criem prêmios, votem e revelem quem levou cada um</span>
-			{/if}
-		</span>
-		<Icon name="next" size={18} />
-	</a>
+	<!-- What the hub does besides games: a tile each, with what is going on in it when something
+	     is (an exchange coming up, a retrospective being voted). -->
+	<section class="row" aria-labelledby="more-title">
+		<h2 class="row-title" id="more-title">Além dos jogos</h2>
+		<div class="tiles">
+			<a class="tile santa" class:live={!!upcoming} href="/amigo-oculto">
+				<span class="tile-icon" aria-hidden="true"><Icon name="gift" size={20} /></span>
+				<span class="tile-body">
+					<strong>Amigo oculto</strong>
+					{#if upcoming}
+						<span class="tile-text">{upcoming.name} · {statusLine(upcoming)}</span>
+					{:else}
+						<span class="tile-text">Sorteie com os amigos e guarde as fotos da troca</span>
+					{/if}
+				</span>
+			</a>
+			<a class="tile retro" class:live={!!retroNow} href={retroNow ? `/retrospectivas/${retroNow.id}` : '/retrospectivas'}>
+				<span class="tile-icon" aria-hidden="true"><Icon name="trophy" size={20} /></span>
+				<span class="tile-body">
+					<strong>Retrospectivas</strong>
+					{#if retroNow}
+						<span class="tile-text">{retroNow.name} · {retroStatusLine(retroNow)}</span>
+					{:else}
+						<span class="tile-text">Criem prêmios, votem e revelem quem levou cada um</span>
+					{/if}
+				</span>
+			</a>
+			<a class="tile cotinha" href="/cotinha" onclick={(e) => openTab(e, '/cotinha')}>
+				<span class="tile-icon" aria-hidden="true"><CotinhaMark size={36} /></span>
+				<span class="tile-body">
+					<strong>Cotinha</strong>
+					<span class="tile-text">As contas com os seus amigos: quem deve e quem recebe</span>
+				</span>
+			</a>
+			<a class="tile feats" href="/conquistas">
+				<span class="tile-icon" aria-hidden="true"><Icon name="medal" size={20} /></span>
+				<span class="tile-body">
+					<strong>Conquistas</strong>
+					<span class="tile-text">O que você já desbloqueou em cada jogo</span>
+				</span>
+			</a>
+		</div>
+	</section>
 
 	<RecentMatches />
 
-	<section class="row">
-		<h2 class="row-title">Jogos</h2>
-		<div class="scroller posters">
-			{#each gameList as g (g.info.id)}
-				<a class="poster" href="/jogos/{g.info.id}">
-					<span class="poster-art"
-						><g.KeyArt height={200} /><span class="poster-title"><g.Title size={30} /></span>{#if maintenance.games[g.info.id]}<span class="maint-badge"
-								><Icon name="wrench" size={12} />Em manutenção</span
-							>{/if}</span
-					>
-					<span class="poster-caption">{g.info.tagline}</span>
-				</a>
+	<section class="row" aria-labelledby="games-title">
+		<h2 class="row-title" id="games-title">Jogos <span class="count" aria-live="polite">{shown.length}<span class="sr-only"> {shown.length === 1 ? 'jogo' : 'jogos'}</span></span></h2>
+		<div class="sizes" role="radiogroup" aria-label="Quantas pessoas vão jogar?">
+			{#each SIZES as s, i (s.id)}
+				<button
+					bind:this={sizeButtons[i]}
+					class="chip"
+					class:on={size === s.id}
+					role="radio"
+					aria-checked={size === s.id}
+					tabindex={size === s.id ? 0 : -1}
+					onkeydown={onSizeKey}
+					onclick={() => (size = s.id)}>{s.label}</button
+				>
 			{/each}
-			<div class="poster soon" aria-label="Próximo jogo em breve">
-				<span class="poster-art">EM BREVE</span>
-				<span class="poster-caption">Próximo jogo</span>
-			</div>
 		</div>
+		{#if shown.length}
+			<div class="games">
+				{#each shown as g (g.info.id)}
+					<a class="game" href="/jogos/{g.info.id}">
+						<span class="game-art"
+							><g.KeyArt height={130} /><span class="game-title"><g.Title size={28} /></span>{#if maintenance.games[g.info.id]}<span class="maint-badge"
+									><Icon name="wrench" size={12} />Em manutenção</span
+								>{/if}</span
+						>
+						<span class="game-body">
+							<span class="sr-only">{g.info.name}.</span>
+							<span class="game-meta">{g.info.players} · {g.info.minutes}</span>
+							<span class="game-tagline">{g.info.tagline}</span>
+						</span>
+					</a>
+				{/each}
+			</div>
+		{:else}
+			<p class="muted note">Ainda não tem jogo para um grupo desse tamanho.</p>
+		{/if}
 	</section>
 
 	<Contributors />
@@ -446,6 +560,56 @@
 		font-size: 14px;
 		min-width: 44px;
 	}
+
+	/* The room's code: one line, a field and its button. */
+	.join {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 8px;
+	}
+	.join-field {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		height: 48px;
+		padding: 0 14px;
+		border-radius: var(--radius);
+		border: 1px solid var(--line-strong);
+		background: var(--surface);
+		color: var(--muted);
+	}
+	.join-field:focus-within {
+		border-color: #fff;
+		background: var(--surface-2);
+		color: #fff;
+	}
+	.join-field input {
+		flex: 1;
+		min-width: 0;
+		height: 100%;
+		border: none;
+		background: none;
+		color: #fff;
+		font-family: var(--mono);
+		font-weight: 700;
+		letter-spacing: 0.18em;
+		text-transform: uppercase;
+	}
+	.join-field input:focus {
+		outline: none;
+	}
+	.join-field input::placeholder {
+		font-family: var(--sans);
+		font-size: 15px;
+		font-weight: 400;
+		letter-spacing: 0;
+		text-transform: none;
+		color: var(--muted);
+	}
+	.join .error {
+		grid-column: 1 / -1;
+	}
+
 	.billboard {
 		display: flex;
 		flex-direction: column;
@@ -476,7 +640,7 @@
 	}
 	.slide .art {
 		flex: 1 0 auto;
-		min-height: 290px; /* the key art's own height */
+		min-height: 250px;
 		position: relative;
 	}
 	/* The key art fills the slide, whatever it is drawn with (an SVG, or pictures in a box with
@@ -560,24 +724,63 @@
 		font-size: 13px;
 		line-height: 1.4;
 	}
-	.scroller {
-		position: relative;
+	.btn-maint:disabled {
+		background: rgba(227, 179, 65, 0.12);
+		border: 1px solid rgba(227, 179, 65, 0.5);
+		color: var(--gold);
+		opacity: 1;
+		cursor: not-allowed;
+	}
+
+	/* ---- Every game: the group's size, then a grid of posters ---- */
+	.count {
+		margin-left: 4px;
+		padding: 2px 8px;
+		border-radius: 999px;
+		background: var(--surface-2);
+		color: var(--text-2);
+		font-size: 13px;
+		font-weight: 600;
+		vertical-align: 2px;
+	}
+	/* One line that scrolls sideways when the chips don't fit, out to the screen's edges. */
+	.sizes {
 		display: flex;
 		gap: 8px;
 		overflow-x: auto;
 		margin: 0 -16px;
-		padding: 0 16px 4px;
-		/* Snapping lines cards up with the padding, not with the screen's edge. */
-		scroll-padding-inline: 16px;
-		scroll-snap-type: x mandatory;
+		padding: 2px 16px;
 		scrollbar-width: none;
 	}
-	.scroller::-webkit-scrollbar {
+	.sizes::-webkit-scrollbar {
 		display: none;
 	}
-	.poster {
-		width: 150px;
+	.chip {
 		flex-shrink: 0;
+		height: 44px;
+		padding: 0 16px;
+		border-radius: 999px;
+		border: 1px solid var(--line-strong);
+		background: transparent;
+		color: var(--text-2);
+		font: inherit;
+		font-size: 14px;
+		font-weight: 600;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.chip.on {
+		background: #fff;
+		border-color: #fff;
+		color: #141414;
+	}
+	.games {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+	}
+	.game {
+		min-width: 0;
 		border-radius: var(--radius);
 		overflow: hidden;
 		background: var(--surface-2);
@@ -585,34 +788,27 @@
 		text-decoration: none;
 		display: flex;
 		flex-direction: column;
-		scroll-snap-align: start;
 	}
-	.poster-art {
+	.game-art {
 		position: relative;
-		height: 200px;
+		height: 130px;
 		overflow: hidden;
 		background: #1b0b0e;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		font-family: var(--display);
-		font-size: 26px;
-		letter-spacing: 1px;
 	}
-	.poster-title {
+	.game-art > :global(:first-child) {
+		position: absolute;
+		inset: 0;
+		height: 100% !important;
+	}
+	.game-title {
 		position: absolute;
 		left: 0;
 		right: 0;
 		bottom: 0;
-		padding: 28px 8px 10px;
+		padding: 26px 8px 8px;
 		display: flex;
 		justify-content: center;
-		background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
-	}
-	.poster-art > :global(:first-child) {
-		position: absolute;
-		inset: 0;
-		height: 100% !important;
+		background: linear-gradient(transparent, rgba(0, 0, 0, 0.78));
 	}
 	.maint-badge {
 		position: absolute;
@@ -626,70 +822,109 @@
 		background: rgba(20, 20, 20, 0.85);
 		border: 1px solid rgba(227, 179, 65, 0.6);
 		color: var(--gold);
-		font-family: var(--sans);
 		font-size: 11px;
 		font-weight: 700;
-		letter-spacing: 0;
 	}
-	.btn-maint:disabled {
-		background: rgba(227, 179, 65, 0.12);
-		border: 1px solid rgba(227, 179, 65, 0.5);
-		color: var(--gold);
-		opacity: 1;
-		cursor: not-allowed;
-	}
-	.poster-caption {
-		padding: 8px;
-		font-size: 12px;
-		color: #d6d6d6;
-	}
-	.santa {
+	.game-body {
+		position: relative;
+		padding: 8px 10px 10px;
 		display: flex;
-		align-items: center;
-		gap: 12px;
-		padding: 12px 14px;
-		min-height: 64px;
+		flex-direction: column;
+		gap: 3px;
+	}
+	.game-meta {
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--text-2);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.game-tagline {
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		font-size: 12px;
+		line-height: 1.35;
+		color: var(--muted);
+	}
+
+	/* ---- What else the hub does: a tile each ---- */
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+	}
+	.tile {
+		--tone: var(--brand);
+		min-width: 0;
+		min-height: 60px;
+		padding: 10px 12px;
 		border-radius: 12px;
-		background: linear-gradient(100deg, #2a0f12, var(--surface) 70%);
-		border-left: 3px solid var(--brand);
+		background: linear-gradient(120deg, color-mix(in srgb, var(--tone) 16%, var(--surface)), var(--surface) 70%);
+		border: 1px solid transparent;
 		color: #fff;
 		text-decoration: none;
+		display: flex;
+		align-items: center;
+		gap: 10px;
 	}
-	.santa-icon {
-		width: 44px;
-		height: 44px;
+	.tile.retro {
+		--tone: var(--gold);
+	}
+	.tile.cotinha {
+		--tone: var(--cotinha);
+	}
+	.tile.feats {
+		--tone: #5b8def;
+	}
+	.tile-icon {
+		width: 36px;
+		height: 36px;
 		flex-shrink: 0;
 		border-radius: 50%;
-		background: rgba(229, 56, 59, 0.18);
-		color: var(--brand);
+		background: color-mix(in srgb, var(--tone) 18%, transparent);
+		color: var(--tone);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 	}
-	.retro {
-		background: linear-gradient(100deg, #2a2110, var(--surface) 70%);
-		border-left-color: var(--gold);
+	.tile.cotinha .tile-icon {
+		background: none;
+		border-radius: 0;
 	}
-	.retro .santa-icon {
-		background: rgba(227, 179, 65, 0.16);
-		color: var(--gold);
-	}
-	.santa-text {
-		flex: 1;
+	.tile-body {
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		font-size: 13px;
 	}
-	.santa-text strong {
-		font-size: 15px;
+	.tile strong {
+		font-size: 14px;
+		line-height: 1.25;
 	}
-	.santa-text .muted {
+	/* On a phone a tile is its name; what it is for shows where there is room (below), and what
+	   is going on in it always does. */
+	.tile-text {
+		display: none;
+		font-size: 12px;
+		line-height: 1.35;
+		color: var(--muted);
+	}
+	.tile.live {
+		border-color: color-mix(in srgb, var(--tone) 60%, transparent);
+	}
+	.tile.live .tile-text {
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
 		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		color: var(--text-2);
 	}
+
 	.talk {
 		display: flex;
 		align-items: center;
@@ -728,23 +963,22 @@
 		flex-direction: column;
 		gap: 10px;
 	}
-	.soon .poster-art {
-		background: var(--surface);
-		color: #8c8c8c;
-		border: 2px dashed var(--line-strong);
-		border-bottom: none;
-		border-radius: var(--radius) var(--radius) 0 0;
-	}
 
 	@media (hover: hover) and (pointer: fine) {
-		.poster:not(.soon) {
+		.game,
+		.tile {
 			transition:
 				transform 0.2s ease,
 				box-shadow 0.2s ease;
 		}
-		.poster:not(.soon):hover {
+		.game:hover,
+		.tile:hover {
 			transform: translateY(-4px);
 			box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+		}
+		.chip:hover:not(.on) {
+			border-color: #fff;
+			color: #fff;
 		}
 		.talk:hover {
 			background: var(--surface-2);
@@ -762,6 +996,9 @@
 		.invites {
 			display: grid;
 			grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+		}
+		.join {
+			max-width: 440px;
 		}
 		/* The art on the left, the title, synopsis and buttons on the right. */
 		.slide {
@@ -833,30 +1070,51 @@
 		.arrow:active {
 			transform: translateY(-50%) scale(0.94);
 		}
-		/* Rows wrap into a grid: a mouse can't swipe sideways. */
-		.scroller {
-			display: grid;
-			grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-			gap: 16px;
-			margin: 0;
-			padding: 0;
-			overflow: visible;
-		}
 		/* A room card in a column, not across the whole screen. */
 		.room-list {
 			display: grid;
 			grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
 			gap: 16px;
 		}
-		.poster {
-			width: auto;
+		.sizes {
+			margin: 0;
+			padding: 2px 0;
+			flex-wrap: wrap;
+			overflow: visible;
 		}
-		.poster-art {
-			height: 240px;
+		.games {
+			grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+			gap: 16px;
 		}
-		.poster-caption {
+		.game-art {
+			height: 170px;
+		}
+		.game-body {
+			padding: 10px 12px 12px;
+		}
+		.game-meta,
+		.game-tagline {
 			font-size: 13px;
-			padding: 10px;
+		}
+		.tiles {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 16px;
+		}
+		.tile {
+			padding: 14px 16px;
+			align-items: flex-start;
+			gap: 12px;
+		}
+		.tile strong {
+			font-size: 15px;
+		}
+		.tile-text {
+			display: -webkit-box;
+			-webkit-line-clamp: 3;
+			line-clamp: 3;
+			-webkit-box-orient: vertical;
+			overflow: hidden;
+			font-size: 13px;
 		}
 	}
 	@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
