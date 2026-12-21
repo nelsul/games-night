@@ -16,13 +16,15 @@
 	import { flip } from 'svelte/animate';
 	import { fade, fly, scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
-	import { haptic, ms, reducedMotion, sound } from '$lib/feel.svelte';
+	import { feel, haptic, ms, reducedMotion, saveFeel, sound } from '$lib/feel.svelte';
 	import { api, ApiError, type Room, type RoomPlayer } from '$lib/api';
 	import { dialog } from '$lib/dialog';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Card from './Card.svelte';
 	import Logo from './art/Logo.svelte';
+	import { Music } from './music/engine';
+	import { SAIDEIRA, SAMBA } from './music/pieces';
 	import { howTo } from './rules';
 	import { cardName, rankOf, ranks, strength, suitOf, suits, type MatchView, type PlayerView, type RoundResult } from './types';
 
@@ -371,7 +373,42 @@
 	onDestroy(() => {
 		clearInterval(clock);
 		clearTimeout(noteTimer);
+		music.destroy();
 	});
+
+	// ---- Music ----
+
+	// A roda de samba at the back of the bar while the match runs, and a slow last one when
+	// it is over. Each phone plays its own, under the game's sounds; the button turns it off
+	// on this phone, and it stays off with the hub's sounds off.
+	const music = new Music();
+	music.setVolume(0.22);
+	const MUSIC_KEY = 'truco2:music';
+	let musicOn = $state(
+		(() => {
+			try {
+				return localStorage.getItem(MUSIC_KEY) !== 'off';
+			} catch {
+				return true;
+			}
+		})()
+	);
+	const tune = $derived(feel.sound && musicOn);
+	$effect(() => music.play(tune ? (over ? SAIDEIRA : SAMBA) : null));
+	function toggleMusic() {
+		musicOn = !tune;
+		// Asking for music with the hub's sounds off turns them on: there is no other way to hear it.
+		if (musicOn && !feel.sound) {
+			feel.sound = true;
+			saveFeel();
+		}
+		try {
+			localStorage.setItem(MUSIC_KEY, musicOn ? 'on' : 'off');
+		} catch {
+			// private mode: the choice lasts until the page closes
+		}
+		say(musicOn ? `Música ligada: ${over ? SAIDEIRA.name : SAMBA.name}` : 'Música desligada');
+	}
 
 	// When the time of whoever the table waits on runs out, someone has to tell the server,
 	// which then bets or plays for them. Their own phone does it first; the others wait a
@@ -440,6 +477,16 @@
 	</svg>
 {/snippet}
 
+<!-- A pair of notes, struck through while the music is off. -->
+{#snippet musicIcon(size: number)}
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		<path d="M9 18V6l10-2v12" />
+		<circle cx="6.5" cy="18" r="2.5" />
+		<circle cx="16.5" cy="16" r="2.5" />
+		{#if !tune}<path d="M4 4l16 16" />{/if}
+	</svg>
+{/snippet}
+
 {#snippet chatBadge()}
 	{#if unread}<b class="unread" aria-hidden="true">{unread > 9 ? '9+' : unread}</b>{/if}
 {/snippet}
@@ -454,6 +501,7 @@
 			<nav class="tools" aria-label="Menu da partida">
 				<button class="tool" onclick={() => (sheet = 'help')} aria-label="Como jogar"><Icon name="book" size={20} /></button>
 				<button class="tool" onclick={() => (sheet = 'cards')} aria-label="Força das cartas">{@render cardsIcon(20)}</button>
+				<button class="tool" class:off={!tune} onclick={toggleMusic} aria-label="Música" aria-pressed={tune}>{@render musicIcon(20)}</button>
 				<button class="tool" onclick={onchat} aria-label={unread ? `Chat, ${unread} novas` : 'Chat'}>
 					<Icon name="chat" size={20} />{@render chatBadge()}
 				</button>
@@ -472,6 +520,11 @@
 			<ul class="menu">
 				<li><button onclick={() => (sheet = 'help')}><Icon name="book" size={22} /><span>Como jogar</span></button></li>
 				<li><button onclick={() => (sheet = 'cards')}>{@render cardsIcon(22)}<span>Força das cartas</span></button></li>
+				<li>
+					<button role="switch" aria-checked={tune} onclick={toggleMusic}>
+						{@render musicIcon(22)}<span>Música</span><small>{tune ? 'ligada' : 'desligada'}</small>
+					</button>
+				</li>
 				<li>
 					<button onclick={onchat}>
 						<Icon name="chat" size={22} /><span>Chat</span>{@render chatBadge()}
@@ -882,8 +935,8 @@
 		font-weight: bold;
 		color: var(--primary);
 	}
-	/* Four buttons and the name don't fit a very narrow phone: the mark stays. */
-	@media (max-width: 359px) {
+	/* Five buttons and the name only fit a wide phone: on the others the mark stays alone. */
+	@media (max-width: 409px) {
 		.brandText {
 			display: none;
 		}
@@ -903,6 +956,10 @@
 		display: grid;
 		place-items: center;
 		padding: 0;
+	}
+	.tool.off {
+		color: var(--dim);
+		border-color: rgba(255, 255, 255, 0.2);
 	}
 	.tool .unread {
 		position: absolute;
@@ -963,8 +1020,12 @@
 	.menu li:first-child button {
 		color: var(--primary);
 	}
-	.menu .unread {
+	.menu .unread,
+	.menu small {
 		margin-left: auto;
+	}
+	.menu small {
+		font-size: 0.8rem;
 	}
 	.menu .divider {
 		height: 1px;
