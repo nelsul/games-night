@@ -57,12 +57,14 @@ Truco 2's own look, brought up to date. The original (truco2-api and truco2-clie
 - **One strip for the round:** the time left, the round, the turn, the turns everyone said against the turns there are, and the manilha, with the time running out along its edge. It takes the place of the original's "Timer", "Rodada" and "Turno" lines.
 - **A status line that says whose move it is** ("Vez de Bia", "Seu blefe: quantos turnos você vence?"), and what just happened (who took the turn, whose time ran out, an action the server refused).
 - **Names that always read upright**, on a tag with the person's photo and their score as *turns won / turns said* (`1/2`): green while they are exactly on their blefe, red once they can't make it any more. My own tag sits at my seat, the bottom of the table. The timer runs round the photo of whoever the table waits on. A tag hangs off its fan on the side away from the table and never leaves the screen or covers the cards played.
-- **What a match needs, one tap away** on the phone's bar (Como jogar, Força das cartas, Chat, Sair), where the original had a round arrow that opened a menu.
+- **What a match needs, one tap away** on the phone's bar (Como jogar, Força das cartas, Música, Chat, Sair), where the original had a round arrow that opened a menu. Five buttons leave no room for the name on most phones, so there the mark stands alone.
 - **Força das cartas**, for whoever doesn't know the order: the ranks from the weakest to the strongest as a row of small cards, with the round's vira named and its manilha moved to the end, and the four suits in their order.
 - **My hand as a fan under the thumb**, sorted from the weakest card to the strongest of the round, the manilhas marked. **A tap picks a card and a second tap (or the button) plays it**, so a slip of the thumb doesn't cost a card; the last card of a hand needs no picking.
 - **The bets as a row of buttons** right over the hand. The one the last player may not make is there, struck out, and a tap on it says why.
 - **What the original didn't show:** the card taking the turn so far (it glows), who took the turn, a round's result (mine first, then everyone's score and who lost a card) and the end of the match, by place.
 - **A score column on a wide screen** (from 1180 px), in place of the original's chat column: every player with the cards they still get each round, out of five, and their score. The hub's chat opens from the sidebar, and the column gives it the room.
+
+- **The poster** the hub shows (`KeyArt.svelte`): the table from above, a hand of the original's cards in its middle and the other players' backs round it. Its bottom fades out, because the hub writes the game's name there; the first poster had cards and backs under the name.
 
 **Made for a phone and a desktop**
 
@@ -70,4 +72,14 @@ Truco 2's own look, brought up to date. The original (truco2-api and truco2-clie
 - The cards on the table are sized from the table itself, and a table of six or seven plays smaller ones so they fit round the vira. On a phone such a table also shows names without photos, to keep every tag on the screen.
 - Everything that can be tapped is at least 44 px, and hover styles only exist where there is a mouse.
 
-The menus hold what a match in the hub needs (Como jogar, Força das cartas, Chat, Sair), and Chat opens the hub's chat.
+The menus hold what a match in the hub needs (Como jogar, Força das cartas, Música, Chat, Sair), and Chat opens the hub's chat.
+
+## Music
+
+The original had none. Here a match has the music of a Brazilian boteco: a small roda de samba at the back of the bar. It is all original and made live with Web Audio (`web/src/lib/games/truco2/music/`), with no audio files: `engine.ts` is the band (cavaquinho, violão and its seven-string bass, bandolim, flute, surdo, pandeiro, tamborim, ganzá and the table's claps) and `pieces.ts` the two pieces it plays.
+
+- **Samba da Mesa**, while the match runs: a samba in G, A A B A, 32 bars. The first time round the batucada comes in by ear and the roda plays the first A alone; after that the bandolim and the flute take turns with the tune, and the last A has both, with the table clapping along.
+- **Saideira**, once the match is over: the last one before closing, slow, a violão and a flute.
+
+Each phone plays its own, under the game's sounds. It starts on (from the first tap, as phones ask), the Música button turns it off on that phone (kept in `localStorage`), and it stays off while the hub's sounds are off; asking for music then turns those on. In the background it pauses.
+
