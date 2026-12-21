@@ -79,6 +79,10 @@ updateMatch(options: { room: string; state: MatchState }): Promise<void>;
 endMatch(options: { room?: string; state?: MatchState }): Promise<void>;  // all matches without room; a final state stays 15 minutes
 addListener('matchToken', fn: (e: { room: string; token: string }) => void);  // iOS: each Live Activity push token, hex
 addListener('liveStartToken', fn: (e: { token: string }) => void);  // iOS: the token that starts a Live Activity by push, hex
+// Native games (iOS only; Android has no such methods, which the site reads as "no native games"):
+nativeGame(options: { game: string }): Promise<{ available: boolean; version: number }>;
+playNative(options: { game: string; config: object }): Promise<{ result: object }>;  // opens the stage; resolves when it closes
+addListener('nativeGameEvent', fn: (e: { game: string; event: object }) => void);    // what the open stage reports
 ```
 
 The site sends the start token with the phone's push token (`POST /api/me/devices {token, platform, app, sandbox, liveStart}`).
@@ -95,6 +99,22 @@ The site sends the start token with the phone's push token (`POST /api/me/device
 ```
 
 Widgets count the days to `exchangeOn` in the phone's calendar ("Faltam 12 dias", "Falta 1 dia", "Hoje!", nothing after the day) and refresh each midnight. They drop the match 12 hours after `updatedAt` (no `updatedAt`, no limit): only the app refreshes the snapshot, and the server drops rooms idle that long too. They never show who drew whom. A tap opens `gamesnight://amigo-oculto/<id>`, `gamesnight://sala/<room>` or `gamesnight://` (the start page), and the site turns those into paths.
+
+## Native games
+
+A **native game** is a game whose match the app draws itself (CONTRIBUTING.md › Native games). The app knows no game by name: the site asks for one by its id, and the app looks up the class named `GNNativeGame_<id>` (`ios/App/App/NativeGames.swift`).
+
+- **A game's folder** is `ios/App/App/Games/<id>/`. XcodeGen picks up whatever is in it; `Core/` and `Tests/` also build into `AppTests`, and `Tests/` stays out of the app (`ios/project.yml`).
+- **The stage** is the game's own view controller, shown over the web view (`.overFullScreen`), which stays in the window so its socket keeps running. One stage at a time. The stage calls `finish` once, also when the person leaves early; the site gets the answer after the stage has gone.
+- **`config`, events and the result** are the game's own JSON: the app passes them through unread.
+- **A stage alone, with no site or server** (debug builds only):
+
+  ```sh
+  xcrun simctl launch booted com.nelsul.gamesnight -nativeGame <id> -nativeGameConfig '{"stage":3}'
+  ```
+
+  What it emits and answers goes to the log.
+- **120 Hz:** `CADisableMinimumFrameDurationOnPhone` is set, so a stage can draw at the screen's full rate.
 
 ## Things that matter (iOS)
 

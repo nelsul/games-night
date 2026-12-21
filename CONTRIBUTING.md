@@ -54,6 +54,7 @@ A game lives entirely in its own folders, named after its **id** (lower case, le
 | `web/src/lib/games/<id>/` | the screens; `index.ts` exports the game module (`GameModule` in `web/src/lib/games.ts`): info (with its creators), title, poster art, match screen, optional lobby options |
 | `web/static/games/<id>/` | images, sounds and other files, if any |
 | `docs/games/<id>/` | rules and notes, if any |
+| `mobile/ios/App/App/Games/<id>/` | only for a [native game](#native-games): the match screen the iOS app draws itself |
 
 **Creators.** `info.creators` lists the GitHub username of everyone who made the game, without the @: `creators: ['nelsul', 'your-username']`. It is required, takes one or more people, and the game page shows them with a link to their GitHub. CI fails if the list is missing or empty, has a malformed or repeated name, or names an account that doesn't exist on GitHub. Whoever adds real work to a game later can add themselves in a PR for that game.
 
@@ -84,6 +85,19 @@ The hub finds the game by itself (Go `init()` registration and Vite's `import.me
   - `Earned`: by user id, the ids of the game's own achievements each player earned in this match. Unknown ids and bots are ignored; earning one again is fine. A match with bots earns no achievements at all, the game's own included, so the hub ignores `Earned` then.
 - **Achievements** have a kebab-case `ID`, unique in the game, and a pt-BR `Name` and `Description` (how to earn it). The id is stored for everyone who earns it, so it is **stable**: never rename or reuse one. `estreia`, `primeira-vitoria` and `veterano` are the hub's.
 - **Glance** is short pt-BR text: a `Title` ("Rodada 7 de 20"), a `Status` ("Vez de Ana"), `Waiting` (each player the table waits on, with their push text), up to 4 rows (`Shared`, then that player's `Rows`), `Progress` and a timer's `EndsAt`.
+
+### Native games
+
+A game can have its match drawn by the iOS app itself instead of the web view, when a page can't draw it well (Folia puts thousands of 3D figures on screen with Metal). Everything else stays as for any game: the room, the game's page, the Go package that keeps the match and checks what it is told, and a web match screen. That screen asks the app whether it has the game's **stage** (`nativeGame(id)` in `web/src/lib/native.ts`), opens it (`playNative(id, config, onEvent)`), sends the server what the stage reports, and tells people in a browser, or in an app without the stage, where the game runs.
+
+- The native code lives in `mobile/ios/App/App/Games/<id>/` and is part of the game: it goes in the game's pull requests. One class there, named for Objective-C `GNNativeGame_<id>`, implements `NativeGame` (`mobile/ios/App/App/NativeGames.swift`); the app finds it by the id, so nothing in the hub names the game. Everything else the game declares stays inside a namespace of its own (`enum Quiz { … }`), since all games compile into one module.
+- `Games/<id>/Core/` is the game with no screen (its rules, its simulation) and `Games/<id>/Tests/` its unit tests: both build into `AppTests` (`xcodebuild test -scheme App`), and `Tests/` stays out of the app.
+- Shaders are compiled when the stage opens (`makeLibrary(source:)`, from a Swift string), so building the app needs no Metal toolchain. Art is made in code or shipped in the game's folder; there is no shared asset catalog for games.
+- **A match played on the phone is decided on the phone.** The server can't replay a real-time street, so it only refuses what no match could be (a score above the most possible, moves faster than anyone can) and such a game is **never ranked**.
+- The stage reaches people with the next app release, not with a deploy: the web screen must work, and say so, in an app from before the game. `NativeGame.stageVersion` goes up when the web code needs a newer stage.
+- There is no Android side yet: `nativeGame` answers null there.
+
+How the bridge works, and how to open a stage alone in the simulator: [mobile/README.md](mobile/README.md#native-games).
 
 ### Checklist for a new game
 
@@ -122,7 +136,7 @@ cd web && npm install && npm run dev              # site on http://localhost:517
 ## How the code is organized
 
 - **The hub** (`api/*.go`, `web/src/routes/`, `web/src/lib/` outside `games/<id>/`, `mobile/`) owns people, rooms (one at a time per person), the lobby, chat, bots, live updates, match history, rankings and achievements, Amigo oculto, the Cotinha tab and the apps. It never names a specific game.
-- **Games** plug in as described in [Adding a game](#adding-a-game).
+- **Games** plug in as described in [Adding a game](#adding-a-game). A [native game](#native-games) also has a folder inside `mobile/`, the one part of it that isn't the hub's.
 - **Live updates:** each room has a WebSocket (`/api/rooms/{code}/ws`). The server always sends a full snapshot of the room, never a diff, so a phone that wakes up or reconnects is up to date at once.
 - **Secrets stay on the server.** When games have hidden information (like who the hackers are), the server only ever sends each player what that player may see.
 

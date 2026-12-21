@@ -14,7 +14,10 @@ public class GamesNightPlugin: CAPPlugin, CAPBridgedPlugin {
 		CAPPluginMethod(name: "setWidgetData", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "startMatch", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "updateMatch", returnType: CAPPluginReturnPromise),
-		CAPPluginMethod(name: "endMatch", returnType: CAPPluginReturnPromise)
+		CAPPluginMethod(name: "endMatch", returnType: CAPPluginReturnPromise),
+		// Games the app draws itself: NativeGames.swift.
+		CAPPluginMethod(name: "nativeGame", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "playNative", returnType: CAPPluginReturnPromise)
 	]
 
 	/// How long a match's final state stays on the lock screen after endMatch.

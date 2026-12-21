@@ -17,7 +17,7 @@ Nine games so far, each with its own id: `backdoor` (Backdoor), `manaux` (Banco 
 
 Key ideas:
 
-- **The hub doesn't know game rules, or even game names.** Games are plugins in their own folders (`api/games/<id>/`, `api/games/all/<id>.go`, `web/src/lib/games/<id>/`, `web/static/games/<id>/`, `docs/games/<id>/`), found automatically. Each game has **its own Postgres schema and role** (`game_<id>`): its migrations and queries run as that role, which can't touch the hub or other games. See CONTRIBUTING.md → Adding a game.
+- **The hub doesn't know game rules, or even game names.** Games are plugins in their own folders (`api/games/<id>/`, `api/games/all/<id>.go`, `web/src/lib/games/<id>/`, `web/static/games/<id>/`, `docs/games/<id>/`, and `mobile/ios/App/App/Games/<id>/` for a **native game**, whose match the iOS app draws itself), found automatically. Each game has **its own Postgres schema and role** (`game_<id>`): its migrations and queries run as that role, which can't touch the hub or other games. See CONTRIBUTING.md → Adding a game.
 - **The server is authoritative.** Phones send actions; the server validates them and decides outcomes.
 - **Hidden information never leaves the server.** Each player only receives their own view of the game state. Never send another player's secret role "to hide it in the UI".
 - **Jobs:** a game that implements `games.Worker` hands the hub slow work (a language model call); the hub runs it with no database transaction open and gives the result back. Optional keys for that work (`GEMINI_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`) come from the environment: `.env` locally (git ignores it), GitHub secrets in production.
