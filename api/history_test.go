@@ -98,10 +98,12 @@ func TestMatchHistoryRankingAchievements(t *testing.T) {
 		t.Error("a bot or an unknown id got an achievement")
 	}
 
-	// Ana's history, with everyone and how each did.
+	// Ana's history, with everyone and how each did. A match that ends between midnight and 5 in
+	// the morning (São Paulo) also gives "Coruja": the test passes at any hour.
+	unlocked := 5 + st.count(`SELECT count(*) FROM achievements WHERE user_id = $1 AND key = 'geral/coruja'`, ana)
 	hist := decodeAs[[]MatchEntry](t, st.do("GET", "/api/me/matches", "ana", "", 200))
 	if len(hist) != 1 || hist[0].Game != "backdoor" || hist[0].Status != "finished" || !hist[0].Ranked || hist[0].Me.Won == nil || !*hist[0].Me.Won ||
-		hist[0].Me.Team != "Devs" || len(hist[0].Players) != 3 || hist[0].Unlocked != 5 || hist[0].Room != room.Code {
+		hist[0].Me.Team != "Devs" || len(hist[0].Players) != 3 || hist[0].Unlocked != unlocked || hist[0].Room != room.Code {
 		t.Fatalf("history %+v", hist)
 	}
 
