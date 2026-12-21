@@ -5,7 +5,8 @@
 //   - game <id>: only files in that game's folders. Title starts with "<id>: ".
 //
 // Game folders: api/games/<id>/, api/games/all/<id>.go, web/src/lib/games/<id>/,
-// web/static/games/<id>/ and docs/games/<id>/.
+// web/static/games/<id>/, docs/games/<id>/ and, for a game the iOS app draws itself,
+// mobile/ios/App/App/Games/<id>/.
 //
 // It also checks that migrations already on main are never edited, that a game's SQL
 // only touches its own schema (the database enforces it too: see api/gamedb.go), that
@@ -45,6 +46,8 @@ func owner(path string) string {
 		return parts[3]
 	case len(parts) >= 3 && parts[0] == "docs" && parts[1] == "games":
 		return parts[2]
+	case len(parts) >= 7 && strings.HasPrefix(path, "mobile/ios/App/App/Games/"):
+		return parts[5]
 	}
 	return hub
 }
