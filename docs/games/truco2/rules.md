@@ -39,13 +39,13 @@ A player has **30 seconds** to bet or play. After that the table does it for the
 
 ## Look
 
-Truco 2's own look, brought up to date. The original (truco2-api and truco2-client) was run locally and a match played in it to see exactly how it looked; a first pass here reproduced it piece by piece, and the owner then asked for a more modern one: dark, with a better card back, the cards themselves in place of a number, and made for a phone and a desktop alike.
+Truco 2's own look, brought up to date. The original (truco2-api and truco2-client) was run locally and a match played in it to see exactly how it looked; a first pass here reproduced it piece by piece, and the owner then asked for a more modern one: dark, with a better card back, the cards themselves in place of a number, and made for a phone and a desktop alike. A second pass kept those colors and that art and laid the screen out again around what a player keeps asking: whose turn it is, what beats what, and how everyone's blefe is going.
 
 **Kept from the original**
 
 - The round wooden table (the original's own image, `web/static/games/truco2/table.svg`) with everyone around it and the vira in the middle.
-- Its orange (`#FE6B01`, `#dc8230`), the spade mark on its orange square (`art/Logo.svelte`, from the original's `Logo.tsx`), "Sala Do Jogo" and the status lines ("Aguardando Apostas de Blefe", "Aguardando Jogada").
-- On a phone (up to 800 px wide, the original's breakpoint), the black bar with the mark, "Truco 2" and the round arrow button that opens the menu; on a wide screen, the sidebar (the mark, "Truco 2", "Hi" and the name) and the "Chat Do Jogo" column.
+- Its orange (`#FE6B01`, `#dc8230`), the spade mark on its orange square (`art/Logo.svelte`, from the original's `Logo.tsx`) and, on a wide screen, "Sala Do Jogo".
+- On a phone (up to 900 px wide, the hub's breakpoint), the black bar with the mark and "Truco 2"; on a wide screen, the sidebar (the mark, "Truco 2", a greeting with the name and the menu).
 - The white buttons with an orange glow.
 - The card faces: white, the rank and the suit small in the top left corner, the suit repeated in the middle as many times as the rank, a pawn, a queen and a king for J, Q and K, one big suit for the ace. The original used the CSS Playing Cards library (Anika Henke, CC BY-SA 3.0) for them; `Card.svelte` gives the same look with its own code, and none of the library's files.
 
@@ -54,16 +54,20 @@ Truco 2's own look, brought up to date. The original (truco2-api and truco2-clie
 - **A dark room on every screen** (the original's phone layout was green felt), with a warm light over the table.
 - **A card back of its own:** dark, an orange frame over a lattice, the spade mark in a medallion.
 - **A fan of backs for each player**, as many as the cards they hold and facing the middle of the table, where the original wrote a number on one card.
-- **Names that always read upright**, on a tag with the person's photo, their bet and the turns they took; the original turned them with the seats. The tag hangs off the fan on the side away from the table, so it never covers the cards played.
-- **My hand docked at the bottom**, big enough for a thumb, with the bet buttons right over it; the manilhas in it have an orange edge.
-- **Chips** for the timer, the round, the turn and the manilha, and a bar that runs out with the time.
-- **What the original didn't show:** who took the turn (the card lights up and the status says it), a round's result, and the end of the match.
+- **One strip for the round:** the time left, the round, the turn, the turns everyone said against the turns there are, and the manilha, with the time running out along its edge. It takes the place of the original's "Timer", "Rodada" and "Turno" lines.
+- **A status line that says whose move it is** ("Vez de Bia", "Seu blefe: quantos turnos você vence?"), and what just happened (who took the turn, whose time ran out, an action the server refused).
+- **Names that always read upright**, on a tag with the person's photo and their score as *turns won / turns said* (`1/2`): green while they are exactly on their blefe, red once they can't make it any more. My own tag sits at my seat, the bottom of the table. The timer runs round the photo of whoever the table waits on. A tag hangs off its fan on the side away from the table and never leaves the screen or covers the cards played.
+- **What a match needs, one tap away** on the phone's bar (Como jogar, Força das cartas, Chat, Sair), where the original had a round arrow that opened a menu.
+- **Força das cartas**, for whoever doesn't know the order: the ranks from the weakest to the strongest as a row of small cards, with the round's vira named and its manilha moved to the end, and the four suits in their order.
+- **My hand as a fan under the thumb**, sorted from the weakest card to the strongest of the round, the manilhas marked. **A tap picks a card and a second tap (or the button) plays it**, so a slip of the thumb doesn't cost a card; the last card of a hand needs no picking.
+- **The bets as a row of buttons** right over the hand. The one the last player may not make is there, struck out, and a tap on it says why.
+- **What the original didn't show:** the card taking the turn so far (it glows), who took the turn, a round's result (mine first, then everyone's score and who lost a card) and the end of the match, by place.
+- **A score column on a wide screen** (from 1180 px), in place of the original's chat column: every player with the cards they still get each round, out of five, and their score. The hub's chat opens from the sidebar, and the column gives it the room.
 
 **Made for a phone and a desktop**
 
-- The table takes the height that the titles, the seats and my hand leave, so the hand never falls off the screen (checked at 375×547, 390×844 and 1280×800, with tables of five and of seven).
-- The cards on the table are sized from the table itself, and a table of six or seven plays smaller ones so they fit round the vira.
-- On a wide screen the side seats' tags stand beside their fans; on a phone they slide toward the screen's edge.
+- The table takes the height that the strip, the status, the seats and my hand leave, so the hand never falls off the screen (checked at 375×547, 390×844, 960×700, 1280×800 and 1440×900, with tables of three, five and seven).
+- The cards on the table are sized from the table itself, and a table of six or seven plays smaller ones so they fit round the vira. On a phone such a table also shows names without photos, to keep every tag on the screen.
 - Everything that can be tapped is at least 44 px, and hover styles only exist where there is a mouse.
 
-The menus hold what a match in the hub needs (Como jogar, Chat, Sair), and the chat column opens the hub's chat.
+The menus hold what a match in the hub needs (Como jogar, Força das cartas, Chat, Sair), and Chat opens the hub's chat.
