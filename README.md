@@ -6,7 +6,7 @@ Live at **https://gamesnight.nelsul.com**. Mobile first (Safari and Chrome), wit
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/inicio.jpg" alt="Início: your room to go back to or leave, the games carousel and the five tabs" width="180"></td>
+    <td><img src="docs/screenshots/inicio.jpg" alt="Início: the field for a room's code, your room to go back to or leave, the games carousel and the five tabs" width="180"></td>
     <td><img src="docs/screenshots/sala.jpg" alt="A room's lobby: who's in and online, the code, bots and the game's options" width="180"></td>
     <td><img src="docs/screenshots/jogo.jpg" alt="A game's page: synopsis, creator, and tabs for characters, rules, screenshots, ranking and achievements" width="180"></td>
     <td><img src="docs/screenshots/chat.jpg" alt="The room chat with emojis" width="180"></td>
@@ -95,7 +95,7 @@ What every game gets for free, plus a few things outside the games. Sign-in and 
 - **Rooms:** create one for a game; friends join by invite, invite link, code or QR code. The lobby shows who is in and who is online, live over a WebSocket. Hosts set the game's options and, in games that play them, can fill seats with bots.
 - **One room at a time:** a person is in one room at a time (bots in any number). Creating or joining another asks first, and "Sair e entrar" leaves the old room on the way. "Sair da sala" is a labeled button in the lobby, on the home page and in Salas. A match being played can't be left until the host ends it, unless nobody has played in it for an hour: leaving it then ends that match for everyone, so nobody stays stuck in a match whose table went home.
 - **Playing:** the server runs the match and sends each person only what they may see; reconnecting after the phone locks picks up where it left off. Room chat works in the lobby and during matches.
-- **Finding games:** a carousel of every game on the home page, your room to go back to (or leave), and a page per game with its synopsis, characters, rules, screenshots, creators, achievements and ranking.
+- **Finding games:** on the home page, a field for a room's code, your room to go back to (or leave), a carousel of every game, and under it all of them in a grid that a group filters by its size (alone, two, 3 to 4, 5 to 8, 9 or more); and a page per game with its synopsis, characters, rules, screenshots, creators, achievements and ranking. What the hub does besides games (Amigo oculto, Retrospectivas, Cotinha, achievements) has a tile each there, with what is going on in it.
 - **Feedback:** a button inside every room and a page to send feedback, bug reports or game ideas, with your name or anonymously. Admins read them at `/admin/feedbacks`.
 - **Statistics:** admins see how much the site is being used at `/admin/estatisticas`: people with the site open and open rooms right now; rooms created, matches started, people who used the site, new people, Secret Santa groups and retrospectives over the last 24 hours, 7 days and 30 days; and the games ranked by matches. Only counts, and bots never count.
 - **Maintenance:** admins can put a game in maintenance at `/admin/jogos`, with an optional note. It stays listed and its page stays open, with an *Em manutenção* badge, but nobody can create a room for it or start a match of it until it's back; matches already being played finish as usual.
@@ -116,7 +116,7 @@ What every game gets for free, plus a few things outside the games. Sign-in and 
 The same site, laid out for a bigger screen from 900 px wide.
 
 - The tabs move to a bar across the top, with the logo.
-- The home page spreads out: the carousel puts the art beside the title, synopsis and buttons (with arrows to change games), and the games and your room sit in grids instead of rows to swipe.
+- The home page spreads out: the carousel puts the art beside the title, synopsis and buttons (with arrows to change games), the games' grid takes as many columns as fit, and the tiles sit in one row with what each is for.
 - The lobby has two columns: who is in the room on the left; bots, the game's options and the start and leave buttons on the right.
 - The chat opens as a panel on the right, so the lobby or the match stays in view.
 - Sheets (inviting, the QR code, a player's card, leaving or switching rooms…) open as dialogs in the middle of the screen, and Esc closes them.
@@ -127,7 +127,7 @@ Match screens are each game's own: most keep their phone layout, centered.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/desktop/inicio.jpg" alt="Início on a computer: the tabs in a bar across the top, your room, and the carousel with Escala's art beside its title, synopsis and buttons" width="400"></td>
+    <td><img src="docs/screenshots/desktop/inicio.jpg" alt="Início on a computer: the tabs in a bar across the top, the field for a room's code, your room, and the carousel with Escala's art beside its title, synopsis and buttons" width="400"></td>
     <td><img src="docs/screenshots/desktop/sala.jpg" alt="A lobby on a computer: the players on the left; bots, Língua Presa's rules, Começar partida and Sair da sala on the right" width="400"></td>
   </tr>
   <tr>
