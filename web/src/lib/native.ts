@@ -57,6 +57,12 @@ export interface GamesNightPlugin {
 	addListener(event: 'matchToken', fn: (e: { room: string; token: string }) => void): Promise<PluginListenerHandle>;
 	/** iOS: the token that lets the server start a match's Live Activity on this phone by push. */
 	addListener(event: 'liveStartToken', fn: (e: { token: string }) => void): Promise<PluginListenerHandle>;
+	/** Whether this build draws that game itself (a native game), and its native side's version. */
+	nativeGame(options: { game: string }): Promise<{ available: boolean; version: number }>;
+	/** Opens a native game's stage over the site; resolves with the game's own result when it closes. */
+	playNative(options: { game: string; config: Record<string, unknown> }): Promise<{ result: Record<string, unknown> }>;
+	/** What a native game's stage reports while it is open. */
+	addListener(event: 'nativeGameEvent', fn: (e: { game: string; event: Record<string, unknown> }) => void): Promise<PluginListenerHandle>;
 }
 
 // ---- Where we are ----
@@ -193,6 +199,45 @@ export function appInfo(): Promise<AppInfo | null> {
 		if (!i) info = undefined; // try again next time
 		return i ?? null;
 	}));
+}
+
+// ---- Native games ----
+
+// A native game's match screen is drawn by the app itself (Metal on iOS), for what a web view
+// can't draw well. Its room, its rules on the server and everything around the match are the
+// site's as for any game: the game's own web code asks here whether the app has its stage,
+// opens it, and takes what it reports to the server. mobile/README.md › Native games.
+
+/**
+ * The version of a game's native stage in this app, or null where there is none: a browser, the
+ * Android app, or an app build from before the game.
+ */
+export async function nativeGame(game: string): Promise<number | null> {
+	const found = await withGamesNight((gn) => gn.nativeGame({ game }));
+	return found?.available ? found.version : null;
+}
+
+/**
+ * Opens a game's native stage with the game's own config and waits for it to close. onEvent gets
+ * what the stage reports meanwhile. Resolves with the stage's result, or null when it couldn't open.
+ */
+export async function playNative<R extends Record<string, unknown>>(
+	game: string,
+	config: Record<string, unknown>,
+	onEvent?: (event: Record<string, unknown>) => void
+): Promise<R | null> {
+	const box = await gamesNight();
+	if (!box) return null;
+	let handle: PluginListenerHandle | undefined;
+	try {
+		if (onEvent) handle = await box.p.addListener('nativeGameEvent', (e) => e.game === game && onEvent(e.event));
+		const { result } = await box.p.playNative({ game, config });
+		return result as R;
+	} catch {
+		return null;
+	} finally {
+		handle?.remove().catch(() => {});
+	}
 }
 
 // ---- Haptics ----

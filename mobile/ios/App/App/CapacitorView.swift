@@ -32,4 +32,15 @@ class BridgeViewController: CAPBridgeViewController {
 			bridge?.notificationRouter.userNotificationCenter(.current(), didReceive: response) {}
 		}
 	}
+
+	#if DEBUG
+	private var askedForNativeGame = false
+
+	override func viewDidAppear(_ animated: Bool) {
+		super.viewDidAppear(animated)
+		guard !askedForNativeGame else { return }
+		askedForNativeGame = true
+		NativeGames.playFromLaunchArguments(over: self)
+	}
+	#endif
 }

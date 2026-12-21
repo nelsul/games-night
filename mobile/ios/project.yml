@@ -40,7 +40,8 @@ targets:
     platform: iOS
     sources:
       - path: App/App
-        excludes: [public, public/**, capacitor.config.json, config.xml]
+        # A native game's Tests/ folder belongs to the unit tests (AppTests below), not to the app.
+        excludes: [public, public/**, capacitor.config.json, config.xml, "Games/*/Tests", "Games/*/Tests/**"]
       - path: App/App/public
         type: folder
         buildPhase: resources
@@ -79,6 +80,8 @@ targets:
         # A dev build may load the site from the Mac (GN_APP_URL, see mobile/README.md).
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # Native games draw at the screen's full rate (120 Hz on the phones that have it).
+        CADisableMinimumFrameDurationOnPhone: true
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         # Capacitor's splash plugin opens this storyboard by name: it has to exist.
@@ -144,6 +147,10 @@ targets:
       - path: Shared
       - path: App/App/CancelledNavigationFilter.swift
       - path: App/App/StartedActivities.swift
+      # Native games: each one's Core/ (the game with no screen) and its tests.
+      - path: App/App/Games
+        includes: ["*/Core/**", "*/Tests/**"]
+        optional: true
     dependencies:
       # Linked so Xcode's App Intents metadata step finds it instead of warning on every test run.
       - sdk: AppIntents.framework

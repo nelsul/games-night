@@ -316,6 +316,7 @@ The hub doesn't know any game's rules. Each game lives in its own folders and is
 | `api/games/all/<id>.go` | one import line that adds the game to the hub |
 | `web/src/lib/games/<id>/` | the game's screens, art and page info |
 | `web/static/games/<id>/` | images and other files |
+| `mobile/ios/App/App/Games/<id>/` | the match screen the iOS app draws itself, for a native game |
 | `docs/games/<id>/` | rules and notes |
 
 A game can tell the hub more through optional interfaces: what a lock screen may show, how a match ended (for the history and the ranking), its own achievements, how bots play, and slow work for the hub to run outside the database (Vel Aster's game master asks a language model). See [CONTRIBUTING.md → Optional interfaces](CONTRIBUTING.md#optional-interfaces).
