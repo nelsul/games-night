@@ -7,19 +7,24 @@ import (
 
 func TestOwner(t *testing.T) {
 	cases := map[string]string{
-		"api/games/backdoor/engine.go":            "backdoor",
-		"api/games/backdoor/migrations/002_x.sql": "backdoor",
-		"api/games/all/backdoor.go":               "backdoor",
-		"api/games/games.go":                      "hub",
-		"api/rooms.go":                            "hub",
-		"web/src/lib/games/backdoor/Badge.svelte": "backdoor",
-		"web/src/lib/games.ts":                    "hub",
-		"web/static/games/quiz/sound.mp3":         "quiz",
-		"docs/games/quiz/rules.md":                "quiz",
-		"docs/agents/domain.md":                   "hub",
-		".github/workflows/ci.yml":                "hub",
-		"web/src/routes/sala/[code]/+page.svelte": "hub",
-		"web/src/lib/components/Avatar.svelte":    "hub",
+		"api/games/backdoor/engine.go":                        "backdoor",
+		"api/games/backdoor/migrations/002_x.sql":             "backdoor",
+		"api/games/all/backdoor.go":                           "backdoor",
+		"api/games/games.go":                                  "hub",
+		"api/rooms.go":                                        "hub",
+		"web/src/lib/games/backdoor/Badge.svelte":             "backdoor",
+		"web/src/lib/games.ts":                                "hub",
+		"web/static/games/quiz/sound.mp3":                     "quiz",
+		"docs/games/quiz/rules.md":                            "quiz",
+		"docs/agents/domain.md":                               "hub",
+		".github/workflows/ci.yml":                            "hub",
+		"web/src/routes/sala/[code]/+page.svelte":             "hub",
+		"web/src/lib/components/Avatar.svelte":                "hub",
+		"mobile/ios/App/App/Games/quiz/Quiz.swift":            "quiz",
+		"mobile/ios/App/App/Games/quiz/Core/QuizSim.swift":    "quiz",
+		"mobile/ios/App/App/Games/quiz/Tests/QuizTests.swift": "quiz",
+		"mobile/ios/App/App/NativeGames.swift":                "hub",
+		"mobile/ios/project.yml":                              "hub",
 	}
 	for path, want := range cases {
 		if got := owner(path); got != want {
