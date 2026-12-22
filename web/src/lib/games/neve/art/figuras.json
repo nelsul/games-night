@@ -120,6 +120,72 @@
 		],
 		"retrato": "/games/neve/rostos/inimigo-salteador.webp"
 	},
+	"inimigo/lobo_de_cobre": {
+		"src": "/games/neve/figuras/lobo_de_cobre.webp",
+		"w": 587,
+		"h": 560,
+		"face": [
+			0.152,
+			0.17,
+			0.354
+		],
+		"retrato": "/games/neve/rostos/inimigo-lobo_de_cobre.webp"
+	},
+	"inimigo/urso_sonolento": {
+		"src": "/games/neve/figuras/urso_sonolento.webp",
+		"w": 579,
+		"h": 560,
+		"face": [
+			0.285,
+			0.191,
+			0.427
+		],
+		"retrato": "/games/neve/rostos/inimigo-urso_sonolento.webp"
+	},
+	"inimigo/cogumelo_andante": {
+		"src": "/games/neve/figuras/cogumelo_andante.webp",
+		"w": 470,
+		"h": 560,
+		"face": [
+			0.5,
+			0.435,
+			0.801
+		],
+		"retrato": "/games/neve/rostos/inimigo-cogumelo_andante.webp"
+	},
+	"inimigo/tecela_de_folhas": {
+		"src": "/games/neve/figuras/tecela_de_folhas.webp",
+		"w": 847,
+		"h": 560,
+		"face": [
+			0.365,
+			0.326,
+			0.438
+		],
+		"retrato": "/games/neve/rostos/inimigo-tecela_de_folhas.webp"
+	},
+	"inimigo/carvoeiro_renegado": {
+		"src": "/games/neve/figuras/carvoeiro_renegado.webp",
+		"w": 239,
+		"h": 560,
+		"face": [
+			0.598,
+			0.384,
+			0.675
+		],
+		"retrato": "/games/neve/rostos/inimigo-carvoeiro_renegado.webp"
+	},
+	"inimigo/lobo_claro": {
+		"src": "/games/neve/figuras/lobo_claro.webp",
+		"w": 527,
+		"h": 560,
+		"face": [
+			0.152,
+			0.212,
+			0.396
+		],
+		"retrato": "/games/neve/rostos/inimigo-lobo_claro.webp"
+	},
 	"inimigo/ceifador_de_palha": {
 		"src": "/games/neve/figuras/ceifador_de_palha.webp",
 		"w": 548,
@@ -130,6 +196,17 @@
 			0.4
 		],
 		"retrato": "/games/neve/rostos/inimigo-ceifador_de_palha.webp"
+	},
+	"inimigo/velha_galhada": {
+		"src": "/games/neve/figuras/velha_galhada.webp",
+		"w": 491,
+		"h": 760,
+		"face": [
+			0.331,
+			0.506,
+			0.609
+		],
+		"retrato": "/games/neve/rostos/inimigo-velha_galhada.webp"
 	},
 	"inimigo/uivante": {
 		"src": "/games/neve/figuras/uivante.webp",
@@ -213,6 +290,11 @@
 		"w": 1560,
 		"h": 1560
 	},
+	"cena/combate/1": {
+		"src": "/games/neve/cenas/combate-1.webp",
+		"w": 1560,
+		"h": 1560
+	},
 	"cena/combate/torre": {
 		"src": "/games/neve/cenas/combate-torre.webp",
 		"w": 1560,
@@ -220,6 +302,11 @@
 	},
 	"cena/trigal_de_baixo": {
 		"src": "/games/neve/cenas/trigal_de_baixo.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/carvoaria": {
+		"src": "/games/neve/cenas/carvoaria.webp",
 		"w": 1560,
 		"h": 880
 	},
@@ -233,8 +320,23 @@
 		"w": 1560,
 		"h": 1040
 	},
+	"cena/arvore_de_hilda": {
+		"src": "/games/neve/cenas/arvore_de_hilda.webp",
+		"w": 1560,
+		"h": 1040
+	},
+	"cena/marcas_na_porta": {
+		"src": "/games/neve/cenas/marcas_na_porta.webp",
+		"w": 1560,
+		"h": 1040
+	},
 	"cena/celeiro_abandonado": {
 		"src": "/games/neve/cenas/celeiro_abandonado.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/gruta_das_raizes": {
+		"src": "/games/neve/cenas/gruta_das_raizes.webp",
 		"w": 1560,
 		"h": 880
 	},
