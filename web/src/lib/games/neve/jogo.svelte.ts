@@ -147,6 +147,8 @@ export class Jogo {
 	snowing = $state(false);
 	/** The Bell is being rung. */
 	ringing = $state(false);
+	/** From the moment the Bell is rung to the last screen: nothing of the hub's goes over it. */
+	finale = $state(false);
 	/** The first words of the journey. */
 	opening = $state(false);
 	/** A word being explained, over whatever is open. */
@@ -336,6 +338,7 @@ export class Jogo {
 		// The answer to an action may come after newer news: what is already here wins.
 		if (next.rev <= Math.max(this.rev, this.queue?.rev ?? 0)) return;
 		this.wait(true);
+		if (next.events.some((e) => e.type === 'ring' && e.seq > this.last) && !document.hidden) this.finale = true;
 		if (this.playing) {
 			this.queue = next;
 			return;
@@ -363,6 +366,7 @@ export class Jogo {
 		this.stand = [];
 		this.toasts = [];
 		this.term = '';
+		this.finale = false;
 	}
 
 	/** The match went on to something else. What someone is reading stays open while it isn't
@@ -389,6 +393,7 @@ export class Jogo {
 		this.snowing = false;
 		this.ringing = false;
 		this.opening = false;
+		if (next.phase === 'fim') this.finale = false;
 		this.roll = null;
 		this.act_ = null;
 		this.fx = {};
