@@ -2,8 +2,12 @@
 	// The poster: the last warm afternoon on the road, three neighbors seen from behind, and the
 	// winter already sitting on the mountains where the bell tower is. The bottom goes dark so
 	// the hub's title can sit on it, and what matters stays in the middle, whatever the crop.
+	// A painted poster listed in figuras.json ("cena/poster") takes the drawing's place.
+	import figuras from './art/figuras.json';
+
 	let { height = 290 }: { height?: number } = $props();
 	const id = $props.id();
+	const painted = (figuras as Record<string, { src: string }>)['cena/poster'];
 	const flakes = [[34, 40, 2.4], [70, 84, 1.8], [112, 30, 2], [150, 70, 2.6], [186, 28, 1.7], [226, 58, 2.200], [262, 26, 2.400], [410, 44, 2.600], [446, 88, 2], [380, 24, 1.700], [96, 128, 1.800], [204, 108, 1.600], [440, 134, 1.600], [52, 150, 1.500], [388, 104, 2]];
 	const clouds = [[52, 74, 24, 0.5], [176, 40, 17, 0.42], [424, 66, 23, 0.5], [372, 22, 14, 0.35], [92, 24, 13, 0.3]];
 	const leaves = [[96, 196, 20], [142, 168, -35], [172, 232, 60], [330, 216, 15], [362, 262, -50], [118, 262, 80], [404, 196, 40]];
@@ -45,6 +49,9 @@
 		</linearGradient>
 	</defs>
 
+	{#if painted}
+	<image href={painted.src} width="480" height="400" preserveAspectRatio="xMidYMid slice" />
+	{:else}
 	<rect width="480" height="400" fill="url(#s{id})" />
 	<!-- Winter's clouds, coming from the north. -->
 	<g fill="#e8eff3">
@@ -134,5 +141,6 @@
 	<!-- The first snow above, the last leaves below. -->
 	<g fill="#fff">{#each flakes as [x, y, r], i (i)}<circle cx={x} cy={y} {r} opacity=".92" />{/each}</g>
 	<g fill="#d9672b" stroke="#7c3516" stroke-width="1">{#each leaves as [x, y, a], i (i)}<path transform="translate({x} {y}) rotate({a})" d="M-7 0q7-7 14 0-7 7-14 0z" />{/each}</g>
+	{/if}
 	<rect width="480" height="400" fill="url(#d{id})" />
 </svg>
