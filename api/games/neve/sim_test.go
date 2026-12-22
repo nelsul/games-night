@@ -511,7 +511,7 @@ func (r *run) mend(h *Hero) {
 // decide answers a landmark, a site or an event.
 func (r *run) decide(h *Hero) {
 	s := r.s
-	v := s.busyView(h)
+	v := s.busyView(h, h.Owner)
 	r.stops++
 	best, value := -1, 0.0
 	for i, c := range v.Choices {
@@ -694,7 +694,7 @@ func (r *run) loot() {
 			}
 		}
 		for len(s.Bag) >= BagSize {
-			i := slices.IndexFunc(s.Bag, func(id string) bool { return !isRelic(id) })
+			i := slices.IndexFunc(s.Bag, func(id string) bool { return !keeps(id) })
 			r.do(Action{Type: "drop", Item: s.Bag[i]})
 		}
 		r.do(Action{Type: "take", Index: best})
@@ -757,7 +757,7 @@ func (r *run) fight() {
 				r.do(Action{Type: "class", Hero: h.ID, Item: "rojao_de_feira"})
 				return
 			}
-			if slices.Contains(s.Bag, "pao_de_viagem") && h.maxHP()-h.HP >= 8 {
+			if slices.Contains(s.Bag, "pao_de_viagem") && h.maxHP()-h.HP >= 8 && !f.Hush {
 				r.do(Action{Type: "class", Hero: h.ID, Item: "pao_de_viagem", Ally: h.ID})
 				return
 			}
@@ -803,7 +803,7 @@ func (r *run) fight() {
 		}
 		for _, o := range s.standing() {
 			for _, id := range []string{"mel_de_urze", "caldo_quente", "pao_de_viagem"} {
-				if o.HP*3 < o.maxHP() && slices.Contains(s.Bag, id) && value < 12 {
+				if o.HP*3 < o.maxHP() && slices.Contains(s.Bag, id) && value < 12 && s.wasted(h, o, id) == "" {
 					r.do(Action{Type: "item", Hero: h.ID, Item: id, Ally: o.ID})
 					return
 				}
@@ -1031,11 +1031,11 @@ func offers(v *View) []Action {
 			for _, id := range v.Bag {
 				if it := item(id); it.Kind == ItemUse && !needsRoad(id) {
 					a := Action{Type: kind, Hero: h.ID, Item: id, Ally: h.ID}
-					if id == "cha_de_casca" && h.Brasa >= h.MaxBrasa {
+					if pointless(v, h, id) {
 						continue
 					}
 					if id == "pergaminho_do_sono" {
-						i := slices.IndexFunc(v.Fight.Foes, func(e FoeView) bool { return e.HP > 0 && !e.Fled && !foes[e.Def].Elite })
+						i := slices.IndexFunc(v.Fight.Foes, func(e FoeView) bool { return e.HP > 0 && !e.Fled && !e.NoStun })
 						if i < 0 {
 							continue
 						}
@@ -1086,7 +1086,7 @@ func offers(v *View) []Action {
 			put(Action{Type: "move_on"})
 		}
 		for _, id := range v.Bag {
-			if !isRelic(id) {
+			if !keeps(id) {
 				put(Action{Type: "drop", Item: id})
 			}
 		}
@@ -1094,6 +1094,36 @@ func offers(v *View) []Action {
 		put(Action{Type: "ring", Hero: v.Ringer})
 	}
 	return out
+}
+
+// pointless says a hero has no use for a consumable in a fight, from what their screen shows.
+func pointless(v *View, h *HeroView, id string) bool {
+	full := h.HP >= h.Max || v.Fight.Hush
+	has := func(ids ...string) bool {
+		return slices.ContainsFunc(h.Status, func(st Status) bool { return slices.Contains(ids, st.ID) })
+	}
+	strikes := func(magic bool) bool {
+		return slices.ContainsFunc(v.Fight.Acts.Abilities, func(a AbilityView) bool {
+			return a.Heal == nil && a.Magic == magic && !(len(a.Aims) > 0 && a.Aims[0].Damage[a.Slots] == 0)
+		})
+	}
+	switch id {
+	case "pao_de_viagem", "mel_de_urze":
+		return full
+	case "caldo_quente":
+		return full && !has(StSlow)
+	case "unguento_de_arnica":
+		return full && !has(StBleed, StPoison)
+	case "sal_bento":
+		return !slices.ContainsFunc(h.Status, func(st Status) bool { return bad(st.ID) })
+	case "cha_de_casca":
+		return h.Brasa >= h.MaxBrasa
+	case "pedra_de_amolar":
+		return !strikes(false)
+	case "giz_de_runas":
+		return !strikes(true)
+	}
+	return false
 }
 
 func (r *run) anything() {
@@ -1270,9 +1300,9 @@ func TestBalance(t *testing.T) {
 		n        int
 		from, to float64
 	}{
-		{"atento, jornada", careful, Normal, 240, 60, 80},
-		{"atento, passeio", careful, Easy, 80, 82, 100},
-		{"atento, invernada", careful, Hard, 120, 25, 50},
+		{"atento, jornada", careful, Normal, 240, 60, 76},
+		{"atento, passeio", careful, Easy, 80, 84, 97},
+		{"atento, invernada", careful, Hard, 120, 24, 44},
 		{"apressado, jornada", hurried, Normal, 80, 0, 15},
 		{"distraído, jornada", careless, Normal, 24, 0, 3},
 	} {
@@ -1285,6 +1315,9 @@ func TestBalance(t *testing.T) {
 			}
 			if c.st != careful || c.level != Normal {
 				return
+			}
+			if o.fell["invernia"] == 0 {
+				t.Error("nobody ever loses the last fight")
 			}
 			if d := median(o.days); d < 18 || d > 24 {
 				t.Errorf("the median win is on day %d, want 18 to 24", d)

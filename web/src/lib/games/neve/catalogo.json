@@ -30,7 +30,7 @@
 			],
 			"skill": {
 				"name": "Interpor",
-				"text": "Até o próximo turno de Bento, os golpes contra um aliado acertam Bento no lugar, com +2 de Armadura.",
+				"text": "Até o próximo turno de Bento, os golpes contra um aliado acertam Bento no lugar, com +2 de Armadura. Ele ganha 2 Faíscas.",
 				"side": "aliado"
 			},
 			"passive": [
@@ -146,7 +146,7 @@
 			],
 			"skill": {
 				"name": "Sem Pressa",
-				"text": "Anselmo se defende neste turno, e a próxima habilidade de arma dele é um Perfeito, sem rolar.",
+				"text": "A próxima habilidade de arma de Anselmo é um Perfeito, sem rolar. Não gasta o turno.",
 				"side": ""
 			},
 			"passive": [
@@ -185,7 +185,7 @@
 			],
 			"skill": {
 				"name": "Toque de Alento",
-				"text": "Cura todos os aliados em 6 + o nível dela e tira 1 estado ruim de cada um. Não rola.",
+				"text": "Cura todos os aliados em 4 + o nível dela e tira 1 estado ruim de cada um. Não rola.",
 				"side": ""
 			},
 			"passive": [
@@ -416,7 +416,8 @@
 					"name": "Tiro rápido",
 					"power": 4,
 					"slots": 1,
-					"mod": 10
+					"mod": 10,
+					"text": "Sempre: age antes dos inimigos na próxima rodada"
 				}
 			]
 		},
@@ -438,7 +439,8 @@
 					"name": "Tiro rápido",
 					"power": 6,
 					"slots": 1,
-					"mod": 10
+					"mod": 10,
+					"text": "Sempre: age antes dos inimigos na próxima rodada"
 				}
 			]
 		},
@@ -454,7 +456,7 @@
 					"name": "Virote",
 					"power": 16,
 					"slots": 2,
-					"mod": -10
+					"mod": -15
 				},
 				{
 					"name": "Virote farpado",
@@ -476,7 +478,7 @@
 					"name": "Virote",
 					"power": 18,
 					"slots": 2,
-					"mod": -10
+					"mod": -15
 				},
 				{
 					"name": "Virote farpado",
@@ -583,6 +585,7 @@
 					"name": "Relâmpago",
 					"power": 16,
 					"slots": 3,
+					"mod": -10,
 					"magic": true,
 					"text": "Perfeito: Atordoado"
 				},
@@ -607,6 +610,7 @@
 					"name": "Relâmpago",
 					"power": 18,
 					"slots": 3,
+					"mod": -10,
 					"magic": true,
 					"text": "Perfeito: Atordoado"
 				},
@@ -1028,7 +1032,8 @@
 					"name": "Estocada",
 					"power": 5,
 					"slots": 2,
-					"mod": 5
+					"mod": 5,
+					"text": "Ignora 3 de Armadura"
 				}
 			]
 		},
@@ -1049,7 +1054,8 @@
 					"name": "Estocada",
 					"power": 7,
 					"slots": 2,
-					"mod": 5
+					"mod": 5,
+					"text": "Ignora 3 de Armadura"
 				}
 			]
 		},
@@ -1338,6 +1344,7 @@
 					"name": "Rachar",
 					"power": 13,
 					"slots": 4,
+					"mod": -10,
 					"text": "Perfeito: Exposto"
 				},
 				{
@@ -1359,6 +1366,7 @@
 					"name": "Rachar",
 					"power": 15,
 					"slots": 4,
+					"mod": -10,
 					"text": "Perfeito: Exposto"
 				},
 				{
@@ -1380,6 +1388,7 @@
 					"name": "Pancada",
 					"power": 9,
 					"slots": 4,
+					"mod": -10,
 					"text": "Perfeito: Atordoado"
 				},
 				{
@@ -1401,6 +1410,7 @@
 					"name": "Pancada",
 					"power": 11,
 					"slots": 4,
+					"mod": -10,
 					"text": "Perfeito: Atordoado"
 				},
 				{
@@ -1433,7 +1443,8 @@
 			"rarity": "comum",
 			"price": 26,
 			"text": "Cura 25.",
-			"aim": "aliado"
+			"aim": "aliado",
+			"heals": true
 		},
 		"montante_do_passo": {
 			"name": "Montante do Passo",
@@ -1446,6 +1457,7 @@
 					"name": "Golpe de montante",
 					"power": 17,
 					"slots": 4,
+					"mod": -10,
 					"text": "Perfeito: Atordoado"
 				},
 				{
@@ -1468,6 +1480,7 @@
 					"name": "Golpe de montante",
 					"power": 19,
 					"slots": 4,
+					"mod": -10,
 					"text": "Perfeito: Atordoado"
 				},
 				{
@@ -1485,7 +1498,8 @@
 			"rarity": "comum",
 			"price": 6,
 			"text": "Cura 8; fora de combate, 12.",
-			"aim": "aliado"
+			"aim": "aliado",
+			"heals": true
 		},
 		"par_de_adagas": {
 			"name": "Par de Adagas",
@@ -1936,7 +1950,7 @@
 			"name": "Vela Benta",
 			"kind": "consumivel",
 			"rarity": "comum",
-			"price": 45,
+			"price": 70,
 			"text": "+1 Vela para a comitiva.",
 			"where": "estrada"
 		}

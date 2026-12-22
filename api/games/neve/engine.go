@@ -69,7 +69,7 @@ type Level struct {
 var levels = map[string]Level{
 	Easy:   {Snow: 25, Close: 31, Candles: 4, Life: 85, Omens: [3]int{8, 14, 20}},
 	Normal: {Snow: 20, Close: 26, Candles: 3, Life: 100, Omens: [3]int{6, 11, 16}},
-	Hard:   {Snow: 17, Close: 23, Candles: 2, Life: 115, Damage: 1, Omens: [3]int{5, 9, 13}},
+	Hard:   {Snow: 17, Close: 23, Candles: 2, Life: 105, Damage: 1, Omens: [3]int{5, 9, 13}},
 }
 
 // Seasons, by how far the calendar has gone.
@@ -88,6 +88,7 @@ type Event struct {
 	Foe      int    `json:"foe,omitempty"`       // the creature it happened to
 	FromHero string `json:"from_hero,omitempty"` // who did it
 	FromFoe  int    `json:"from_foe,omitempty"`
+	Ally     string `json:"ally,omitempty"` // who a roll is for
 	Amount   int    `json:"amount,omitempty"`
 	HP       int    `json:"hp"` // life left after a hit or a heal
 	Status   string `json:"status,omitempty"`
@@ -222,6 +223,11 @@ type State struct {
 	Stats      Stats          `json:"stats"`
 	Won        bool           `json:"won"`
 	Score      int            `json:"score"`
+	// Who is playing for someone who stepped away: hero to user, until the owner acts.
+	Stood map[string]string `json:"stood,omitempty"`
+	// When something last happened, in Unix milliseconds; 0 in matches from before it was kept.
+	Changed int64 `json:"changed,omitempty"`
+	idle    bool  // nothing has happened for a while: anybody may play for anybody
 }
 
 // Action is something a player does.
@@ -370,14 +376,14 @@ func Apply(s *State, user string, host bool, a Action, rng *rand.Rand) error {
 	case PhaseLoot:
 		return s.applyLoot(user, host, a)
 	}
-	// Everything else is done by a hero: by whoever plays them, or by the host in their
-	// place (when that person's phone is off).
+	// Everything else is done by a hero: by whoever plays them, or by someone in their place
+	// (when that person's phone is off).
 	h := s.hero(a.Hero)
 	if h == nil {
 		return ruleErr("Esse herói não está na comitiva.")
 	}
-	if h.Owner != user && !host {
-		return ruleErr("Quem joga com %s é outra pessoa.", h.name())
+	if !s.may(h, user, host) {
+		return notYours(h)
 	}
 	switch s.Phase {
 	case PhaseRoad:
@@ -399,6 +405,37 @@ func Apply(s *State, user string, host bool, a Action, rng *rand.Rand) error {
 		return nil
 	}
 	return ruleErr("Ação inválida.")
+}
+
+// may says user can act for a hero: it is theirs, they are the host, nothing has happened for
+// a while, or they already took over and the owner hasn't come back.
+func (s *State) may(h *Hero, user string, host bool) bool {
+	return h.Owner == user || host || s.idle || s.Stood[h.ID] == user
+}
+
+func notYours(h *Hero) error {
+	return ruleErr("Quem joga com %s é outra pessoa, e ainda pode jogar. Espere um pouco: se nada acontecer, qualquer um joga no lugar.", h.name())
+}
+
+// stand remembers who acted for the heroes of an action that was just taken.
+func (s *State) stand(user string, a Action) {
+	h := s.hero(a.Hero)
+	if h == nil {
+		return
+	}
+	for _, o := range s.Heroes {
+		if o != h && !((a.All || a.With) && o.Owner == h.Owner) {
+			continue
+		}
+		if o.Owner == user {
+			delete(s.Stood, o.ID)
+			continue
+		}
+		if s.Stood == nil {
+			s.Stood = map[string]string{}
+		}
+		s.Stood[o.ID] = user
+	}
 }
 
 func (s *State) applyPick(user string, host bool, a Action, rng *rand.Rand) error {

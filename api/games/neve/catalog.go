@@ -59,6 +59,7 @@ type itemEntry struct {
 	Hearth    int            `json:"hearth,omitempty"`
 	Aim       string         `json:"aim,omitempty"`   // who a consumable is for
 	Where     string         `json:"where,omitempty"` // combate or estrada, when it isn't both
+	Heals     bool           `json:"heals,omitempty"` // giving life is all it does
 }
 
 type foeEntry struct {
@@ -83,7 +84,7 @@ func catalogJSON() ([]byte, error) {
 				e.Abilities = append(e.Abilities, abilityEntry{a.Name, a.Power, a.Heal, a.Slots, a.Mod, a.All, a.Magic, a.text()})
 			}
 		case ItemUse:
-			e.Aim = aimOf(id)
+			e.Aim, e.Heals = aimOf(id), justHeals(id)
 			if needsFight(id) {
 				e.Where = "combate"
 			} else if needsRoad(id) {

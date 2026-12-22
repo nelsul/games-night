@@ -342,6 +342,10 @@ func (m *Map) check(start Hex) bool {
 		if total[p.At.index()] >= far {
 			return false
 		}
+		// A shortcut has to be worth taking.
+		if n := shortcuts[p.Def]; n > 0 && m.north(p.At, n).Y < p.At.Y+2 {
+			return false
+		}
 		if p.Kind == KindTower {
 			if n := total[p.At.index()]; n < minRoad || n > maxRoad {
 				return false

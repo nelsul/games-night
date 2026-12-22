@@ -30,6 +30,7 @@ type HeroDef struct {
 	Skill   Skill     `json:"skill"`
 	Passive [2]string `json:"passive"` // name, text
 	Ending  string    `json:"-"`
+	Lost    string    `json:"-"` // and how it ends when the pass closes first
 }
 
 const (
@@ -48,9 +49,10 @@ var heroList = []*HeroDef{
 		Line:  "A vó disse pra eu não deixar ninguém pra trás. Acho que vale pra mim também.",
 		Attr:  [6]int{76, 52, 40, 58, 82, 52}, Brasa: 2, Hearth: 4, Keys: [2]Attr{For, Vig},
 		Weapon: "espada_de_feira", Outfit: "gibao_acolchoado", Trinket: "broquel_da_alda", Pack: []string{"pao_de_viagem"},
-		Skill:   Skill{"Interpor", "Até o próximo turno de Bento, os golpes contra um aliado acertam Bento no lugar, com +2 de Armadura.", "aliado"},
+		Skill:   Skill{"Interpor", "Até o próximo turno de Bento, os golpes contra um aliado acertam Bento no lugar, com +2 de Armadura. Ele ganha 2 Faíscas.", "aliado"},
 		Passive: [2]string{"Teimoso", "A primeira vez em cada combate que Bento cairia, ele fica com 1 de vida."},
 		Ending:  "Bento devolveu o broquel à Vó Alda. Ela mandou ele ficar com ele.",
+		Lost:    "Bento desceu a serra com o badalo nas costas e não deixou ninguém para trás. A Vó Alda disse que tinha pedido só isso.",
 	},
 	{
 		ID: Isolda, Name: "Isolda", Craft: "a Andarilha", Age: 52,
@@ -61,6 +63,7 @@ var heroList = []*HeroDef{
 		Skill:   Skill{"Golpe de Passagem", "O ataque básico da arma, com +15% nos slots e sem ligar para a defesa do alvo.", "inimigo"},
 		Passive: [2]string{"Pé na Estrada", "Anda 5 passos por dia em vez de 4."},
 		Ending:  "Isolda desceu pela mesma estrada. Foi a primeira vez que voltou por onde tinha ido.",
+		Lost:    "Isolda abriu a trilha de volta na neve, na frente de todos. Desta vez ela conta por que nunca tinha vindo.",
 	},
 	{
 		ID: Coruja, Name: "Coruja", Craft: "a Batedora", Age: 16,
@@ -71,6 +74,7 @@ var heroList = []*HeroDef{
 		Skill:   Skill{"Tiro de Tocaia", "O ataque básico da arma; cada slot que falhar rola de novo uma vez.", "inimigo"},
 		Passive: [2]string{"Olhos de Coruja", "Vê 1 hexágono mais longe. A emboscada dela tem +15%, e num evento os inimigos nunca agem primeiro."},
 		Ending:  "Coruja contou a história na Carvoaria e aumentou só um pouco.",
+		Lost:    "Coruja riscou o mapa numa parede da Carvoaria, até a última pedra que viu. Deixou espaço em cima.",
 	},
 	{
 		ID: Anselmo, Name: "Anselmo", Craft: "o Aprendiz", Age: 67,
@@ -78,9 +82,10 @@ var heroList = []*HeroDef{
 		Line:  "Passei a vida moendo trigo dos outros. Agora é a minha vez de aprender.",
 		Attr:  [6]int{44, 50, 82, 64, 56, 64}, Brasa: 3, Hearth: 5, Keys: [2]Attr{Arc, Dev},
 		Weapon: "cartilha_de_feiticos", Outfit: "roupa_de_estrada", Pack: []string{"pao_de_viagem", "giz_de_runas"},
-		Skill:   Skill{"Sem Pressa", "Anselmo se defende neste turno, e a próxima habilidade de arma dele é um Perfeito, sem rolar.", ""},
+		Skill:   Skill{"Sem Pressa", "A próxima habilidade de arma de Anselmo é um Perfeito, sem rolar. Não gasta o turno.", ""},
 		Passive: [2]string{"Nunca é Tarde", "Ganha 25% mais experiência."},
 		Ending:  "Anselmo anotou tudo na Cartilha. Ainda sobraram páginas.",
+		Lost:    "Anselmo passou o inverno anotando o que deu errado. Diz que é a parte mais útil da Cartilha.",
 	},
 	{
 		ID: Dalia, Name: "Dália", Craft: "a Sineira", Age: 34,
@@ -88,9 +93,10 @@ var heroList = []*HeroDef{
 		Line:  "Sino que não toca enferruja. Gente também.",
 		Attr:  [6]int{46, 54, 62, 80, 60, 58}, Brasa: 2, Hearth: 4, Keys: [2]Attr{Dev, Arc},
 		Weapon: "sineta_de_capela", Outfit: "roupa_de_estrada", Pack: []string{"pao_de_viagem", "sal_bento"},
-		Skill:   Skill{"Toque de Alento", "Cura todos os aliados em 6 + o nível dela e tira 1 estado ruim de cada um. Não rola.", ""},
+		Skill:   Skill{"Toque de Alento", "Cura todos os aliados em 4 + o nível dela e tira 1 estado ruim de cada um. Não rola.", ""},
 		Passive: [2]string{"Ressoar", "Em combate, quando um aliado faz um Perfeito com a arma, Dália ganha 1 Faísca. Quando ela faz, todos os aliados ganham 1."},
 		Ending:  "Dália toca o sino da capela todo dia. Diz que o de cima tem o som mais limpo.",
+		Lost:    "Dália toca o sino da capela um pouco mais forte agora. É para o de cima ouvir e não esquecer como se faz.",
 	},
 	{
 		ID: Quim, Name: "Quim", Craft: "o Mascate", Age: 41,
@@ -101,6 +107,7 @@ var heroList = []*HeroDef{
 		Skill:   Skill{"Tenho Bem Aqui", "Usa um item do alforje e ainda age neste turno.", "item"},
 		Passive: [2]string{"Freguês Antigo", "Nas vilas onde Quim está tudo custa 20% menos, o mercado tem 1 oferta a mais e os itens vendem pela metade do preço."},
 		Ending:  "Quim agora vende \"badalo legítimo da Serra\". Ninguém sabe de onde ele tira.",
+		Lost:    "Quim voltou de mochila vazia e com uma história que não vende. Conta de graça, para quem pagar o caldo.",
 	},
 }
 
@@ -117,7 +124,7 @@ func init() {
 func startLife(vigor int) int { return 10 + (vigor*2+4)/8 }
 
 // xpFor is the experience that reaches each level.
-var xpFor = [MaxLevel + 1]int{0, 0, 20, 60, 110, 180, 270, 380, 520}
+var xpFor = [MaxLevel + 1]int{0, 0, 20, 60, 110, 180, 270, 380, 700}
 
 func newHero(d *HeroDef, owner string) *Hero {
 	return &Hero{
@@ -208,6 +215,9 @@ func (h *Hero) armor() (arm, res int) {
 	return arm + d, res + d
 }
 
+// perLevel is what a level adds to each of a hero's two best attributes.
+const perLevel = 2
+
 // gainXP gives experience and whatever levels it brings.
 func (s *State) gainXP(h *Hero, xp int) {
 	if h.ID == Anselmo {
@@ -220,8 +230,13 @@ func (s *State) gainXP(h *Hero, xp int) {
 		if h.ID == Bento {
 			h.Life++
 		}
+		// An attribute stops growing at the best chance there is.
+		var gains []string
 		for _, k := range h.def().Keys {
-			h.Attr[k] += 3
+			if n := min(perLevel, maxChance-h.Attr[k]); n > 0 {
+				h.Attr[k] += n
+				gains = append(gains, "+"+itoa(n)+" em "+attrNames[k])
+			}
 		}
 		h.HP = min(h.HP+h.maxHP()*3/10, h.maxHP())
 		s.addBrasa(h, 1)
@@ -231,11 +246,8 @@ func (s *State) gainXP(h *Hero, xp int) {
 			if h.ID == Bento {
 				life++
 			}
-			var keys []string
-			for _, k := range h.def().Keys {
-				keys = append(keys, attrNames[k])
-			}
-			s.Loot.Notes = append(s.Loot.Notes, h.name()+" chegou ao nível "+itoa(h.Level)+": +"+itoa(life)+" de vida, +3 em "+joinNames(keys)+".")
+			gains = append([]string{"+" + itoa(life) + " de vida"}, gains...)
+			s.Loot.Notes = append(s.Loot.Notes, h.name()+" chegou ao nível "+itoa(h.Level)+": "+joinNames(gains)+".")
 		}
 	}
 }

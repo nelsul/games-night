@@ -210,6 +210,10 @@ func (s *State) near(at Hex) []*Hero {
 	return out
 }
 
+// joins says a hero shares a fight or a trap that starts at a hex: they are close enough, and
+// not in bed at an inn.
+func (h *Hero) joins(at Hex) bool { return dist(h.At, at) <= 2 && h.Rested != "inn" }
+
 // testing is the hero with a roll waiting at a place.
 func (s *State) testing(p *Place) *Hero {
 	for _, h := range s.Heroes {
@@ -338,7 +342,10 @@ func (s *State) roomResolve(h *Hero, p *Place, r *Roll) {
 	text := room.Name + ": passaram."
 	if r.hits() < r.Need {
 		text = room.Name + ": não deu."
-		for _, o := range s.near(p.At) {
+		for _, o := range s.Heroes {
+			if !o.joins(p.At) {
+				continue
+			}
 			if room.Hurt > 0 {
 				s.scrape(o, room.Hurt)
 			}

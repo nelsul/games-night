@@ -68,24 +68,37 @@ func (c *Ctx) loseSteps(n int) { c.h.Steps = max(c.h.Steps-n, 0) }
 
 func (c *Ctx) sparks() { c.everyone(func(h *Hero) { c.addSpark(h) }) }
 
-// north carries the hero up to n hexes north, inside the region.
-func (c *Ctx) north(n int) {
-	best := c.h.At
-	reach := c.Map.length(c.h.At)
-	for i := range c.Map.Tiles {
+// shortcuts are the events that carry a hero north, and how many hexes each may.
+var shortcuts = map[string]int{"ponte_de_corda": 3, "barco_sem_dono": 3, "fenda_no_gelo": 2}
+
+// north is the northernmost free hex up to n away, inside the region.
+func (m *Map) north(from Hex, n int) Hex {
+	best := from
+	reach := m.length(from)
+	for i := range m.Tiles {
 		x := hexAt(i)
-		p := c.Map.at(x)
-		if x.region() != c.h.At.region() || reach[i] >= far || dist(x, c.h.At) > n || p != nil && p.blocks() {
+		p := m.at(x)
+		if x.region() != from.region() || reach[i] >= far || dist(x, from) > n || p != nil && p.blocks() {
 			continue
 		}
-		if x.Y > best.Y || x.Y == best.Y && c.Map.tile(x) == Road && c.Map.tile(best) != Road {
+		if x.Y > best.Y || x.Y == best.Y && m.tile(x) == Road && m.tile(best) != Road {
 			best = x
 		}
 	}
-	if best != c.h.At {
-		c.step(c.h, best, 0)
-		c.arrive(c.h, c.rng)
+	return best
+}
+
+// north takes the event's shortcut and says how it went. New maps never deal one that leads
+// nowhere (Map.check), but creatures move and older maps did: then it only saves some walking.
+func (c *Ctx) north(text string) string {
+	best := c.Map.north(c.h.At, shortcuts[c.p.Def])
+	if best.Y <= c.h.At.Y {
+		c.h.Steps += 2
+		return "Do outro lado não dava para subir mais. Ainda assim, " + c.h.name() + " poupou caminho: 2 passos a mais hoje."
 	}
+	c.step(c.h, best, 0)
+	c.arrive(c.h, c.rng)
+	return text
 }
 
 func (c *Ctx) siteOnMap() {
@@ -264,8 +277,7 @@ func init() {
 					c.scrape(c.h, 5)
 					return "Faltava mais uma tábua do que parecia."
 				}
-				c.north(3)
-				return "Do outro lado, a estrada já ia longe."
+				return c.north("Do outro lado, a estrada já ia longe.")
 			}},
 		}},
 		{ID: "lenhador_ferido", Name: "O Lenhador Ferido", Text: "Sentado num toco, a perna presa num pano. Diz que não é nada.", Choices: []Choice{
@@ -309,12 +321,11 @@ func init() {
 		}},
 		{ID: "barco_sem_dono", Name: "O Barco sem Dono", Text: "Um bote amarrado num toco, com os remos dentro.", Choices: []Choice{
 			{ID: "remar", Label: "Atravessar o charco", Text: "Avança até 3 hexágonos para o norte. Se falhar, avança, mas começa o próximo combate Lento.", Attrs: []Attr{Pre}, Slots: 2, Need: 1, Run: func(c *Ctx) string {
-				c.north(3)
 				if !c.ok {
 					c.h.Pending = append(c.h.Pending, StSlow)
-					return "O bote chegou. " + c.h.name() + " também, encharcado até os joelhos."
+					return c.north("O bote chegou.") + " " + c.h.name() + " ficou com água até os joelhos."
 				}
-				return "O charco ficou para trás sem um respingo."
+				return c.north("O charco ficou para trás sem um respingo.")
 			}},
 		}},
 		{ID: "lanterna_no_atoleiro", Name: "A Lanterna no Atoleiro", Text: "Uma luz parada no meio do nada.", Choices: []Choice{
@@ -394,8 +405,7 @@ func init() {
 					c.scrape(c.h, 8)
 					return "Quase. A corda segurou, as costelas reclamaram."
 				}
-				c.north(2)
-				return "Do outro lado a neve estava lisa, sem pegada nenhuma."
+				return c.north("Do outro lado a neve estava lisa, sem pegada nenhuma.")
 			}},
 		}},
 		{ID: "monge_que_nao_dorme", Name: "O Monge que não Dorme", Text: "Vela um sino rachado, sozinho. Tem lugar para mais um.", Choices: []Choice{

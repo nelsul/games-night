@@ -89,13 +89,25 @@ func (s *State) worth(p *Place, id string) int {
 }
 
 const (
-	innPrice    = 12
-	soupPrice   = 5
-	blessPrice  = 10
-	candlePrice = 45
+	innPrice   = 12
+	soupPrice  = 5
+	blessPrice = 10
 
 	soupLife = 10
 )
+
+// candlePrices is what the chapels ask for the first candle, the second and the third.
+var candlePrices = [3]int{45, 70, 100}
+
+func (s *State) candlePrice() int {
+	n := 0
+	for i := range s.Map.Places {
+		if s.Map.Places[i].Candle {
+			n++
+		}
+	}
+	return candlePrices[min(n, len(candlePrices)-1)]
+}
 
 func (s *State) pay(n int) error {
 	if s.Purse < n {
@@ -172,7 +184,7 @@ func (s *State) town(h *Hero, a Action, rng *rand.Rand) error {
 		if s.Candles >= MaxCandles {
 			return ruleErr("A comitiva não leva mais de %d Velas.", MaxCandles)
 		}
-		if err := s.pay(s.price(p, candlePrice)); err != nil {
+		if err := s.pay(s.price(p, s.candlePrice())); err != nil {
 			return err
 		}
 		p.Candle = true

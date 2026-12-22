@@ -13,6 +13,7 @@ type Move struct {
 	Need    int
 	Effect  *Effect // To: alvo, or aliados for the whole company
 	Special string  // rules of its own (combat.go, special)
+	Aloft   bool    // it ends in the air, until the creature's next turn
 	Text    string  // for moves whose rule needs words
 }
 
@@ -46,7 +47,7 @@ const (
 	TraitCloud  = "nuvem"     // poisons whoever fells it from close
 	TraitGhost  = "sem_corpo" // physical damage is 3 less
 	TraitWisp   = "tremeluz"  // four-slot attacks have -10% against it
-	TraitFlies  = "voa"       // only ranged weapons reach it after it attacks
+	TraitFlies  = "voa"       // only ranged weapons reach it after its dive
 	TraitBrittl = "fragil"    // +3 from an attack that spent Brasa
 	TraitMelts  = "derrete"   // magic hurts it 3 more
 	TraitRage   = "galhada"   // at half life its Galhada hits harder
@@ -94,10 +95,10 @@ func init() {
 				{Name: "Porrete", Power: 7, Slots: 3},
 				{Name: "Rasteira", Power: 5, Slots: 2, Perfect: st("alvo", StExposed, 0)},
 			}, Pattern: []int{0, 1, 0}},
-		&FoeDef{ID: "ceifador_de_palha", Name: "O Ceifador de Palha", Level: 3, Life: 98, Armor: 1, Speed: 50, Aim: 72,
+		&FoeDef{ID: "ceifador_de_palha", Name: "O Ceifador de Palha", Level: 3, Life: 115, Armor: 1, Speed: 50, Aim: 72,
 			Elite: true, Guardian: 40, Trait: TraitStraw, TraitTxt: "Palha seca: magia causa +2.",
 			Moves: []Move{
-				{Name: "Colher", Power: 11, Slots: 3, Perfect: st("alvo", StBleed, 2)},
+				{Name: "Colher", Power: 13, Slots: 3, Perfect: st("alvo", StBleed, 2)},
 				{Name: "Foice Larga", Power: 6, Slots: 4, All: true},
 				{Name: "Erguer Espantalhos", Special: "erguer", Text: "chama 1 Espantalho Torto"},
 			}, Pattern: []int{0, 1, 2}},
@@ -137,7 +138,7 @@ func init() {
 				{Name: "Mordida", Power: 13, Slots: 2, Perfect: st("alvo", StBleed, 2)},
 				{Name: "Uivo", Special: "uivo", Text: "todos os lobos ficam Inspirados"},
 			}, Pattern: []int{1, 0, 0}},
-		&FoeDef{ID: "velha_galhada", Name: "A Velha Galhada", Level: 5, Life: 180, Armor: 2, Resist: 2, Speed: 60, Aim: 75,
+		&FoeDef{ID: "velha_galhada", Name: "A Velha Galhada", Level: 5, Life: 200, Armor: 2, Resist: 2, Speed: 60, Aim: 75,
 			Elite: true, Guardian: 60, Trait: TraitRage, TraitTxt: "Com metade da vida, a Galhada fica mais forte.",
 			Moves: []Move{
 				{Name: "Bramido", Slots: 3, Need: 2, All: true, Effect: st("alvo", StRattled, 0), Special: "bramido", Text: "e ela fica Protegida"},
@@ -170,12 +171,12 @@ func init() {
 				{Name: "Espada Enferrujada", Power: 18, Slots: 3, Perfect: st("alvo", StBleed, 3)},
 			}, Pattern: []int{0, 1, 1}},
 		&FoeDef{ID: "garca_cinzenta", Name: "Garça Cinzenta", Level: 6, Life: 53, Resist: 1, Speed: 80, Aim: 76,
-			Trait: TraitFlies, TraitTxt: "Voa: depois de atacar, só armas de longe a alcançam até o próximo turno dela.",
+			Trait: TraitFlies, TraitTxt: "Voa: depois do Voo Rasante, só armas de longe a alcançam até o próximo turno dela. Depois da Bicada Longa, fica no chão.",
 			Moves: []Move{
 				{Name: "Bicada Longa", Power: 17, Slots: 2, Pierce: pierceAll},
-				{Name: "Voo Rasante", Power: 11, Slots: 3, All: true},
+				{Name: "Voo Rasante", Power: 11, Slots: 3, All: true, Aloft: true},
 			}, Pattern: []int{0, 1}},
-		&FoeDef{ID: "barqueiro", Name: "O Barqueiro", Level: 7, Life: 255, Armor: 2, Resist: 3, Speed: 55, Aim: 78,
+		&FoeDef{ID: "barqueiro", Name: "O Barqueiro", Level: 7, Life: 240, Armor: 2, Resist: 3, Speed: 55, Aim: 78,
 			Elite: true, Guardian: 80, Trait: TraitTide, TraitTxt: "Com metade da vida, a Maré de Bruma vem em todo turno par.",
 			Moves: []Move{
 				{Name: "Remo", Power: 20, Slots: 3, Perfect: st("alvo", StStunned, 0)},
@@ -201,10 +202,10 @@ func init() {
 			Trait: TraitMelts, TraitTxt: "Derrete: magia causa +3. Cresce a cada rolada.",
 			Moves: []Move{{Name: "Rolar", Power: 12, Slots: 4, All: true, Special: "rolar"}}, Pattern: []int{0}},
 		&FoeDef{ID: "gargula_de_gelo", Name: "Gárgula de Gelo", Level: 8, Life: 84, Armor: 4, Resist: 4, Speed: 45, Aim: 78,
-			Trait: TraitFlies, TraitTxt: "Voa: depois de atacar, só armas de longe a alcançam até o próximo turno dela.",
+			Trait: TraitFlies, TraitTxt: "Voa: depois do Mergulho, só armas de longe a alcançam até o próximo turno dela. Depois da Casca de Gelo, fica no chão.",
 			Moves: []Move{
 				{Name: "Casca de Gelo", Special: "proteger", Text: "fica Protegida"},
-				{Name: "Mergulho", Power: 24, Slots: 3, Perfect: st("alvo", StStunned, 0)},
+				{Name: "Mergulho", Power: 24, Slots: 3, Aloft: true, Perfect: st("alvo", StStunned, 0)},
 			}, Pattern: []int{0, 1, 1}},
 		&FoeDef{ID: "monge_oco", Name: "Monge Oco", Level: 8, Life: 72, Armor: 1, Resist: 3, Speed: 55, Aim: 78,
 			Moves: []Move{
@@ -212,21 +213,21 @@ func init() {
 				{Name: "Cajadada", Power: 21, Slots: 3},
 				{Name: "Ladainha", Special: "ladainha", Text: "cura 15 do companheiro mais ferido, ou dele mesmo"},
 			}, Pattern: []int{0, 1, 2}},
-		&FoeDef{ID: "invernia", Name: "A Invernia", Level: 10, Life: 225, Armor: 3, Resist: 3, Speed: 60, Aim: 80, Elite: true,
+		&FoeDef{ID: "invernia", Name: "A Invernia", Level: 10, Life: 281, Armor: 3, Resist: 3, Speed: 60, Aim: 80, Elite: true,
 			TraitTxt: "O Manto. Quando ele cair, o Sino treme, e a lembrança de quem veio antes aquece a comitiva.",
 			Moves: []Move{
-				{Name: "Garra de Gelo", Power: 27, Slots: 3, Perfect: st("alvo", StExposed, 0)},
-				{Name: "Sopro Branco", Power: 14, Slots: 4, All: true, Magic: true, Perfect: st("alvo", StSlow, 0)},
+				{Name: "Garra de Gelo", Power: 30, Slots: 3, Perfect: st("alvo", StExposed, 0)},
+				{Name: "Sopro Branco", Power: 17, Slots: 4, All: true, Magic: true, Perfect: st("alvo", StSlow, 0)},
 				{Name: "Apagar", Special: "apagar", Text: "cada herói perde 1 Brasa, ou 6 de vida"},
-				{Name: "Nevasca", Special: "nevasca", Text: "prepara 16 de dano em todos; 30 de dano nela cancelam"},
-				{Name: "Nevasca cai", Special: "nevasca_cai", Text: "16 de dano em todos"},
+				{Name: "Nevasca", Special: "nevasca", Text: "prepara " + itoa(stormPower) + " de dano em todos; 30 de dano nela cancelam"},
+				{Name: "Nevasca cai", Special: "nevasca_cai", Text: itoa(stormPower) + " de dano em todos"},
 			}, Pattern: []int{0, 1, 2, 3, 4}},
-		&FoeDef{ID: "coracao_da_invernia", Name: "O Coração da Invernia", Level: 10, Life: 165, Armor: 1, Resist: 1, Speed: 75, Aim: 82, Elite: true,
+		&FoeDef{ID: "coracao_da_invernia", Name: "O Coração da Invernia", Level: 10, Life: 206, Armor: 1, Resist: 1, Speed: 75, Aim: 82, Elite: true,
 			TraitTxt: "O que sobrou do frio.",
 			Moves: []Move{
-				{Name: "Estilhaços", Power: 12, Slots: 3, All: true},
+				{Name: "Estilhaços", Power: 15, Slots: 3, All: true},
 				{Name: "Silêncio", Special: "silencio", Text: "ninguém cura até a próxima rodada"},
-				{Name: "Último Frio", Power: 32, Slots: 3},
+				{Name: "Último Frio", Power: 35, Slots: 3},
 			}, Pattern: []int{0, 1, 2}},
 	)
 	// The omens' creatures are written for level 6; fightOmen moves them to their region.

@@ -35,6 +35,7 @@ type Effect struct {
 	Cleanse int  // bad statuses taken away
 	Mark    bool // the next ally's attack on the same target has +20%
 	Lift    bool // takes Lento and Atrapalhado away
+	First   bool // acts before the creatures in the next round
 }
 
 // Ability is one of a weapon's two.
@@ -111,21 +112,21 @@ func init() {
 		// Força: close, physical.
 		weapon("espada_de_feira", "Espada de Feira", For, false, c, 20,
 			Ability{Name: "Corte", Power: 7, Slots: 3, Perfect: st("alvo", StBleed, 2)},
-			Ability{Name: "Estocada", Power: 5, Slots: 2, Mod: 5}),
+			Ability{Name: "Estocada", Power: 5, Slots: 2, Mod: 5, Pierce: 3}),
 		weapon("alfanje_gasto", "Alfanje Gasto", For, false, c, 20,
 			Ability{Name: "Talho", Power: 8, Slots: 3, Perfect: st("alvo", StExposed, 0)},
 			Ability{Name: "Varrer", Power: 5, Slots: 3, Mod: -5, All: true}),
 		weapon("malho_de_ferrador", "Malho de Ferrador", For, false, c, 26,
-			Ability{Name: "Pancada", Power: 9, Slots: 4, Perfect: st("alvo", StStunned, 0)},
+			Ability{Name: "Pancada", Power: 9, Slots: 4, Mod: -10, Perfect: st("alvo", StStunned, 0)},
 			Ability{Name: "Quebra-guarda", Power: 5, Slots: 2, Pierce: pierceAll}),
 		weapon("espada_longa_da_guarda", "Espada Longa da Guarda", For, false, g, 50,
 			Ability{Name: "Corte firme", Power: 11, Slots: 3, Perfect: st("alvo", StBleed, 3)},
 			Ability{Name: "Aparar", Power: 6, Slots: 2, Sure: st("si", StProtected, 0)}),
 		weapon("machado_dentado", "Machado Dentado", For, false, g, 55,
-			Ability{Name: "Rachar", Power: 13, Slots: 4, Perfect: st("alvo", StExposed, 0)},
+			Ability{Name: "Rachar", Power: 13, Slots: 4, Mod: -10, Perfect: st("alvo", StExposed, 0)},
 			Ability{Name: "Giro", Power: 8, Slots: 4, All: true}),
 		weapon("montante_do_passo", "Montante do Passo", For, false, r, 110,
-			Ability{Name: "Golpe de montante", Power: 17, Slots: 4, Perfect: st("alvo", StStunned, 0)},
+			Ability{Name: "Golpe de montante", Power: 17, Slots: 4, Mod: -10, Perfect: st("alvo", StStunned, 0)},
 			Ability{Name: "Meia-lua", Power: 11, Slots: 4, Mod: -5, All: true}),
 		weapon("ticao_de_baltazar", "Tição de Baltazar", For, false, relic, 0,
 			Ability{Name: "Corte em brasa", Power: 18, Slots: 3, Perfect: &Effect{To: "si", Brasa: 1}},
@@ -134,7 +135,7 @@ func init() {
 		// Destreza.
 		weapon("arco_de_teixo", "Arco de Teixo", Des, true, c, 20,
 			Ability{Name: "Flechada", Power: 7, Slots: 3, Perfect: st("alvo", StExposed, 0)},
-			Ability{Name: "Tiro rápido", Power: 4, Slots: 1, Mod: 10}),
+			Ability{Name: "Tiro rápido", Power: 4, Slots: 1, Mod: 10, Sure: &Effect{To: "si", First: true}}),
 		weapon("funda_de_pastor", "Funda de Pastor", Des, true, c, 20,
 			Ability{Name: "Pedrada", Power: 6, Slots: 2, Perfect: st("alvo", StRattled, 0)},
 			Ability{Name: "Pedra grande", Power: 9, Slots: 3, Mod: -10, Perfect: st("alvo", StStunned, 0)}),
@@ -148,7 +149,7 @@ func init() {
 			Ability{Name: "Tiro longo", Power: 11, Slots: 3, Perfect: st("alvo", StExposed, 0)},
 			Ability{Name: "Chuva de flechas", Power: 7, Slots: 4, All: true}),
 		weapon("besta_de_manivela", "Besta de Manivela", Des, true, r, 115,
-			Ability{Name: "Virote", Power: 16, Slots: 2, Mod: -10},
+			Ability{Name: "Virote", Power: 16, Slots: 2, Mod: -15},
 			Ability{Name: "Virote farpado", Power: 10, Slots: 2, Perfect: st("alvo", StBleed, 4)}),
 		weapon("arco_de_nuno", "Arco de Nuno", Des, true, relic, 0,
 			Ability{Name: "Flecha-guia", Power: 16, Slots: 3, Mod: 5, Perfect: &Effect{To: "alvo", Mark: true}},
@@ -171,7 +172,7 @@ func init() {
 			Ability{Name: "Mó de vento", Power: 9, Slots: 4, Magic: true, All: true},
 			Ability{Name: "Sono leve", Slots: 3, Magic: true, Perfect: st("alvo", StStunned, 0)}),
 		weapon("cajado_de_ambar", "Cajado de Âmbar", Arc, true, r, 115,
-			Ability{Name: "Relâmpago", Power: 16, Slots: 3, Magic: true, Perfect: st("alvo", StStunned, 0)},
+			Ability{Name: "Relâmpago", Power: 16, Slots: 3, Mod: -10, Magic: true, Perfect: st("alvo", StStunned, 0)},
 			Ability{Name: "Corrente", Power: 10, Slots: 3, Magic: true, All: true}),
 		weapon("cajado_de_hilda", "Cajado de Hilda", Arc, true, relic, 0,
 			Ability{Name: "Raio da alvorada", Power: 18, Slots: 3, Magic: true, Pierce: pierceAll, Perfect: st("alvo", StExposed, 0)},
@@ -272,7 +273,7 @@ func init() {
 		use("lenha_seca", "Lenha Seca", 18, "Esta noite, este hexágono e os vizinhos valem como Fogueira."),
 		use("pergaminho_do_vento_sul", "Pergaminho do Vento Sul", 14, "Revela a névoa a 4 hexágonos do herói."),
 		use("pergaminho_do_atalho", "Pergaminho do Atalho", 20, "Leva o herói para a vila visitada mais próxima."),
-		use("vela_benta", "Vela Benta", 45, "+1 Vela para a comitiva."),
+		use("vela_benta", "Vela Benta", 70, "+1 Vela para a comitiva."),
 		use("geleia_da_vo", "Geleia da Vó", 30, "+2 de vida máxima, para sempre."),
 		&Item{ID: "fardo_de_lenha", Name: "Fardo de Lenha", Kind: ItemCargo, Rarity: RarityStart, Text: "Encomenda para o Refúgio do Passo."},
 	)
@@ -338,6 +339,9 @@ func needsRoad(id string) bool {
 	return false
 }
 
+// justHeals says giving life is all a consumable does: it is no use to whoever has it all.
+func justHeals(id string) bool { return id == "pao_de_viagem" || id == "mel_de_urze" }
+
 // aim says who a consumable is for: "aliado", "inimigo" or "" for nobody in particular.
 func aimOf(id string) string {
 	switch id {
@@ -367,6 +371,8 @@ func effectText(e *Effect) string {
 		return who + "tira 1 estado ruim"
 	case e.Mark:
 		return "o próximo ataque no mesmo alvo tem +20%"
+	case e.First:
+		return "age antes dos inimigos na próxima rodada"
 	case e.Lift:
 		return who + "tira Lento e Atrapalhado"
 	}
