@@ -145,14 +145,12 @@ export const sfx = {
 export class Wind {
 	private src: AudioBufferSourceNode | null = null;
 	private gain: GainNode | null = null;
+	private lfo: OscillatorNode | null = null;
 
 	set(on: boolean) {
-		const a = ac();
-		if (!on || !feel.sound || !a || !running()) {
-			if (!on || !feel.sound) this.stop();
-			return;
-		}
-		if (this.src) return;
+		if (!on || !feel.sound) return this.stop();
+		const a = running() ? ac() : null;
+		if (!a || this.src) return;
 		const src = a.createBufferSource();
 		src.buffer = noise(a);
 		src.loop = true;
@@ -173,15 +171,17 @@ export class Wind {
 		lfo.start();
 		this.src = src;
 		this.gain = g;
+		this.lfo = lfo;
 	}
 
 	stop() {
-		const a = ac();
-		if (!this.src || !this.gain || !a) return;
+		if (!this.src || !this.gain) return;
+		const a = this.src.context;
 		this.gain.gain.cancelScheduledValues(a.currentTime);
 		this.gain.gain.setValueAtTime(this.gain.gain.value, a.currentTime);
 		this.gain.gain.linearRampToValueAtTime(0.0001, a.currentTime + 1);
 		this.src.stop(a.currentTime + 1.1);
-		this.src = this.gain = null;
+		this.lfo?.stop(a.currentTime + 1.1);
+		this.src = this.gain = this.lfo = null;
 	}
 }
