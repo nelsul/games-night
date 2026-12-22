@@ -185,8 +185,16 @@ func (a *App) linkUser(ctx context.Context, acc Account) (string, error) {
 			RETURNING id, name, coalesce(handle::text, ''), avatar_url`, acc.ID, acc.Email).Scan(&id, &name, &handle, &avatar)
 	}
 	if isNoRows(err) {
-		err = tx.QueryRow(ctx, `INSERT INTO users (email, account_id) VALUES ($1, $2) RETURNING id, name, coalesce(handle::text, ''), avatar_url`,
-			acc.Email, acc.ID).Scan(&id, &name, &handle, &avatar)
+		// A new person's first requests come together (the site makes several at once): only one
+		// of them creates the row, and the others wait for it here, then read it.
+		err = tx.QueryRow(ctx, `INSERT INTO users (email, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+			RETURNING id, name, coalesce(handle::text, ''), avatar_url`, acc.Email, acc.ID).Scan(&id, &name, &handle, &avatar)
+		if isNoRows(err) {
+			err = tx.QueryRow(ctx, `SELECT id, name, coalesce(handle::text, ''), avatar_url FROM users WHERE account_id = $1 FOR UPDATE`, acc.ID).Scan(&id, &name, &handle, &avatar)
+			if isNoRows(err) {
+				err = fmt.Errorf("account %s: its email belongs to another local user", acc.ID)
+			}
+		}
 	}
 	if err != nil {
 		return "", err
