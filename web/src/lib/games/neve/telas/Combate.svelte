@@ -5,6 +5,8 @@
 	import Cena from '../art/Cena.svelte';
 	import Figura from '../art/Figura.svelte';
 	import Glifo from '../art/Glifo.svelte';
+	import Item from '../art/Item.svelte';
+	import { pintada } from '../art/pintadas';
 	import Retrato from '../art/Retrato.svelte';
 	import { atLeast, glyphOf, heroName, inName, item, statusDef } from '../dados';
 	import { heroKey, useJogo } from '../jogo.svelte';
@@ -143,9 +145,9 @@
 		<div class="heroes">
 			{#each fighters as h (h.id)}
 				{@const aimed = mine && asks === 'aliado' && ally?.id === h.id}
-				<div class="hero {jogo.fx[heroKey(h.id)] ?? ''}" class:now={f.acting === h.id} class:down={h.hp <= 0} class:aimed class:open={mine && asks === 'aliado' && allies.some((a) => a.id === h.id)}>
+				<div class="hero {jogo.fx[heroKey(h.id)] ?? ''}" class:now={f.acting === h.id} class:down={h.hp <= 0} class:fallen={h.hp <= 0 && !!pintada(`heroi/${h.id}/caido`)} class:aimed class:open={mine && asks === 'aliado' && allies.some((a) => a.id === h.id)}>
 					<button onclick={() => onhero(h)} aria-label={about(h)}>
-						<span class="fig"><Figura tipo="heroi" id={h.id} height="100%" /></span>
+						<span class="fig"><Figura tipo="heroi" id={h.id} height="100%" pose={h.hp <= 0 ? 'caido' : ''} /></span>
 						<span class="plate">
 							<span class="name">{heroName(h.id)}{#if f.guard.includes(h.id)}<Glifo nome="defender" size={13} />{/if}{#if f.cover.for === h.id}<Retrato id={f.cover.by ?? ''} size={14} />{/if}</span>
 							<Vida hp={h.hp} max={h.max} small />
@@ -221,7 +223,7 @@
 		{#each usable as id (id)}
 			{@const n = v.bag.filter((b) => b === id).length}
 			<button class="nv-row" onclick={() => ((pick = { kind: 'item', item: id, bySkill }), jogo.close())}>
-				<Glifo nome={glyphOf(id)} size={26} /><span class="grow"><b>{item(id).name}{n > 1 ? ` (${n})` : ''}</b><small>{item(id).text}</small></span>
+				<Item id={id} size={26} /><span class="grow"><b>{item(id).name}{n > 1 ? ` (${n})` : ''}</b><small>{item(id).text}</small></span>
 			</button>
 		{:else}<p>Nada no alforje serve aqui.</p>{/each}
 	</Folha>
@@ -321,6 +323,12 @@
 		transform: rotate(-9deg) scale(0.72);
 		transform-origin: bottom;
 		transition: transform 0.4s;
+	}
+	/* A hero painted fallen needs no tilting: only the color goes. */
+	.down.fallen .fig {
+		filter: grayscale(0.55);
+		opacity: 0.8;
+		transform: none;
 	}
 	.golpe .fig {
 		animation: lunge 0.36s ease-in-out;

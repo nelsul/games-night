@@ -6,6 +6,7 @@
 	import { ms, reducedMotion } from '$lib/feel.svelte';
 	import Cena from '../art/Cena.svelte';
 	import Glifo from '../art/Glifo.svelte';
+	import { pintada } from '../art/pintadas';
 	import { sfx } from '../audio/sfx';
 	import { attrIcons, attrs, heroName } from '../dados';
 	import { useJogo } from '../jogo.svelte';
@@ -18,7 +19,10 @@
 	const b = $derived(hero.busy!);
 	const mine = $derived(jogo.can(hero.id));
 	const region = $derived(Math.min(3, Math.floor(hero.y / 8)));
-	const scene = $derived(b.kind === 'marco' || b.kind === 'sitio' ? (b.def ?? '') : `combate/${region}`);
+	// A landmark and a site have a picture of their own. An event and a chest have one once it
+	// is painted; until then, the region's.
+	const own = $derived(b.kind === 'evento' ? `evento/${b.def}` : `bau/${region}`);
+	const scene = $derived(b.kind === 'marco' || b.kind === 'sitio' ? (b.def ?? '') : pintada(`cena/${own}`) ? own : `combate/${region}`);
 	const mark = $derived(b.kind === 'marco');
 
 	// The music box, once a visit: news about somebody else doesn't start it over.

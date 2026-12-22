@@ -4,7 +4,8 @@
 	import Cena from '../art/Cena.svelte';
 	import Glifo from '../art/Glifo.svelte';
 	import Retrato from '../art/Retrato.svelte';
-	import { glyphOf, heroName, item, join, rarityName } from '../dados';
+	import Item from '../art/Item.svelte';
+	import { heroName, item, join, rarityName } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import CartaoItem from '../partes/CartaoItem.svelte';
 	import Folha from '../partes/Folha.svelte';
@@ -90,7 +91,7 @@
 			{#each town.offers as o, i (o.item + i)}
 				<div class="offer" class:sold={o.sold}>
 					<button class="nv-row" onclick={() => (look = look === o.item ? '' : o.item)} aria-expanded={look === o.item}>
-						<Glifo nome={glyphOf(o.item)} size={26} />
+						<Item id={o.item} size={26} />
 						<span class="grow"><b>{item(o.item).name}</b><small>{o.sold ? 'Vendido' : rarityName[item(o.item).rarity]}</small></span>
 						<span class="price" class:short={short(o.price)}><Glifo nome="ouro" size={15} />{o.price}</span>
 					</button>
@@ -106,7 +107,7 @@
 			{#each v.bag as id, i (id + i)}
 				{#if town.sell[id]}
 					<div class="nv-row">
-						<Glifo nome={glyphOf(id)} size={26} /><span class="grow"><b>{item(id).name}</b><small>{rarityName[item(id).rarity]}</small></span>
+						<Item id={id} size={26} /><span class="grow"><b>{item(id).name}</b><small>{rarityName[item(id).rarity]}</small></span>
 						<button class="nv-btn small" disabled={jogo.locked} onclick={() => does('sell', { item: id })}>Vender por {town.sell[id]}</button>
 					</div>
 				{/if}

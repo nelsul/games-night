@@ -2,14 +2,14 @@
 	// A hero or a creature, whole. If figuras.json lists a painted image for it, that is what
 	// shows; until then, the drawing made in code. Swapping the art needs no change anywhere
 	// else: tools in docs/games/neve/arte/ write the images and the list.
-	import figuras from './figuras.json';
+	// A hero can have a second painted picture, fallen ("heroi/<id>/caido"): `pose` asks for it.
 	import Heroi from './Heroi.svelte';
 	import Inimigo from './Inimigo.svelte';
+	import { pintada } from './pintadas';
 
-	let { tipo, id, height = 120, label = '' }: { tipo: 'heroi' | 'inimigo'; id: string; height?: number | string; label?: string } = $props();
+	let { tipo, id, height = 120, label = '', pose = '' }: { tipo: 'heroi' | 'inimigo'; id: string; height?: number | string; label?: string; pose?: '' | 'caido' } = $props();
 
-	type Entry = { src: string; w: number; h: number };
-	const img = $derived((figuras as Record<string, Entry>)[`${tipo}/${id}`]);
+	const img = $derived((pose && pintada(`${tipo}/${id}/${pose}`)) || pintada(`${tipo}/${id}`));
 	const ratio = $derived(img ? img.w / img.h : tipo === 'heroi' ? 160 / 240 : 1);
 	const h = $derived(typeof height === 'number' ? `${height}px` : height);
 </script>

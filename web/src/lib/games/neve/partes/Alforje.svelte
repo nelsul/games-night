@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The shared bag: 16 places. An item opens with what can be done with it now.
-	import Glifo from '../art/Glifo.svelte';
-	import { glyphOf, heroName, item } from '../dados';
+	import Item from '../art/Item.svelte';
+	import { heroName, item } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import CartaoItem from './CartaoItem.svelte';
 
@@ -47,7 +47,7 @@
 	{#each Array(Math.max(v.bag_size, v.bag.length)) as _, i (i)}
 		{@const id = v.bag[i]}
 		{#if id}
-			<button class="cell {item(id).rarity}" class:on={at === i} onclick={() => pick(i)} aria-label={item(id).name}><Glifo nome={glyphOf(id)} size={30} /></button>
+			<button class="cell {item(id).rarity}" class:on={at === i} onclick={() => pick(i)} aria-label={item(id).name}><Item id={id} size={30} /></button>
 		{:else}<span class="cell empty" aria-hidden="true"></span>{/if}
 	{/each}
 </div>

@@ -3,7 +3,8 @@
 	// Outside a fight, tapping a place on them swaps what is worn there.
 	import Figura from '../art/Figura.svelte';
 	import Glifo from '../art/Glifo.svelte';
-	import { attrIcons, attrs, bonuses, glyphOf, heroDef, item, kindName } from '../dados';
+	import Item from '../art/Item.svelte';
+	import { attrIcons, attrs, bonuses, heroDef, item, kindName } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import type { Hero } from '../types';
 	import Brasas from './Brasas.svelte';
@@ -65,7 +66,7 @@
 <div class="worn">
 	{#each places as p, i (i)}
 		<button class:open={at === i} disabled={!p.id && !free} onclick={() => (at = at === i ? -1 : i)} aria-expanded={at === i}>
-			{#if p.id}<Glifo nome={glyphOf(p.id)} size={24} />{:else}<i class="none" aria-hidden="true"></i>{/if}
+			{#if p.id}<Item id={p.id} size={24} />{:else}<i class="none" aria-hidden="true"></i>{/if}
 			<span><small>{p.name}</small>{p.id ? item(p.id).name : 'Vazio'}</span>
 		</button>
 	{/each}
@@ -76,7 +77,7 @@
 		{#if free}
 			{#each fits as id (id)}
 				<button class="nv-row" disabled={jogo.locked} onclick={() => wear(id)}>
-					<Glifo nome={glyphOf(id)} size={24} />
+					<Item id={id} size={24} />
 					<span class="grow"><b>{item(id).name}</b><small>{item(id).abilities?.map((a) => a.name).join(', ') ?? (bonuses(item(id)).join(' · ') || item(id).text)}</small></span>
 					<span class="go">Equipar</span>
 				</button>

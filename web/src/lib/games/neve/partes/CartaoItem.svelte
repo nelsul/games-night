@@ -1,7 +1,7 @@
 <script lang="ts">
 	// What an item is and does, in full: its frame says how rare it is, and so do the words.
-	import Glifo from '../art/Glifo.svelte';
-	import { attrs, bonuses, glyphOf, item, kindName, rarityName } from '../dados';
+	import Item from '../art/Item.svelte';
+	import { attrs, bonuses, item, kindName, rarityName } from '../dados';
 
 	let { id, slim = false }: { id: string; slim?: boolean } = $props();
 	const it = $derived(item(id));
@@ -9,7 +9,7 @@
 </script>
 
 <div class="item" class:slim>
-	<span class="frame {it.rarity}" aria-hidden="true"><Glifo nome={glyphOf(id)} size={slim ? 24 : 30} /></span>
+	<span class="frame {it.rarity}" aria-hidden="true"><Item id={id} size={slim ? 24 : 30} /></span>
 	<div class="txt">
 		<b>{it.name}</b>
 		<small>{kindName[it.kind]} · {rarityName[it.rarity]}{it.uses !== undefined ? ` · ${attrs[it.uses]}` : ''}{it.far ? ' · alcança quem voa' : ''}</small>
