@@ -18,7 +18,7 @@ export const info: GameInfo = {
 	name: 'Antes da Neve',
 	creators: ['nelsul'],
 	tagline: 'Levem o badalo até o Sino antes que a neve feche o caminho',
-	tags: 'Cooperativo · Aventura · RPG de estrada',
+	tags: 'Cooperativo · Aventura · RPG',
 	players: '1–3 jogadores',
 	minutes: '60 min',
 	synopsis:

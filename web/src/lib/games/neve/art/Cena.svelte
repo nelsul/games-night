@@ -173,7 +173,7 @@
 			{:else if what === 'torre'}
 				{@render tower(390, 412, 1.24)}
 			{:else if what === 'torta'}
-				{@render tower(420, 420, 1.12, 9)}
+				{@render tower(420, 452, 0.74, 9)}
 			{:else if what === 'banco'}
 				<path d="M276 430l228-14v14l-228 14z" fill="#a8835a" /><path d="M300 440v48M480 430v52M322 440l-4 34M462 432l6 40" stroke="#7a5a3c" stroke-width="9" />
 				<path d="M280 380l220-20v12L280 392z" fill="#b8935f" /><path d="M296 432v-48M486 418v-54" stroke="#7a5a3c" stroke-width="7" />
@@ -184,9 +184,10 @@
 				<path d="M304 410c30-8 40-4 60-2M416 404c30-4 44 0 62 8M320 376c20-6 34-4 44-4M420 372c16-2 28 2 38 8M300 446h36M444 446h40" stroke-width="1.8" opacity=".6" />
 				<path d="M560 470v-60h110v60z" fill="#a8835a" /><path d="M572 408c0-14 26-18 34-6 10-10 36-6 34 8z" fill="#d9b37a" />
 			{:else if what === 'arvore'}
-				<path d="M370 480c10-70 6-120-14-170M420 480c-12-60-4-110 22-160M392 330c0-30 4-50 10-66" stroke="#6e5642" stroke-width="22" />
+				<g transform="translate(148 184) scale(.62)"><path d="M370 480c10-70 6-120-14-170M420 480c-12-60-4-110 22-160M392 330c0-30 4-50 10-66" stroke="#6e5642" stroke-width="22" />
 				<path d="M214 290c-30-60 20-120 84-104 20-70 140-80 172-14 76-22 132 52 92 112-20 46-96 52-134 24-40 30-104 22-126-8-34 18-76 14-88-10z" fill="#c0703f" />
 				<path d="M268 262c20 18 48 16 66 2M372 216c22 14 50 10 66-6M448 268c22 16 52 12 70-6" stroke-width="2" opacity=".6" />
+				</g>
 				<g fill="#d9935a" stroke-width="1.4"><path d="M210 420c10-6 18-2 18 6-8 4-16 2-18-6zM560 440c10-6 18-2 18 6-8 4-16 2-18-6zM500 380c8-6 16-2 16 6-8 4-14 0-16-6zM300 470c10-6 18-2 18 6-8 4-16 2-18-6z" /></g>
 			{:else if what === 'porta'}
 				<g stroke="none"><rect width="780" height="520" fill="#6e5140" opacity=".88" /></g>
