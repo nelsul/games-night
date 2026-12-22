@@ -165,6 +165,10 @@ func (a *App) handleMatchAction(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if rr.Status == "finished" {
+		a.lateAction(w, r, rr.ID)
+		return
+	}
 	if rr.Status != "playing" {
 		writeError(w, 409, "Não há partida rolando nessa sala.")
 		return
@@ -187,12 +191,35 @@ func (a *App) handleMatchAction(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 	if err != nil {
+		// Refused because someone else's move ended the match while this one was on its way.
+		var ue games.UserError
+		if errors.As(err, &ue) && a.roomFinished(ctx, rr.ID) {
+			a.lateAction(w, r, rr.ID)
+			return
+		}
 		a.gameError(w, r, err)
 		return
 	}
 	a.wakeBots(rr.ID)
 	a.wakeWorker(rr.ID)
 	a.respondRoom(w, r, rr.ID)
+}
+
+// lateAction answers a move that arrived just after the match ended (two people tapped at once):
+// it changes nothing and isn't the person's mistake, so they get the room as it ended, not an error.
+func (a *App) lateAction(w http.ResponseWriter, r *http.Request, roomID string) {
+	v, err := a.roomViewFor(r.Context(), roomID, currentUser(r.Context()))
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	writeJSON(w, 200, v)
+}
+
+func (a *App) roomFinished(ctx context.Context, roomID string) bool {
+	var status string
+	err := a.db.QueryRow(ctx, `SELECT status FROM rooms WHERE id = $1`, roomID).Scan(&status)
+	return err == nil && status == "finished"
 }
 
 // handleStopMatch closes the current match and takes the room back to the lobby:
