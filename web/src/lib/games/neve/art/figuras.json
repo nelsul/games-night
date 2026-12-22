@@ -1,1 +1,73 @@
-{}
+{
+	"heroi/bento": {
+		"src": "/games/neve/figuras/bento.webp",
+		"w": 419,
+		"h": 800,
+		"face": [
+			0.533,
+			0.197,
+			0.393
+		],
+		"retrato": "/games/neve/rostos/heroi-bento.webp"
+	},
+	"heroi/isolda": {
+		"src": "/games/neve/figuras/isolda.webp",
+		"w": 329,
+		"h": 800,
+		"face": [
+			0.406,
+			0.234,
+			0.484
+		],
+		"retrato": "/games/neve/rostos/heroi-isolda.webp"
+	},
+	"heroi/coruja": {
+		"src": "/games/neve/figuras/coruja.webp",
+		"w": 205,
+		"h": 800,
+		"face": [
+			0.474,
+			1.133,
+			0.714
+		],
+		"retrato": "/games/neve/rostos/heroi-coruja.webp"
+	},
+	"heroi/anselmo": {
+		"src": "/games/neve/figuras/anselmo.webp",
+		"w": 274,
+		"h": 800,
+		"face": [
+			0.486,
+			0.874,
+			0.601
+		],
+		"retrato": "/games/neve/rostos/heroi-anselmo.webp"
+	},
+	"heroi/dalia": {
+		"src": "/games/neve/figuras/dalia.webp",
+		"w": 306,
+		"h": 800,
+		"face": [
+			0.555,
+			0.588,
+			0.593
+		],
+		"retrato": "/games/neve/rostos/heroi-dalia.webp"
+	},
+	"heroi/quim": {
+		"src": "/games/neve/figuras/quim.webp",
+		"w": 396,
+		"h": 800,
+		"face": [
+			0.564,
+			0.335,
+			0.512
+		],
+		"retrato": "/games/neve/rostos/heroi-quim.webp"
+	},
+	"cena/poster": {
+		"src": "/games/neve/cenas/poster.webp",
+		"w": 1920,
+		"h": 1600
+	}
+}
