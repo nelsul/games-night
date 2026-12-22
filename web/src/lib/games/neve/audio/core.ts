@@ -18,6 +18,15 @@ export function ac(): AudioContext | null {
 	const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
 	if (!AC) return null;
 	ctx = new AC();
+	const d = desk(ctx);
+	sfxBus = d.sfx;
+	musicBus = d.music;
+	room = d.room;
+	return ctx;
+}
+
+/** The mixing desk: the effects, the music and the room, through one limiter. */
+export function desk(ctx: BaseAudioContext): { sfx: GainNode; music: GainNode; room: ConvolverNode } {
 	// A gentle limiter, so a pile of effects over the music never clips.
 	const limiter = ctx.createDynamicsCompressor();
 	limiter.threshold.value = -10;
@@ -26,29 +35,31 @@ export function ac(): AudioContext | null {
 	limiter.attack.value = 0.004;
 	limiter.release.value = 0.25;
 	limiter.connect(ctx.destination);
-	sfxBus = ctx.createGain();
-	sfxBus.gain.value = 0.95;
-	sfxBus.connect(limiter);
-	// The music sits about 12 dB under the effects.
-	musicBus = ctx.createGain();
-	musicBus.gain.value = 0.42;
-	musicBus.connect(limiter);
+	const sfx = ctx.createGain();
+	sfx.gain.value = 0.95;
+	sfx.connect(limiter);
+	// The music sits well under the effects.
+	const music = ctx.createGain();
+	music.gain.value = 0.62;
+	music.connect(limiter);
 	// A small stone room: noise that dies away. Everything sends a little to it.
-	room = ctx.createConvolver();
+	const room = ctx.createConvolver();
 	room.buffer = decay(ctx, 1.9);
 	const wet = ctx.createGain();
-	wet.gain.value = 0.5;
-	room.connect(wet).connect(musicBus);
-	return ctx;
+	wet.gain.value = 0.55;
+	room.connect(wet).connect(music);
+	return { sfx, music, room };
 }
 
-function decay(a: AudioContext, seconds: number): AudioBuffer {
+function decay(a: BaseAudioContext, seconds: number): AudioBuffer {
 	const n = Math.floor(a.sampleRate * seconds);
+	// The walls answer a moment later than the instrument, which keeps the notes clear.
+	const gap = Math.floor(a.sampleRate * 0.016);
 	const buf = a.createBuffer(2, n, a.sampleRate);
 	for (let c = 0; c < 2; c++) {
 		const d = buf.getChannelData(c);
 		let low = 0;
-		for (let i = 0; i < n; i++) {
+		for (let i = gap; i < n; i++) {
 			const t = i / n;
 			// Darker as it dies, like a room with wood and cloth in it.
 			const k = 0.5 - 0.42 * t;
@@ -63,7 +74,8 @@ function decay(a: AudioContext, seconds: number): AudioBuffer {
 export function unlock(): boolean {
 	const a = ac();
 	if (!a) return false;
-	if (a.state === 'suspended') a.resume().catch(() => {});
+	// Not only 'suspended': a call or Siri leaves it 'interrupted' on an iPhone.
+	if (a.state !== 'running') a.resume().catch(() => {});
 	return a.state === 'running';
 }
 
@@ -73,7 +85,7 @@ export const musicOut = () => musicBus!;
 export const roomIn = () => room!;
 
 /** Two seconds of white noise, shared by every breath, click and drum. */
-export function noise(a: AudioContext): AudioBuffer {
+export function noise(a: BaseAudioContext): AudioBuffer {
 	if (!noiseBuffer) {
 		noiseBuffer = a.createBuffer(1, a.sampleRate * 2, a.sampleRate);
 		const data = noiseBuffer.getChannelData(0);
@@ -88,6 +100,13 @@ export function hush(hidden: boolean) {
 	if (hidden) ctx.suspend().catch(() => {});
 	else ctx.resume().catch(() => {});
 }
+
+let resting: ReturnType<typeof setTimeout> | undefined;
+/** The match is over with: once the last notes die away, the audio stops using the battery. */
+export function rest() {
+	resting = setTimeout(() => hush(true), 2500);
+}
+export const stay = () => clearTimeout(resting);
 
 const SEMI: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
