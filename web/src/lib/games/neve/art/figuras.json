@@ -526,6 +526,76 @@
 		"w": 1920,
 		"h": 1600
 	},
+	"cena/evento/carroca_atolada": {
+		"src": "/games/neve/cenas/evento-carroca_atolada.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/espantalho_que_acena": {
+		"src": "/games/neve/cenas/evento-espantalho_que_acena.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/feira_de_outono": {
+		"src": "/games/neve/cenas/evento-feira_de_outono.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/gato_na_arvore": {
+		"src": "/games/neve/cenas/evento-gato_na_arvore.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/moinho_parado": {
+		"src": "/games/neve/cenas/evento-moinho_parado.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/poco_dos_desejos": {
+		"src": "/games/neve/cenas/evento-poco_dos_desejos.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/cogumelos_em_roda": {
+		"src": "/games/neve/cenas/evento-cogumelos_em_roda.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/urso_no_caminho": {
+		"src": "/games/neve/cenas/evento-urso_no_caminho.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/cabana_do_carvoeiro": {
+		"src": "/games/neve/cenas/evento-cabana_do_carvoeiro.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/ponte_de_corda": {
+		"src": "/games/neve/cenas/evento-ponte_de_corda.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/lenhador_ferido": {
+		"src": "/games/neve/cenas/evento-lenhador_ferido.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/chuva_de_folhas": {
+		"src": "/games/neve/cenas/evento-chuva_de_folhas.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/bau/0": {
+		"src": "/games/neve/cenas/bau-0.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/bau/1": {
+		"src": "/games/neve/cenas/bau-1.webp",
+		"w": 1560,
+		"h": 880
+	},
 	"item/alfanje_gasto": {
 		"src": "/games/neve/itens/alfanje_gasto.webp",
 		"w": 144,
