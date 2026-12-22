@@ -18,7 +18,7 @@
 	});
 </script>
 
-<span class="retrato" class:twice style="width: {size}px; height: {size}px; --ring: {ring}" role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : 'true'}>
+<span class="retrato" class:twice style="width: {size}px; height: {size}px; --nv-ring: {ring}" role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : 'true'}>
 	{#if img}
 		<img src={img.retrato ?? img.src} alt="" style={crop} draggable="false" />
 	{:else if tipo === 'heroi'}
@@ -36,13 +36,13 @@
 		overflow: hidden;
 		border-radius: 50%;
 		background: #e6dcc6;
-		box-shadow: 0 0 0 2px var(--ring);
+		box-shadow: 0 0 0 2px var(--nv-ring);
 	}
 	.retrato.twice {
 		box-shadow:
-			0 0 0 2px var(--ring),
+			0 0 0 2px var(--nv-ring),
 			0 0 0 4px #f4ede0,
-			0 0 0 5.5px var(--ring);
+			0 0 0 5.5px var(--nv-ring);
 	}
 	img {
 		position: absolute;
