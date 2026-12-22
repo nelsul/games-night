@@ -131,8 +131,90 @@
 		],
 		"retrato": "/games/neve/rostos/inimigo-ceifador_de_palha.webp"
 	},
+	"inimigo/uivante": {
+		"src": "/games/neve/figuras/uivante.webp",
+		"w": 588,
+		"h": 680,
+		"face": [
+			0.161,
+			0.189,
+			0.333
+		],
+		"retrato": "/games/neve/rostos/inimigo-uivante.webp"
+	},
+	"inimigo/ceifeira_de_geada": {
+		"src": "/games/neve/figuras/ceifeira_de_geada.webp",
+		"w": 280,
+		"h": 680,
+		"face": [
+			0.468,
+			0.396,
+			0.7
+		],
+		"retrato": "/games/neve/rostos/inimigo-ceifeira_de_geada.webp"
+	},
+	"inimigo/coruja_palida": {
+		"src": "/games/neve/figuras/coruja_palida.webp",
+		"w": 874,
+		"h": 680,
+		"face": [
+			0.555,
+			0.127,
+			0.224
+		],
+		"retrato": "/games/neve/rostos/inimigo-coruja_palida.webp"
+	},
+	"inimigo/lobo_magro": {
+		"src": "/games/neve/figuras/lobo_magro.webp",
+		"w": 651,
+		"h": 680,
+		"face": [
+			0.152,
+			0.205,
+			0.406
+		],
+		"retrato": "/games/neve/rostos/inimigo-lobo_magro.webp"
+	},
+	"inimigo/dama_do_silencio": {
+		"src": "/games/neve/figuras/dama_do_silencio.webp",
+		"w": 353,
+		"h": 680,
+		"face": [
+			0.436,
+			0.314,
+			0.555
+		],
+		"retrato": "/games/neve/rostos/inimigo-dama_do_silencio.webp"
+	},
+	"inimigo/invernia": {
+		"src": "/games/neve/figuras/invernia.webp",
+		"w": 622,
+		"h": 880,
+		"face": [
+			0.47,
+			0.231,
+			0.408
+		],
+		"retrato": "/games/neve/rostos/inimigo-invernia.webp"
+	},
+	"inimigo/coracao_da_invernia": {
+		"src": "/games/neve/figuras/coracao_da_invernia.webp",
+		"w": 695,
+		"h": 880,
+		"face": [
+			0.5,
+			0.564,
+			0.511
+		],
+		"retrato": "/games/neve/rostos/inimigo-coracao_da_invernia.webp"
+	},
 	"cena/combate/0": {
 		"src": "/games/neve/cenas/combate-0.webp",
+		"w": 1560,
+		"h": 1560
+	},
+	"cena/combate/torre": {
+		"src": "/games/neve/cenas/combate-torre.webp",
 		"w": 1560,
 		"h": 1560
 	},
@@ -155,6 +237,16 @@
 		"src": "/games/neve/cenas/celeiro_abandonado.webp",
 		"w": 1560,
 		"h": 880
+	},
+	"cena/fim/sino": {
+		"src": "/games/neve/cenas/fim-sino.webp",
+		"w": 1170,
+		"h": 1560
+	},
+	"cena/fim/estrada": {
+		"src": "/games/neve/cenas/fim-estrada.webp",
+		"w": 1170,
+		"h": 1560
 	},
 	"cena/poster": {
 		"src": "/games/neve/cenas/poster.webp",
