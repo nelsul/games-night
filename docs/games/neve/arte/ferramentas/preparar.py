@@ -1,5 +1,5 @@
 """Turns the pictures in raw/<service>/ into the game's: figures, items and map pieces cut out of their background,
-everything as WebP, and the list the site reads (web/src/lib/games/neve/art/figuras.json). A picture that isn't in
+everything as WebP, and the lists the site reads (web/src/lib/games/neve/art/figuras.json and poses.json). A picture that isn't in
 raw/ keeps its drawing in code.
 
 Run: python3 preparar.py [--servico cloudflare|gemini]          (needs Pillow)
@@ -7,19 +7,20 @@ Run: python3 preparar.py [--servico cloudflare|gemini]          (needs Pillow)
 The service is the catalogue's ("servico") unless --servico says otherwise. The game shows one service's pictures
 at a time: what this writes replaces what was there, and files it no longer makes are removed.
 
-It also writes sheets to look at, in revisao/: folha.jpg, with every picture as the game will have it; rostos.jpg,
+It also writes sheets to look at, in revisao/: poses.jpg, with everybody's poses on one line; folha.jpg, with every picture as the game will have it; rostos.jpg,
 with the round portraits; and miudos.jpg, with the items and the map's pieces at the size a phone shows them.
 """
 import json, os, sys
 from concurrent.futures import ProcessPoolExecutor
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.join(ROOT, '..', '..', '..', '..')
 REV = os.path.join(ROOT, 'revisao')
 OUT = os.path.join(REPO, 'web', 'static', 'games', 'neve')
 LIST = os.path.join(REPO, 'web', 'src', 'lib', 'games', 'neve', 'art', 'figuras.json')
-FOLDERS = ('figuras', 'rostos', 'cenas', 'itens', 'mapa')  # only this tool writes in them
+POSES = os.path.join(REPO, 'web', 'src', 'lib', 'games', 'neve', 'art', 'poses.json')
+FOLDERS = ('figuras', 'rostos', 'cenas', 'itens', 'mapa', 'poses')  # only this tool writes in them
 PAPER = '#e6dcc6'
 with open(os.path.join(ROOT, 'catalogo.json'), encoding='utf-8') as f:
     cat = json.load(f)
@@ -117,6 +118,102 @@ def figure(p, service=None):
     return key, entry
 
 
+def poses(p, service=None):
+    """Somebody's poses in a fight, painted together in two rows of cells: each one cut out, all at one scale, side by
+    side in a single picture. The list says where each pose is in it, where its feet are, and how far they are from
+    the ground."""
+    key = f"{p['tipo']}/{p['id']}"
+    src = source(f'poses/{key}', service)
+    if not src:
+        return None
+    im = Image.open(src).convert('RGBA')
+    names = [n for n, _ in p['poses']]
+    cols, q = len(names) // 2, 8
+    alpha = im.getchannel('A')
+    # Every loose piece goes to the cell its middle is in: a foot or a blade may lean into the next one.
+    small = alpha.resize((im.width // q, im.height // q), Image.BOX).point(lambda v: 255 if v > 14 else 0)
+    cells = [Image.new('L', small.size) for _ in names]
+    seen = small.copy()
+    for y in range(0, seen.height, 2):
+        for x in range(0, seen.width, 2):
+            if seen.getpixel((x, y)) != 255:
+                continue
+            ImageDraw.floodfill(seen, (x, y), 128)
+            part = seen.point(lambda v: 255 if v == 128 else 0)
+            seen = seen.point(lambda v: 0 if v == 128 else v)
+            l, t, r, b = part.getbbox()
+            if part.histogram()[255] < 5:
+                continue
+            if r - l > small.width / cols * 1.4 or b - t > small.height / 2 * 1.2:
+                sys.exit(f'poses/{key}: two drawings touch; paint it again')
+            n = min(1, int((t + b) / small.height)) * cols + min(cols - 1, int((l + r) / 2 / small.width * cols))
+            cells[n].paste(255, (0, 0), part)
+    cut_out = []
+    for c in cells:
+        mask = c.filter(ImageFilter.MaxFilter(3)).resize(im.size, Image.NEAREST)
+        one = im.copy()
+        one.putalpha(ImageChops.multiply(alpha, mask))
+        box = one.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()
+        if not box:
+            sys.exit(f'poses/{key}: "{names[len(cut_out)]}" is missing; paint it again')
+        one = one.crop(box)
+        if names[len(cut_out)] in p.get('espelhar', ()):  # came out looking the other way
+            one = ImageOps.mirror(one)
+        cut_out.append((one, box))
+    # The ground of a row is where most of its feet are.
+    ground = [sorted(b[3] for _, b in cut_out[i:i + cols])[cols // 2] for i in (0, cols)]
+    # "pronto" is how tall the ready pose is next to the figure standing straight.
+    tall = p['altura'] * figure_height(p)
+    ready = cut_out[names.index(p.get('regua', 'pronto'))][1]
+    k = tall * p.get('pronto', 1) / (ground[0] - ready[1])
+    out, x, ims = {}, 1, []
+    standing = cut_out[names.index(p.get('regua', 'pronto'))][0]
+    standing = standing.resize((max(1, round(standing.width * k)), max(1, round(standing.height * k))), Image.LANCZOS)
+    for n, (c, b) in enumerate(cut_out):
+        c = c.resize((max(1, round(c.width * k)), max(1, round(c.height * k))), Image.LANCZOS)
+        up = round((ground[n // cols] - b[3]) * k)
+        out[names[n]] = [x, 1, c.width, c.height, hold(p, names[n], c, standing, tall), up]
+        ims.append(c)
+        x += c.width + 3
+    page = Image.new('RGBA', (x, max(c.height for c in ims) + 2))
+    for c, v in zip(ims, out.values()):
+        page.paste(c, (v[0], 1))
+    name = f"poses/{p['tipo']}-{p['id'].replace('/', '-')}.webp"
+    page.save(os.path.join(OUT, name), quality=82, method=6)
+    return key, {'src': '/games/neve/' + name, 'w': page.width, 'h': page.height, 'tall': round(tall), 'poses': out}
+
+
+def middle(im):
+    """The middle of what is painted, from the picture's left: where its weight is, whatever its paws do."""
+    row = list(im.getchannel('A').resize((im.width, 1), Image.BOX).getdata())
+    return sum((i + 0.5) * v for i, v in enumerate(row)) / max(1, sum(row))
+
+
+def feet(im, tall):
+    """The middle of what stands on the ground, from the picture's left, and how wide that is."""
+    low = im.getchannel('A').crop((0, max(0, im.height - round(tall * 0.07)), im.width, im.height)).point(lambda v: 255 if v > 128 else 0).getbbox() or (0, 0, im.width, 1)
+    return (low[0] + low[2]) / 2, low[2] - low[0]
+
+
+def hold(p, name, im, ready, tall):
+    """The point a pose is held by, from its left: it stays over the same spot of the ground whichever pose shows.
+    People are held by their feet. A creature stands on its feet when ready, and from there on its body stays where
+    it was: held by its paws it would jump each time other ones touch the ground. "ancora" on somebody's poses moves
+    one of them, in heights of the figure, toward its front."""
+    at, wide = feet(im, tall)
+    if p['tipo'] != 'heroi':
+        at = middle(im) + feet(ready, tall)[0] - middle(ready)
+    elif wide < tall * 0.22:  # on one foot, or thrown off both, they say little about where somebody is
+        at = (at + middle(im)) / 2
+    front = 1 if p['tipo'] == 'heroi' else -1
+    return round(at - front * p.get('ancora', {}).get(name, 0) * tall)
+
+
+def figure_height(p):
+    """How tall somebody's standing figure is next to a grown person."""
+    return next(f.get('estatura', 1) for f in cat['figuras'] if f['tipo'] == p['tipo'] and f['id'] == p['id'].split('/')[0])
+
+
 def scene(p, service=None):
     key = f"cena/{p['id']}"
     src = source(key, service)
@@ -135,7 +232,23 @@ def scene(p, service=None):
     x, y = round((im.width - w) * fx), round((im.height - h) * fy)
     name = f"cenas/{p['id'].replace('/', '-')}.webp"
     im.crop((x, y, x + w, y + h)).save(os.path.join(OUT, name), quality=82, method=6)
-    return key, {'src': '/games/neve/' + name, 'w': w, 'h': h}
+    entry = {'src': '/games/neve/' + name, 'w': w, 'h': h}
+    if 'sino' in p:  # where the bell hangs in it: its pivot, and how wide it is, as parts of the picture
+        entry['sino'] = p['sino']
+    return key, entry
+
+
+def loose(p, service=None):
+    """A thing that moves over a scene: cut out, whole, at its own proportions."""
+    key = f"peca/{p['id']}"
+    src = source(key, service)
+    if not src:
+        return None
+    im = cut(Image.open(src))
+    im.thumbnail((p['tamanho'], p['tamanho']), Image.LANCZOS)
+    name = f"figuras/peca-{p['id']}.webp"
+    im.save(os.path.join(OUT, name), quality=88, method=6)
+    return key, {'src': '/games/neve/' + name, 'w': im.width, 'h': im.height}
 
 
 def piece(group, folder, p, side, service=None):
@@ -203,15 +316,32 @@ def sheet(name, entries, cell, show):
     page.save(os.path.join(REV, name), quality=88)
 
 
+def lineup(moving):
+    """Everybody's poses, one line each, with the line of the ground: where a scale or a foot that is off shows."""
+    page = Image.new('RGB', (1900, 190 * len(moving)), '#f4ede0')
+    pen = ImageDraw.Draw(page)
+    for row, (key, e) in enumerate(moving.items()):
+        im, floor = opened(e), row * 190 + 176
+        k = 130 / e['tall']
+        pen.line((0, floor, page.width, floor), fill='#c9b48a')
+        for i, (name, (x, y, w, h, ax, up)) in enumerate(e['poses'].items()):
+            one = im.crop((x, y, x + w, y + h)).resize((round(w * k), round(h * k)), Image.LANCZOS)
+            page.paste(one, (round(120 + i * 230 - ax * k), round(floor - (h + up) * k)), one)
+            pen.text((40 + i * 230, row * 190 + 2), f"{key.split('/')[1]} {name}", fill='#3a3640')
+    page.save(os.path.join(REV, 'poses.jpg'), quality=90)
+
+
 def main():
     for d in (*[os.path.join(OUT, f) for f in FOLDERS], REV):
         os.makedirs(d, exist_ok=True)
     with ProcessPoolExecutor(4) as ex:
-        done = dict(r for r in [*ex.map(figure, cat['figuras']), *ex.map(scene, cat['cenas']), *ex.map(item, cat['itens']), *ex.map(stamp, cat['mapa'])] if r)
-    with open(LIST, 'w', encoding='utf-8', newline='\n') as f:
-        json.dump(done, f, ensure_ascii=False, indent='\t')
-        f.write('\n')
-    made = {v.split('/', 3)[3] for e in done.values() for k, v in e.items() if k in ('src', 'retrato')}
+        done = dict(r for r in [*ex.map(figure, cat['figuras']), *ex.map(scene, cat['cenas']), *ex.map(loose, cat['pecas']), *ex.map(item, cat['itens']), *ex.map(stamp, cat['mapa'])] if r)
+        moving = dict(r for r in ex.map(poses, cat['poses']) if r)
+    for path, what in ((LIST, done), (POSES, moving)):
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            json.dump(what, f, ensure_ascii=False, indent='\t')
+            f.write('\n')
+    made = {v.split('/', 3)[3] for e in (*done.values(), *moving.values()) for k, v in e.items() if k in ('src', 'retrato')}
     for folder in FOLDERS:  # what an earlier run made and this one didn't
         for name in os.listdir(os.path.join(OUT, folder)):
             if f'{folder}/{name}' not in made:
@@ -224,8 +354,10 @@ def main():
         small = {k: e for k, e in done.items() if k.startswith(('item/', 'mapa/'))}
         if small:
             sheet('miudos.jpg', small, 110, tiny)
-    total = len(cat['figuras']) + len(cat['cenas']) + len(cat['itens']) + len(cat['mapa'])
-    print(f'{SERVICE}: {len(done)} de {total} imagens; as outras seguem desenhadas em código')
+    if moving:
+        lineup(moving)
+    total = len(cat['poses']) + len(cat['figuras']) + len(cat['cenas']) + len(cat['pecas']) + len(cat['itens']) + len(cat['mapa'])
+    print(f'{SERVICE}: {len(done) + len(moving)} de {total} imagens; as outras seguem desenhadas em código')
 
 
 if __name__ == '__main__':

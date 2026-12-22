@@ -1,6 +1,6 @@
 # Antes da Neve: the art
 
-**All 194 pictures are painted**, with Gemini (Nano Banana 3), in 12 waves. Before them everything was drawn in code (SVG, in `web/src/lib/games/neve/art/`, `mapa/` and `KeyArt.svelte`), and those drawings are still there: a picture that isn't in `figuras.json` goes back to its drawing. This guide is for changing a picture or painting a new one.
+**All 244 pictures are painted**, with Gemini (Nano Banana 3), in 15 waves. Before them everything was drawn in code (SVG, in `web/src/lib/games/neve/art/`, `mapa/` and `KeyArt.svelte`), and those drawings are still there: a picture that isn't in `figuras.json` goes back to its drawing. This guide is for changing a picture or painting a new one.
 
 - [How a picture is replaced](#how-a-picture-is-replaced)
 - [What is in this folder](#what-is-in-this-folder)
@@ -25,10 +25,15 @@ The game looks for each picture in `web/src/lib/games/neve/art/figuras.json` (th
 | `cena/<village>`, `cena/<landmark>`, `cena/<site>` | 16 | The top of that place's screen. |
 | `cena/evento/<id>` | 24 | The top of an event's screen. Until it is painted, the region's fight scene. |
 | `cena/bau/0` to `3` | 4 | The top of a chest's screen, by region. Until it is painted, the region's fight scene. |
-| `cena/fim/sino`, `cena/fim/estrada` | 2 | The bell and the ending won; the ending lost. |
+| `cena/fim/sino`, `cena/fim/estrada` | 2 | The top of the tower and the ending won; the ending lost. |
+| `peca/sino` | 1 | The great bell, alone and cut out, so it can swing. `"sino": [x, y, width]` on `cena/fim/sino` says where it hangs: its pivot and its width, as parts of the scene's width, height and width. |
+| `cena/combate/0_neve` to `2_neve`, `cena/<village>_neve` | 6 | The same place under snow, for the fights and villages of the first three regions once winter is here. The Serra is always white. |
 | `item/<id>` | 77 | Every item, small: the bag, a hero's sheet, shops, loot, the item list in a fight. An item and its improved version (`+`) share one. Until it is painted, its glyph. |
 | `mapa/<kind>` | 9 | What stands on a hex: `vila`, `fogueira`, `marco`, `sitio`, `evento`, `bau`, `passagem`, `passagem_aberta`, `torre`. |
 | `mapa/terreno/<name>` | 13 | The patch drawn on each hex: `campo`, `floresta`, `pinhal`, `charco`, `encosta`, `neve_funda`, `penhasco`, and a `_inverno` version of six of them, shown from the frost on. Water stays drawn: a river crosses many hexes, and painted it was a row of little ponds. The hex's color under it is still the season's. |
+| `poses/heroi/<id>` | 6 | A hero in a fight: eight poses painted together in one picture. Listed in `art/poses.json` (through `art/poses.ts`), not in `figuras.json`. Without it, or while it loads, the one standing figure fights. |
+| `poses/heroi/<id>/outras` | 6 | The same hero with another kind of weapon in hand. Pose names are `<family>_<pose>`: `perto` (a plain sword), `arco` (a bow), `luz` (a staff); a family of its own is in the hero's first sheet. |
+| `poses/inimigo/<id>` | 31 | The same for a creature: six poses, or eight for the two that fly. |
 
 A figure also gets its round portrait as a small file of its own (`rostos/`), cut from the picture as it was painted, so portraits stay sharp.
 
@@ -69,6 +74,12 @@ The style is that of a quiet modern Japanese fantasy anime: thin clean lines, fl
 What the first waves taught, now in the prompts:
 
 - **A fight is one place.** Everybody stands on the same ground, heroes on the left and creatures on the right, facing each other, in sizes that make sense together (`SIZE` in `partes/palco.ts`) and with a shadow. Only what flies or hovers leaves the ground, and then its shadow stays there. So a fight scene has flat open ground over its lower half and nothing standing in front.
+- **In a fight the pictures move** (`web/src/lib/games/neve/animacao/`). Code bends each figure while it breathes, strikes and takes a blow. What kind of body a creature has (a beast with a tail, a robe, mist, a flame) is in `animacao/corpos.ts`: a new creature that isn't a person needs a line there.
+- **The poses of one person are painted in one picture**, in two rows of cells. Asked for one by one, the face, the clothes and the size change. In the catalogue (`poses`), each has a name the game knows: `pronto` (ready), `arma` (winding up), `mira` (at full stretch, held while the slots settle), `golpe` (the blow), `fim` (after it), `defende`, `gesto` (a skill, an item, a howl, a blow on everybody), `apanha` (hit), `vence`, `voa` (off the ground, out of reach) and `cai` (a creature beaten). `mira` or `fim` may be missing: the nearest one shows. Creatures have `pronto`, `arma`, `golpe`, `gesto`, `apanha` and `cai`. Heroes face the right and creatures the left; a pose that came out looking the other way goes in `espelhar` and is turned when it is cut. The weapon a hero is painted with is the one they start with: with another kind of weapon in hand, their body moves and the pose stays.
+- **A pose is held by a point that doesn't move** (`hold` in `preparar.py`): people by their feet, creatures by the middle of their body, because their paws on the ground change from pose to pose and the whole animal would jump. `"ancora": {"apanha": 0.1}` on somebody's poses moves one of them toward its front, in heights of the figure.
+- **The same place in another season is painted over its own picture** (`"ref"` and `"muda"` on a scene): nothing in it moves, and the game can go from one to the other.
+- **What moves is painted apart from where it is** (`pecas`): the tower without its bell, and the bell.
+- **One tower.** The map's piece, the last fight and the ending show the same one: a square base of gray stone and an open frame of dark timber.
 - **Nothing loose around a figure or an item:** no sparks, smoke, steam, dust, spores or falling snow. They are cut badly and look like dirt.
 - **The subject is large in the picture.** A scene is a strip about 390 px wide on a phone: ask for "a close view" or "large in the picture".
 - **Long weapons and tools lie on the same diagonal**, lower left to upper right, short and thick in proportion: upright, they are a scratch at 31 px.
@@ -77,7 +88,7 @@ What the first waves taught, now in the prompts:
 
 ## Step 2: paint the game, wave by wave
 
-All twelve are done. The game was whole after each of them, and the same steps serve for a new picture.
+All fifteen are done. The game was whole after each of them, and the same steps serve for a new picture.
 
 | Wave | What | Pictures | Once each |
 |---|---|---|---|
@@ -93,7 +104,10 @@ All twelve are done. The game was whole after each of them, and the same steps s
 | 10 | The events and chests of the Charneca and the Serra | 14 | $0.71 |
 | 11 | Good and rare items, and the relics | 36 small | $1.21 |
 | 12 | The fallen heroes | 6 | $0.31 |
-| | | **194** | **~$8.20** |
+| 13 | The heroes in motion: eight poses each | 6 large | $0.69 |
+| 14 | The creatures in motion | 31 large | $3.57 |
+| 15 | The heroes with other weapons, the bell, and winter | 6 large, 7 | $1.05 |
+| | | **244** | **~$13.50** |
 
 `python3 -I ferramentas/gerar.py --lista` prints the same plan with every prompt, and what is still missing.
 
@@ -101,7 +115,7 @@ The fallen heroes come last because each is painted from the hero's own accepted
 
 ### The budget
 
-- Every call is paid: $0.0504 at 2K, $0.0336 at 1K, a fraction of a cent more for a reference picture.
+- Every call is paid: $0.113 at 4K (a sheet of poses), $0.0504 at 2K, $0.0336 at 1K, a fraction of a cent more for a reference picture.
 - The default cap is **$5 a day by the ledger** (`raw/gemini/ledger.json`). `--teto 12` raises it for one run.
 - The ledger is an estimate: the service's dashboard is the truth.
 - Its pictures carry an invisible watermark (SynthID). Nothing to do about it; it doesn't show.
@@ -113,11 +127,11 @@ Do a wave whole before starting the next. From `docs/games/neve/arte/`:
 ```bash
 python3 -I ferramentas/gerar.py --onda 1    # asks for what is missing in the wave; stops at the cap or when the service says so
 python3 ferramentas/preparar.py             # everything in raw/<service>/ becomes the game's; writes the review sheets
-open revisao/folha.jpg revisao/rostos.jpg revisao/miudos.jpg
+open revisao/folha.jpg revisao/rostos.jpg revisao/miudos.jpg revisao/poses.jpg
 ```
 
 1. **Read what `gerar.py` printed.** `ok` is a picture saved; `falhou` gives the service's reason; `espera` is a picture waiting for another to be painted first. It ends with what each wave still lacks.
-2. **Look at every new picture** in `raw/<service>/` at full size, then at the sheets (`folha.jpg`: everything; `rostos.jpg`: the round portraits; `miudos.jpg`: items and map pieces at a phone's size and at twice that), against [the list below](#before-accepting-a-picture).
+2. **Look at every new picture** in `raw/<service>/` at full size, then at the sheets (`folha.jpg`: everything; `rostos.jpg`: the round portraits; `miudos.jpg`: items and map pieces at a phone's size and at twice that; `poses.jpg`: everybody's poses on the line of the ground), against [the list below](#before-accepting-a-picture).
 3. **Redo what fails.** Change its words in `catalogo.json` if the words were the problem ([what to change](#when-a-picture-comes-out-wrong)), then:
    ```bash
    python3 -I ferramentas/gerar.py --refazer heroi/bento inimigo/salteador   # the old ones go to raw/<service>/recusadas/
@@ -131,6 +145,9 @@ open revisao/folha.jpg revisao/rostos.jpg revisao/miudos.jpg
    - waves 8 and 11: the bag, a hero's sheet, a village's market and the loot after a fight;
    - waves 9 and 10: walk onto an event and a chest in each region;
    - wave 12: a fight where a hero falls;
+   - wave 13: a blow, a defense and a victory with each hero;
+   - wave 15: a hero with each kind of weapon, the bell ringing, a fight and a village after the first snow;
+   - wave 14: each creature waiting, striking, taking a blow and beaten;
    - other waves: the sheets are enough for most; open the game for the fight scene and one creature of each.
 5. **Run the site's checks:** `npm run check` and `npm run build` in `web/`.
 6. **Commit the wave** (below) and push. Say in the PR which wave went in and what was redone.
@@ -210,6 +227,11 @@ An item (`item/`) or a map piece (`mapa/`):
 | A scene is cut in the wrong place | Put `"foco": [x, y]` on the scene: `[0.5, 0]` keeps the top, `[0.5, 1]` the bottom. Run `preparar.py` again: no new call. |
 | A fallen hero isn't the same person | Redo it. If it insists, the standing picture may be hard to copy: add what is being lost (the scar, the hat, the color of the coat) to the hero's `pose`. |
 | `espera … falta pintar antes` | That picture is painted from another (a fallen hero from the standing one). Paint that one first. |
+| `two drawings touch; paint it again` | A blade or a cloak reaches the next cell. Redo it; if it insists, add "short enough to stay inside its own cell" to that pose. |
+| In a sheet of poses, something disappears in one of them (a weapon, a feather), or a blow goes the wrong way | Say it in that pose's words ("the falchion still gripped in the other hand", "toward the RIGHT edge of the picture") and redo the sheet. |
+| A gesture is ignored twice (a finger on the lips came out as folded hands) | Ask for another one that says the same with the whole body (an arm raised, palm open). |
+| A creature jumps when it changes pose | Its body is held in the middle already; if one pose still looks off, give it an `"ancora"`. Run `preparar.py` again: no new call. |
+| Somebody changes size when they move | `"pronto"` on their poses is how tall the ready pose is next to the figure standing straight (Bento stands in a crouch: 0.94). In a sheet of other weapons `"regua"` names the pose that is measured. Run `preparar.py` again: no new call. |
 | An item or a map piece is a blur when small | Redo it with fewer details in `desc`. If many are, make the line thicker in `estilo_objeto` and redo the wave. |
 | `falhou … flagged`, or Gemini answers with words in place of a picture | The content filter. `gerar.py` already tried a gentler wording. Make the description milder and more original: it has happened with old faces, bared teeth, and anything close to a famous character. |
 | It looks like a known character | Change what makes it so (hair color and cut, the outfit's colors, the weapon) in `desc`, and redo. Don't keep it "for now". |

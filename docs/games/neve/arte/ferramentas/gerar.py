@@ -39,6 +39,7 @@ SHAPES = {
     'largo': ((1024, 576), ('16:9', '2K')),
     'cartaz': ((1024, 1024), ('5:4', '2K')),
     'pequeno': ((512, 512), ('1:1', '1K')),
+    'folha': ((1024, 576), ('16:9', '4K')),  # several poses of somebody in one picture
 }
 TILE, TILE_IN = 26.05, 5.37  # neurons per 512x512 tile of output and of a reference picture, from the price table
 FACTOR = 2.2                 # real use came out at 1.6 to 2.2 times the table on this account: plan for the worst
@@ -218,10 +219,26 @@ def pictures():
         tail = f'. {style}. {behind(p)}'
         shape = 'retrato' if not p.get('quadrado') and (p['tipo'] == 'heroi' or p.get('alto')) else 'quadrado'
         yield {'key': key, 'prompts': [head + who + tail, head + who + ', storybook art, gentle and wholesome' + tail], 'shape': shape, 'cut': True, 'refs': refs}
+    # Every pose of a fight in one picture: asked for one by one, the face, the clothes and the size change.
+    for p in cat['poses']:
+        n, last = len(p['poses']), p['tipo'] == 'heroi'
+        words = (f"An animation key pose sheet of one single character: the very same {p['que']} as in the reference picture, with the same face, colors, {p['mesmo']} and way of painting, painted {n} times on an invisible grid of two horizontal rows of {n // 2} equal cells. "
+                 f"Every drawing has exactly the same scale and proportions, is centered in its own cell and stays well inside it, with wide empty gaps all around, so that nothing touches or overlaps a neighbor; whole bodies, and all the feet of a row stand on the same invisible horizontal line. "
+                 f"In every drawing the whole body is turned to the {'right' if last else 'left'} side of the picture, in three-quarter view, facing an opponent who is not in the picture. The drawings, from left to right, first the upper row and then the lower row: "
+                 + '; '.join(f'{i}) {d}' for i, (_, d) in enumerate(p['poses'], 1))
+                 + f". {STYLE if last else cat['estilo_inimigo']}. {behind(p)} No light effects, no lines of motion, no numbers, no letters, no frames.")
+        yield {'key': f"poses/{p['tipo']}/{p['id']}", 'prompts': [words, words + ' Storybook art, gentle and wholesome.'], 'shape': 'folha', 'cut': True, 'refs': [f"{p['tipo']}/{p['id'].split('/')[0]}"]}
     for p in cat['cenas']:
         shape = 'retrato' if p.get('alto') else 'cartaz' if p.get('cartaz') else 'quadrado' if p.get('quadrado') else 'largo'
         room = 'Soft light' if p.get('sem_ceu') else 'Wide open sky'
-        yield {'key': f"cena/{p['id']}", 'prompts': [p['desc'] + f'. {SCENE}. {room}, small details, a lot of calm empty space, no letters.'] * 2, 'shape': shape, 'cut': False, 'refs': []}
+        if 'muda' in p:  # the same place in winter: painted over its own picture, so nothing in it moves
+            words = f"The very same picture as the reference, with the same place, framing, angle, composition and every building and tree in the same position, only now in early winter under snow: {p['muda']}. {SCENE}. Soft pale winter light, calm, the open ground stays open and empty, no falling snow, no letters."
+            yield {'key': f"cena/{p['id']}", 'prompts': [words] * 2, 'shape': shape, 'cut': False, 'refs': [p['ref']]}
+            continue
+        yield {'key': f"cena/{p['id']}", 'prompts': [p['desc'] + f'. {SCENE}. {room}, small details, a lot of calm empty space, no letters.'] * 2, 'shape': shape, 'cut': False, 'refs': [p['ref']] if 'ref' in p else []}
+    for p in cat['pecas']:  # a thing that moves over a scene, alone
+        words = f"One single object, whole, centered, with a small margin around it: {p['desc']}. Clean smooth digital gouache of a quiet modern Japanese fantasy anime, soft edges, muted colors, gentle dawn light from the left, no text. {behind(p)}"
+        yield {'key': f"peca/{p['id']}", 'prompts': [words] * 2, 'shape': 'quadrado', 'cut': True, 'refs': []}
     for p in cat['itens']:
         words = 'One single object, centered, large in the picture with a small margin around it, a simple bold shape that still reads when very small: ' + p['desc'] + f'. {OBJECT}. {behind(p)}'
         yield {'key': f"item/{p['id']}", 'prompts': [words] * 2, 'shape': 'pequeno', 'cut': True, 'refs': []}
