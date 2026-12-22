@@ -39,6 +39,7 @@ Live at **https://gamesnight.nelsul.com**. Mobile first (Safari and Chrome), wit
 
 | Game | Players | What it is | Made by |
 |---|---|---|---|
+| **Antes da Neve** | 1–3 | Cooperative. Three neighbors carry the clapper of the Sino da Alvorada north before the first snow closes the pass, about an hour a journey: walk a map of hexes that changes with the season, fight in turns where every creature shows what it is about to do, and spend Brasas on the rolls that fail. | [nelsul](https://github.com/nelsul) |
 | **Backdoor** | 5–16 | Social deduction. The devs at Cudia ship sprints for their client Samgung while hidden hackers in the squad try to slip in a backdoor. Squads are reviewed like pull requests, and each sprint is pushed in secret: Deploy or Rollback. | [nelsul](https://github.com/nelsul) |
 | **Banco Manaux** | 2–6 | A property trading game across Manaus on a 3D board: buy neighborhoods, build up to a prédio, charge rent, and watch the river change the rents every three rounds. Bet on the Tigrinho or save in the Cofrinho before rolling. | [nelsul](https://github.com/nelsul) |
 | **CardVerse** | 2–4 | A quick card game, about five minutes a match: pick a collection (Gatos Espaciais, Cães do Velho Oeste or Macacos Cyberpunk), each with its own way of playing under the same rules, and fight with creatures, actions, face-down reactions and dice. Free-for-all or 2 against 2. | [EmmusSouza](https://github.com/EmmusSouza) |
@@ -46,10 +47,13 @@ Live at **https://gamesnight.nelsul.com**. Mobile first (Safari and Chrome), wit
 | **Crazy Capybaras** | 2–8 | A card game of luck and mischief: there are jaguars in the deck, and whoever draws one without a Mergulho is out. The last capybara standing wins. | [nelsul](https://github.com/nelsul), [sisouza](https://github.com/sisouza) |
 | **Escala** | 3–16 | Cooperative. Everyone gets a secret number from 1 to 100 and a theme, gives a creative clue, and the table tries to line up from lowest to highest. | [EmmusSouza](https://github.com/EmmusSouza) |
 | **Fofoca** | 4–12 | Two teams of neighbors race to find where their own people live behind 25 windows, from a one-word, one-number gossip. Opening the síndico's window loses on the spot. | [nelsul](https://github.com/nelsul), [estherVS](https://github.com/estherVS) |
+| **Folia** | 1 | Carnival street action in 3D, drawn by the iPhone app itself, so it only plays there: aim the confetti cannon through the arches that multiply your crowd and take the rival block's trio, ten streets in a row. | [nelsul](https://github.com/nelsul) |
+| **Fundo do Poço** | 1 | A dice descent down the castle's well, nine floors with a dragon at the bottom: roll one die at a time and stop when you like, but a value already on the table busts the turn. New dice and armor along the way. | [nelsul](https://github.com/nelsul) |
 | **Língua Presa** | 4–16 | Teams take turns getting their partners to say a word without using its five forbidden words, while the other teams listen with a buzzer. | [EmmusSouza](https://github.com/EmmusSouza) |
+| **Truco 2** | 2–7 | Cards and bluffing: before each round, everyone says how many of its turns they will win. Whoever misses their number plays with one card fewer from then on, and the last one with cards wins. | [RonaldKauan](https://github.com/RonaldKauan), [Icaro4fonso](https://github.com/Icaro4fonso), [r-fael](https://github.com/r-fael), [nelsul](https://github.com/nelsul) |
 | **Vel Aster** | 1–5 | Cooperative. A tabletop RPG campaign at a fortress academy, told by a language-model game master: each player makes a character and writes what they do, the server rolls the dice, and the master tells what happens. The party's choices pick the road through the chapters, move the world and decide the ending. | [nelsul](https://github.com/nelsul) |
 
-Every game except Fofoca and Vel Aster can fill empty seats with bots. Each game's page on the site has its full rules, its achievements and, for competitive games, a ranking (Escala and Vel Aster are cooperative, so they have none). Some games also have rules and notes in `docs/games/<id>/`.
+Every game except Antes da Neve, Fofoca, Vel Aster and the solo ones (Folia and Fundo do Poço) can fill empty seats with bots. Each game's page on the site has its full rules, its achievements and, for competitive games, a ranking (the cooperative ones, Antes da Neve, Escala and Vel Aster, and the solo ones have none). Some games also have rules and notes in `docs/games/<id>/`.
 
 <table>
   <tr>
