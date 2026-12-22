@@ -1,9 +1,9 @@
 <script lang="ts">
-	// A creature on the field: what it is about to do on top, then itself, its life and name.
-	import Figura from '../art/Figura.svelte';
+	// A creature's card, over the field: what it is about to do, its name and its life. The
+	// creature itself stands on the ground (Palco.svelte).
 	import Glifo from '../art/Glifo.svelte';
 	import { heroName, statusDef } from '../dados';
-	import { foeKey, useJogo } from '../jogo.svelte';
+	import { useJogo } from '../jogo.svelte';
 	import type { Foe } from '../types';
 	import Estados from './Estados.svelte';
 	import Slots from './Slots.svelte';
@@ -18,7 +18,7 @@
 	const who = $derived(!intent ? '' : intent.kind === 'todos' ? 'em todos' : intent.target ? `em ${heroName(intent.target)}` : '');
 </script>
 
-<div class="foe {jogo.fx[foeKey(foe.id)] ?? ''}" class:gone class:open class:aimed class:out>
+<div class="foe" class:gone class:open class:aimed class:out>
 	<div class="intent" class:hot={!!acting}>
 		{#if acting}
 			<b>{acting.text}</b>
@@ -29,14 +29,12 @@
 		{/if}
 	</div>
 	<button class="body" onclick={onpick} disabled={gone} aria-label="{foe.name}, {foe.hp} de {foe.max} de vida{foe.status.map((s) => `, ${statusDef(s.id).name}`).join('')}{intent ? `. Vai usar ${intent.name} ${who}${intent.max ? `, até ${intent.max} de dano` : ''}` : ''}{aimed ? '. Escolhido; tocar de novo abre a ficha' : open ? '. Escolher como alvo' : '. Abrir a ficha'}">
-		<span class="fig"><Figura tipo="inimigo" id={foe.def} height="min(100cqh, 100cqw)" /></span>
 		<span class="plate">
 			<span class="name">{foe.name}{#if foe.aloft}{' '}<small>(voa)</small>{/if}</span>
 			<Vida hp={foe.hp} max={foe.max} foe small />
 			<span class="st"><Estados list={foe.status} size={13} /></span>
 		</span>
 	</button>
-	{#each jogo.floats.filter((f) => f.key === foeKey(foe.id)) as f (f.id)}<span class="nv-float {f.tone}">{f.text}</span>{/each}
 </div>
 
 <style>
@@ -45,17 +43,14 @@
 		flex: 1 1 0;
 		min-width: 0;
 		max-width: 190px;
-		height: 100%;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		transition:
-			opacity 0.4s,
-			transform 0.4s;
+		gap: 3px;
+		transition: opacity 0.4s;
 	}
 	.gone {
 		opacity: 0;
-		transform: translateY(14px);
 		pointer-events: none;
 	}
 	.intent {
@@ -91,26 +86,12 @@
 		color: #5a5966;
 	}
 	.body {
-		flex: 1;
-		min-height: 0;
+		position: relative;
 		width: 100%;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
 		padding: 0;
 		border: 0;
 		background: none;
 		border-radius: 14px;
-	}
-	.fig {
-		flex: 1;
-		min-height: 0;
-		width: 100%;
-		container-type: size;
-		display: flex;
-		align-items: flex-end;
-		justify-content: center;
-		filter: drop-shadow(0 3px 0 rgba(59, 58, 69, 0.18));
 	}
 	.plate {
 		width: 100%;
@@ -132,8 +113,11 @@
 		font-weight: 500;
 		color: #5a5966;
 	}
+	/* Under the card, so a new state never moves the field. */
 	.st {
-		min-height: 17px;
+		position: absolute;
+		top: calc(100% + 2px);
+		inset-inline: 0;
 		display: flex;
 		justify-content: center;
 	}
@@ -146,43 +130,8 @@
 		border-style: solid;
 		background: #fff3df;
 	}
-	.out .fig {
-		opacity: 0.55;
-	}
-	.golpe {
-		animation: lunge 0.36s ease-in-out;
-	}
-	.dano .fig {
-		animation: nv-shake 0.4s;
-	}
-	.perfeito .fig {
-		animation: nv-shake 0.4s;
-	}
-	.perfeito::after {
-		content: '';
-		position: absolute;
-		top: 50%;
-		left: 50%;
-		width: 90px;
-		height: 90px;
-		margin: -45px;
-		border-radius: 50%;
-		border: 3px solid var(--nv-bronze);
-		animation: ring 0.5s ease-out forwards;
-	}
-	@keyframes lunge {
-		50% {
-			transform: translateY(14px);
-		}
-	}
-	@keyframes ring {
-		from {
-			transform: scale(0.3);
-		}
-		to {
-			transform: scale(1.5);
-			opacity: 0;
-		}
+	.out .plate {
+		opacity: 0.6;
 	}
 	@media (min-width: 900px) {
 		.foe {

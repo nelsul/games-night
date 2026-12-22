@@ -29,6 +29,11 @@
 		padding: 0 14px;
 		overflow: hidden;
 	}
+	@media (max-height: 620px) {
+		.fila {
+			height: 36px;
+		}
+	}
 	.round {
 		flex: none;
 		margin-right: 4px;
