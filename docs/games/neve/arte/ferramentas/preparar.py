@@ -1,27 +1,46 @@
-"""Turns the pictures in raw/ into the game's: figures cut out of their flat background, everything as WebP, and the
-list the site reads (web/src/lib/games/neve/art/figuras.json). A picture that isn't in raw/ keeps its drawing in code.
+"""Turns the pictures in raw/<service>/ into the game's: figures, items and map pieces cut out of their background,
+everything as WebP, and the list the site reads (web/src/lib/games/neve/art/figuras.json). A picture that isn't in
+raw/ keeps its drawing in code.
 
-Run: python3 preparar.py          (needs Pillow)
+Run: python3 preparar.py [--servico cloudflare|gemini]          (needs Pillow)
 
-It also writes two sheets to look at, in revisao/: folha.jpg, with every picture as the game will have it, and
-rostos.jpg, with the round portraits the game cuts out of the figures, at twice their size on a phone.
+The service is the catalogue's ("servico") unless --servico says otherwise. The game shows one service's pictures
+at a time: what this writes replaces what was there, and files it no longer makes are removed.
+
+It also writes sheets to look at, in revisao/: folha.jpg, with every picture as the game will have it; rostos.jpg,
+with the round portraits; and miudos.jpg, with the items and the map's pieces at the size a phone shows them.
 """
-import json, os
+import json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.join(ROOT, '..', '..', '..', '..')
-RAW, REV = os.path.join(ROOT, 'raw'), os.path.join(ROOT, 'revisao')
+REV = os.path.join(ROOT, 'revisao')
 OUT = os.path.join(REPO, 'web', 'static', 'games', 'neve')
 LIST = os.path.join(REPO, 'web', 'src', 'lib', 'games', 'neve', 'art', 'figuras.json')
+FOLDERS = ('figuras', 'rostos', 'cenas', 'itens', 'mapa')  # only this tool writes in them
+PAPER = '#e6dcc6'
 with open(os.path.join(ROOT, 'catalogo.json'), encoding='utf-8') as f:
     cat = json.load(f)
+SERVICE = sys.argv[sys.argv.index('--servico') + 1] if '--servico' in sys.argv else cat.get('servico', 'cloudflare')
+
+
+def source(key, service=None):
+    """The picture's file in raw/, if it has been painted."""
+    for ext in ('.jpg', '.png'):
+        path = os.path.join(ROOT, 'raw', service or SERVICE, *key.split('/')) + ext
+        if os.path.exists(path):
+            return path
+    return None
 
 
 def cut(im, tol=70):
     """Makes the flat background transparent: whatever is close to the border's color and reaches the border, plus
-    large patches of it that the figure closes in (between an arm and the body)."""
+    large patches of it that the figure closes in (between an arm and the body). A picture that already came with
+    nothing behind it is only trimmed."""
+    if im.mode == 'RGBA' and im.getchannel('A').getextrema()[0] < 16:
+        return im.crop(im.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
     im = im.convert('RGB')
     w, h = im.size
     edge = sorted([im.getpixel((x, y)) for x in range(0, w, 4) for y in (0, h - 1)] + [im.getpixel((x, y)) for y in range(0, h, 4) for x in (0, w - 1)], key=sum)
@@ -54,60 +73,110 @@ def cut(im, tol=70):
 
 
 def face(im):
-    """A guess at the head: the middle of what is in the top eighth of the figure, and a square a third of its height."""
+    """A guess at the head: the middle of what is in the top eighth of the figure, and a square a third of its
+    height. As the game wants it: center x, center y and side, as parts of the picture's width."""
     w, h = im.size
     top = im.getchannel('A').crop((0, 0, w, h // 8)).point(lambda v: 255 if v > 128 else 0).getbbox() or (0, 0, w, 1)
     side = min(1, h * 0.3 / w)
     return [round((top[0] + top[2]) / 2 / w, 3), round(side * 0.5, 3), round(side, 3)]
 
 
-def figure(p):
-    src = os.path.join(RAW, p['tipo'], p['id'] + '.jpg')
-    if not os.path.exists(src):
+def figure(p, service=None):
+    key = f"{p['tipo']}/{p['id']}"
+    src = source(key, service)
+    if not src:
         return None
-    im = cut(Image.open(src))
-    # Everybody stands on the same line, at the bottom of a frame of the same height; the short ones are short in it.
-    h = round(p['altura'] * 0.96 * p.get('estatura', 1))
-    im = im.resize((max(1, round(im.width * h / im.height)), h), Image.LANCZOS)
-    top = round(p['altura'] * 0.98) - h
-    x, y, side = face(im)
-    frame = Image.new('RGBA', (im.width, p['altura']))
+    whole = cut(Image.open(src))
+    # Everybody stands on the same line, at the bottom of a frame of the same height; the short ones are short in
+    # it. A picture is never made larger than it was painted: the frame shrinks instead.
+    part = 0.96 * p.get('estatura', 1)
+    tall = min(p['altura'], round(whole.height / part))
+    h = round(tall * part)
+    im = whole.resize((max(1, round(whole.width * h / whole.height)), h), Image.LANCZOS)
+    top = round(tall * 0.98) - h
+    frame = Image.new('RGBA', (im.width, tall))
     frame.paste(im, (0, top))
-    im, guess = frame, [x, round(y + top / im.width, 3), side]
-    name = f"figuras/{p['id']}.webp"
-    im.save(os.path.join(OUT, name), quality=84, method=6)
-    return f"{p['tipo']}/{p['id']}", {'src': '/games/neve/' + name, 'w': im.width, 'h': im.height, 'face': p.get('rosto') or guess}
+    name = f"figuras/{p['id'].replace('/', '-')}.webp"
+    entry = {'src': '/games/neve/' + name, 'w': frame.width, 'h': frame.height}
+    if 'de' not in p:
+        x, y, side = face(im)
+        entry['face'] = p.get('rosto') or [x, round(y + top / im.width, 3), side]
+        # The round portrait gets a file of its own, cut from the picture as it was painted: sharper and lighter.
+        x, y, side = entry['face']
+        k = whole.height / h
+        box = [round(v * k) for v in ((x - side / 2) * im.width, (y - side / 2) * im.width - top, (x + side / 2) * im.width, (y + side / 2) * im.width - top)]
+        small = f"rostos/{p['tipo']}-{p['id']}.webp"
+        whole.crop(box).resize((176, 176), Image.LANCZOS).save(os.path.join(OUT, small), quality=86, method=6)
+        entry['retrato'] = '/games/neve/' + small
+    frame.save(os.path.join(OUT, name), quality=86, method=6)
+    return key, entry
 
 
-def scene(p):
-    src = os.path.join(RAW, 'cena', *p['id'].split('/')) + '.jpg'
-    if not os.path.exists(src):
+def scene(p, service=None):
+    key = f"cena/{p['id']}"
+    src = source(key, service)
+    if not src:
         return None
     im = Image.open(src).convert('RGB')
     w, h = p['tamanho']
     k = max(w / im.width, h / im.height)
-    im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+    if k > 1:  # asked for more than was painted: keep the shape, at the size there is
+        w, h, k = round(w / k), round(h / k), 1
+    im = im.resize((max(w, round(im.width * k)), max(h, round(im.height * k))), Image.LANCZOS)
     # "foco" says which part must stay when the picture is cut to its shape: [0.5, 0] keeps the top.
     fx, fy = p.get('foco', [0.5, 0.5])
     x, y = round((im.width - w) * fx), round((im.height - h) * fy)
     name = f"cenas/{p['id'].replace('/', '-')}.webp"
-    im.crop((x, y, x + w, y + h)).save(os.path.join(OUT, name), quality=80, method=6)
-    return f"cena/{p['id']}", {'src': '/games/neve/' + name, 'w': w, 'h': h}
+    im.crop((x, y, x + w, y + h)).save(os.path.join(OUT, name), quality=82, method=6)
+    return key, {'src': '/games/neve/' + name, 'w': w, 'h': h}
 
 
-def portrait(e, im):
-    """The round portrait as Retrato.svelte cuts it: a square around the face, 88 px across."""
-    x, y, side = e['face']
-    w = im.width
-    box = [round(v) for v in ((x - side / 2) * w, (y - side / 2) * w, (x + side / 2) * w, (y + side / 2) * w)]
-    piece = im.crop(box)  # past the picture's edge it is empty, as in the game
-    back = Image.new('RGBA', piece.size, '#e6dcc6')
-    back.paste(piece, (0, 0), piece)
-    face = back.convert('RGB').resize((88, 88), Image.LANCZOS)
+def piece(group, folder, p, side, service=None):
+    """An item or a piece of the map: cut out and centered in a square."""
+    key = f"{group}/{p['id']}"
+    src = source(key, service)
+    if not src:
+        return None
+    im = cut(Image.open(src))
+    im.thumbnail((side - 8, side - 8), Image.LANCZOS)
+    frame = Image.new('RGBA', (side, side))
+    frame.paste(im, ((side - im.width) // 2, (side - im.height) // 2))
+    name = f"{folder}/{p['id'].replace('/', '-')}.webp"
+    frame.save(os.path.join(OUT, name), quality=88, method=6)
+    return key, {'src': '/games/neve/' + name, 'w': side, 'h': side}
+
+
+def item(p, service=None):
+    return piece('item', 'itens', p, 144, service)
+
+
+def stamp(p, service=None):
+    return piece('mapa', 'mapa', p, p['lado'], service)
+
+
+def opened(e):
+    return Image.open(os.path.join(OUT, *e['src'].split('/')[3:])).convert('RGBA')
+
+
+def portrait(e):
+    """The round portrait as the game shows it, at twice a phone's size."""
+    im = Image.open(os.path.join(OUT, *e['retrato'].split('/')[3:])).convert('RGBA').resize((88, 88), Image.LANCZOS)
+    back = Image.new('RGBA', im.size, PAPER)
+    back.alpha_composite(im)
     mask = Image.new('L', (88, 88), 0)
     ImageDraw.Draw(mask).ellipse((0, 0, 87, 87), fill=255)
     out = Image.new('RGBA', (88, 88))
-    out.paste(face, (0, 0), mask)
+    out.paste(back, (0, 0), mask)
+    return out
+
+
+def tiny(e):
+    """A small picture at the size a phone shows it, and at twice that."""
+    im = opened(e)
+    out = Image.new('RGBA', (96, 60))
+    for side, x in ((28, 4), (56, 38)):
+        small = im.resize((side, side), Image.LANCZOS)
+        out.alpha_composite(small, (x, (60 - side) // 2))
     return out
 
 
@@ -117,27 +186,36 @@ def sheet(name, entries, cell, show):
     page = Image.new('RGB', (cols * cell, -(-len(entries) // cols) * (cell + 14)), '#f4ede0')
     pen = ImageDraw.Draw(page)
     for i, (key, e) in enumerate(entries.items()):
-        im = show(e, Image.open(os.path.join(OUT, *e['src'].split('/')[3:])).convert('RGBA'))
+        im = show(e)
         x, y = i % cols * cell, i // cols * (cell + 14)
         page.paste(im, (x + (cell - im.width) // 2, y + 5), im)
-        pen.text((x + 4, y + cell), key.split('/', 1)[1][:cell // 6], fill='#3a3640')
+        pen.text((x + 4, y + cell), key.split('/', 1)[1].replace('terreno/', '').replace('evento/', '')[:cell // 6], fill='#3a3640')
     page.save(os.path.join(REV, name), quality=88)
 
 
 def main():
-    for d in (os.path.join(OUT, 'figuras'), os.path.join(OUT, 'cenas'), REV):
+    for d in (*[os.path.join(OUT, f) for f in FOLDERS], REV):
         os.makedirs(d, exist_ok=True)
     with ProcessPoolExecutor(4) as ex:
-        done = dict(r for r in [*ex.map(figure, cat['figuras']), *ex.map(scene, cat['cenas'])] if r)
+        done = dict(r for r in [*ex.map(figure, cat['figuras']), *ex.map(scene, cat['cenas']), *ex.map(item, cat['itens']), *ex.map(stamp, cat['mapa'])] if r)
     with open(LIST, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(done, f, ensure_ascii=False, indent='\t')
         f.write('\n')
+    made = {v.split('/', 3)[3] for e in done.values() for k, v in e.items() if k in ('src', 'retrato')}
+    for folder in FOLDERS:  # what an earlier run made and this one didn't
+        for name in os.listdir(os.path.join(OUT, folder)):
+            if f'{folder}/{name}' not in made:
+                os.remove(os.path.join(OUT, folder, name))
     if done:
-        sheet('folha.jpg', done, 200, lambda e, im: im.thumbnail((190, 190)) or im)
-        faces = {k: e for k, e in done.items() if 'face' in e}
+        sheet('folha.jpg', done, 200, lambda e: (lambda im: im.thumbnail((190, 190)) or im)(opened(e)))
+        faces = {k: e for k, e in done.items() if 'retrato' in e}
         if faces:
             sheet('rostos.jpg', faces, 110, portrait)
-    print(len(done), 'de', len(cat['figuras']) + len(cat['cenas']), 'imagens; as outras seguem desenhadas em código')
+        small = {k: e for k, e in done.items() if k.startswith(('item/', 'mapa/'))}
+        if small:
+            sheet('miudos.jpg', small, 110, tiny)
+    total = len(cat['figuras']) + len(cat['cenas']) + len(cat['itens']) + len(cat['mapa'])
+    print(f'{SERVICE}: {len(done)} de {total} imagens; as outras seguem desenhadas em código')
 
 
 if __name__ == '__main__':
