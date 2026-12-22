@@ -1,0 +1,366 @@
+<script lang="ts">
+	// The road north: a tall board of hexes, south at the bottom, scrolled with a thumb. Only
+	// what somebody has seen is drawn; the rest is blank paper. Tapping a hex picks it as the
+	// destination; with a keyboard, the arrows walk a cursor and Enter picks.
+	import { untrack } from 'svelte';
+	import { reducedMotion } from '$lib/feel.svelte';
+	import Retrato from '../art/Retrato.svelte';
+	import { heroName, regions } from '../dados';
+	import { useJogo } from '../jogo.svelte';
+	import type { Hero, Place, Step } from '../types';
+	import { center, height, key, next, outline, R, width, W } from './hex';
+	import Marcador from './Marcador.svelte';
+	import Tempo from './Tempo.svelte';
+	import Terrenos from './Terrenos.svelte';
+
+	let { target, onpick, colors }: { target: { x: number; y: number } | null; onpick: (x: number, y: number) => void; colors: Record<string, string> } = $props();
+
+	const jogo = useJogo();
+	const map = $derived(jogo.v.map!);
+	const w = $derived(width(map.cols));
+	const h = $derived(height(map.rows));
+	const at = $derived(new Map(map.tiles.map((t) => [key(t.x, t.y), t])));
+	const places = $derived(new Map(map.places.map((p) => [key(p.x, p.y), p])));
+	const current = $derived(jogo.current);
+	const reach = $derived<Map<string, Step>>(new Map((current && !jogo.playing ? (jogo.v.reach[current.id] ?? []) : []).map((s) => [key(s.x, s.y), s])));
+	const way = $derived.by(() => {
+		const s = target && reach.get(key(target.x, target.y));
+		if (!s || !current) return null;
+		const pts: [number, number][] = [[current.x, current.y]];
+		for (let i = 0; i < s.way.length; i += 2) pts.push([s.way[i], s.way[i + 1]]);
+		return pts.map(([x, y]) => center(x, y, map.rows));
+	});
+
+	const hex = outline(R - 0.6);
+	const full = outline(R + 0.4);
+	const hash = (x: number, y: number) => ((x * 73 + y * 151 + x * y * 31) % 97) / 97;
+
+	// The road is one line through the hexes it crosses.
+	const roads = $derived.by(() => {
+		let d = '';
+		for (const t of map.tiles) {
+			if (t.t !== 'estrada') continue;
+			const c = center(t.x, t.y, map.rows);
+			const s = t.y & 1;
+			for (const [nx, ny] of [[t.x + 1, t.y], [t.x - 1 + s, t.y + 1], [t.x + s, t.y + 1]]) {
+				if (at.get(key(nx, ny))?.t !== 'estrada') continue;
+				const n = center(nx, ny, map.rows);
+				d += `M${c.cx.toFixed(1)} ${c.cy.toFixed(1)}L${n.cx.toFixed(1)} ${n.cy.toFixed(1)}`;
+			}
+			d += `M${c.cx.toFixed(1)} ${c.cy.toFixed(1)}h.01`;
+		}
+		return d;
+	});
+	const symbol = (t: string, y: number) => (t === 'floresta' && y >= 24 ? 'pinhal' : t);
+
+	// Creatures stand on the map as portraits, not as drawings in it.
+	const crowds = $derived(map.places.filter((p) => (p.kind === 'grupo' || p.kind === 'pressagio') && !p.done && p.foes?.length));
+	const marks = $derived(map.places.filter((p) => p.kind !== 'grupo' && p.kind !== 'pressagio'));
+	const pc = (x: number, y: number) => {
+		const c = center(x, y, map.rows);
+		return `left: ${(c.cx / w) * 100}%; top: ${(c.cy / h) * 100}%`;
+	};
+	/** Heroes on the same hex stand side by side. */
+	function shift(o: Hero): string {
+		const same = jogo.v.heroes.filter((b) => b.x === o.x && b.y === o.y);
+		const i = same.findIndex((b) => b.id === o.id);
+		const n = same.length;
+		const crowd = places.get(key(o.x, o.y)) ? 13 : 0;
+		if (n === 1) return `margin: ${crowd}px 0 0 0`;
+		return `margin: ${(n === 3 && i === 1 ? -9 : 7) + crowd}px 0 0 ${(i - (n - 1) / 2) * 21}px`;
+	}
+
+	// ---- Scrolling to the hero ----
+	let box = $state<HTMLDivElement>();
+	let sheet = $state<HTMLDivElement>();
+	export function show(x: number, y: number, smooth = true) {
+		if (!box || !sheet) return;
+		const c = center(x, y, map.rows);
+		const top = (c.cy / h) * sheet.clientHeight - box.clientHeight * 0.58;
+		box.scrollTo({ top, behavior: smooth && !reducedMotion ? 'smooth' : 'instant' });
+	}
+	let seen = '';
+	$effect(() => {
+		if (!box || !current) return;
+		const id = `${current.id}:${current.x},${current.y}`;
+		const first = !seen;
+		if (id === seen) return;
+		seen = id;
+		const { x, y } = current;
+		untrack(() => show(x, y, !first));
+	});
+
+	// ---- The keyboard ----
+	let cursor = $state<{ x: number; y: number } | null>(null);
+	const describe = (x: number, y: number): string => {
+		const t = at.get(key(x, y));
+		if (!t) return 'Ninguém viu ainda';
+		const names: Record<string, string> = { estrada: 'estrada', campo: 'campo', floresta: 'floresta', charco: 'charco', encosta: 'encosta', neve_funda: 'neve funda', agua: 'água', penhasco: 'penhasco' };
+		const p = places.get(key(x, y));
+		const s = reach.get(key(x, y));
+		const who = jogo.v.heroes.filter((o) => o.x === x && o.y === y).map((o) => heroName(o.id));
+		return [p?.name, names[t.t] ?? t.t, who.join(', '), s ? `${s.cost} ${s.cost === 1 ? 'passo' : 'passos'}` : 'fora de alcance hoje'].filter(Boolean).join(', ');
+	};
+	function onkey(e: KeyboardEvent) {
+		const dirs: Record<string, 'cima' | 'baixo' | 'esquerda' | 'direita'> = { ArrowUp: 'cima', ArrowDown: 'baixo', ArrowLeft: 'esquerda', ArrowRight: 'direita' };
+		const dir = dirs[e.key];
+		if (dir) {
+			e.preventDefault();
+			const from = cursor ?? target ?? (current ? { x: current.x, y: current.y } : { x: 3, y: 0 });
+			const [x, y] = next(from.x, from.y, dir);
+			if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) return;
+			cursor = { x, y };
+			jogo.said = describe(x, y);
+			show(x, y);
+		} else if ((e.key === 'Enter' || e.key === ' ') && cursor) {
+			e.preventDefault();
+			onpick(cursor.x, cursor.y);
+		}
+	}
+
+	const label = (p: Place) => `${p.name}${p.foes?.length ? `: ${p.foes.map((f) => f.name).join(', ')}` : ''}`;
+</script>
+
+<div class="frame">
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+	<div class="box" bind:this={box} tabindex="0" role="application" aria-label="Mapa. Use as setas para andar com o cursor e Enter para escolher." onkeydown={onkey} onblur={() => (cursor = null)}>
+		<div class="sheet" bind:this={sheet} style="aspect-ratio: {w} / {h}; {Object.entries(colors).map(([k, c]) => `--${k}: ${c}`).join(';')}">
+			<svg viewBox="0 0 {w} {h}" aria-hidden="true">
+				<Terrenos />
+				<!-- the names of the four lands, on the paper -->
+				{#each regions as r, i (r)}
+					<text x={w / 2} y={center(0, i * 8 + 4, map.rows).cy} class="land">{r}</text>
+				{/each}
+				{#each map.tiles as t (key(t.x, t.y))}
+					{@const c = center(t.x, t.y, map.rows)}
+					{@const k = hash(t.x, t.y)}
+					<g transform="translate({c.cx.toFixed(2)} {c.cy.toFixed(2)})" class="tile" class:far={!t.near}>
+						<polygon points={full} class="ground {t.t}" />
+						<polygon points={hex} fill="#fff" opacity={k * 0.16} />
+						{#if t.t !== 'estrada'}<use href="#nv-{symbol(t.t, t.y)}" transform={k > 0.5 ? 'scale(-1 1)' : undefined} />{/if}
+					</g>
+				{/each}
+				<path d={roads} class="road edge" /><path d={roads} class="road" />
+				{#each map.tiles as t (key(t.x, t.y))}
+					{@const s = reach.get(key(t.x, t.y))}
+					{@const c = center(t.x, t.y, map.rows)}
+					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+					<polygon points={hex} transform="translate({c.cx.toFixed(2)} {c.cy.toFixed(2)})" class="cell" class:can={!!s} onclick={() => onpick(t.x, t.y)} />
+				{/each}
+				{#each marks as p (p.id)}
+					{@const c = center(p.x, p.y, map.rows)}
+					<g transform="translate({c.cx.toFixed(2)} {(c.cy - 1).toFixed(2)})" class="mark"><Marcador place={p} /></g>
+				{/each}
+				{#if way}
+					<polyline points={way.map((p) => `${p.cx},${p.cy}`).join(' ')} class="way" />
+				{/if}
+				{#each reach.values() as s (key(s.x, s.y))}
+					{@const c = center(s.x, s.y, map.rows)}
+					<g class="cost" transform="translate({(c.cx + W * 0.3).toFixed(1)} {(c.cy + R * 0.42).toFixed(1)})"><circle r="6.5" /><text y="3">{s.cost}</text></g>
+				{/each}
+				{#if target}
+					{@const c = center(target.x, target.y, map.rows)}
+					<polygon points={hex} transform="translate({c.cx} {c.cy})" class="aim" />
+				{/if}
+				{#if cursor}
+					{@const c = center(cursor.x, cursor.y, map.rows)}
+					<polygon points={hex} transform="translate({c.cx} {c.cy})" class="cursor" />
+				{/if}
+			</svg>
+			{#each crowds as p (p.id)}
+				<span class="crowd" class:omen={p.kind === 'pressagio'} style={pc(p.x, p.y)} role="img" aria-label={label(p)}>
+					<Retrato tipo="inimigo" id={p.foes![0].def} size={34} ring={p.kind === 'pressagio' ? '#5a4d7a' : '#b5524a'} />
+					{#if p.foes!.length > 1}<i>{p.foes!.length}</i>{/if}
+					{#if p.quest}<i class="quest">!</i>{/if}
+				</span>
+			{/each}
+			{#each jogo.v.heroes as o (o.id)}
+				<button class="token" class:mine={jogo.can(o.id)} class:sel={current?.id === o.id} class:done={o.done} style="{pc(o.x, o.y)}; {shift(o)}" tabindex="-1" onclick={() => (jogo.can(o.id) ? (jogo.sel = o.id) : onpick(o.x, o.y))} aria-label="{heroName(o.id)}{o.done ? ', acampou' : ''}">
+					<Retrato id={o.id} size={32} ring={jogo.can(o.id) ? '#a8501f' : '#3b5a7a'} twice={current?.id === o.id} />
+				</button>
+			{/each}
+		</div>
+	</div>
+	<Tempo season={jogo.v.season} />
+</div>
+
+<style>
+	.frame {
+		position: relative;
+		width: 100%;
+		height: 100%;
+		container-type: size;
+		background: #e6ddcb;
+	}
+	.box {
+		height: 100%;
+		overflow-y: auto;
+		overflow-x: hidden;
+		overscroll-behavior: contain;
+		scrollbar-width: none;
+	}
+	.box:focus-visible {
+		outline: 3px solid var(--nv-ember);
+		outline-offset: -3px;
+	}
+	.sheet {
+		position: relative;
+		width: 100%;
+		max-width: 480px;
+		margin: 0 auto 20px;
+		background: repeating-linear-gradient(115deg, #e6ddcb 0 16px, #e9e1d1 16px 34px);
+	}
+	svg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		display: block;
+	}
+	.land {
+		font: 600 22px var(--nv-serif);
+		letter-spacing: 0.12em;
+		fill: #a89c86;
+		text-anchor: middle;
+	}
+	.ground {
+		fill: var(--chao);
+		transition: fill 2s;
+	}
+	.ground.agua {
+		fill: var(--agua);
+	}
+	.ground.charco {
+		fill: color-mix(in srgb, var(--chao) 55%, var(--agua));
+	}
+	.ground.floresta {
+		fill: color-mix(in srgb, var(--chao) 72%, var(--mato));
+	}
+	.ground.encosta,
+	.ground.penhasco {
+		fill: color-mix(in srgb, var(--chao) 74%, var(--rocha));
+	}
+	.ground.neve_funda {
+		fill: color-mix(in srgb, var(--chao) 25%, #f3f7f9);
+	}
+	.tile.far {
+		opacity: 0.68;
+	}
+	.road {
+		fill: none;
+		stroke: #f0e3c2;
+		stroke-width: 12;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		pointer-events: none;
+	}
+	.road.edge {
+		stroke: var(--sombra);
+		stroke-width: 15;
+		opacity: 0.55;
+	}
+	.cell {
+		fill: transparent;
+		stroke: rgba(59, 58, 69, 0.12);
+		stroke-width: 0.8;
+	}
+	.cell.can {
+		fill: rgba(255, 250, 235, 0.3);
+		stroke: rgba(59, 58, 69, 0.6);
+		stroke-width: 1.5;
+		cursor: pointer;
+	}
+	.mark,
+	.cost {
+		pointer-events: none;
+	}
+	.cost circle {
+		fill: #fffaf0;
+		stroke: rgba(59, 58, 69, 0.5);
+		stroke-width: 0.8;
+	}
+	.cost text {
+		font: 700 9px var(--sans);
+		fill: #3b3a45;
+		text-anchor: middle;
+	}
+	.way {
+		fill: none;
+		stroke: #3b3a45;
+		stroke-width: 3;
+		stroke-dasharray: 1 7;
+		stroke-linecap: round;
+		pointer-events: none;
+	}
+	.aim {
+		fill: rgba(224, 123, 57, 0.22);
+		stroke: #a8501f;
+		stroke-width: 3;
+		pointer-events: none;
+	}
+	.cursor {
+		fill: none;
+		stroke: #3b3a45;
+		stroke-width: 2.4;
+		stroke-dasharray: 6 4;
+		pointer-events: none;
+	}
+	.crowd,
+	.token {
+		position: absolute;
+		transform: translate(-50%, -50%);
+	}
+	.crowd {
+		pointer-events: none;
+	}
+	.crowd i {
+		position: absolute;
+		right: -5px;
+		bottom: -4px;
+		min-width: 16px;
+		height: 16px;
+		display: grid;
+		place-items: center;
+		border-radius: 8px;
+		background: #8a3d35;
+		color: #fff;
+		font: 700 10.5px/1 var(--sans);
+	}
+	.crowd i.quest {
+		right: auto;
+		left: -5px;
+		background: #35634d;
+	}
+	.crowd.omen {
+		filter: drop-shadow(0 0 7px rgba(90, 77, 122, 0.8));
+	}
+	.token {
+		z-index: 2;
+		padding: 0;
+		border: 0;
+		background: none;
+		border-radius: 50%;
+		transition:
+			left 0.17s linear,
+			top 0.17s linear,
+			margin 0.17s;
+	}
+	/* The token is small, but its place to tap isn't. */
+	.token::before {
+		content: '';
+		position: absolute;
+		inset: -6px;
+	}
+	.token.sel {
+		z-index: 3;
+	}
+	.token.done {
+		filter: saturate(0.45) brightness(0.92);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.token,
+		.ground {
+			transition: none;
+		}
+	}
+</style>

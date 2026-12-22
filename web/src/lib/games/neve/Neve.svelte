@@ -1,0 +1,543 @@
+<script lang="ts">
+	// A journey of Antes da Neve. This file is the frame: it hands the server's view to the
+	// controller (jogo.svelte.ts), picks the screen for the phase, and keeps the music, the
+	// wind and the sheets that any screen can open.
+	import { untrack } from 'svelte';
+	import { fade, fly } from 'svelte/transition';
+	import { api, type Room } from '$lib/api';
+	import Icon from '$lib/components/Icon.svelte';
+	import { feel, ms, saveFeel } from '$lib/feel.svelte';
+	import Glifo from './art/Glifo.svelte';
+	import { hush, unlock } from './audio/core';
+	import { Music, musicWanted, saveMusicWanted } from './audio/music';
+	import { Wind } from './audio/sfx';
+	import { heroName, levelName } from './dados';
+	import { Jogo, provide } from './jogo.svelte';
+	import Calendario from './mapa/Calendario.svelte';
+	import Alforje from './partes/Alforje.svelte';
+	import Diario from './partes/Diario.svelte';
+	import Ficha from './partes/Ficha.svelte';
+	import Folha from './partes/Folha.svelte';
+	import Rolagem from './partes/Rolagem.svelte';
+	import { rules } from './rules';
+	import Combate from './telas/Combate.svelte';
+	import Encontro from './telas/Encontro.svelte';
+	import Espolio from './telas/Espolio.svelte';
+	import Estrada from './telas/Estrada.svelte';
+	import Fim from './telas/Fim.svelte';
+	import Preparo from './telas/Preparo.svelte';
+	import Sino from './telas/Sino.svelte';
+	import Title from './Title.svelte';
+	import type { View } from './types';
+
+	let {
+		room,
+		match,
+		me,
+		isHost,
+		onroom,
+		onchat,
+		onleave,
+		unread = 0
+	}: {
+		room: Room;
+		match: View;
+		me: string;
+		isHost: boolean;
+		onroom: (r: Room) => void;
+		onchat: () => void;
+		onleave: () => void;
+		unread?: number;
+		onplayer?: (userId: string) => void;
+	} = $props();
+
+	const jogo = untrack(() => new Jogo($state.snapshot(match) as View, room, (r) => onroom(r)));
+	provide(jogo);
+	$effect.pre(() => {
+		jogo.room = room;
+		jogo.me = me;
+		jogo.host = isHost;
+	});
+	$effect(() => {
+		const next = $state.snapshot(match) as View;
+		untrack(() => jogo.receive(next));
+	});
+	$effect(() => () => jogo.stop());
+	// Someone the host was playing for is back: their heroes are theirs again when they act,
+	// but a person who left the room gives nothing back, so the list only drops other journeys'.
+	$effect(() => {
+		const here = new Set(jogo.v.heroes.map((h) => h.id));
+		if (untrack(() => jogo.stand).some((s) => !here.has(s))) jogo.stand = untrack(() => jogo.stand).filter((s) => here.has(s));
+	});
+
+	const v = $derived(jogo.v);
+	const sheet = $derived(jogo.sheet);
+	const snowing = $derived(v.season === 'neve');
+
+	// ---- Sound ----
+	const music = new Music();
+	const wind = new Wind();
+	let musicOn = $state(musicWanted());
+	const tune = $derived.by((): [string, { snow?: boolean; build?: number }] => {
+		const snow = snowing;
+		if (!musicOn) return ['', {}];
+		switch (v.phase) {
+			case 'preparo':
+				return ['tema', {}];
+			case 'sino':
+				return ['fogueira', {}];
+			case 'fim':
+				return [v.ending?.won ? 'vitoria' : 'derrota', {}];
+			case 'encontro':
+			case 'combate': {
+				const defs = v.fight?.foes.map((f) => f.def) ?? v.meeting?.foes.map((f) => f.def) ?? [];
+				const heart = v.fight?.foes.find((f) => f.def === 'coracao_da_invernia');
+				// The bell's theme comes in, one part more for each quarter of her life gone.
+				if (heart) return ['coracao', { build: Math.min(3, Math.floor((1 - heart.hp / heart.max) * 4)) }];
+				if (defs.includes('invernia')) return ['manto', {}];
+				const great = ['ceifador_de_palha', 'velha_galhada', 'barqueiro', 'uivante', 'ceifeira_de_geada', 'coruja_palida', 'lobo_magro', 'dama_do_silencio'];
+				return [defs.some((d) => great.includes(d)) ? 'guardiao' : 'combate', {}];
+			}
+		}
+		if (jogo.sheet?.kind === 'vila') return ['vila', {}];
+		const busy = jogo.controlled.find((h) => h.busy)?.busy;
+		if (busy?.kind === 'marco') return ['fogueira', {}];
+		if (jogo.controlled.length && jogo.controlled.every((h) => h.done)) return ['fogueira', {}];
+		const y = jogo.current?.y ?? v.region * 8;
+		return [['trigal', 'bosque', 'charneca', 'serra'][Math.min(3, Math.floor(y / 8))], { snow }];
+	});
+	$effect(() => music.play(...tune));
+	$effect(() => wind.set(snowing && feel.sound && v.phase !== 'fim'));
+	$effect(() => () => {
+		music.destroy();
+		wind.stop();
+	});
+	// Browsers only let sound start from a tap, so every one of them wakes it.
+	function wake() {
+		const start = () => {
+			music.sync();
+			wind.set(snowing && feel.sound && v.phase !== 'fim');
+		};
+		if (unlock()) start();
+		else setTimeout(start, 250);
+	}
+	$effect(() => {
+		const onhide = () => hush(document.hidden);
+		document.addEventListener('visibilitychange', onhide);
+		return () => document.removeEventListener('visibilitychange', onhide);
+	});
+	function flipMusic() {
+		musicOn = !musicOn;
+		saveMusicWanted(musicOn);
+	}
+	function flipSound() {
+		feel.sound = !feel.sound;
+		saveFeel();
+	}
+
+	// ---- The room ----
+	let leaving = $state(false);
+	let ending = $state(false);
+	async function again() {
+		ending = true;
+		try {
+			await api.post<Room>(`/rooms/${room.code}/stop`, {});
+			onroom(await api.post<Room>(`/rooms/${room.code}/start`, {}));
+		} catch (err) {
+			jogo.fail(err);
+		} finally {
+			ending = false;
+		}
+	}
+	async function toLobby() {
+		ending = true;
+		try {
+			onroom(await api.post<Room>(`/rooms/${room.code}/stop`, {}));
+		} catch (err) {
+			jogo.fail(err);
+		} finally {
+			ending = false;
+		}
+	}
+</script>
+
+<svelte:window onpointerdown={wake} />
+
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<main class="neve" aria-busy={jogo.busy || jogo.playing} onclickcapture={jogo.skip}>
+	<header>
+		<button class="round" onclick={() => jogo.open({ kind: 'menu' })} aria-label="Menu"><Glifo nome="ajustes" size={22} /></button>
+		<h1><Title size={34} /></h1>
+		<button class="round" onclick={onchat} aria-label={unread ? `Chat, ${unread} novas` : 'Chat'}><Icon name="chat" size={21} />{#if unread}<i aria-hidden="true">{unread}</i>{/if}</button>
+	</header>
+
+	{#if v.phase === 'preparo'}<Preparo />
+	{:else if v.phase === 'encontro' && v.meeting}<Encontro />
+	{:else if v.phase === 'combate' && v.fight}<Combate />
+	{:else if v.phase === 'espolio' && v.loot}<Espolio />
+	{:else if v.phase === 'sino'}<Sino />
+	{:else if v.phase === 'fim' && v.ending}<Fim onagain={again} onlobby={toLobby} busy={ending} />
+	{:else if v.map}<Estrada />{/if}
+
+	<Rolagem />
+
+	{#if sheet?.kind === 'alforje'}<Folha title="Alforje" onclose={jogo.close}><Alforje /></Folha>
+	{:else if sheet?.kind === 'diario'}<Folha title="Diário" onclose={jogo.close}><Diario /></Folha>
+	{:else if sheet?.kind === 'calendario'}<Folha title="Calendário" onclose={jogo.close}><Calendario full /></Folha>
+	{:else if sheet?.kind === 'ficha' && jogo.hero(sheet.hero)}<Folha title={heroName(sheet.hero)} onclose={jogo.close}><Ficha hero={jogo.hero(sheet.hero)!} /></Folha>
+	{:else if sheet?.kind === 'regras'}
+		<Folha title="Como jogar" onclose={jogo.close}><ol class="rules">{#each rules as r, i (i)}<li>{r}</li>{/each}</ol></Folha>
+	{:else if sheet?.kind === 'menu'}
+		<Folha title="Antes da Neve" onclose={() => ((leaving = false), jogo.close())}>
+			<p class="nv-muted">Sala {room.code} · {levelName[v.difficulty]}</p>
+			<button class="nv-row" onclick={() => jogo.open({ kind: 'regras' })}><Icon name="book" size={20} /><span class="grow"><b>Como jogar</b></span></button>
+			<button class="nv-row" role="switch" aria-checked={musicOn} onclick={flipMusic}><Glifo nome="musica" size={22} /><span class="grow"><b>Música</b></span><span>{musicOn ? 'Ligada' : 'Desligada'}</span></button>
+			<button class="nv-row" role="switch" aria-checked={feel.sound} onclick={flipSound}><Icon name={feel.sound ? 'sound' : 'mute'} size={20} /><span class="grow"><b>Efeitos</b></span><span>{feel.sound ? 'Ligados' : 'Desligados'}</span></button>
+			{#if isHost}
+				{#if leaving}
+					<p>Acabar agora encerra a jornada de todo mundo, sem volta.</p>
+					<button class="nv-btn main" disabled={ending} onclick={toLobby}>Acabar a jornada</button>
+				{:else}<button class="nv-btn" onclick={() => (leaving = true)}>Acabar a jornada…</button>{/if}
+			{:else}<button class="nv-btn" onclick={onleave}>Sair</button>{/if}
+		</Folha>
+	{/if}
+
+	{#if jogo.banner}
+		{#key jogo.banner.id}
+			<div class="banner {jogo.banner.tone}" in:fade={{ duration: ms(220) }}>
+				<Glifo nome={jogo.banner.glyph} size={46} />
+				<h2>{jogo.banner.title}</h2>
+				<p>{jogo.banner.text}</p>
+			</div>
+		{/key}
+	{/if}
+
+	<div class="toasts" aria-hidden="true">
+		{#each jogo.toasts as t (t.id)}<p class={t.tone} in:fly={{ y: -10, duration: ms(180) }} out:fade={{ duration: ms(180) }}>{t.text}</p>{/each}
+	</div>
+	<p class="sr" aria-live="polite">{jogo.said}</p>
+</main>
+
+<style>
+	:global(body:has(.neve)) {
+		background: #f4ede0;
+	}
+	.neve {
+		--nv-paper: #f4ede0;
+		--nv-ink: #3b3a45;
+		--nv-ink-2: #5f5e6c;
+		--nv-line: #d5c9b1;
+		--nv-ember: #a8501f;
+		--nv-bronze: #b08d57;
+		--nv-serif: 'Cormorant Garamond', Georgia, serif;
+		position: relative;
+		height: 100dvh;
+		display: flex;
+		flex-direction: column;
+		overflow: clip;
+		background: var(--nv-paper);
+		color: var(--nv-ink);
+		color-scheme: light;
+		font-family: var(--sans);
+		user-select: none;
+		-webkit-user-select: none;
+	}
+	/* Cormorant's own figures are old-style (a 1 that reads as an I). The `font` shorthand resets
+	   this in every rule that uses it, hence the !important. */
+	.neve :global(*) {
+		font-variant-numeric: lining-nums !important;
+	}
+	:global(:where(.neve) button) {
+		font-family: inherit;
+		color: inherit;
+		cursor: pointer;
+		touch-action: manipulation;
+	}
+	:global(:where(.neve) button:disabled) {
+		cursor: default;
+	}
+	.neve :global(:focus-visible:not(.folha)) {
+		outline: 3px solid #3b5a7a;
+		outline-offset: 2px;
+	}
+	header {
+		flex: none;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: calc(2px + var(--safe-top)) 6px 2px;
+	}
+	h1 {
+		margin: 0;
+		font-size: 0;
+	}
+	.round {
+		position: relative;
+		width: 44px;
+		height: 44px;
+		display: grid;
+		place-items: center;
+		border: 0;
+		background: none;
+	}
+	.round i {
+		position: absolute;
+		top: 3px;
+		right: 2px;
+		min-width: 17px;
+		padding: 0 4px;
+		border-radius: 9px;
+		background: var(--nv-ember);
+		color: #fff;
+		font: 700 11px/17px var(--sans);
+	}
+	:global(:where(.neve) .nv-btn) {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 7px;
+		width: 100%;
+		min-height: 48px;
+		padding: 6px 14px;
+		border: 1.5px solid var(--nv-ink);
+		border-radius: 14px;
+		background: #fffaf0;
+		font-size: 15.5px;
+		font-weight: 600;
+		line-height: 1.15;
+		text-align: center;
+	}
+	:global(:where(.neve) .nv-btn.main) {
+		background: var(--nv-ember);
+		border-color: var(--nv-ember);
+		color: #fff6e6;
+	}
+	:global(:where(.neve) .nv-btn.small) {
+		flex-wrap: wrap;
+		min-height: 44px;
+		padding: 5px 8px;
+		border-width: 1px;
+		border-radius: 12px;
+		font-size: 13.5px;
+	}
+	:global(:where(.neve) .nv-btn small) {
+		display: block;
+		font-size: 11.5px;
+		font-weight: 500;
+	}
+	:global(:where(.neve) .nv-btn.small > small) {
+		width: 100%;
+	}
+	:global(:where(.neve) .nv-btn.icon) {
+		width: 48px;
+		padding: 0;
+	}
+	:global(:where(.neve) .nv-btn.on) {
+		background: #fbe9d3;
+		border-color: var(--nv-ember);
+	}
+	:global(:where(.neve) .nv-btn:disabled) {
+		background: #e4dccb;
+		border-color: #cfc4ad;
+		color: #6d6b74;
+	}
+	:global(:where(.neve) .nv-link) {
+		align-self: center;
+		min-height: 44px;
+		padding: 0 12px;
+		border: 0;
+		background: none;
+		color: var(--nv-ember);
+		font-size: 14.5px;
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	:global(:where(.neve) .nv-row) {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		width: 100%;
+		min-height: 56px;
+		padding: 8px 12px;
+		text-align: left;
+		border: 1px solid var(--nv-line);
+		border-radius: 14px;
+		background: #fffaf0;
+		font-size: 14px;
+	}
+	:global(:where(.neve) .nv-row .grow) {
+		flex: 1;
+		min-width: 0;
+	}
+	:global(:where(.neve) .nv-row b) {
+		display: block;
+		font: 600 18px/1.15 var(--nv-serif);
+	}
+	:global(:where(.neve) .nv-row small) {
+		display: block;
+		font-size: 13px;
+		line-height: 1.3;
+		color: var(--nv-ink-2);
+	}
+	:global(:where(.neve) .nv-row .nv-btn) {
+		width: auto;
+		flex: none;
+	}
+	:global(:where(.neve) button.nv-row:disabled) {
+		opacity: 0.6;
+	}
+	:global(:where(.neve) .nv-card) {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		padding: 12px;
+		border: 1px solid var(--nv-line);
+		border-radius: 14px;
+		background: #fbf5e8;
+	}
+	:global(:where(.neve) .nv-muted) {
+		color: var(--nv-ink-2);
+		font-size: 13.5px;
+	}
+	:global(:where(.neve) .nv-float) {
+		position: absolute;
+		left: 50%;
+		top: 30%;
+		z-index: 6;
+		padding: 2px 9px;
+		border-radius: 10px;
+		background: var(--nv-ink);
+		color: #fff;
+		font: 700 15px/1.3 var(--sans);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		pointer-events: none;
+		animation: nv-rise 1.15s ease-out forwards;
+	}
+	:global(:where(.neve) .nv-float.mau) {
+		background: #8a3d35;
+	}
+	:global(:where(.neve) .nv-float.bom) {
+		background: #35634d;
+	}
+	:global(:where(.neve) .nv-float.brasa) {
+		background: var(--nv-ember);
+	}
+	@keyframes -global-nv-rise {
+		from {
+			transform: translate(-50%, 6px);
+			opacity: 0;
+		}
+		15% {
+			opacity: 1;
+		}
+		70% {
+			opacity: 1;
+		}
+		to {
+			transform: translate(-50%, -34px);
+			opacity: 0;
+		}
+	}
+	@keyframes -global-nv-shake {
+		20% {
+			transform: translateX(-6px);
+		}
+		45% {
+			transform: translateX(5px);
+		}
+		70% {
+			transform: translateX(-3px);
+		}
+	}
+	.banner {
+		position: absolute;
+		inset: 0;
+		z-index: 25;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		padding: 30px;
+		background: rgba(244, 237, 224, 0.94);
+		text-align: center;
+	}
+	.banner h2 {
+		margin: 0;
+		font: 600 40px/1.05 var(--nv-serif);
+	}
+	.banner p {
+		margin: 0;
+		max-width: 340px;
+		font-size: 16px;
+		line-height: 1.45;
+	}
+	.banner.mau {
+		background: rgba(52, 48, 66, 0.95);
+		color: #f4ede0;
+	}
+	.toasts {
+		position: absolute;
+		top: calc(112px + var(--safe-top));
+		left: 12px;
+		right: 12px;
+		z-index: 40;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		pointer-events: none;
+	}
+	.toasts p {
+		margin: 0;
+		max-width: 400px;
+		padding: 7px 13px;
+		border-radius: 12px;
+		background: var(--nv-ink);
+		color: #fff;
+		font-size: 13.5px;
+		line-height: 1.3;
+		text-align: center;
+	}
+	.toasts .mau {
+		background: #8a3d35;
+	}
+	.toasts .bom {
+		background: #35634d;
+	}
+	.rules {
+		margin: 0;
+		padding-left: 22px;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		line-height: 1.45;
+	}
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		:global(:where(.neve) .nv-btn:not(:disabled):hover),
+		:global(:where(.neve) button.nv-row:not(:disabled):hover) {
+			filter: brightness(0.96);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		:global(:where(.neve) .nv-float) {
+			animation-duration: 0.9s;
+			animation-timing-function: step-end;
+		}
+	}
+	@media (max-height: 620px) {
+		.toasts {
+			top: 60px;
+		}
+	}
+</style>

@@ -1,0 +1,168 @@
+<script lang="ts">
+	// The roll, big in the middle of the screen. The slots settle one by one; if some failed
+	// and the hero has Brasa, it stops there: tap the ones to light again, or let it be. What
+	// the result would be worth changes with each tap.
+	import { fade, fly } from 'svelte/transition';
+	import { haptic, ms } from '$lib/feel.svelte';
+	import Glifo from '../art/Glifo.svelte';
+	import Retrato from '../art/Retrato.svelte';
+	import { sfx } from '../audio/sfx';
+	import { attrs, heroName } from '../dados';
+	import { useJogo } from '../jogo.svelte';
+	import type { Hero } from '../types';
+	import Brasas from './Brasas.svelte';
+	import Slots from './Slots.svelte';
+
+	const jogo = useJogo();
+
+	// The hero whose roll waits for an answer: in a fight everyone watches it; on the road,
+	// only whoever is playing it.
+	const waiting = $derived.by((): Hero | undefined => {
+		if (jogo.playing) return undefined;
+		const v = jogo.v;
+		if (v.phase === 'combate') return jogo.hero(v.fight?.acting)?.roll ? jogo.hero(v.fight?.acting) : undefined;
+		if (v.phase === 'encontro') return jogo.hero(v.meeting?.hero)?.roll ? jogo.hero(v.meeting?.hero) : undefined;
+		return jogo.controlled.find((h) => h.roll);
+	});
+	const roll = $derived(waiting?.roll);
+	const live = $derived(jogo.roll);
+	const mine = $derived(jogo.can(waiting?.id));
+	let picked = $state<number[]>([]);
+	$effect(() => {
+		// A new roll starts with nothing chosen.
+		void waiting?.id;
+		void roll?.label;
+		void jogo.v.seq;
+		picked = [];
+	});
+
+	const hits = $derived(roll ? roll.slots.filter((s) => s.ok).length + picked.length : 0);
+	const worth = $derived(roll?.by_hits[hits] ?? '');
+	const failed = $derived(roll ? roll.slots.filter((s) => !s.ok).length : 0);
+
+	function pick(i: number) {
+		if (!waiting || jogo.locked) return;
+		if (picked.includes(i)) picked = picked.filter((p) => p !== i);
+		else if (picked.length < waiting.brasa) picked = [...picked, i];
+		else {
+			jogo.toast(`${heroName(waiting.id)} só tem ${waiting.brasa === 1 ? '1 Brasa' : `${waiting.brasa} Brasas`}.`);
+			return;
+		}
+		sfx.tap();
+		haptic('tap');
+	}
+	const answer = (slots: number[]) => waiting && jogo.act({ type: 'reignite', hero: waiting.id, slots });
+</script>
+
+{#if live || (waiting && roll)}
+	{@const id = live?.hero ?? waiting?.id ?? ''}
+	<div class="veil" class:live={!!live} in:fade={{ duration: ms(130) }}>
+		<div class="card" class:perfect={live?.perfect && live.shown === live.slots.length} role={roll && mine ? 'dialog' : 'status'} aria-label="Rolagem de {heroName(id)}" in:fly={{ y: 16, duration: ms(180) }}>
+			<div class="who">
+				<Retrato {id} size={40} ring="var(--nv-bronze)" />
+				<div>
+					<b>{live?.label ?? roll?.label}</b>
+					<small>{heroName(id)}{roll && !live ? ` · ${attrs[roll.attr]}` : ''} · {live?.chance ?? roll?.chance}% por slot</small>
+				</div>
+				{#if waiting && !live}<Brasas n={waiting.brasa} max={waiting.max_brasa} size={16} />{/if}
+			</div>
+			{#if live}
+				<Slots slots={live.slots} shown={live.shown} size={54} />
+				<p class="note" aria-hidden="true">
+					{#if live.shown < live.slots.length}&nbsp;{:else if live.perfect}<strong>Perfeito</strong>{:else}{live.slots.filter((s) => s.ok).length} de {live.slots.length}{/if}
+				</p>
+			{:else if roll && waiting}
+				<Slots slots={roll.slots} size={54} {picked} onpick={mine ? pick : undefined} />
+				<p class="note">
+					{#if roll.need}<span class="need">Precisa de {roll.need}:</span>{/if}
+					<strong class:good={!roll.need || hits >= roll.need}>{hits === roll.slots.length && roll.kind === 'habilidade' ? 'Perfeito: ' : ''}{worth}</strong>
+				</p>
+				{#if mine}
+					<p class="hint">{picked.length ? 'Reacender acerta o slot com certeza.' : failed === 1 ? 'Toque no slot que falhou para gastar 1 Brasa nele.' : 'Toque nos slots que falharam para gastar 1 Brasa em cada.'}</p>
+					<div class="two">
+						<button class="nv-btn" disabled={jogo.locked} onclick={() => answer([])}>Ficar assim</button>
+						<button class="nv-btn main" disabled={jogo.locked || !picked.length} onclick={() => answer(picked)}>
+							<Glifo nome="brasa" size={18} />Reacender{picked.length ? ` (${picked.length})` : ''}
+						</button>
+					</div>
+				{:else}
+					<p class="hint">{jogo.person(waiting.owner)} decide se gasta Brasa.</p>
+				{/if}
+			{/if}
+		</div>
+	</div>
+{/if}
+
+<style>
+	.veil {
+		position: absolute;
+		inset: 0;
+		z-index: 35;
+		display: grid;
+		place-items: center;
+		padding: 16px;
+		background: rgba(244, 237, 224, 0.42);
+	}
+	.card {
+		width: 100%;
+		max-width: 360px;
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		padding: 16px;
+		border-radius: 18px;
+		border: 1.5px solid var(--nv-ink);
+		background: var(--nv-paper);
+		box-shadow: 0 10px 34px rgba(40, 38, 48, 0.28);
+	}
+	.card.perfect {
+		border-color: var(--nv-bronze);
+		box-shadow:
+			0 0 0 4px rgba(176, 141, 87, 0.35),
+			0 10px 34px rgba(40, 38, 48, 0.28);
+	}
+	.who {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.who div {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.who b {
+		font: 600 20px/1.1 var(--nv-serif);
+	}
+	.who small,
+	.hint {
+		color: var(--nv-ink-2);
+		font-size: 13px;
+	}
+	p {
+		margin: 0;
+		text-align: center;
+	}
+	.note {
+		min-height: 24px;
+		font-size: 16px;
+		font-variant-numeric: tabular-nums;
+	}
+	.note strong {
+		font-size: 17px;
+	}
+	.need {
+		color: var(--nv-ink-2);
+		font-size: 14px;
+		margin-right: 6px;
+	}
+	.good {
+		color: #35634d;
+	}
+	.two {
+		display: grid;
+		grid-template-columns: 1fr 1.25fr;
+		gap: 8px;
+	}
+</style>

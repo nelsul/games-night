@@ -1,0 +1,2203 @@
+{
+	"heroes": [
+		{
+			"id": "bento",
+			"name": "Bento",
+			"craft": "o Escudeiro",
+			"age": 19,
+			"about": "Neto de criação da Vó Alda. Grande, calado, faz o melhor pão da vila. Leva o broquel que foi dela.",
+			"line": "A vó disse pra eu não deixar ninguém pra trás. Acho que vale pra mim também.",
+			"attr": [
+				76,
+				52,
+				40,
+				58,
+				82,
+				52
+			],
+			"life": 31,
+			"brasa": 2,
+			"hearth": 4,
+			"keys": [
+				0,
+				4
+			],
+			"weapon": "espada_de_feira",
+			"outfit": "gibao_acolchoado",
+			"trinket": "broquel_da_alda",
+			"pack": [
+				"pao_de_viagem"
+			],
+			"skill": {
+				"name": "Interpor",
+				"text": "Até o próximo turno de Bento, os golpes contra um aliado acertam Bento no lugar, com +2 de Armadura.",
+				"side": "aliado"
+			},
+			"passive": [
+				"Teimoso",
+				"A primeira vez em cada combate que Bento cairia, ele fica com 1 de vida."
+			]
+		},
+		{
+			"id": "isolda",
+			"name": "Isolda",
+			"craft": "a Andarilha",
+			"age": 52,
+			"about": "Já andou por toda estrada do vale menos esta, e nunca disse por quê.",
+			"line": "Estrada boa é a que tem volta.",
+			"attr": [
+				76,
+				64,
+				42,
+				46,
+				62,
+				70
+			],
+			"life": 26,
+			"brasa": 2,
+			"hearth": 4,
+			"keys": [
+				0,
+				5
+			],
+			"weapon": "alfanje_gasto",
+			"outfit": "roupa_de_estrada",
+			"trinket": "",
+			"pack": [
+				"pao_de_viagem"
+			],
+			"skill": {
+				"name": "Golpe de Passagem",
+				"text": "O ataque básico da arma, com +15% nos slots e sem ligar para a defesa do alvo.",
+				"side": "inimigo"
+			},
+			"passive": [
+				"Pé na Estrada",
+				"Anda 5 passos por dia em vez de 4."
+			]
+		},
+		{
+			"id": "coruja",
+			"name": "Coruja",
+			"craft": "a Batedora",
+			"age": 16,
+			"about": "Criada pelos carvoeiros do Bosque. Ninguém sabe o nome dela, e ela diz que gosta de Coruja.",
+			"line": "Eu vi primeiro.",
+			"attr": [
+				50,
+				78,
+				46,
+				50,
+				56,
+				80
+			],
+			"life": 24,
+			"brasa": 2,
+			"hearth": 4,
+			"keys": [
+				1,
+				5
+			],
+			"weapon": "arco_de_teixo",
+			"outfit": "roupa_de_estrada",
+			"trinket": "",
+			"pack": [
+				"pao_de_viagem",
+				"pergaminho_do_vento_sul"
+			],
+			"skill": {
+				"name": "Tiro de Tocaia",
+				"text": "O ataque básico da arma; cada slot que falhar rola de novo uma vez.",
+				"side": "inimigo"
+			},
+			"passive": [
+				"Olhos de Coruja",
+				"Vê 1 hexágono mais longe. A emboscada dela tem +15%, e num evento os inimigos nunca agem primeiro."
+			]
+		},
+		{
+			"id": "anselmo",
+			"name": "Anselmo",
+			"craft": "o Aprendiz",
+			"age": 67,
+			"about": "Moleiro aposentado. Aprendeu a ler aos sessenta e começou na magia aos sessenta e cinco.",
+			"line": "Passei a vida moendo trigo dos outros. Agora é a minha vez de aprender.",
+			"attr": [
+				44,
+				50,
+				82,
+				64,
+				56,
+				64
+			],
+			"life": 24,
+			"brasa": 3,
+			"hearth": 5,
+			"keys": [
+				2,
+				3
+			],
+			"weapon": "cartilha_de_feiticos",
+			"outfit": "roupa_de_estrada",
+			"trinket": "",
+			"pack": [
+				"pao_de_viagem",
+				"giz_de_runas"
+			],
+			"skill": {
+				"name": "Sem Pressa",
+				"text": "Anselmo se defende neste turno, e o próximo feitiço dele é Perfeito, sem rolar.",
+				"side": ""
+			},
+			"passive": [
+				"Nunca é Tarde",
+				"Ganha 25% mais experiência."
+			]
+		},
+		{
+			"id": "dalia",
+			"name": "Dália",
+			"craft": "a Sineira",
+			"age": 34,
+			"about": "Toca o sino da capela de Trigal-de-Baixo. Ri alto. Acha que deve uma subida à Comitiva.",
+			"line": "Sino que não toca enferruja. Gente também.",
+			"attr": [
+				46,
+				54,
+				62,
+				80,
+				60,
+				58
+			],
+			"life": 25,
+			"brasa": 2,
+			"hearth": 4,
+			"keys": [
+				3,
+				2
+			],
+			"weapon": "sineta_de_capela",
+			"outfit": "roupa_de_estrada",
+			"trinket": "",
+			"pack": [
+				"pao_de_viagem",
+				"sal_bento"
+			],
+			"skill": {
+				"name": "Toque de Alento",
+				"text": "Cura todos os aliados em 6 + o nível dela e tira 1 estado ruim de cada um. Não rola.",
+				"side": ""
+			},
+			"passive": [
+				"Ressoar",
+				"Quando um aliado faz um Perfeito, Dália ganha 1 Faísca. Quando ela faz, todos os aliados ganham 1."
+			]
+		},
+		{
+			"id": "quim",
+			"name": "Quim",
+			"craft": "o Mascate",
+			"age": 41,
+			"about": "Vende panela, linha e novidade de vila em vila. Conhece todo mundo e deve um favor a metade.",
+			"line": "Não tenho, mas sei quem tem.",
+			"attr": [
+				62,
+				68,
+				50,
+				58,
+				60,
+				62
+			],
+			"life": 25,
+			"brasa": 2,
+			"hearth": 4,
+			"keys": [
+				1,
+				0
+			],
+			"weapon": "funda_de_pastor",
+			"outfit": "roupa_de_estrada",
+			"trinket": "",
+			"pack": [
+				"pao_de_viagem",
+				"cha_de_casca",
+				"rojao_de_feira"
+			],
+			"skill": {
+				"name": "Tenho Bem Aqui",
+				"text": "Usa um item do alforje e ainda age neste turno.",
+				"side": "item"
+			},
+			"passive": [
+				"Freguês Antigo",
+				"Nas vilas onde Quim está tudo custa 20% menos, o mercado tem 1 oferta a mais e os itens vendem pela metade do preço."
+			]
+		}
+	],
+	"attrs": [
+		"Força",
+		"Destreza",
+		"Arcano",
+		"Devoção",
+		"Vigor",
+		"Presteza"
+	],
+	"items": {
+		"alfanje_gasto": {
+			"name": "Alfanje Gasto",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 20,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Talho",
+					"power": 8,
+					"slots": 3,
+					"text": "Perfeito: Exposto"
+				},
+				{
+					"name": "Varrer",
+					"power": 5,
+					"slots": 3,
+					"mod": -5,
+					"all": true
+				}
+			]
+		},
+		"alfanje_gasto+": {
+			"name": "Alfanje Gasto +",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 20,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Talho",
+					"power": 10,
+					"slots": 3,
+					"text": "Perfeito: Exposto"
+				},
+				{
+					"name": "Varrer",
+					"power": 7,
+					"slots": 3,
+					"mod": -5,
+					"all": true
+				}
+			]
+		},
+		"ampulheta_rachada": {
+			"name": "Ampulheta Rachada",
+			"kind": "acessorio",
+			"rarity": "raro",
+			"price": 120,
+			"text": "Uma vez por combate, age duas vezes no mesmo turno."
+		},
+		"amuleto_de_sorveira": {
+			"name": "Amuleto de Sorveira",
+			"kind": "acessorio",
+			"rarity": "bom",
+			"price": 50,
+			"text": "Não fica Fraco nem Atrapalhado."
+		},
+		"anel_de_cobre": {
+			"name": "Anel de Cobre",
+			"kind": "acessorio",
+			"rarity": "comum",
+			"price": 20,
+			"life": 4
+		},
+		"arco_composto": {
+			"name": "Arco Composto",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 55,
+			"uses": 1,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Tiro longo",
+					"power": 11,
+					"slots": 3,
+					"text": "Perfeito: Exposto"
+				},
+				{
+					"name": "Chuva de flechas",
+					"power": 7,
+					"slots": 4,
+					"all": true
+				}
+			]
+		},
+		"arco_composto+": {
+			"name": "Arco Composto +",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 55,
+			"uses": 1,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Tiro longo",
+					"power": 13,
+					"slots": 3,
+					"text": "Perfeito: Exposto"
+				},
+				{
+					"name": "Chuva de flechas",
+					"power": 9,
+					"slots": 4,
+					"all": true
+				}
+			]
+		},
+		"arco_de_nuno": {
+			"name": "Arco de Nuno",
+			"kind": "arma",
+			"rarity": "reliquia",
+			"price": 0,
+			"uses": 1,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Flecha-guia",
+					"power": 16,
+					"slots": 3,
+					"mod": 5,
+					"text": "Perfeito: o próximo ataque de um aliado no mesmo alvo tem +20%"
+				},
+				{
+					"name": "Revoada",
+					"power": 11,
+					"slots": 3,
+					"all": true
+				}
+			]
+		},
+		"arco_de_nuno+": {
+			"name": "Arco de Nuno +",
+			"kind": "arma",
+			"rarity": "reliquia",
+			"price": 0,
+			"uses": 1,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Flecha-guia",
+					"power": 18,
+					"slots": 3,
+					"mod": 5,
+					"text": "Perfeito: o próximo ataque de um aliado no mesmo alvo tem +20%"
+				},
+				{
+					"name": "Revoada",
+					"power": 13,
+					"slots": 3,
+					"all": true
+				}
+			]
+		},
+		"arco_de_teixo": {
+			"name": "Arco de Teixo",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 20,
+			"uses": 1,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Flechada",
+					"power": 7,
+					"slots": 3,
+					"text": "Perfeito: Exposto"
+				},
+				{
+					"name": "Tiro rápido",
+					"power": 4,
+					"slots": 1,
+					"mod": 10
+				}
+			]
+		},
+		"arco_de_teixo+": {
+			"name": "Arco de Teixo +",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 20,
+			"uses": 1,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Flechada",
+					"power": 9,
+					"slots": 3,
+					"text": "Perfeito: Exposto"
+				},
+				{
+					"name": "Tiro rápido",
+					"power": 6,
+					"slots": 1,
+					"mod": 10
+				}
+			]
+		},
+		"besta_de_manivela": {
+			"name": "Besta de Manivela",
+			"kind": "arma",
+			"rarity": "raro",
+			"price": 115,
+			"uses": 1,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Virote",
+					"power": 16,
+					"slots": 2,
+					"mod": -10
+				},
+				{
+					"name": "Virote farpado",
+					"power": 10,
+					"slots": 2,
+					"text": "Perfeito: Sangrando 4"
+				}
+			]
+		},
+		"besta_de_manivela+": {
+			"name": "Besta de Manivela +",
+			"kind": "arma",
+			"rarity": "raro",
+			"price": 115,
+			"uses": 1,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Virote",
+					"power": 18,
+					"slots": 2,
+					"mod": -10
+				},
+				{
+					"name": "Virote farpado",
+					"power": 12,
+					"slots": 2,
+					"text": "Perfeito: Sangrando 4"
+				}
+			]
+		},
+		"bolsa_de_fundo_duplo": {
+			"name": "Bolsa de Fundo Duplo",
+			"kind": "acessorio",
+			"rarity": "bom",
+			"price": 48,
+			"text": "Combates com este herói dão 25% mais ouro."
+		},
+		"bomba_de_fumaca": {
+			"name": "Bomba de Fumaça",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 20,
+			"text": "A comitiva inteira sai do combate, sem teste.",
+			"where": "combate"
+		},
+		"bordao_de_peregrino": {
+			"name": "Bordão de Peregrino",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 22,
+			"uses": 3,
+			"abilities": [
+				{
+					"name": "Bordoada",
+					"power": 8,
+					"slots": 3
+				},
+				{
+					"name": "Prece",
+					"heal": 4,
+					"slots": 3,
+					"all": true
+				}
+			]
+		},
+		"bordao_de_peregrino+": {
+			"name": "Bordão de Peregrino +",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 22,
+			"uses": 3,
+			"abilities": [
+				{
+					"name": "Bordoada",
+					"power": 10,
+					"slots": 3
+				},
+				{
+					"name": "Prece",
+					"heal": 6,
+					"slots": 3,
+					"all": true
+				}
+			]
+		},
+		"botas_ferradas": {
+			"name": "Botas Ferradas",
+			"kind": "acessorio",
+			"rarity": "bom",
+			"price": 58,
+			"text": "+1 passo por dia."
+		},
+		"broquel_da_alda": {
+			"name": "Broquel da Alda",
+			"kind": "acessorio",
+			"rarity": "inicial",
+			"price": 0,
+			"text": "Com Interpor, dá mais 1 de Armadura.",
+			"armor": 1
+		},
+		"broquel_de_tabua": {
+			"name": "Broquel de Tábua",
+			"kind": "acessorio",
+			"rarity": "comum",
+			"price": 24,
+			"armor": 1
+		},
+		"cachecol_listrado": {
+			"name": "Cachecol Listrado",
+			"kind": "acessorio",
+			"rarity": "comum",
+			"price": 24,
+			"text": "Não perde Brasa na noite gelada.",
+			"resist": 1
+		},
+		"cajado_de_ambar": {
+			"name": "Cajado de Âmbar",
+			"kind": "arma",
+			"rarity": "raro",
+			"price": 115,
+			"uses": 2,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Relâmpago",
+					"power": 16,
+					"slots": 3,
+					"magic": true,
+					"text": "Perfeito: Atordoado"
+				},
+				{
+					"name": "Corrente",
+					"power": 10,
+					"slots": 3,
+					"all": true,
+					"magic": true
+				}
+			]
+		},
+		"cajado_de_ambar+": {
+			"name": "Cajado de Âmbar +",
+			"kind": "arma",
+			"rarity": "raro",
+			"price": 115,
+			"uses": 2,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Relâmpago",
+					"power": 18,
+					"slots": 3,
+					"magic": true,
+					"text": "Perfeito: Atordoado"
+				},
+				{
+					"name": "Corrente",
+					"power": 12,
+					"slots": 3,
+					"all": true,
+					"magic": true
+				}
+			]
+		},
+		"cajado_de_hilda": {
+			"name": "Cajado de Hilda",
+			"kind": "arma",
+			"rarity": "reliquia",
+			"price": 0,
+			"uses": 2,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Raio da alvorada",
+					"power": 18,
+					"slots": 3,
+					"magic": true,
+					"text": "Ignora Resistência. Perfeito: Exposto"
+				},
+				{
+					"name": "Clareira",
+					"power": 11,
+					"slots": 3,
+					"all": true,
+					"magic": true,
+					"text": "Sempre: todos os aliados: tira Lento e Atrapalhado"
+				}
+			]
+		},
+		"cajado_de_hilda+": {
+			"name": "Cajado de Hilda +",
+			"kind": "arma",
+			"rarity": "reliquia",
+			"price": 0,
+			"uses": 2,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Raio da alvorada",
+					"power": 20,
+					"slots": 3,
+					"magic": true,
+					"text": "Ignora Resistência. Perfeito: Exposto"
+				},
+				{
+					"name": "Clareira",
+					"power": 13,
+					"slots": 3,
+					"all": true,
+					"magic": true,
+					"text": "Sempre: todos os aliados: tira Lento e Atrapalhado"
+				}
+			]
+		},
+		"cajado_de_vidro": {
+			"name": "Cajado de Vidro-da-Serra",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 52,
+			"uses": 2,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Lança de luz",
+					"power": 11,
+					"slots": 3,
+					"magic": true,
+					"text": "Perfeito: Exposto"
+				},
+				{
+					"name": "Estilhaço",
+					"power": 7,
+					"slots": 3,
+					"mod": -5,
+					"all": true,
+					"magic": true
+				}
+			]
+		},
+		"cajado_de_vidro+": {
+			"name": "Cajado de Vidro-da-Serra +",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 52,
+			"uses": 2,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Lança de luz",
+					"power": 13,
+					"slots": 3,
+					"magic": true,
+					"text": "Perfeito: Exposto"
+				},
+				{
+					"name": "Estilhaço",
+					"power": 9,
+					"slots": 3,
+					"mod": -5,
+					"all": true,
+					"magic": true
+				}
+			]
+		},
+		"cajado_nodoso": {
+			"name": "Cajado Nodoso",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 26,
+			"uses": 2,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Raio",
+					"power": 9,
+					"slots": 4,
+					"magic": true,
+					"text": "Perfeito: Exposto"
+				},
+				{
+					"name": "Bordoada",
+					"power": 5,
+					"slots": 2
+				}
+			]
+		},
+		"cajado_nodoso+": {
+			"name": "Cajado Nodoso +",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 26,
+			"uses": 2,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Raio",
+					"power": 11,
+					"slots": 4,
+					"magic": true,
+					"text": "Perfeito: Exposto"
+				},
+				{
+					"name": "Bordoada",
+					"power": 7,
+					"slots": 2
+				}
+			]
+		},
+		"caldo_quente": {
+			"name": "Caldo Quente",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 14,
+			"text": "Cura 15 e tira Lento.",
+			"aim": "aliado"
+		},
+		"capa_da_comitiva": {
+			"name": "Capa da Comitiva",
+			"kind": "traje",
+			"rarity": "reliquia",
+			"price": 0,
+			"text": "+1 de Brasa máxima.",
+			"armor": 2,
+			"resist": 2,
+			"hearth": 1
+		},
+		"capa_de_la": {
+			"name": "Capa de Lã Grossa",
+			"kind": "traje",
+			"rarity": "comum",
+			"price": 24,
+			"text": "Não perde Brasa na noite gelada.",
+			"resist": 1
+		},
+		"capote_de_batedor": {
+			"name": "Capote de Batedor",
+			"kind": "traje",
+			"rarity": "bom",
+			"price": 50,
+			"attr": [
+				0,
+				0,
+				0,
+				0,
+				0,
+				5
+			],
+			"armor": 1,
+			"resist": 1
+		},
+		"carrilhao_de_viagem": {
+			"name": "Carrilhão de Viagem",
+			"kind": "arma",
+			"rarity": "raro",
+			"price": 115,
+			"uses": 3,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Carrilhão",
+					"power": 10,
+					"slots": 3,
+					"all": true,
+					"magic": true,
+					"text": "Perfeito: todos os aliados: Inspirado"
+				},
+				{
+					"name": "Coro",
+					"heal": 9,
+					"slots": 3,
+					"all": true
+				}
+			]
+		},
+		"carrilhao_de_viagem+": {
+			"name": "Carrilhão de Viagem +",
+			"kind": "arma",
+			"rarity": "raro",
+			"price": 115,
+			"uses": 3,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Carrilhão",
+					"power": 12,
+					"slots": 3,
+					"all": true,
+					"magic": true,
+					"text": "Perfeito: todos os aliados: Inspirado"
+				},
+				{
+					"name": "Coro",
+					"heal": 11,
+					"slots": 3,
+					"all": true
+				}
+			]
+		},
+		"cartilha_de_feiticos": {
+			"name": "Cartilha de Feitiços",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 20,
+			"uses": 2,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Centelha",
+					"power": 7,
+					"slots": 3,
+					"magic": true,
+					"text": "Perfeito: Atrapalhado"
+				},
+				{
+					"name": "Friagem",
+					"power": 4,
+					"slots": 2,
+					"magic": true,
+					"text": "Perfeito: Lento"
+				}
+			]
+		},
+		"cartilha_de_feiticos+": {
+			"name": "Cartilha de Feitiços +",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 20,
+			"uses": 2,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Centelha",
+					"power": 9,
+					"slots": 3,
+					"magic": true,
+					"text": "Perfeito: Atrapalhado"
+				},
+				{
+					"name": "Friagem",
+					"power": 6,
+					"slots": 2,
+					"magic": true,
+					"text": "Perfeito: Lento"
+				}
+			]
+		},
+		"cetro_da_romaria": {
+			"name": "Cetro da Romaria",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 55,
+			"uses": 3,
+			"abilities": [
+				{
+					"name": "Golpe de cetro",
+					"power": 11,
+					"slots": 3,
+					"text": "Perfeito: você: Protegido"
+				},
+				{
+					"name": "Amparo",
+					"heal": 6,
+					"slots": 2,
+					"text": "Sempre: Protegido"
+				}
+			]
+		},
+		"cetro_da_romaria+": {
+			"name": "Cetro da Romaria +",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 55,
+			"uses": 3,
+			"abilities": [
+				{
+					"name": "Golpe de cetro",
+					"power": 13,
+					"slots": 3,
+					"text": "Perfeito: você: Protegido"
+				},
+				{
+					"name": "Amparo",
+					"heal": 8,
+					"slots": 2,
+					"text": "Sempre: Protegido"
+				}
+			]
+		},
+		"cha_de_casca": {
+			"name": "Chá de Casca",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 14,
+			"text": "+1 Brasa.",
+			"aim": "aliado"
+		},
+		"cota_de_malha": {
+			"name": "Cota de Malha",
+			"kind": "traje",
+			"rarity": "bom",
+			"price": 55,
+			"attr": [
+				0,
+				0,
+				0,
+				0,
+				0,
+				-5
+			],
+			"armor": 3
+		},
+		"couraca_da_guarda": {
+			"name": "Couraça da Guarda do Passo",
+			"kind": "traje",
+			"rarity": "raro",
+			"price": 115,
+			"attr": [
+				0,
+				0,
+				0,
+				0,
+				0,
+				-8
+			],
+			"armor": 5,
+			"resist": 1
+		},
+		"couro_fervido": {
+			"name": "Couro Fervido",
+			"kind": "traje",
+			"rarity": "comum",
+			"price": 28,
+			"attr": [
+				0,
+				0,
+				0,
+				0,
+				0,
+				-3
+			],
+			"armor": 2
+		},
+		"dedal_de_prata": {
+			"name": "Dedal de Prata",
+			"kind": "acessorio",
+			"rarity": "bom",
+			"price": 45,
+			"attr": [
+				0,
+				5,
+				0,
+				0,
+				0,
+				0
+			]
+		},
+		"espada_de_feira": {
+			"name": "Espada de Feira",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 20,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Corte",
+					"power": 7,
+					"slots": 3,
+					"text": "Perfeito: Sangrando 2"
+				},
+				{
+					"name": "Estocada",
+					"power": 5,
+					"slots": 2,
+					"mod": 5
+				}
+			]
+		},
+		"espada_de_feira+": {
+			"name": "Espada de Feira +",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 20,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Corte",
+					"power": 9,
+					"slots": 3,
+					"text": "Perfeito: Sangrando 2"
+				},
+				{
+					"name": "Estocada",
+					"power": 7,
+					"slots": 2,
+					"mod": 5
+				}
+			]
+		},
+		"espada_longa_da_guarda": {
+			"name": "Espada Longa da Guarda",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 50,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Corte firme",
+					"power": 11,
+					"slots": 3,
+					"text": "Perfeito: Sangrando 3"
+				},
+				{
+					"name": "Aparar",
+					"power": 6,
+					"slots": 2,
+					"text": "Sempre: você: Protegido"
+				}
+			]
+		},
+		"espada_longa_da_guarda+": {
+			"name": "Espada Longa da Guarda +",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 50,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Corte firme",
+					"power": 13,
+					"slots": 3,
+					"text": "Perfeito: Sangrando 3"
+				},
+				{
+					"name": "Aparar",
+					"power": 8,
+					"slots": 2,
+					"text": "Sempre: você: Protegido"
+				}
+			]
+		},
+		"fardo_de_lenha": {
+			"name": "Fardo de Lenha",
+			"kind": "carga",
+			"rarity": "inicial",
+			"price": 0,
+			"text": "Encomenda para o Refúgio do Passo."
+		},
+		"fivela_de_touro": {
+			"name": "Fivela de Touro",
+			"kind": "acessorio",
+			"rarity": "bom",
+			"price": 45,
+			"attr": [
+				5,
+				0,
+				0,
+				0,
+				0,
+				0
+			]
+		},
+		"funda_de_pastor": {
+			"name": "Funda de Pastor",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 20,
+			"uses": 1,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Pedrada",
+					"power": 6,
+					"slots": 2,
+					"text": "Perfeito: Atrapalhado"
+				},
+				{
+					"name": "Pedra grande",
+					"power": 9,
+					"slots": 3,
+					"mod": -10,
+					"text": "Perfeito: Atordoado"
+				}
+			]
+		},
+		"funda_de_pastor+": {
+			"name": "Funda de Pastor +",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 20,
+			"uses": 1,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Pedrada",
+					"power": 8,
+					"slots": 2,
+					"text": "Perfeito: Atrapalhado"
+				},
+				{
+					"name": "Pedra grande",
+					"power": 11,
+					"slots": 3,
+					"mod": -10,
+					"text": "Perfeito: Atordoado"
+				}
+			]
+		},
+		"geleia_da_vo": {
+			"name": "Geleia da Vó",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 30,
+			"text": "+2 de vida máxima, para sempre.",
+			"aim": "aliado",
+			"where": "estrada"
+		},
+		"gibao_acolchoado": {
+			"name": "Gibão Acolchoado",
+			"kind": "traje",
+			"rarity": "comum",
+			"price": 22,
+			"armor": 1
+		},
+		"giz_de_runas": {
+			"name": "Giz de Runas",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 16,
+			"text": "Até o fim do combate, a magia de um herói causa +2.",
+			"aim": "aliado",
+			"where": "combate"
+		},
+		"grimorio_do_moleiro": {
+			"name": "Grimório do Moleiro",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 55,
+			"uses": 2,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Mó de vento",
+					"power": 9,
+					"slots": 4,
+					"all": true,
+					"magic": true
+				},
+				{
+					"name": "Sono leve",
+					"slots": 3,
+					"magic": true,
+					"text": "Perfeito: Atordoado"
+				}
+			]
+		},
+		"grimorio_do_moleiro+": {
+			"name": "Grimório do Moleiro +",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 55,
+			"uses": 2,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Mó de vento",
+					"power": 11,
+					"slots": 4,
+					"all": true,
+					"magic": true
+				},
+				{
+					"name": "Sono leve",
+					"slots": 3,
+					"magic": true,
+					"text": "Perfeito: Atordoado"
+				}
+			]
+		},
+		"guizo_de_gato": {
+			"name": "Guizo de Gato",
+			"kind": "acessorio",
+			"rarity": "bom",
+			"price": 42,
+			"text": "Emboscada com +15%."
+		},
+		"habito_de_romeiro": {
+			"name": "Hábito de Romeiro",
+			"kind": "traje",
+			"rarity": "bom",
+			"price": 52,
+			"text": "Curas recebidas valem 25% mais.",
+			"armor": 1,
+			"resist": 2
+		},
+		"lanca_de_caca": {
+			"name": "Lança de Caça",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 48,
+			"uses": 1,
+			"abilities": [
+				{
+					"name": "Estocada longa",
+					"power": 10,
+					"slots": 3,
+					"text": "Ignora 2 de Armadura"
+				},
+				{
+					"name": "Manter distância",
+					"power": 6,
+					"slots": 2,
+					"text": "Perfeito: Lento"
+				}
+			]
+		},
+		"lanca_de_caca+": {
+			"name": "Lança de Caça +",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 48,
+			"uses": 1,
+			"abilities": [
+				{
+					"name": "Estocada longa",
+					"power": 12,
+					"slots": 3,
+					"text": "Ignora 2 de Armadura"
+				},
+				{
+					"name": "Manter distância",
+					"power": 8,
+					"slots": 2,
+					"text": "Perfeito: Lento"
+				}
+			]
+		},
+		"lenha_seca": {
+			"name": "Lenha Seca",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 18,
+			"text": "Esta noite, este hexágono e os vizinhos valem como Fogueira.",
+			"where": "estrada"
+		},
+		"lente_de_aumento": {
+			"name": "Lente de Aumento",
+			"kind": "acessorio",
+			"rarity": "bom",
+			"price": 45,
+			"attr": [
+				0,
+				0,
+				5,
+				0,
+				0,
+				0
+			]
+		},
+		"luneta_de_latao": {
+			"name": "Luneta de Latão",
+			"kind": "acessorio",
+			"rarity": "bom",
+			"price": 40,
+			"text": "Vê 1 hexágono mais longe."
+		},
+		"luvas_de_ferreiro": {
+			"name": "Luvas de Ferreiro",
+			"kind": "acessorio",
+			"rarity": "raro",
+			"price": 100,
+			"text": "Seus Perfeitos causam +2 de dano."
+		},
+		"machado_dentado": {
+			"name": "Machado Dentado",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 55,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Rachar",
+					"power": 13,
+					"slots": 4,
+					"text": "Perfeito: Exposto"
+				},
+				{
+					"name": "Giro",
+					"power": 8,
+					"slots": 4,
+					"all": true
+				}
+			]
+		},
+		"machado_dentado+": {
+			"name": "Machado Dentado +",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 55,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Rachar",
+					"power": 15,
+					"slots": 4,
+					"text": "Perfeito: Exposto"
+				},
+				{
+					"name": "Giro",
+					"power": 10,
+					"slots": 4,
+					"all": true
+				}
+			]
+		},
+		"malho_de_ferrador": {
+			"name": "Malho de Ferrador",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 26,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Pancada",
+					"power": 9,
+					"slots": 4,
+					"text": "Perfeito: Atordoado"
+				},
+				{
+					"name": "Quebra-guarda",
+					"power": 5,
+					"slots": 2,
+					"text": "Ignora Armadura"
+				}
+			]
+		},
+		"malho_de_ferrador+": {
+			"name": "Malho de Ferrador +",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 26,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Pancada",
+					"power": 11,
+					"slots": 4,
+					"text": "Perfeito: Atordoado"
+				},
+				{
+					"name": "Quebra-guarda",
+					"power": 7,
+					"slots": 2,
+					"text": "Ignora Armadura"
+				}
+			]
+		},
+		"manto_de_estudante": {
+			"name": "Manto de Estudante",
+			"kind": "traje",
+			"rarity": "comum",
+			"price": 26,
+			"resist": 2
+		},
+		"manto_forrado": {
+			"name": "Manto Forrado",
+			"kind": "traje",
+			"rarity": "raro",
+			"price": 110,
+			"text": "Não fica Lento.",
+			"armor": 1,
+			"resist": 4
+		},
+		"mel_de_urze": {
+			"name": "Mel de Urze",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 26,
+			"text": "Cura 25.",
+			"aim": "aliado"
+		},
+		"montante_do_passo": {
+			"name": "Montante do Passo",
+			"kind": "arma",
+			"rarity": "raro",
+			"price": 110,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Golpe de montante",
+					"power": 17,
+					"slots": 4,
+					"text": "Perfeito: Atordoado"
+				},
+				{
+					"name": "Meia-lua",
+					"power": 11,
+					"slots": 4,
+					"mod": -5,
+					"all": true
+				}
+			]
+		},
+		"montante_do_passo+": {
+			"name": "Montante do Passo +",
+			"kind": "arma",
+			"rarity": "raro",
+			"price": 110,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Golpe de montante",
+					"power": 19,
+					"slots": 4,
+					"text": "Perfeito: Atordoado"
+				},
+				{
+					"name": "Meia-lua",
+					"power": 13,
+					"slots": 4,
+					"mod": -5,
+					"all": true
+				}
+			]
+		},
+		"pao_de_viagem": {
+			"name": "Pão de Viagem",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 6,
+			"text": "Cura 8; fora de combate, 12.",
+			"aim": "aliado"
+		},
+		"par_de_adagas": {
+			"name": "Par de Adagas",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 24,
+			"uses": 1,
+			"abilities": [
+				{
+					"name": "Retalhar",
+					"power": 8,
+					"slots": 4,
+					"mod": 10,
+					"text": "Perfeito: Sangrando 3"
+				},
+				{
+					"name": "Ponto fraco",
+					"power": 5,
+					"slots": 2,
+					"text": "Ignora Armadura"
+				}
+			]
+		},
+		"par_de_adagas+": {
+			"name": "Par de Adagas +",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 24,
+			"uses": 1,
+			"abilities": [
+				{
+					"name": "Retalhar",
+					"power": 10,
+					"slots": 4,
+					"mod": 10,
+					"text": "Perfeito: Sangrando 3"
+				},
+				{
+					"name": "Ponto fraco",
+					"power": 7,
+					"slots": 2,
+					"text": "Ignora Armadura"
+				}
+			]
+		},
+		"pederneira": {
+			"name": "Pederneira",
+			"kind": "acessorio",
+			"rarity": "comum",
+			"price": 26,
+			"text": "Dormir na estrada dá +1 Brasa, mesmo sozinho."
+		},
+		"pedra_de_amolar": {
+			"name": "Pedra de Amolar",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 16,
+			"text": "Até o fim do combate, os golpes físicos de um herói causam +2.",
+			"aim": "aliado",
+			"where": "combate"
+		},
+		"pena_de_corvo": {
+			"name": "Pena de Corvo",
+			"kind": "acessorio",
+			"rarity": "comum",
+			"price": 20,
+			"attr": [
+				0,
+				0,
+				0,
+				0,
+				0,
+				4
+			]
+		},
+		"pergaminho_do_atalho": {
+			"name": "Pergaminho do Atalho",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 20,
+			"text": "Leva o herói para a vila visitada mais próxima.",
+			"where": "estrada"
+		},
+		"pergaminho_do_sono": {
+			"name": "Pergaminho do Sono",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 22,
+			"text": "Um inimigo comum fica Atordoado, sem rolar.",
+			"aim": "inimigo",
+			"where": "combate"
+		},
+		"pergaminho_do_vento_sul": {
+			"name": "Pergaminho do Vento Sul",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 14,
+			"text": "Revela a névoa a 4 hexágonos do herói.",
+			"where": "estrada"
+		},
+		"pingente_de_ambar": {
+			"name": "Pingente de Âmbar",
+			"kind": "acessorio",
+			"rarity": "raro",
+			"price": 110,
+			"text": "+1 de Brasa máxima.",
+			"hearth": 1
+		},
+		"ramo_de_azevinho": {
+			"name": "Ramo de Azevinho",
+			"kind": "acessorio",
+			"rarity": "raro",
+			"price": 95,
+			"text": "Começa todo combate Protegido."
+		},
+		"relicario_vazio": {
+			"name": "Relicário Vazio",
+			"kind": "acessorio",
+			"rarity": "raro",
+			"price": 105,
+			"text": "+1 em todos os atributos para cada marco que a comitiva visitou."
+		},
+		"rojao_de_feira": {
+			"name": "Rojão de Feira",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 24,
+			"text": "10 de dano a todos os inimigos, sem rolar.",
+			"where": "combate"
+		},
+		"roupa_de_estrada": {
+			"name": "Roupa de Estrada",
+			"kind": "traje",
+			"rarity": "inicial",
+			"price": 0,
+			"text": "O que se tinha em casa."
+		},
+		"sal_bento": {
+			"name": "Sal Bento",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 18,
+			"text": "Tira todos os estados ruins de um aliado.",
+			"aim": "aliado"
+		},
+		"sineta_de_capela": {
+			"name": "Sineta de Capela",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 20,
+			"uses": 3,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Badalada",
+					"power": 6,
+					"slots": 3,
+					"magic": true,
+					"text": "Perfeito: o próximo aliado a agir: Inspirado"
+				},
+				{
+					"name": "Alento",
+					"heal": 7,
+					"slots": 2
+				}
+			]
+		},
+		"sineta_de_capela+": {
+			"name": "Sineta de Capela +",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 20,
+			"uses": 3,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Badalada",
+					"power": 8,
+					"slots": 3,
+					"magic": true,
+					"text": "Perfeito: o próximo aliado a agir: Inspirado"
+				},
+				{
+					"name": "Alento",
+					"heal": 9,
+					"slots": 2
+				}
+			]
+		},
+		"sineta_de_tobias": {
+			"name": "Sineta de Tobias",
+			"kind": "arma",
+			"rarity": "reliquia",
+			"price": 0,
+			"uses": 3,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Toque limpo",
+					"power": 15,
+					"slots": 3,
+					"magic": true,
+					"text": "Perfeito: todos os aliados: tira 1 estado ruim"
+				},
+				{
+					"name": "Alento maior",
+					"heal": 18,
+					"slots": 2,
+					"text": "Sempre: tira todos os estados ruins"
+				}
+			]
+		},
+		"sineta_de_tobias+": {
+			"name": "Sineta de Tobias +",
+			"kind": "arma",
+			"rarity": "reliquia",
+			"price": 0,
+			"uses": 3,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Toque limpo",
+					"power": 17,
+					"slots": 3,
+					"magic": true,
+					"text": "Perfeito: todos os aliados: tira 1 estado ruim"
+				},
+				{
+					"name": "Alento maior",
+					"heal": 20,
+					"slots": 2,
+					"text": "Sempre: tira todos os estados ruins"
+				}
+			]
+		},
+		"sino_de_bronze": {
+			"name": "Sino de Bronze",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 52,
+			"uses": 3,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Repique",
+					"power": 10,
+					"slots": 3,
+					"magic": true,
+					"text": "Perfeito: o próximo aliado a agir: Inspirado"
+				},
+				{
+					"name": "Alento forte",
+					"heal": 12,
+					"slots": 2
+				}
+			]
+		},
+		"sino_de_bronze+": {
+			"name": "Sino de Bronze +",
+			"kind": "arma",
+			"rarity": "bom",
+			"price": 52,
+			"uses": 3,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Repique",
+					"power": 12,
+					"slots": 3,
+					"magic": true,
+					"text": "Perfeito: o próximo aliado a agir: Inspirado"
+				},
+				{
+					"name": "Alento forte",
+					"heal": 14,
+					"slots": 2
+				}
+			]
+		},
+		"terco_de_madeira": {
+			"name": "Terço de Madeira",
+			"kind": "acessorio",
+			"rarity": "bom",
+			"price": 45,
+			"attr": [
+				0,
+				0,
+				0,
+				5,
+				0,
+				0
+			]
+		},
+		"ticao_de_baltazar": {
+			"name": "Tição de Baltazar",
+			"kind": "arma",
+			"rarity": "reliquia",
+			"price": 0,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Corte em brasa",
+					"power": 18,
+					"slots": 3,
+					"text": "Perfeito: +1 Brasa"
+				},
+				{
+					"name": "Arco de fogo",
+					"power": 12,
+					"slots": 3,
+					"all": true,
+					"magic": true
+				}
+			]
+		},
+		"ticao_de_baltazar+": {
+			"name": "Tição de Baltazar +",
+			"kind": "arma",
+			"rarity": "reliquia",
+			"price": 0,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Corte em brasa",
+					"power": 20,
+					"slots": 3,
+					"text": "Perfeito: +1 Brasa"
+				},
+				{
+					"name": "Arco de fogo",
+					"power": 14,
+					"slots": 3,
+					"all": true,
+					"magic": true
+				}
+			]
+		},
+		"trevo_prensado": {
+			"name": "Trevo Prensado",
+			"kind": "acessorio",
+			"rarity": "comum",
+			"price": 28,
+			"text": "Uma vez por combate, uma ação sem nenhum sucesso ganha 1."
+		},
+		"turibulo": {
+			"name": "Turíbulo",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 26,
+			"uses": 3,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Fumaça benta",
+					"power": 5,
+					"slots": 3,
+					"all": true,
+					"magic": true
+				},
+				{
+					"name": "Incenso",
+					"heal": 4,
+					"slots": 2,
+					"text": "Sempre: tira 1 estado ruim"
+				}
+			]
+		},
+		"turibulo+": {
+			"name": "Turíbulo +",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 26,
+			"uses": 3,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Fumaça benta",
+					"power": 7,
+					"slots": 3,
+					"all": true,
+					"magic": true
+				},
+				{
+					"name": "Incenso",
+					"heal": 6,
+					"slots": 2,
+					"text": "Sempre: tira 1 estado ruim"
+				}
+			]
+		},
+		"unguento_de_arnica": {
+			"name": "Unguento de Arnica",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 12,
+			"text": "Tira Sangrando e Envenenado e cura 5.",
+			"aim": "aliado"
+		},
+		"varinha_de_aveleira": {
+			"name": "Varinha de Aveleira",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 22,
+			"uses": 2,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Faísca",
+					"power": 6,
+					"slots": 2,
+					"magic": true
+				},
+				{
+					"name": "Clarão",
+					"power": 4,
+					"slots": 3,
+					"all": true,
+					"magic": true,
+					"text": "Perfeito: todos: Atrapalhado"
+				}
+			]
+		},
+		"varinha_de_aveleira+": {
+			"name": "Varinha de Aveleira +",
+			"kind": "arma",
+			"rarity": "comum",
+			"price": 22,
+			"uses": 2,
+			"far": true,
+			"abilities": [
+				{
+					"name": "Faísca",
+					"power": 8,
+					"slots": 2,
+					"magic": true
+				},
+				{
+					"name": "Clarão",
+					"power": 6,
+					"slots": 3,
+					"all": true,
+					"magic": true,
+					"text": "Perfeito: todos: Atrapalhado"
+				}
+			]
+		},
+		"vela_benta": {
+			"name": "Vela Benta",
+			"kind": "consumivel",
+			"rarity": "comum",
+			"price": 45,
+			"text": "+1 Vela para a comitiva.",
+			"where": "estrada"
+		}
+	},
+	"foes": {
+		"barqueiro": {
+			"name": "O Barqueiro",
+			"region": 2,
+			"great": true
+		},
+		"carvoeiro_renegado": {
+			"name": "Carvoeiro Renegado",
+			"region": 1
+		},
+		"cavaleiro_afogado": {
+			"name": "Cavaleiro Afogado",
+			"region": 2
+		},
+		"ceifador_de_palha": {
+			"name": "O Ceifador de Palha",
+			"region": 0,
+			"great": true
+		},
+		"ceifeira_de_geada": {
+			"name": "A Ceifeira de Geada",
+			"region": -1,
+			"great": true
+		},
+		"cogumelo_andante": {
+			"name": "Cogumelo Andante",
+			"region": 1
+		},
+		"coracao_da_invernia": {
+			"name": "O Coração da Invernia",
+			"region": 3,
+			"great": true
+		},
+		"coruja_palida": {
+			"name": "A Coruja Pálida",
+			"region": -1,
+			"great": true
+		},
+		"corvo_do_restolho": {
+			"name": "Corvo-do-Restolho",
+			"region": 0
+		},
+		"dama_do_silencio": {
+			"name": "A Dama do Silêncio",
+			"region": -1,
+			"great": true
+		},
+		"eco_da_bruma": {
+			"name": "Eco da Bruma",
+			"region": 2
+		},
+		"espantalho_torto": {
+			"name": "Espantalho Torto",
+			"region": 0
+		},
+		"fogo_fatuo": {
+			"name": "Fogo-Fátuo",
+			"region": 2
+		},
+		"garca_cinzenta": {
+			"name": "Garça Cinzenta",
+			"region": 2
+		},
+		"gargula_de_gelo": {
+			"name": "Gárgula de Gelo",
+			"region": 3
+		},
+		"gelido": {
+			"name": "Gélido",
+			"region": 3
+		},
+		"invernia": {
+			"name": "A Invernia",
+			"region": 3,
+			"great": true
+		},
+		"javali_ruivo": {
+			"name": "Javali Ruivo",
+			"region": 0
+		},
+		"lince_das_neves": {
+			"name": "Lince-das-Neves",
+			"region": 3
+		},
+		"lobo_claro": {
+			"name": "Lobo de Pelo Claro",
+			"region": 1
+		},
+		"lobo_de_cobre": {
+			"name": "Lobo-de-Cobre",
+			"region": 1
+		},
+		"lobo_magro": {
+			"name": "O Lobo Magro",
+			"region": -1,
+			"great": true
+		},
+		"monge_oco": {
+			"name": "Monge Oco",
+			"region": 3
+		},
+		"raposa_gatuna": {
+			"name": "Raposa Gatuna",
+			"region": 0
+		},
+		"rola_neve": {
+			"name": "Rola-Neve",
+			"region": 3
+		},
+		"salteador": {
+			"name": "Salteador",
+			"region": 0
+		},
+		"sapo_boi": {
+			"name": "Sapo-Boi do Charco",
+			"region": 2
+		},
+		"tecela_de_folhas": {
+			"name": "Tecelã-de-Folhas",
+			"region": 1
+		},
+		"uivante": {
+			"name": "O Uivante",
+			"region": -1,
+			"great": true
+		},
+		"urso_sonolento": {
+			"name": "Urso Sonolento",
+			"region": 1
+		},
+		"velha_galhada": {
+			"name": "A Velha Galhada",
+			"region": 1,
+			"great": true
+		}
+	},
+	"statuses": {
+		"atordoado": {
+			"name": "Atordoado",
+			"text": "Perde o próximo turno.",
+			"bad": true
+		},
+		"atrapalhado": {
+			"name": "Atrapalhado",
+			"text": "−10% em cada slot.",
+			"bad": true
+		},
+		"calado": {
+			"name": "Calado",
+			"text": "Não usa a habilidade de classe.",
+			"bad": true
+		},
+		"envenenado": {
+			"name": "Envenenado",
+			"text": "Perde vida no começo do turno. Na estrada, perde uma vez por dia até ser tratado.",
+			"bad": true
+		},
+		"exposto": {
+			"name": "Exposto",
+			"text": "−2 de Armadura e de Resistência.",
+			"bad": true
+		},
+		"fraco": {
+			"name": "Fraco",
+			"text": "Causa 25% menos dano.",
+			"bad": true
+		},
+		"inspirado": {
+			"name": "Inspirado",
+			"text": "+10% em cada slot.",
+			"bad": false
+		},
+		"lento": {
+			"name": "Lento",
+			"text": "−20 de Presteza e −10% em cada slot.",
+			"bad": true
+		},
+		"protegido": {
+			"name": "Protegido",
+			"text": "+2 de Armadura e de Resistência.",
+			"bad": false
+		},
+		"sangrando": {
+			"name": "Sangrando",
+			"text": "Perde vida no começo do turno.",
+			"bad": true
+		}
+	},
+	"levels": {
+		"invernada": {
+			"snow": 17,
+			"close": 23,
+			"candles": 2
+		},
+		"jornada": {
+			"snow": 20,
+			"close": 26,
+			"candles": 3
+		},
+		"passeio": {
+			"snow": 25,
+			"close": 31,
+			"candles": 4
+		}
+	},
+	"regions": [
+		"Campos de Trigal",
+		"Bosque de Cobre",
+		"Charneca das Brumas",
+		"Serra do Sino"
+	],
+	"towns": [
+		"trigal_de_baixo",
+		"carvoaria",
+		"porto_bruma",
+		"refugio_do_passo"
+	],
+	"marks": [
+		"banco_do_mirante",
+		"forno_de_pedra",
+		"arvore_de_hilda",
+		"marcas_na_porta",
+		"canoa_emborcada",
+		"sino_pequeno",
+		"abrigo_dos_cinco",
+		"pedra_do_nuno"
+	],
+	"sites": [
+		"celeiro_abandonado",
+		"gruta_das_raizes",
+		"torre_torta",
+		"mina_do_sino_rachado"
+	],
+	"events": [
+		"carroca_atolada",
+		"espantalho_que_acena",
+		"feira_de_outono",
+		"gato_na_arvore",
+		"moinho_parado",
+		"poco_dos_desejos",
+		"cogumelos_em_roda",
+		"urso_no_caminho",
+		"cabana_do_carvoeiro",
+		"ponte_de_corda",
+		"lenhador_ferido",
+		"chuva_de_folhas",
+		"vozes_na_bruma",
+		"barco_sem_dono",
+		"lanterna_no_atoleiro",
+		"estalagem_afundada",
+		"pescador_de_enguias",
+		"pedras_empilhadas",
+		"cabra_teimosa",
+		"fenda_no_gelo",
+		"monge_que_nao_dorme",
+		"ninho_da_gargula",
+		"vento_que_canta",
+		"ultima_fogueira"
+	]
+}

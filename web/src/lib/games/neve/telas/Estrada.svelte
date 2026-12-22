@@ -1,0 +1,371 @@
+<script lang="ts">
+	// The road: the map in the middle, the days on top, the company at the bottom. Everyone
+	// moves at the same time; the day turns when the whole company has camped.
+	import { fly } from 'svelte/transition';
+	import { ms } from '$lib/feel.svelte';
+	import Glifo from '../art/Glifo.svelte';
+	import Retrato from '../art/Retrato.svelte';
+	import { heroName, join, seasonName } from '../dados';
+	import { useJogo } from '../jogo.svelte';
+	import Calendario from '../mapa/Calendario.svelte';
+	import Mapa from '../mapa/Mapa.svelte';
+	import Alforje from '../partes/Alforje.svelte';
+	import CartaoHeroi from '../partes/CartaoHeroi.svelte';
+	import Diario from '../partes/Diario.svelte';
+	import Folha from '../partes/Folha.svelte';
+	import Lugar from './Lugar.svelte';
+	import Vila from './Vila.svelte';
+
+	const jogo = useJogo();
+	const v = $derived(jogo.v);
+	const me = $derived(jogo.current);
+
+	// The season's colors: the ground, the green, the water, the shade, the rock and its top.
+	const palettes: Record<string, Record<string, string>> = {
+		dourado: { chao: '#e8cd8b', mato: '#8e9b6b', agua: '#a9cfe0', sombra: '#b8923f', rocha: '#b3a792', topo: '#d3c8b2', traco: '#5e5a4a' },
+		folhas: { chao: '#dfbd88', mato: '#c0703f', agua: '#b5c9d1', sombra: '#8c4a2f', rocha: '#a89a88', topo: '#cbbda6', traco: '#5a3f33' },
+		geada: { chao: '#d3cdb7', mato: '#9a9370', agua: '#c0d2d6', sombra: '#6e8582', rocha: '#a3a9a8', topo: '#e6eaea', traco: '#55625f' },
+		neve: { chao: '#eef2f4', mato: '#64807b', agua: '#b5c9d8', sombra: '#8fa3b5', rocha: '#a9b5c0', topo: '#ffffff', traco: '#4b5a66' }
+	};
+
+	let map = $state<Mapa>();
+	let target = $state<{ x: number; y: number } | null>(null);
+	let together = $state(true);
+	let watching = $state('');
+
+	const at = $derived(me && v.map?.places.find((p) => p.x === me.x && p.y === me.y));
+	const goal = $derived(target && v.map?.places.find((p) => p.x === target!.x && p.y === target!.y));
+	const tile = $derived(target && v.map?.tiles.find((t) => t.x === target!.x && t.y === target!.y));
+	const step = $derived(target && me ? v.reach[me.id]?.find((s) => s.x === target!.x && s.y === target!.y) : undefined);
+	const foes = $derived(goal && !goal.done ? (goal.foes ?? []) : []);
+	const others = $derived(me ? v.heroes.filter((h) => h.owner === me.owner && h.id !== me.id && !h.done && !h.roll && h.steps > 0) : []);
+	const town = $derived(me && v.towns.find((t) => t.heroes.includes(me.id)));
+	const enterable = $derived(!!me && !!at && !at.done && ['evento', 'marco', 'sitio'].includes(at.kind));
+	const waiting = $derived(v.heroes.filter((h) => !h.done));
+	const allMine = $derived(jogo.controlled.length > 0 && jogo.controlled.every((h) => h.done));
+	const late = $derived(jogo.controlled.filter((h) => !h.done && h.steps > 0));
+
+	// Someone standing at a place that needs an answer: this person's own, or one they chose to
+	// watch. A roll left waiting comes first.
+	const busy = $derived(jogo.playing || jogo.controlled.some((h) => h.roll) ? undefined : (jogo.controlled.find((h) => h.busy && !h.roll) ?? v.heroes.find((h) => h.id === watching && h.busy)));
+
+	// What was picked no longer stands once the hero has moved, or another one is chosen.
+	$effect(() => {
+		void me?.id;
+		void me?.x;
+		void me?.y;
+		target = null;
+	});
+
+	function pick(x: number, y: number) {
+		if (target?.x === x && target?.y === y) {
+			target = null;
+			return;
+		}
+		target = me && me.x === x && me.y === y ? null : { x, y };
+	}
+	async function go() {
+		if (!me || !target) return;
+		const { x, y } = target;
+		target = null;
+		await jogo.act({ type: 'move', hero: me.id, x, y, with: together && others.length > 0 });
+	}
+	function end() {
+		if (jogo.controlled.length > 1 ? late.length : me && me.steps > 0) jogo.open({ kind: 'encerrar' });
+		else camp(true);
+	}
+	async function camp(all: boolean) {
+		jogo.close();
+		if (!me) return;
+		await jogo.act({ type: 'end_day', hero: (all ? (jogo.controlled.find((h) => !h.done) ?? me) : me).id, all });
+	}
+	function card(id: string) {
+		const h = jogo.hero(id)!;
+		if (jogo.can(id)) {
+			if (jogo.sel === id || jogo.controlled.length === 1) jogo.open({ kind: 'ficha', hero: id });
+			jogo.sel = id;
+		} else if (h.busy) watching = id;
+		else jogo.open({ kind: 'ficha', hero: id });
+		map?.show(h.x, h.y);
+	}
+	const ground: Record<string, string> = { estrada: 'Estrada', campo: 'Campo', floresta: 'Floresta', charco: 'Charco', encosta: 'Encosta', neve_funda: 'Neve funda', agua: 'Água', penhasco: 'Penhasco' };
+	const steps = (n: number) => (n === 1 ? '1 passo' : `${n} passos`);
+</script>
+
+<div class="road">
+	<div class="board">
+		<div class="sky">
+			<Calendario />
+			<div class="purse">
+				<span class="res" role="img" aria-label="{v.candles} Velas"><Glifo nome="vela" size={17} />{v.candles}</span>
+				<span class="res" role="img" aria-label="{v.purse} de ouro"><Glifo nome="ouro" size={16} />{v.purse}</span>
+				<span class="season">{seasonName[v.season]}</span>
+				{#each v.omens as o (o.name)}<button class="omen" onclick={() => jogo.open({ kind: 'calendario' })}><Glifo nome="sineta" size={13} />{o.name}</button>{/each}
+			</div>
+		</div>
+
+		<div class="map">
+			<Mapa bind:this={map} {target} onpick={pick} colors={palettes[v.season] ?? palettes.dourado} />
+			{#if target && (goal || tile)}
+				<div class="goal" in:fly={{ y: 10, duration: ms(150) }}>
+					{#if foes.length}<Retrato tipo="inimigo" id={foes[0].def} size={40} ring="#b5524a" />{/if}
+					<div>
+						<b>{goal ? goal.name : ground[tile?.t ?? '']}</b>
+						<small>
+							{#if foes.length}{foes.map((f) => `${f.name} (nível ${f.level}, ${f.hp} de vida)`).join(', ')}{:else}{goal?.text ?? (tile?.cost ? `Custa ${steps(tile.cost)} para entrar.` : 'Ninguém passa por aqui.')}{/if}
+							{#if !step && tile?.cost}<em>Longe demais para hoje.</em>{/if}
+						</small>
+					</div>
+				</div>
+			{/if}
+		</div>
+
+		<div class="bar">
+			<div class="party">{#each v.heroes as h (h.id)}<CartaoHeroi hero={h} onpick={() => card(h.id)} />{/each}</div>
+			{#if target && step && me}
+				<div class="acts">
+					{#if others.length}
+						<button class="nv-btn side" class:on={together} aria-pressed={together} onclick={() => (together = !together)}>{together ? 'Todos juntos' : `Só ${heroName(me.id)}`}</button>
+					{:else}<button class="nv-btn side" onclick={() => (target = null)}>Cancelar</button>{/if}
+					<button class="nv-btn main" disabled={jogo.locked} onclick={go}><Glifo nome={foes.length ? 'lutar' : 'passo'} size={18} />{foes.length ? 'Encarar' : 'Ir'} ({steps(step.cost)})</button>
+				</div>
+			{:else}
+				<div class="acts">
+					<button class="nv-btn icon only-phone" onclick={() => jogo.open({ kind: 'alforje' })} aria-label="Alforje, {v.bag.length} de {v.bag_size}"><Glifo nome="alforje" size={22} /><i>{v.bag.length}</i></button>
+					<button class="nv-btn icon only-phone" onclick={() => jogo.open({ kind: 'diario' })} aria-label="Diário"><Glifo nome="diario" size={22} /></button>
+					{#if !me}
+						<p class="state">Só assistindo.</p>
+					{:else if allMine}
+						<p class="state">{waiting.length ? `Esperando ${join([...new Set(waiting.map((h) => jogo.person(h.owner)))])}` : 'O dia está virando'}</p>
+						{#if me.rested !== 'inn'}<button class="nv-btn side" disabled={jogo.locked} onclick={() => jogo.act({ type: 'wake', hero: me.id })}>Levantar</button>{/if}
+					{:else if me.done}
+						<button class="nv-btn main" onclick={() => (jogo.sel = jogo.controlled.find((h) => !h.done)?.id ?? '')}>Ir para {heroName(jogo.controlled.find((h) => !h.done)?.id)}</button>
+					{:else}
+						{#if town}
+							<button class="nv-btn main" disabled={jogo.locked} onclick={() => jogo.open({ kind: 'vila', hero: me.id })}>Entrar na vila</button>
+						{:else if enterable}
+							<button class="nv-btn main" disabled={jogo.locked} onclick={() => jogo.act({ type: 'enter', hero: me.id })}>Entrar</button>
+						{/if}
+						{#if !town && !enterable && me.steps === 0 && !me.marched}
+							<button class="nv-btn side" disabled={jogo.locked} onclick={() => jogo.act({ type: 'march', hero: me.id })}><span>Marcha forçada<small>Vigor {me.march}%, 2 slots</small></span></button>
+						{/if}
+						<button class="nv-btn" class:main={!town && !enterable} class:side={town || enterable} disabled={jogo.locked} onclick={end}><Glifo nome="lua" size={18} />{town || enterable ? 'Acampar' : 'Encerrar o dia'}</button>
+					{/if}
+				</div>
+			{/if}
+		</div>
+	</div>
+
+	<aside>
+		<section><h2>Alforje</h2><Alforje /></section>
+		<section><h2>Diário</h2><Diario /></section>
+	</aside>
+</div>
+
+{#if busy}
+	<Lugar hero={busy} onclose={() => (watching = '')} />
+{:else if jogo.sheet?.kind === 'vila'}
+	<Vila heroId={jogo.sheet.hero} />
+{:else if jogo.sheet?.kind === 'encerrar' && me}
+	<Folha title="Encerrar o dia?" onclose={jogo.close}>
+		<p class="ask">{join((jogo.controlled.length > 1 ? late : [me]).map((h) => `${heroName(h.id)} ainda tem ${steps(h.steps)}`))}. Passo que sobra não fica para amanhã.</p>
+		<p class="ask nv-muted">Dormir na estrada cura 15% da vida (10% na geada e na neve). Com um aliado a até 1 hexágono, cada um ganha 1 Brasa.</p>
+		{#snippet foot()}
+			<button class="nv-btn main" disabled={jogo.locked} onclick={() => camp(true)}>{jogo.controlled.length > 1 ? 'Todos acampam' : 'Acampar'}</button>
+			{#if jogo.controlled.length > 1 && !me.done}<button class="nv-btn" disabled={jogo.locked} onclick={() => camp(false)}>Só {heroName(me.id)} acampa</button>{/if}
+		{/snippet}
+	</Folha>
+{/if}
+
+<style>
+	.road,
+	.board {
+		flex: 1;
+		min-height: 0;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	aside {
+		display: none;
+	}
+	.sky {
+		padding: 0 14px 6px;
+		border-bottom: 1px solid var(--nv-line);
+	}
+	.purse {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-height: 24px;
+		font-size: 13px;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.res {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+	.season {
+		color: var(--nv-ink-2);
+		white-space: nowrap;
+	}
+	.omen {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+		padding: 2px 8px;
+		border: 0;
+		border-radius: 10px;
+		background: #5a4d7a;
+		color: #fff;
+		font-size: 12px;
+		font-weight: 600;
+		white-space: nowrap;
+		position: relative;
+	}
+	.omen::after {
+		content: '';
+		position: absolute;
+		inset: -10px 0;
+	}
+	.map {
+		position: relative;
+		flex: 1;
+		min-height: 120px;
+	}
+	.goal {
+		position: absolute;
+		left: 10px;
+		right: 10px;
+		bottom: 8px;
+		z-index: 4;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		max-width: 460px;
+		margin: 0 auto;
+		padding: 8px 12px;
+		border: 1px solid var(--nv-ink);
+		border-radius: 12px;
+		background: var(--nv-paper);
+		box-shadow: 0 4px 16px rgba(40, 38, 48, 0.22);
+	}
+	.goal b {
+		display: block;
+		font: 600 18px/1.1 var(--nv-serif);
+	}
+	.goal small {
+		font-size: 13px;
+		line-height: 1.3;
+		color: var(--nv-ink-2);
+	}
+	.goal em {
+		font-style: normal;
+		font-weight: 700;
+		color: #8a3d35;
+	}
+	.bar {
+		padding: 8px 10px calc(8px + var(--safe-bottom));
+		border-top: 1px solid var(--nv-line);
+		background: var(--nv-paper);
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.party {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 6px;
+	}
+	.acts {
+		display: flex;
+		gap: 8px;
+		min-height: 48px;
+	}
+	.acts .nv-btn {
+		padding-inline: 8px;
+	}
+	.acts .main {
+		flex: 1.6;
+	}
+	.acts .side {
+		flex: 1;
+	}
+	.icon {
+		position: relative;
+		flex: none;
+		width: 48px;
+		padding: 0;
+	}
+	.icon i {
+		position: absolute;
+		right: 3px;
+		top: 3px;
+		min-width: 16px;
+		padding: 0 3px;
+		border-radius: 8px;
+		background: var(--nv-ink);
+		color: var(--nv-paper);
+		font: 700 10.5px/16px var(--sans);
+	}
+	.side small {
+		display: block;
+		font-size: 11px;
+		font-weight: 500;
+	}
+	.state {
+		flex: 1;
+		margin: 0;
+		display: grid;
+		place-items: center;
+		text-align: center;
+		font-size: 14px;
+		font-weight: 600;
+	}
+	.ask {
+		margin: 0;
+		line-height: 1.45;
+	}
+	h2 {
+		margin: 0 0 8px;
+		font: 600 21px/1.2 var(--nv-serif);
+	}
+	@media (min-width: 900px) {
+		.road {
+			flex-direction: row;
+			justify-content: center;
+			gap: 24px;
+			padding: 0 24px 16px;
+		}
+		.board {
+			flex: 0 1 480px;
+			border: 1px solid var(--nv-line);
+			border-radius: 16px;
+			overflow: hidden;
+		}
+		.sky {
+			padding-top: 6px;
+		}
+		aside {
+			display: flex;
+			flex-direction: column;
+			gap: 18px;
+			flex: 0 1 440px;
+			min-height: 0;
+			overflow-y: auto;
+			padding: 6px 4px 16px;
+		}
+		aside section {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+		.only-phone {
+			display: none;
+		}
+	}
+</style>
