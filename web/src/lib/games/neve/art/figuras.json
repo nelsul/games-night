@@ -241,6 +241,61 @@
 		],
 		"retrato": "/games/neve/rostos/inimigo-garca_cinzenta.webp"
 	},
+	"inimigo/gelido": {
+		"src": "/games/neve/figuras/gelido.webp",
+		"w": 348,
+		"h": 560,
+		"face": [
+			0.423,
+			0.434,
+			0.511
+		],
+		"retrato": "/games/neve/rostos/inimigo-gelido.webp"
+	},
+	"inimigo/lince_das_neves": {
+		"src": "/games/neve/figuras/lince_das_neves.webp",
+		"w": 875,
+		"h": 560,
+		"face": [
+			0.135,
+			0.253,
+			0.417
+		],
+		"retrato": "/games/neve/rostos/inimigo-lince_das_neves.webp"
+	},
+	"inimigo/rola_neve": {
+		"src": "/games/neve/figuras/rola_neve.webp",
+		"w": 469,
+		"h": 560,
+		"face": [
+			0.477,
+			0.299,
+			0.666
+		],
+		"retrato": "/games/neve/rostos/inimigo-rola_neve.webp"
+	},
+	"inimigo/gargula_de_gelo": {
+		"src": "/games/neve/figuras/gargula_de_gelo.webp",
+		"w": 481,
+		"h": 560,
+		"face": [
+			0.381,
+			0.191,
+			0.425
+		],
+		"retrato": "/games/neve/rostos/inimigo-gargula_de_gelo.webp"
+	},
+	"inimigo/monge_oco": {
+		"src": "/games/neve/figuras/monge_oco.webp",
+		"w": 322,
+		"h": 560,
+		"face": [
+			0.61,
+			0.342,
+			0.618
+		],
+		"retrato": "/games/neve/rostos/inimigo-monge_oco.webp"
+	},
 	"inimigo/ceifador_de_palha": {
 		"src": "/games/neve/figuras/ceifador_de_palha.webp",
 		"w": 548,
@@ -366,6 +421,11 @@
 		"w": 1560,
 		"h": 1560
 	},
+	"cena/combate/3": {
+		"src": "/games/neve/cenas/combate-3.webp",
+		"w": 1560,
+		"h": 1560
+	},
 	"cena/combate/torre": {
 		"src": "/games/neve/cenas/combate-torre.webp",
 		"w": 1560,
@@ -383,6 +443,11 @@
 	},
 	"cena/porto_bruma": {
 		"src": "/games/neve/cenas/porto_bruma.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/refugio_do_passo": {
+		"src": "/games/neve/cenas/refugio_do_passo.webp",
 		"w": 1560,
 		"h": 880
 	},
@@ -416,6 +481,16 @@
 		"w": 1560,
 		"h": 1040
 	},
+	"cena/abrigo_dos_cinco": {
+		"src": "/games/neve/cenas/abrigo_dos_cinco.webp",
+		"w": 1560,
+		"h": 1040
+	},
+	"cena/pedra_do_nuno": {
+		"src": "/games/neve/cenas/pedra_do_nuno.webp",
+		"w": 1560,
+		"h": 1040
+	},
 	"cena/celeiro_abandonado": {
 		"src": "/games/neve/cenas/celeiro_abandonado.webp",
 		"w": 1560,
@@ -428,6 +503,11 @@
 	},
 	"cena/torre_torta": {
 		"src": "/games/neve/cenas/torre_torta.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/mina_do_sino_rachado": {
+		"src": "/games/neve/cenas/mina_do_sino_rachado.webp",
 		"w": 1560,
 		"h": 880
 	},
