@@ -35,7 +35,7 @@ def source(key, service=None):
     return None
 
 
-def cut(im, tol=70):
+def cut(im, tol=28):
     """Makes the flat background transparent: whatever is close to the border's color and reaches the border, plus
     large patches of it that the figure closes in (between an arm and the body). A picture that already came with
     nothing behind it is only trimmed."""
@@ -61,12 +61,17 @@ def cut(im, tol=70):
                 ImageDraw.floodfill(marked, (x, y), 1)
     keep = marked.point(lambda v: 0 if v == 128 else 255)
     keep = keep.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
-    # The background's color bleeds into the outline: pull the strongest channel of it back to the other two.
-    top = max(range(3), key=lambda i: ref[i] - sum(ref) / 3)
+    # The background's color bleeds into the outline: take out of the rim what its strong channels (green's one,
+    # magenta's two) have above the others.
+    top = [i for i in range(3) if ref[i] > sum(ref) / 3]
     ch = list(im.split())
-    others = ImageChops.lighter(*[c for i, c in enumerate(ch) if i != top])
     rim = keep.filter(ImageFilter.MinFilter(7)).point(lambda v: 255 - v)
-    ch[top] = Image.composite(ImageChops.darker(ch[top], others), ch[top], rim)
+    if 0 < len(top) < 3:
+        rest = [c for i, c in enumerate(ch) if i not in top]
+        strong = ch[top[0]] if len(top) == 1 else ImageChops.darker(ch[top[0]], ch[top[1]])
+        spill = ImageChops.subtract(strong, rest[0] if len(rest) == 1 else ImageChops.lighter(*rest))
+        for i in top:
+            ch[i] = Image.composite(ImageChops.subtract(ch[i], spill), ch[i], rim)
     out = Image.merge('RGB', ch).convert('RGBA')
     out.putalpha(keep)
     return out.crop(keep.point(lambda v: 255 if v > 40 else 0).getbbox())
@@ -118,6 +123,8 @@ def scene(p, service=None):
     if not src:
         return None
     im = Image.open(src).convert('RGB')
+    rim = round(min(im.size) * 0.015)  # a painting's edge sometimes fades into paper
+    im = im.crop((rim, rim, im.width - rim, im.height - rim))
     w, h = p['tamanho']
     k = max(w / im.width, h / im.height)
     if k > 1:  # asked for more than was painted: keep the shape, at the size there is
@@ -138,9 +145,12 @@ def piece(group, folder, p, side, service=None):
     if not src:
         return None
     im = cut(Image.open(src))
-    im.thumbnail((side - 8, side - 8), Image.LANCZOS)
+    # What stands on a hex stands on one line, the same for every piece.
+    ground = round(side * 0.88) if group == 'mapa' else 0
+    k = p.get('escala', 1)  # grass isn't as tall as a tree
+    im.thumbnail((round((side - 8) * k), round(((ground or side - 4) - 4) * k)), Image.LANCZOS)
     frame = Image.new('RGBA', (side, side))
-    frame.paste(im, ((side - im.width) // 2, (side - im.height) // 2))
+    frame.paste(im, ((side - im.width) // 2, ground - im.height if ground else (side - im.height) // 2))
     name = f"{folder}/{p['id'].replace('/', '-')}.webp"
     frame.save(os.path.join(OUT, name), quality=88, method=6)
     return key, {'src': '/games/neve/' + name, 'w': side, 'h': side}

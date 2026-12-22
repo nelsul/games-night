@@ -8,8 +8,8 @@ own ledger, and what is already there is skipped, so this can be run again and a
 The pictures are asked for in the order of the catalogue's waves ("ondas"), the most important first, so a day
 that runs out of quota or money still leaves the game better than it was.
 
-Credentials come from the repo's .env and are never printed: CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN, or
-GEMINI_API_KEY. The ledger (raw/<service>/ledger.json) counts an estimate per call, failed ones included, and
+Credentials come from the environment or the repo's .env and are never printed: CLOUDFLARE_ACCOUNT_ID and
+CLOUDFLARE_AI_TOKEN, or GEMINI_API_KEY. The ledger (raw/<service>/ledger.json) counts an estimate per call, failed ones included, and
 stops before the cap. Cloudflare's free allocation is 10,000 neurons per UTC day for the whole account, which
 other tools and the hub's game master share. Gemini has no free pictures: every call is paid.
 
@@ -21,7 +21,7 @@ Run: python3 -I gerar.py [--servico cloudflare|gemini] [--lista] [--onda 1,2] [-
     --refazer      with ids: moves their current pictures to raw/<service>/recusadas/ and asks again
     --teto         the most to spend today by the ledger: neurons (default 5000) or dollars (default 5)
 """
-import base64, datetime, json, math, os, sys, threading, time, urllib.error, urllib.request, uuid
+import base64, datetime, json, math, os, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request, uuid
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -67,7 +67,7 @@ ONLY = {a for a in args if not a.startswith('--')}
 GEMINI = SERVICE == 'gemini'
 RAW = os.path.join(ROOT, 'raw', SERVICE)
 LEDGER = os.path.join(RAW, 'ledger.json')
-STYLE, OBJECT = cat['estilo'], cat['estilo_objeto']
+STYLE, SCENE, OBJECT = cat['estilo'], cat['estilo_cena'], cat['estilo_objeto']
 lock = threading.Lock()
 stop = threading.Event()  # set when the service says there is no more for today, or nothing is working
 failed_in_a_row = 0
@@ -76,11 +76,16 @@ today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
 
 def keys():
     env = {}
-    with open(ENV, encoding='utf-8') as f:
-        for line in f:
-            if '=' in line and not line.lstrip().startswith('#'):
-                k, v = line.strip().split('=', 1)
-                env[k] = v.strip().strip('"').strip("'")
+    if os.path.exists(ENV):
+        with open(ENV, encoding='utf-8') as f:
+            for line in f:
+                if '=' in line and not line.lstrip().startswith('#'):
+                    k, v = line.strip().split('=', 1)
+                    env[k] = v.strip().strip('"').strip("'")
+    names = ('GEMINI_API_KEY',) if GEMINI else ('CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_AI_TOKEN')
+    env.update({n: os.environ[n] for n in names if os.environ.get(n)})
+    if not all(env.get(n) for n in names):
+        sys.exit('missing in the environment and in .env: ' + ', '.join(n for n in names if not env.get(n)))
     if GEMINI:
         return 'https://generativelanguage.googleapis.com/v1beta/interactions', env['GEMINI_API_KEY']
     return f"https://api.cloudflare.com/client/v4/accounts/{env['CLOUDFLARE_ACCOUNT_ID']}/ai/run/{FLUX}", env['CLOUDFLARE_AI_TOKEN']
@@ -106,7 +111,7 @@ def cost(p):
     """What a call is counted as: the price table, with a margin where real use has come out above it."""
     if GEMINI:
         return DOLLARS[SHAPES[p['shape']][1][1]] + DOLLARS_IN * len(p['refs'])
-    return (tiles(p['shape']) * TILE + sum(tiles(by_key[r]['shape']) for r in p['refs']) * TILE_IN) * FACTOR
+    return (tiles(p['shape']) * TILE + len(p['refs']) * TILE_IN) * FACTOR
 
 
 def money(n):
@@ -142,13 +147,21 @@ def post(req):
         return {'http': str(e)[:200]}
 
 
+def reference(key):
+    """A painted picture as FLUX takes it: a JPEG smaller than 512x512 (resized with the Mac's sips)."""
+    with tempfile.TemporaryDirectory() as d:
+        out = os.path.join(d, 'ref.jpg')
+        subprocess.run(['sips', '-Z', '504', '-s', 'format', 'jpeg', find(key), '--out', out], check=True, capture_output=True)
+        with open(out, 'rb') as f:
+            return f.read()
+
+
 def flux(url, token, prompt, p):
     w, h = SHAPES[p['shape']][0]
     b = uuid.uuid4().hex
     parts = [f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in (('prompt', prompt), ('width', w), ('height', h))]
     for i, ref in enumerate(p['refs']):
-        with open(find(ref), 'rb') as f:
-            parts.append(f'--{b}\r\nContent-Disposition: form-data; name="input_image_{i}"; filename="ref.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'.encode() + f.read() + b'\r\n')
+        parts.append(f'--{b}\r\nContent-Disposition: form-data; name="input_image_{i}"; filename="ref.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'.encode() + reference(ref) + b'\r\n')
     d = post(urllib.request.Request(url, data=b''.join(parts) + f'--{b}--\r\n'.encode(), method='POST', headers={
         'Authorization': f'Bearer {token}', 'Content-Type': f'multipart/form-data; boundary={b}'}))
     img = (d.get('result') or {}).get('image')
@@ -171,7 +184,7 @@ def banana(url, key, prompt, p):
     words = []
     for step in d.get('steps') or []:
         for part in step.get('content') or []:
-            if part.get('type') == 'image' and part.get('data'):
+            if step.get('type') == 'model_output' and part.get('type') == 'image' and part.get('data'):  # not a draft it thought with
                 return base64.b64decode(part['data']), None
             if part.get('type') == 'text':
                 words.append(str(part.get('text', ''))[:120])
@@ -193,22 +206,33 @@ def pictures():
     for key, p in figures.items():
         who, refs = p.get('desc'), []
         head = 'One single figure, full body, seen from the front and turned slightly to one side, centered, whole inside the picture with a margin around it. An original character: '
+        style = STYLE if p['tipo'] == 'heroi' else cat['estilo_inimigo']
+        if p.get('animal'):
+            head = 'One single wild animal with the natural body of its kind, standing or moving the way that animal does, wearing no clothes, whole body seen, facing the left side of the picture, centered, whole inside the picture with a margin around it. An original design: '
+        elif p['tipo'] == 'inimigo':
+            head = head.replace('An original character: ', 'An original design: ').replace('turned slightly to one side', 'turned slightly to the left side of the picture')
         if 'de' in p:  # somebody already painted, in another pose
             refs = [p['de']]
             head = 'One single figure, full body, centered, whole inside the picture with a margin around it. The same person as in the reference picture, with the same face, hair, clothes and way of painting, in a new pose. An original character: '
             who = f"{figures[p['de']]['desc']}. Pose: {p['pose']}"
-        tail = f'. {STYLE}. {behind(p)}'
+        tail = f'. {style}. {behind(p)}'
         shape = 'retrato' if not p.get('quadrado') and (p['tipo'] == 'heroi' or p.get('alto')) else 'quadrado'
-        yield {'key': key, 'prompts': [head + who + tail, head + who + ', storybook character, gentle and wholesome' + tail], 'shape': shape, 'cut': True, 'refs': refs}
+        yield {'key': key, 'prompts': [head + who + tail, head + who + ', storybook art, gentle and wholesome' + tail], 'shape': shape, 'cut': True, 'refs': refs}
     for p in cat['cenas']:
-        shape = 'retrato' if p.get('alto') else 'cartaz' if p.get('quadrado') else 'largo'
-        yield {'key': f"cena/{p['id']}", 'prompts': [p['desc'] + f'. {STYLE}. Wide open sky, small details, a lot of calm empty space, no letters.'] * 2, 'shape': shape, 'cut': False, 'refs': []}
+        shape = 'retrato' if p.get('alto') else 'cartaz' if p.get('cartaz') else 'quadrado' if p.get('quadrado') else 'largo'
+        room = 'Soft light' if p.get('sem_ceu') else 'Wide open sky'
+        yield {'key': f"cena/{p['id']}", 'prompts': [p['desc'] + f'. {SCENE}. {room}, small details, a lot of calm empty space, no letters.'] * 2, 'shape': shape, 'cut': False, 'refs': []}
     for p in cat['itens']:
         words = 'One single object, centered, large in the picture with a small margin around it, a simple bold shape that still reads when very small: ' + p['desc'] + f'. {OBJECT}. {behind(p)}'
         yield {'key': f"item/{p['id']}", 'prompts': [words] * 2, 'shape': 'pequeno', 'cut': True, 'refs': []}
     for p in cat['mapa']:
-        words = 'One tiny piece of a hand-painted board-game map, seen from slightly above, centered, alone, large in the picture with a small margin around it, a simple bold shape that still reads when very small: ' + p['desc'] + f". {OBJECT}. {behind(p, 'magenta')}"
-        yield {'key': f"mapa/{p['id']}", 'prompts': [words] * 2, 'shape': 'pequeno', 'cut': True, 'refs': []}
+        # One angle for the whole board; what changes with the season, or opens, starts from its own picture.
+        angle = 'seen from the front and only a little from above, not isometric, standing upright on level ground'
+        head = f'One tiny piece of a hand-painted board-game map, {angle}, centered, alone, large in the picture with a small margin around it, a simple bold shape that still reads when very small: '
+        if 'de' in p:
+            head = 'The very same thing as in the reference picture, with the same shape, size, position, angle and outline, only changed like this: '
+        words = head + p['desc'] + f". {OBJECT}. {behind(p, 'magenta')}"
+        yield {'key': f"mapa/{p['id']}", 'prompts': [words] * 2, 'shape': 'pequeno', 'cut': True, 'refs': [p['de']] if 'de' in p else []}
 
 
 by_key = {p['key']: p for p in pictures()}
@@ -314,7 +338,7 @@ def main():
                 os.rename(now, old)
     url, token = keys()
     want = [p for _, _, ps in chosen for p in ps]
-    with ThreadPoolExecutor(3) as ex:
+    with ThreadPoolExecutor(6 if GEMINI else 3) as ex:
         res = list(ex.map(lambda p: job(p, url, token), want))
     print()
     named = False  # the names of what is missing, only for the first wave that isn't whole
