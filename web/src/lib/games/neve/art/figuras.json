@@ -526,6 +526,211 @@
 		"w": 1920,
 		"h": 1600
 	},
+	"item/alfanje_gasto": {
+		"src": "/games/neve/itens/alfanje_gasto.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/arco_de_teixo": {
+		"src": "/games/neve/itens/arco_de_teixo.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/bordao_de_peregrino": {
+		"src": "/games/neve/itens/bordao_de_peregrino.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/cajado_nodoso": {
+		"src": "/games/neve/itens/cajado_nodoso.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/cartilha_de_feiticos": {
+		"src": "/games/neve/itens/cartilha_de_feiticos.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/espada_de_feira": {
+		"src": "/games/neve/itens/espada_de_feira.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/funda_de_pastor": {
+		"src": "/games/neve/itens/funda_de_pastor.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/malho_de_ferrador": {
+		"src": "/games/neve/itens/malho_de_ferrador.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/par_de_adagas": {
+		"src": "/games/neve/itens/par_de_adagas.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/sineta_de_capela": {
+		"src": "/games/neve/itens/sineta_de_capela.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/turibulo": {
+		"src": "/games/neve/itens/turibulo.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/varinha_de_aveleira": {
+		"src": "/games/neve/itens/varinha_de_aveleira.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/capa_de_la": {
+		"src": "/games/neve/itens/capa_de_la.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/couro_fervido": {
+		"src": "/games/neve/itens/couro_fervido.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/gibao_acolchoado": {
+		"src": "/games/neve/itens/gibao_acolchoado.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/manto_de_estudante": {
+		"src": "/games/neve/itens/manto_de_estudante.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/roupa_de_estrada": {
+		"src": "/games/neve/itens/roupa_de_estrada.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/anel_de_cobre": {
+		"src": "/games/neve/itens/anel_de_cobre.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/broquel_da_alda": {
+		"src": "/games/neve/itens/broquel_da_alda.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/broquel_de_tabua": {
+		"src": "/games/neve/itens/broquel_de_tabua.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/cachecol_listrado": {
+		"src": "/games/neve/itens/cachecol_listrado.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/pederneira": {
+		"src": "/games/neve/itens/pederneira.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/pena_de_corvo": {
+		"src": "/games/neve/itens/pena_de_corvo.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/trevo_prensado": {
+		"src": "/games/neve/itens/trevo_prensado.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/bomba_de_fumaca": {
+		"src": "/games/neve/itens/bomba_de_fumaca.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/caldo_quente": {
+		"src": "/games/neve/itens/caldo_quente.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/cha_de_casca": {
+		"src": "/games/neve/itens/cha_de_casca.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/geleia_da_vo": {
+		"src": "/games/neve/itens/geleia_da_vo.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/giz_de_runas": {
+		"src": "/games/neve/itens/giz_de_runas.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/lenha_seca": {
+		"src": "/games/neve/itens/lenha_seca.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/mel_de_urze": {
+		"src": "/games/neve/itens/mel_de_urze.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/pao_de_viagem": {
+		"src": "/games/neve/itens/pao_de_viagem.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/pedra_de_amolar": {
+		"src": "/games/neve/itens/pedra_de_amolar.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/pergaminho_do_atalho": {
+		"src": "/games/neve/itens/pergaminho_do_atalho.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/pergaminho_do_sono": {
+		"src": "/games/neve/itens/pergaminho_do_sono.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/pergaminho_do_vento_sul": {
+		"src": "/games/neve/itens/pergaminho_do_vento_sul.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/rojao_de_feira": {
+		"src": "/games/neve/itens/rojao_de_feira.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/sal_bento": {
+		"src": "/games/neve/itens/sal_bento.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/unguento_de_arnica": {
+		"src": "/games/neve/itens/unguento_de_arnica.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/vela_benta": {
+		"src": "/games/neve/itens/vela_benta.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/fardo_de_lenha": {
+		"src": "/games/neve/itens/fardo_de_lenha.webp",
+		"w": 144,
+		"h": 144
+	},
 	"mapa/vila": {
 		"src": "/games/neve/mapa/vila.webp",
 		"w": 168,
