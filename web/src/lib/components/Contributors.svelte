@@ -336,7 +336,7 @@
 		position: absolute;
 		inset: -2px;
 		border-radius: 50%;
-		background: conic-gradient(from var(--ring, 0deg), var(--brand), #ff9f1c, #b5179e, var(--brand));
+		background: conic-gradient(from var(--contributor-ring, 0deg), var(--brand), #ff9f1c, #b5179e, var(--brand));
 		animation: ring 5s linear infinite;
 		animation-delay: calc(var(--i) * -400ms);
 	}
@@ -396,14 +396,16 @@
 			transform: translateX(-50%);
 		}
 	}
-	@property --ring {
+	/* Registered for the whole page, wherever this has been shown once: its name is this
+	   component's own, so it can't change what a game means by the same one. */
+	@property --contributor-ring {
 		syntax: '<angle>';
 		initial-value: 0deg;
 		inherits: false;
 	}
 	@keyframes ring {
 		to {
-			--ring: 360deg;
+			--contributor-ring: 360deg;
 		}
 	}
 	@keyframes spin {
