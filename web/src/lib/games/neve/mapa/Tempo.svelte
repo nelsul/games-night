@@ -2,14 +2,15 @@
 	// The weather over the map: leaves in autumn, a few flakes in the frost, snow after the
 	// First Snow. Only CSS, and nothing at all for people who asked for less motion.
 	import { reducedMotion } from '$lib/feel.svelte';
-	let { season }: { season: string } = $props();
+	/** `storm`: it is just coming down for the first time. */
+	let { season, storm = false }: { season: string; storm?: boolean } = $props();
 	const snow = $derived(season === 'neve' || season === 'geada');
-	const n = $derived(season === 'neve' ? 26 : season === 'folhas' ? 14 : season === 'dourado' ? 5 : 8);
-	const bits = $derived(Array.from({ length: n }, (_, i) => ({ x: (i * 37 + 11) % 100, d: 7 + ((i * 53) % 60) / 10, w: -((i * 29) % 130) / 10, s: 0.6 + ((i * 17) % 10) / 14, c: i % 3 })));
+	const n = $derived(storm ? 150 : season === 'neve' ? 26 : season === 'folhas' ? 14 : season === 'dourado' ? 5 : 8);
+	const bits = $derived(Array.from({ length: n }, (_, i) => ({ x: (i * 37 + 11) % 100, d: (storm ? 2.4 : 7) + ((i * 53) % 60) / (storm ? 25 : 10), w: storm ? ((i * 29) % 24) / 10 : -((i * 29) % 130) / 10, s: 0.6 + ((i * 17) % 10) / 14, c: i % 3 })));
 </script>
 
 {#if !reducedMotion}
-	<div class="tempo" class:snow aria-hidden="true">
+	<div class="tempo" class:snow class:storm aria-hidden="true">
 		{#each bits as b, i (i)}<i class="c{b.c}" style="left: {b.x}%; animation-duration: {b.d}s; animation-delay: {b.w}s; --s: {b.s}"></i>{/each}
 	</div>
 {/if}
@@ -19,6 +20,7 @@
 		position: absolute;
 		inset: 0;
 		overflow: hidden;
+		container-type: size;
 		pointer-events: none;
 	}
 	i {
@@ -44,6 +46,11 @@
 		background: #fff;
 		box-shadow: 0 0 2px rgba(110, 133, 150, 0.6);
 		opacity: 0.9;
+	}
+	.storm i {
+		width: 9px;
+		height: 9px;
+		box-shadow: 0 0 3px 1px rgba(90, 113, 134, 0.55);
 	}
 	@keyframes fall {
 		from {
