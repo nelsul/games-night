@@ -186,6 +186,61 @@
 		],
 		"retrato": "/games/neve/rostos/inimigo-lobo_claro.webp"
 	},
+	"inimigo/eco_da_bruma": {
+		"src": "/games/neve/figuras/eco_da_bruma.webp",
+		"w": 207,
+		"h": 560,
+		"face": [
+			0.466,
+			0.443,
+			0.78
+		],
+		"retrato": "/games/neve/rostos/inimigo-eco_da_bruma.webp"
+	},
+	"inimigo/sapo_boi": {
+		"src": "/games/neve/figuras/sapo_boi.webp",
+		"w": 665,
+		"h": 560,
+		"face": [
+			0.202,
+			0.179,
+			0.49
+		],
+		"retrato": "/games/neve/rostos/inimigo-sapo_boi.webp"
+	},
+	"inimigo/fogo_fatuo": {
+		"src": "/games/neve/figuras/fogo_fatuo.webp",
+		"w": 340,
+		"h": 560,
+		"face": [
+			0.5,
+			1.091,
+			1.106
+		],
+		"retrato": "/games/neve/rostos/inimigo-fogo_fatuo.webp"
+	},
+	"inimigo/cavaleiro_afogado": {
+		"src": "/games/neve/figuras/cavaleiro_afogado.webp",
+		"w": 376,
+		"h": 560,
+		"face": [
+			0.602,
+			0.244,
+			0.429
+		],
+		"retrato": "/games/neve/rostos/inimigo-cavaleiro_afogado.webp"
+	},
+	"inimigo/garca_cinzenta": {
+		"src": "/games/neve/figuras/garca_cinzenta.webp",
+		"w": 460,
+		"h": 560,
+		"face": [
+			0.212,
+			0.153,
+			0.468
+		],
+		"retrato": "/games/neve/rostos/inimigo-garca_cinzenta.webp"
+	},
 	"inimigo/ceifador_de_palha": {
 		"src": "/games/neve/figuras/ceifador_de_palha.webp",
 		"w": 548,
@@ -207,6 +262,17 @@
 			0.609
 		],
 		"retrato": "/games/neve/rostos/inimigo-velha_galhada.webp"
+	},
+	"inimigo/barqueiro": {
+		"src": "/games/neve/figuras/barqueiro.webp",
+		"w": 257,
+		"h": 760,
+		"face": [
+			0.465,
+			0.484,
+			0.852
+		],
+		"retrato": "/games/neve/rostos/inimigo-barqueiro.webp"
 	},
 	"inimigo/uivante": {
 		"src": "/games/neve/figuras/uivante.webp",
@@ -295,6 +361,11 @@
 		"w": 1560,
 		"h": 1560
 	},
+	"cena/combate/2": {
+		"src": "/games/neve/cenas/combate-2.webp",
+		"w": 1560,
+		"h": 1560
+	},
 	"cena/combate/torre": {
 		"src": "/games/neve/cenas/combate-torre.webp",
 		"w": 1560,
@@ -307,6 +378,11 @@
 	},
 	"cena/carvoaria": {
 		"src": "/games/neve/cenas/carvoaria.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/porto_bruma": {
+		"src": "/games/neve/cenas/porto_bruma.webp",
 		"w": 1560,
 		"h": 880
 	},
@@ -330,6 +406,16 @@
 		"w": 1560,
 		"h": 1040
 	},
+	"cena/canoa_emborcada": {
+		"src": "/games/neve/cenas/canoa_emborcada.webp",
+		"w": 1560,
+		"h": 1040
+	},
+	"cena/sino_pequeno": {
+		"src": "/games/neve/cenas/sino_pequeno.webp",
+		"w": 1560,
+		"h": 1040
+	},
 	"cena/celeiro_abandonado": {
 		"src": "/games/neve/cenas/celeiro_abandonado.webp",
 		"w": 1560,
@@ -337,6 +423,11 @@
 	},
 	"cena/gruta_das_raizes": {
 		"src": "/games/neve/cenas/gruta_das_raizes.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/torre_torta": {
+		"src": "/games/neve/cenas/torre_torta.webp",
 		"w": 1560,
 		"h": 880
 	},
