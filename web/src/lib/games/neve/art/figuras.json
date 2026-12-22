@@ -406,6 +406,36 @@
 		],
 		"retrato": "/games/neve/rostos/inimigo-coracao_da_invernia.webp"
 	},
+	"heroi/bento/caido": {
+		"src": "/games/neve/figuras/bento-caido.webp",
+		"w": 437,
+		"h": 800
+	},
+	"heroi/isolda/caido": {
+		"src": "/games/neve/figuras/isolda-caido.webp",
+		"w": 487,
+		"h": 800
+	},
+	"heroi/coruja/caido": {
+		"src": "/games/neve/figuras/coruja-caido.webp",
+		"w": 306,
+		"h": 800
+	},
+	"heroi/anselmo/caido": {
+		"src": "/games/neve/figuras/anselmo-caido.webp",
+		"w": 411,
+		"h": 800
+	},
+	"heroi/dalia/caido": {
+		"src": "/games/neve/figuras/dalia-caido.webp",
+		"w": 309,
+		"h": 800
+	},
+	"heroi/quim/caido": {
+		"src": "/games/neve/figuras/quim-caido.webp",
+		"w": 460,
+		"h": 800
+	},
 	"cena/combate/0": {
 		"src": "/games/neve/cenas/combate-0.webp",
 		"w": 1560,
