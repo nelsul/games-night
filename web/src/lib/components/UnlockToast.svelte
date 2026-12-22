@@ -3,6 +3,7 @@
 	// (GET /api/me/achievements?new=1), shows them for a few seconds, and marks them as told.
 	// It looks each time `when` turns true, and once on mount when it starts true: the room page
 	// passes "the match just finished", the home page leaves it on to catch unlocks missed.
+	// While `hold` is true what it found waits: the game is showing something of its own.
 	import { untrack } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
@@ -10,7 +11,7 @@
 	import { gameName, markAchievementsSeen, unseenAchievements, type Achievement } from '$lib/history';
 	import Icon from './Icon.svelte';
 
-	let { when = true }: { when?: boolean } = $props();
+	let { when = true, hold = false }: { when?: boolean; hold?: boolean } = $props();
 
 	const HOLD_MS = 8000;
 	const NAMES = 3;
@@ -35,6 +36,15 @@
 		});
 	}
 
+	// Waits for the game to be done with what it is showing.
+	let waiting: (() => void)[] = [];
+	const free = () => (hold ? new Promise<void>((resolve) => waiting.push(resolve)) : Promise.resolve());
+	$effect(() => {
+		if (hold) return;
+		for (const go of waiting) go();
+		waiting = [];
+	});
+
 	async function look() {
 		if (looking) return;
 		looking = true;
@@ -42,7 +52,10 @@
 			await visible();
 			if (!alive) return;
 			const fresh = await unseenAchievements();
-			if (!fresh.length || !alive || document.visibilityState !== 'visible') return;
+			if (!fresh.length) return;
+			await free();
+			await visible();
+			if (!alive) return;
 			const shown = new Set(items.map((a) => a.key));
 			items = [...items, ...fresh.filter((a) => !shown.has(a.key))];
 			haptic('success');

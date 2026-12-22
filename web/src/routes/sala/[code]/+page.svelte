@@ -15,7 +15,7 @@
 	import { session } from '$lib/session.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { games } from '$lib/games';
+	import { games, MOMENT_MAX } from '$lib/games';
 	import { inviteURL } from '$lib/invite-links';
 	import { liveMatch, type LiveMatch } from '$lib/live-match';
 	import { shareSheet } from '$lib/native';
@@ -98,7 +98,21 @@
 		});
 	});
 
-	$effect(() => () => clearTimeout(hostTimer));
+	// A game may ask for a moment with nothing over it; never for longer than MOMENT_MAX.
+	let moment = $state(false);
+	let momentTimer: ReturnType<typeof setTimeout> | undefined;
+	function onmoment(on: boolean) {
+		clearTimeout(momentTimer);
+		moment = on;
+		if (on) momentTimer = setTimeout(() => (moment = false), MOMENT_MAX);
+	}
+	$effect(() => {
+		if (!match) onmoment(false);
+	});
+	$effect(() => () => {
+		clearTimeout(momentTimer);
+		clearTimeout(hostTimer);
+	});
 
 	// A chime when someone (or a bot) arrives in the lobby.
 	let seenPlayers = -1;
@@ -387,7 +401,7 @@
 
 {#if room && match}
 	{#if game}
-		<game.Match {room} {match} {me} {isHost} onroom={took} onchat={openChat} onleave={leave} {unread} onplayer={(id) => (cardFor = id)} />
+		<game.Match {room} {match} {me} {isHost} onroom={took} onchat={openChat} onleave={leave} {unread} onplayer={(id) => (cardFor = id)} {onmoment} />
 	{:else}
 		<main class="page"><p class="muted center">Esse jogo não está disponível nesta versão do site. Atualize a página.</p></main>
 	{/if}
@@ -622,7 +636,7 @@
 {/if}
 
 <!-- Achievements the match just earned, once it's over. -->
-<UnlockToast when={room?.status === 'finished'} />
+<UnlockToast when={room?.status === 'finished'} hold={moment} />
 
 <style>
 	.link-hint {
