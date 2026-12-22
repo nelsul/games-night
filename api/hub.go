@@ -223,7 +223,7 @@ func (a *App) handleRoomSocket(w http.ResponseWriter, r *http.Request) {
 	// server restarted mid-match.
 	a.wakeBots(rr.ID)
 	a.wakeWorker(rr.ID)
-	a.serveSocket(w, r, rr.ID, func() { a.broadcastRoom(rr.ID) })
+	a.serveSocket(w, r, rr.ID, func() { a.roomPresence(rr.ID) })
 }
 
 // userChannel is the hub key for one person's own socket (friend requests, invites).

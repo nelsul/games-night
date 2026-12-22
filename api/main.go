@@ -103,6 +103,7 @@ type App struct {
 	links         linked
 	seen          lastSeen
 	hub           *Hub
+	hosts         hostClocks
 	bots          *botRunner
 	work          *workRunner
 	contributors  *contributorsCache
