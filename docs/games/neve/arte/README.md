@@ -1,11 +1,11 @@
 # Antes da Neve: the art
 
-**Today every picture is drawn in code** (SVG, in `web/src/lib/games/neve/art/`, `mapa/` and `KeyArt.svelte`). The game is complete with them. The tools here make painted ones to take their place, one at a time, the most important first, until the whole game is painted: **196 pictures in 12 waves**.
+**All 194 pictures are painted**, with Gemini (Nano Banana 3), in 12 waves. Before them everything was drawn in code (SVG, in `web/src/lib/games/neve/art/`, `mapa/` and `KeyArt.svelte`), and those drawings are still there: a picture that isn't in `figuras.json` goes back to its drawing. This guide is for changing a picture or painting a new one.
 
 - [How a picture is replaced](#how-a-picture-is-replaced)
 - [What is in this folder](#what-is-in-this-folder)
 - [Step 0: once, on the Mac](#step-0-once-on-the-mac)
-- [Step 1: choose the painter](#step-1-choose-the-painter-workers-ai-or-nano-banana-3): the comparison between Workers AI and Nano Banana 3
+- [Step 1: the painter and the style](#step-1-the-painter-and-the-style)
 - [Step 2: paint the game, wave by wave](#step-2-paint-the-game-wave-by-wave)
 - [Before accepting a picture](#before-accepting-a-picture)
 - [When a picture comes out wrong](#when-a-picture-comes-out-wrong)
@@ -19,16 +19,16 @@ The game looks for each picture in `web/src/lib/games/neve/art/figuras.json` (th
 |---|---|---|
 | `cena/poster` | 1 | The home page's carousel, the game's page (`/jogos/neve`) and room invites. The game's name sits over its dark bottom edge. |
 | `heroi/<id>` | 6 | Choosing heroes, fights, a hero's sheet, "Comitiva" on the game's page, and the round portraits everywhere (map, turn order, cards). |
-| `heroi/<id>/caido` | 6 | A hero at 0 of life in a fight, in place of the tilted gray figure. |
+| `heroi/<id>/caido` | 6 | A hero at 0 of life in a fight, in place of the standing figure lying on its side. Which way each one looks is in `partes/palco.ts` (`MIRRORED`). |
 | `inimigo/<id>` | 31 | Meeting creatures, fights, and their round portraits on the map and in the turn order. |
-| `cena/combate/0` to `3`, `cena/combate/torre` | 5 | Behind a fight, by region; `torre` is the last fight. Creatures stand on the upper half, heroes on the lower. |
+| `cena/combate/0` to `3`, `cena/combate/torre` | 5 | Behind a fight, by region; `torre` is the last fight. Heroes stand on the left and creatures on the right, face to face, all on the ground of the picture's lower half (`partes/Palco.svelte`), so that half has to be open ground. |
 | `cena/<village>`, `cena/<landmark>`, `cena/<site>` | 16 | The top of that place's screen. |
 | `cena/evento/<id>` | 24 | The top of an event's screen. Until it is painted, the region's fight scene. |
 | `cena/bau/0` to `3` | 4 | The top of a chest's screen, by region. Until it is painted, the region's fight scene. |
 | `cena/fim/sino`, `cena/fim/estrada` | 2 | The bell and the ending won; the ending lost. |
 | `item/<id>` | 77 | Every item, small: the bag, a hero's sheet, shops, loot, the item list in a fight. An item and its improved version (`+`) share one. Until it is painted, its glyph. |
 | `mapa/<kind>` | 9 | What stands on a hex: `vila`, `fogueira`, `marco`, `sitio`, `evento`, `bau`, `passagem`, `passagem_aberta`, `torre`. |
-| `mapa/terreno/<name>` | 15 | The patch drawn on each hex: `campo`, `floresta`, `pinhal`, `charco`, `encosta`, `neve_funda`, `agua`, `penhasco`, and a `_inverno` version of seven of them, shown from the frost on. The hex's color under it is still the season's. |
+| `mapa/terreno/<name>` | 13 | The patch drawn on each hex: `campo`, `floresta`, `pinhal`, `charco`, `encosta`, `neve_funda`, `penhasco`, and a `_inverno` version of six of them, shown from the frost on. Water stays drawn: a river crosses many hexes, and painted it was a row of little ponds. The hex's color under it is still the season's. |
 
 A figure also gets its round portrait as a small file of its own (`rostos/`), cut from the picture as it was painted, so portraits stay sharp.
 
@@ -47,106 +47,53 @@ A figure also gets its round portrait as a small file of its own (`rostos/`), cu
 ```bash
 cd games-night
 git fetch origin && git switch neve/painted-art        # this work's branch
-grep -cE '^(CLOUDFLARE_|GEMINI_API_KEY)' .env        # 3: never print the values
+grep -cE '^GEMINI_API_KEY' .env                       # 1: never print the values
 python3 -m venv ~/.venvs/neve-arte && source ~/.venvs/neve-arte/bin/activate
 pip install pillow
 cd docs/games/neve/arte
 python3 -I ferramentas/gerar.py --lista --onda 1                      # needs no credentials: the plan and the prompts
-python3 -I ferramentas/gerar.py --lista --servico gemini --comparacao
 ```
 
-`.env` at the repo's root needs `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` (a token that may use Workers AI), and `GEMINI_API_KEY` for the comparison: the same three the hub's game master (Vel Aster) and the other games' art tools read. Git ignores the file. **Never print, copy or commit it.**
+`.env` at the repo's root needs `GEMINI_API_KEY` (and `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` only for `--servico cloudflare`): the same ones the hub's game master (Vel Aster) and the other games' art tools read. Git ignores the file. **Never print, copy or commit it.**
 
-Two things to know about the Gemini key before the first call:
-
-- **Pictures are never free on Gemini.** The key's project needs billing turned on; if it isn't, the first call fails, and the tool says what the service answered. Ask Nelson: don't turn billing on, and don't make another key.
-- The request was written from Google's documentation on 2026-12-22 and **has not been run against the real service** (no key where it was written). If the first call fails with `INVALID_ARGUMENT`, compare `banana()` in `gerar.py` with the REST example in [the image generation guide](https://ai.google.dev/gemini-api/docs/image-generation) and fix the field it names. Say so in the PR.
+**Pictures are never free on Gemini.** The key's project needs billing turned on, and it has a monthly spending cap that Vel Aster may share: when it is reached, `gerar.py` stops and says so. Ask Nelson to raise it. Don't turn billing on, don't make another key, and don't go on with the other service.
 
 To see the pictures in the game, run it as [CONTRIBUTING.md](../../../../CONTRIBUTING.md#run-it-locally) says: the account service, Postgres, `./dev.sh`, and `npm run dev` in `web/`. Log in as a test person (`ana@example.test`).
 
-## Step 1: choose the painter (Workers AI or Nano Banana 3)
+## Step 1: the painter and the style
 
-One service paints the whole game, so that everything looks like one hand made it. Before any wave, both paint the same **18 pictures** from the same words, and Nelson picks.
+One service paints the whole game, so that everything looks like one hand made it. Workers AI (FLUX.2 klein 4B) and Gemini (Nano Banana 3) painted the same 18 pictures (`comparacao` in the catalogue) and **Nelson chose Gemini**: `"servico": "gemini"`. Don't mix the two inside the game.
 
-| | Cloudflare Workers AI | Gemini API |
-|---|---|---|
-| Model | FLUX.2 klein 4B | Nano Banana 3 |
-| Price | Free up to 10,000 neurons a day for the whole account; ~104 neurons a picture on the price table, 229 by the ledger | $0.0504 a picture at 2K, $0.0336 at 1K; no free pictures |
-| Size asked | 768×1024, 1024×1024, 1024×576; 512×512 for items and map pieces | 2K (3:4, 1:1, 16:9, 5:4); 1K for items and map pieces |
-| Background of a figure | Flat green or magenta, cut away by `preparar.py` | Transparent, straight from the model |
-| The 18 pictures | ~3,500 neurons by the ledger: one day, under the cap | ~$0.85 |
-| The whole game, once each | ~27,850 neurons by the ledger | ~$8.20 |
-| The whole game, with redos | ~35,000 at one redo in four: 7 days at the cap, 4 days at 9,000 | ~$10 at one redo in four; ~$33 at four tries each |
+The style is that of a quiet modern Japanese fantasy anime: thin clean lines, flat pale colors with one soft shadow, calm daylight; scenes in soft gouache. Characters and creatures are original. The words are in the catalogue: `estilo` (heroes), `estilo_inimigo`, `estilo_cena`, `estilo_objeto` (items and map pieces).
 
-The 18 (`comparacao` in the catalogue): the poster, the six heroes, three creatures (a simple one, an animal, a giant), a fight scene, a village, an event, three items and two map pieces. They are the first pictures of the game either way, so nothing is painted twice for the winner.
+What the first waves taught, now in the prompts:
 
-### Run it
-
-```bash
-python3 -I ferramentas/gerar.py --comparacao                      # Cloudflare; day 1, under the default cap
-python3 -I ferramentas/gerar.py --servico gemini --comparacao     # Gemini; under the default cap of $5
-python3 ferramentas/comparar.py
-open revisao/comparacao-*.jpg
-```
-
-Each service may redo a picture **twice at most** (`--refazer`, with `--servico gemini` for Gemini's), and never by changing its words: the words are the same for both. Write down every redo and why.
-
-Then see each in the game, one after the other, and take the same four screenshots of each at 390 px wide (home page, the choice of heroes, a hero's sheet, the first fight):
-
-```bash
-python3 ferramentas/preparar.py --servico cloudflare    # the game now shows Cloudflare's 18
-python3 ferramentas/preparar.py --servico gemini        # the game now shows Gemini's 18
-```
-
-### What to look at
-
-Score each service from 1 to 5 on each line, looking at the sheets and the screenshots, and say what decided each score in a few words:
-
-| | What to look at |
-|---|---|
-| The style | Thin ink line, soft watercolor, muted colors, calm light. Not glossy, not 3D, not a photo. |
-| One hand | Put the six heroes side by side: could one person have painted them all? And the creatures with them? |
-| The description | Age, clothes, what each one carries, as the catalogue says. |
-| Original | Nothing that looks like a known character or creature. A single doubt here is a "would not ship". |
-| The cut-out | No colored fringe, no holes, no patch of background left, feet and weapons whole. |
-| The round portrait | The face reads at 44 px (the small circle on the sheet). |
-| Small pieces | The three items and two map pieces read at 28 px (the smallest on the sheet). |
-| The scenes | Calm, empty, nobody in them, no letters; the poster's bottom fifth plain. |
-| Defects | Hands, eyes, extra limbs, letters, signatures, frames. |
-| First try | How many of the 18 were good at once, after one redo, after two, never. |
-| Cost and time | Calls, the ledger's count, **what the service's own dashboard shows**, and minutes from start to end. |
-
-### Decide
-
-Post in the PR: the three `comparacao-*.jpg` sheets, the two sets of four screenshots, the score table and the costs. **Nelson decides.** As a recommendation to give him:
-
-- Count the pictures of each service that would not ship even after two redos. The one with fewer wins.
-- If they are level, Cloudflare wins: it is free and its tools have been used in two other games.
-- Gemini wins only if it is clearly better where it matters most (the six heroes as one cast, and the small pieces), since the whole game then costs about $10 to $33.
-
-The tools paint and prepare one service at a time on purpose: don't mix the two inside the game.
-
-Once decided, set `"servico"` in `catalogo.json` to the winner and commit that. Its 18 pictures are already in `raw/<service>/` and count as done.
+- **A fight is one place.** Everybody stands on the same ground, heroes on the left and creatures on the right, facing each other, in sizes that make sense together (`SIZE` in `partes/palco.ts`) and with a shadow. Only what flies or hovers leaves the ground, and then its shadow stays there. So a fight scene has flat open ground over its lower half and nothing standing in front.
+- **Nothing loose around a figure or an item:** no sparks, smoke, steam, dust, spores or falling snow. They are cut badly and look like dirt.
+- **The subject is large in the picture.** A scene is a strip about 390 px wide on a phone: ask for "a close view" or "large in the picture".
+- **Long weapons and tools lie on the same diagonal**, lower left to upper right, short and thick in proportion: upright, they are a scratch at 31 px.
+- **Read the game's text first** (`events.go`, `places.go`, `items.go`): the picture shows what it says, and the same thing looks the same everywhere (Alda's buckler has the bell that Bento's shield has).
+- **Say what the world isn't** when it slips: "no poles, no wires, no paved road", "no laces, no eyelets".
 
 ## Step 2: paint the game, wave by wave
 
-Each wave leaves the game better and whole: stop after any of them.
+All twelve are done. The game was whole after each of them, and the same steps serve for a new picture.
 
-| Wave | What | Pictures | Cloudflare (ledger) | Gemini |
-|---|---|---|---|---|
-| 1 | The game's face: the poster and the six heroes | 7 | ~1,600 | $0.35 |
-| 2 | Campos de Trigal, where every journey starts: fight scene, village, six creatures, two landmarks, one site | 11 | ~2,500 | $0.55 |
-| 3 | Both endings, the tower, the Invernia and her heart, the five omens | 10 | ~2,300 | $0.50 |
-| 4 | The map: what stands on a hex, and the ground | 24 small | ~1,400 | $0.81 |
-| 5 | Bosque de Cobre | 12 | ~2,750 | $0.60 |
-| 6 | Charneca das Brumas | 11 | ~2,500 | $0.55 |
-| 7 | Serra do Sino | 10 | ~2,300 | $0.50 |
-| 8 | Everyday items: what heroes start with, what shops sell, what gets used up | 41 small | ~2,350 | $1.38 |
-| 9 | The events and chests of the Campos and the Bosque | 14 | ~3,200 | $0.71 |
-| 10 | The events and chests of the Charneca and the Serra | 14 | ~3,200 | $0.71 |
-| 11 | Good and rare items, and the relics | 36 small | ~2,050 | $1.21 |
-| 12 | The fallen heroes | 6 | ~1,650 | $0.31 |
-| | | **196** | **~27,850** | **~$8.20** |
+| Wave | What | Pictures | Once each |
+|---|---|---|---|
+| 1 | The game's face: the poster and the six heroes | 7 | $0.35 |
+| 2 | Campos de Trigal, where every journey starts: fight scene, village, six creatures, two landmarks, one site | 11 | $0.55 |
+| 3 | Both endings, the tower, the Invernia and her heart, the five omens | 10 | $0.50 |
+| 4 | The map: what stands on a hex, and the ground | 22 small | $0.74 |
+| 5 | Bosque de Cobre | 12 | $0.60 |
+| 6 | Charneca das Brumas | 11 | $0.55 |
+| 7 | Serra do Sino | 10 | $0.50 |
+| 8 | Everyday items: what heroes start with, what shops sell, what gets used up | 41 small | $1.38 |
+| 9 | The events and chests of the Campos and the Bosque | 14 | $0.71 |
+| 10 | The events and chests of the Charneca and the Serra | 14 | $0.71 |
+| 11 | Good and rare items, and the relics | 36 small | $1.21 |
+| 12 | The fallen heroes | 6 | $0.31 |
+| | | **194** | **~$8.20** |
 
 `python3 -I ferramentas/gerar.py --lista` prints the same plan with every prompt, and what is still missing.
 
@@ -154,20 +101,10 @@ The fallen heroes come last because each is painted from the hero's own accepted
 
 ### The budget
 
-**Cloudflare**
-
-- The free allocation is **10,000 neurons per UTC day for the whole account**. It resets at 00:00 UTC (21:00 in Brasília). On the Workers Free plan going over only fails; it never charges.
-- A picture of 4 tiles of 512×512 is about 104 neurons on the price table; a small one (1 tile), 26. Real use on this account has come out at 1.6 to 2.2 times the table, so the ledger counts **229 and 57 per call**, failed calls included.
-- The default cap is **5,000 a day by the ledger**. Other tools and the hub's game master (Vel Aster) may draw from the same account, so don't raise it without asking Nelson. `--teto 9000` raises it for one run.
-- At the default cap, with one redo in four: **about seven days** for the whole game.
-
-**Gemini**
-
 - Every call is paid: $0.0504 at 2K, $0.0336 at 1K, a fraction of a cent more for a reference picture.
-- The default cap is **$5 a day by the ledger**. `--teto 12` raises it for one run. The whole game fits in one or two days; the service's own limits (1,000 calls a day and $10 each ten minutes on the first paid tier) are far above what a wave needs.
+- The default cap is **$5 a day by the ledger** (`raw/gemini/ledger.json`). `--teto 12` raises it for one run.
+- The ledger is an estimate: the service's dashboard is the truth.
 - Its pictures carry an invisible watermark (SynthID). Nothing to do about it; it doesn't show.
-
-**Both:** the ledger (`raw/<service>/ledger.json`) is an estimate. The service's dashboard is the truth: look at it after the first wave and say in the PR how the two compare.
 
 ### One wave
 
@@ -229,7 +166,7 @@ Every picture:
 - It doesn't look like a known character, creature or place from any anime, game or film. When in doubt, redo it with other words.
 - No hero has somebody else's features: no pale-haired elf mage, no long purple hair, no red-haired axe warrior, no blue-haired hero with a cape.
 - No letters, numbers, marks, frames or signatures anywhere.
-- The same hand as the others: thin ink line, soft watercolor, muted colors, calm light. Not glossy, not 3D, not a photo, not pixel art.
+- The same hand as the others: thin clean line, flat pale colors, calm light. Not glossy, not 3D, not a photo, not pixel art.
 - Nothing cruel or gory: the game is gentle, and creatures are odd more than frightening.
 
 A figure (`heroi/`, `inimigo/`):
@@ -238,7 +175,7 @@ A figure (`heroi/`, `inimigo/`):
 - Cut clean from its background: no colored fringe, no holes in the figure, no leftover patch between an arm and the body. Look at it on the sheet's light paper and in a fight.
 - It matches its description in the catalogue: age, clothes, what it carries. The six heroes keep their height order (`estatura`).
 - Its round portrait in `revisao/rostos.jpg` shows the face (or the head, for a creature), centered. It has to read at 44 px.
-- It faces the front, turned slightly to one side.
+- It is turned a little to one side: a creature to the left, toward the heroes. A figure that came out looking the other way goes in `MIRRORED`, in `partes/palco.ts`.
 
 A fallen hero (`heroi/<id>/caido`):
 
@@ -248,7 +185,7 @@ A fallen hero (`heroi/<id>/caido`):
 
 A scene (`cena/`):
 
-- A lot of calm, empty space. Nobody in it, except where the catalogue says so (the poster, `fim/sino` and a few events), and then small, far, and seen from behind.
+- Calm space around one clear subject, large enough to read on a phone. Nobody in it, except where the catalogue says so (the poster, `fim/sino` and the events whose text has somebody).
 - A fight scene (`combate/…`) has an open sky on top and plain ground below, with nothing that looks like a creature or a person.
 - The poster keeps what matters in the middle (it is cut to different shapes), its tower is visible, and its bottom fifth is plain: the game's name goes there.
 - An event shows what its text says is there, and nothing that gives away how it ends.
@@ -258,7 +195,7 @@ An item (`item/`) or a map piece (`mapa/`):
 - One thing only, whole, with a clear outline, large in its square.
 - It reads on `revisao/miudos.jpg` at the smaller size: you can tell a bow from a staff, a village from a campfire. If you have to guess, redo it with fewer details.
 - Two items never look alike: the three scrolls differ by their ribbon, the bells by their metal and size, the staffs by what is on top.
-- A map piece is seen a little from above, like a piece on a board, and its winter version is the same thing under snow, not another thing.
+- A map piece is seen from the front and only a little from above, all at the same angle, with no slab of earth under it. Its winter version is the same thing under snow, not another thing, and the open gate is the closed one: `"de"` in the catalogue names the picture each starts from.
 
 ## When a picture comes out wrong
 
@@ -278,11 +215,11 @@ An item (`item/`) or a map piece (`mapa/`):
 | It looks like a known character | Change what makes it so (hair color and cut, the outfit's colors, the weapon) in `desc`, and redo. Don't keep it "for now". |
 | Letters or a signature | Redo it; add "no text, no lettering" to its `desc` if it comes back. |
 | One picture's style is off | Redo it. If several are, the style is drifting: add what is missing to `estilo` (it goes into every prompt) and redo the ones already made in this wave. |
-| `O serviço disse que por agora acabou` | Cloudflare: the day's allocation is used up, here or somewhere else on the account; go on after 00:00 UTC. Gemini: a limit of the key's project; wait ten minutes, and if it comes back, stop and ask Nelson. What is in `raw/` stays. |
+| `O serviço disse que por agora acabou` | Cloudflare: the day's allocation is used up, here or somewhere else on the account; go on after 00:00 UTC. Gemini: a limit of the key's project, often its monthly spending cap: stop and ask Nelson. What is in `raw/` stays. |
 | `A conta recusou o pedido` | The `.env` keys are wrong, or the key may not use the service (on Gemini: no billing). Stop and ask Nelson. |
 | `Quatro imagens seguidas falharam` | Something else is wrong (the service, the network, the model's name, the request's fields). Read the reasons printed, and don't run it in a loop. |
 
-`"estatura"` is how tall someone is next to the tallest hero; `"altura"` and `"tamanho"` are the most pixels a picture's file gets (a figure's height, a scene's width and height); `"lado"` is the side of a map piece's square.
+`"estatura"` is how tall someone is next to the tallest hero; `"altura"` and `"tamanho"` are the most pixels a picture's file gets (a figure's height, a scene's width and height); `"lado"` is the side of a map piece's square, and `"escala"` how much of it the piece fills (grass isn't as tall as a tree).
 
 ## What stays drawn in code
 

@@ -75,7 +75,7 @@ NEVE_SIM=600 go test ./games/neve -run TestSimReport -v
 
 ## Art
 
-Drawn in code for now, and ready to be replaced picture by picture: see [arte/README.md](arte/README.md).
+Painted, with the first drawings in code kept as a fallback: see [arte/README.md](arte/README.md).
 
 ## Sound
 
