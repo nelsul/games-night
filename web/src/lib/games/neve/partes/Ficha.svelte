@@ -4,12 +4,14 @@
 	import Figura from '../art/Figura.svelte';
 	import Glifo from '../art/Glifo.svelte';
 	import Item from '../art/Item.svelte';
-	import { attrIcons, attrs, bonuses, heroDef, item, kindName } from '../dados';
+	import { attrIcons, attrs, compare, heroDef, item, kindName } from '../dados';
+	import { attrTerms } from '../glossario';
 	import { useJogo } from '../jogo.svelte';
 	import type { Hero } from '../types';
 	import Brasas from './Brasas.svelte';
 	import CartaoItem from './CartaoItem.svelte';
 	import Estados from './Estados.svelte';
+	import Termo from './Termo.svelte';
 	import Vida from './Vida.svelte';
 
 	let { hero }: { hero: Hero } = $props();
@@ -43,11 +45,12 @@
 		<b>Nível {hero.level}</b>
 		<Vida hp={hero.hp} max={hero.max} />
 		<Brasas n={hero.brasa} max={hero.max_brasa} sparks={hero.sparks} size={18} />
+		<small><Termo id="brasa">Brasas</Termo> e <Termo id="faisca">Faíscas</Termo></small>
 		{#if hero.xp_to > hero.xp_from}
 			<span class="xp" role="img" aria-label="Experiência: {hero.xp - hero.xp_from} de {hero.xp_to - hero.xp_from} para o próximo nível"><i style="width: {Math.min(100, ((hero.xp - hero.xp_from) / (hero.xp_to - hero.xp_from)) * 100)}%"></i></span>
 			<small>{hero.xp_to - hero.xp} de experiência para o nível {hero.level + 1}</small>
 		{:else}<small>Nível máximo</small>{/if}
-		<small>Armadura {hero.armor} · Resistência {hero.resist}</small>
+		<small><Termo id="armadura">Armadura</Termo> {hero.armor} · Resistência {hero.resist}</small>
 	</div>
 </div>
 
@@ -57,7 +60,7 @@
 	{#each hero.attr as n, i (i)}
 		<div class:key={def.keys.includes(i)}>
 			<Glifo nome={attrIcons[i]} size={18} />
-			<dt>{attrs[i]}</dt>
+			<dt><Termo id={attrTerms[i]}>{attrs[i]}</Termo></dt>
 			<dd>{n}</dd>
 		</div>
 	{/each}
@@ -78,7 +81,7 @@
 			{#each fits as id (id)}
 				<button class="nv-row" disabled={jogo.locked} onclick={() => wear(id)}>
 					<Item id={id} size={24} />
-					<span class="grow"><b>{item(id).name}</b><small>{item(id).abilities?.map((a) => a.name).join(', ') ?? (bonuses(item(id)).join(' · ') || item(id).text)}</small></span>
+					<span class="grow"><b>{item(id).name}</b><small>{compare(hero, id, place.index)}</small></span>
 					<span class="go">Equipar</span>
 				</button>
 			{:else}
@@ -96,7 +99,7 @@
 	<p>{def.passive[1]}</p>
 </section>
 <blockquote>{def.line}</blockquote>
-{#if jogo.host && !jogo.v.mine.includes(hero.id)}
+{#if jogo.stand.includes(hero.id) || jogo.canStandIn(hero)}
 	<button class="nv-btn" onclick={() => (jogo.stand.includes(hero.id) ? jogo.giveBack(...jogo.kin(hero.id)) : jogo.standIn(hero.id))}>
 		{jogo.stand.includes(hero.id) ? `Devolver ${def.name} a ${jogo.person(hero.owner)}` : `Jogar por ${jogo.person(hero.owner)}`}
 	</button>

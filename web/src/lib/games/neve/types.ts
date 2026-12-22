@@ -25,6 +25,8 @@ export interface GameEvent {
 	text?: string;
 	slots?: Slot[];
 	perfect?: boolean;
+	/** Who a roll is for, when it is another hero. */
+	ally?: string;
 	x?: number;
 	y?: number;
 }
@@ -62,6 +64,9 @@ export interface Roll {
 	slots: Slot[];
 	/** What each number of successes is worth, from 0. */
 	by_hits: string[];
+	/** The creature, or the hero, it is aimed at. */
+	target?: number;
+	ally?: string;
 }
 
 export interface Choice {
@@ -86,6 +91,8 @@ export interface Choice {
 	why?: string;
 	/** What to send, when it isn't the id. */
 	option?: string;
+	/** Everybody here this person could send, with their odds. */
+	tries?: { hero: string; chance: number; pass?: number }[];
 }
 
 export interface Busy {
@@ -147,6 +154,8 @@ export interface Tile {
 
 export interface FoeCard {
 	def: string;
+	/** It takes to the air, where only ranged weapons reach. */
+	flies?: boolean;
 	name: string;
 	level: number;
 	hp: number;
@@ -243,7 +252,11 @@ export interface Foe {
 	trait?: string;
 	status: Status[];
 	fled?: boolean;
+	/** Out of reach of close weapons now. */
 	aloft?: boolean;
+	flies?: boolean;
+	/** A stun only rattles it. */
+	no_stun?: boolean;
 	intent?: Intent;
 	moves: Words[];
 }
@@ -255,6 +268,8 @@ export interface Aim {
 	damage: number[];
 	/** Out of reach. */
 	out?: boolean;
+	/** What the ability does besides damage, when it isn't the same against this one. */
+	text?: string;
 }
 
 export interface Ability {
@@ -275,6 +290,8 @@ export interface Acts {
 	class: { name: string; text: string; side: string; why?: string; aims?: Aim[] };
 	flee: number;
 	hourglass?: boolean;
+	/** Somebody means to hit them: defending gives a Faísca. */
+	spark?: boolean;
 	/** The next ability is a Perfeito, with nothing to roll. */
 	ready?: boolean;
 }
@@ -292,6 +309,8 @@ export interface Fight {
 	guard: string[];
 	cover: { by?: string; for?: string };
 	hush?: boolean;
+	/** It has gone on for too long: the weapons' cures are worth half. */
+	tired?: boolean;
 	foes: Foe[];
 	acts?: Acts;
 }
@@ -358,6 +377,10 @@ export interface View {
 	events: GameEvent[];
 	diary: { day: number; text: string }[];
 	ending?: Ending;
+	/** Heroes last played by somebody other than their owner: hero id, user id. */
+	stood?: Record<string, string>;
+	/** When something last happened, in Unix milliseconds. */
+	changed?: number;
 }
 
 /** What a phone sends. The server checks everything. */

@@ -3,6 +3,7 @@
 	// Snow and the day the pass closes. Folded it is a strip; `full` spells it all out.
 	import Glifo from '../art/Glifo.svelte';
 	import { useJogo } from '../jogo.svelte';
+	import Termo from '../partes/Termo.svelte';
 
 	let { full = false }: { full?: boolean } = $props();
 	const jogo = useJogo();
@@ -20,6 +21,7 @@
 </script>
 
 {#if full}
+	<p class="nv-muted">Toque para saber mais: <Termo id="pressagio">Presságio</Termo>, <Termo id="vela">Vela</Termo>, <Termo id="marco">Marco</Termo>.</p>
 	<ol>
 		<li><span class="n">{v.day}</span><b>Hoje</b></li>
 		{#each v.calendar.toSorted((a, b) => a.day - b.day) as m (m.kind + m.day)}
@@ -29,7 +31,7 @@
 				<span>
 					<b>{m.name ?? 'Um Presságio'}</b>
 					<small>
-						{#if m.kind === 'neve'}A partir deste dia, dormir ao relento apaga 1 Brasa, e a neve funda custa mais.
+						{#if m.kind === 'neve'}Dormir ao relento apaga 1 Brasa e a neve funda custa mais. As criaturas acertam 10% mais e andam em grupos maiores.
 						{:else if m.kind === 'fecha'}No fim deste dia a jornada acaba, se o Sino não tiver tocado.
 						{:else if m.down}Vencido.
 						{:else if m.day <= v.day}Acordado. {v.omens.find((o) => o.name === m.name)?.text ?? ''}
@@ -146,6 +148,9 @@
 	li small {
 		font-size: 13.5px;
 		line-height: 1.35;
+	}
+	p {
+		margin: 0;
 	}
 	.past :global(svg),
 	.past .n {

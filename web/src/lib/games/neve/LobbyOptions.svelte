@@ -32,7 +32,7 @@
 	<p class="desc">{about[difficulty]} O passo fecha no dia {level.close}, e a comitiva sai com {level.candles} Velas.</p>
 	<div class="row" role="radiogroup" aria-label="Dificuldade">
 		{#each ['passeio', 'jornada', 'invernada'] as d (d)}
-			<button type="button" role="radio" aria-checked={difficulty === d} class:on={difficulty === d} disabled={!isHost || busy} onclick={() => save(d)}>{levelName[d]}</button>
+			<button type="button" role="radio" aria-checked={difficulty === d} class:on={difficulty === d} disabled={!isHost || busy} onclick={() => save(d)}>{levelName[d]}{#if d === 'passeio'}<small>primeira vez</small>{/if}</button>
 		{/each}
 	</div>
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -71,6 +71,11 @@
 		color: var(--text);
 		font: inherit;
 		font-weight: 600;
+	}
+	small {
+		display: block;
+		font-size: 12px;
+		font-weight: 500;
 	}
 	.row button.on {
 		background: #f0d9a8;

@@ -8,13 +8,15 @@
 	import Glifo from '../art/Glifo.svelte';
 	import Retrato from '../art/Retrato.svelte';
 	import { sfx } from '../audio/sfx';
-	import { attrs, heroName } from '../dados';
+	import { attrs, heroName, inName } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import type { Hero } from '../types';
 	import Brasas from './Brasas.svelte';
 	import PorOutro from './PorOutro.svelte';
 	import Slots from './Slots.svelte';
 
+	/** In a fight it takes the place of the actions, below, and leaves the stage in sight. */
+	let { docked = false }: { docked?: boolean } = $props();
 	const jogo = useJogo();
 
 	// The hero whose roll waits for an answer: in a fight everyone watches it; on the road,
@@ -29,6 +31,12 @@
 	});
 	const roll = $derived(waiting?.roll);
 	const live = $derived(jogo.roll);
+	/** "em Salteador": who it is for, before and after the answer. */
+	const at = $derived.by(() => {
+		if (live) return live.at ?? '';
+		const foe = roll?.target ? jogo.v.fight?.foes.find((f) => f.id === roll.target) : undefined;
+		return foe ? inName(foe.name) : roll?.ally && roll.ally !== waiting?.id ? `em ${heroName(roll.ally)}` : '';
+	});
 	const mine = $derived(jogo.can(waiting?.id));
 	let picked = $state<number[]>([]);
 	// A new roll starts with nothing chosen. News about somebody else doesn't touch it.
@@ -63,33 +71,33 @@
 
 {#if live || (waiting && roll)}
 	{@const id = live?.hero ?? waiting?.id ?? ''}
-	<div class="veil" class:live={!!live} class:ask={roll && mine && !live} in:fade={{ duration: ms(130) }}>
+	<div class="veil" class:docked class:live={!!live} in:fade={{ duration: ms(130) }}>
 		<div class="card" class:perfect={live?.perfect && live.shown === live.slots.length} role={roll && mine && !live ? 'dialog' : 'status'} aria-modal={roll && mine && !live ? 'true' : undefined} aria-label="Rolagem de {heroName(id)}" {@attach roll && mine && !live ? hold : undefined} in:fly={{ y: 16, duration: ms(180) }}>
 			<div class="who">
-				<Retrato {id} size={40} ring="var(--nv-bronze)" />
+				<Retrato {id} size={docked ? 34 : 40} ring="var(--nv-bronze)" />
 				<div>
-					<b>{live?.label ?? roll?.label}</b>
+					<b>{live?.label ?? roll?.label}{at ? ` ${at}` : ''}</b>
 					<small>{heroName(id)}{roll && !live ? ` · ${attrs[roll.attr]}` : ''} · {live?.chance ?? roll?.chance}% por slot</small>
 				</div>
 				{#if waiting && !live}<Brasas n={waiting.brasa} max={waiting.max_brasa} size={16} />{/if}
 			</div>
 			{#if live}
-				<Slots slots={live.slots} shown={live.shown} size={54} />
+				<Slots slots={live.slots} shown={live.shown} size={docked ? 44 : 54} />
 				<p class="note" aria-hidden="true">
 					{#if live.shown < live.slots.length}&nbsp;{:else if live.perfect}<strong>Perfeito</strong>{:else}{live.slots.filter((s) => s.ok).length} de {live.slots.length}{/if}
 				</p>
 			{:else if roll && waiting}
-				<Slots slots={roll.slots} size={54} {picked} onpick={mine ? pick : undefined} />
+				<Slots slots={roll.slots} size={docked ? 44 : 54} {picked} onpick={mine ? pick : undefined} />
 				<p class="note">
 					{#if roll.need}<span class="need">Precisa de {roll.need}:</span>{/if}
 					<strong class:good={!roll.need || hits >= roll.need}>{hits === roll.slots.length && roll.kind === 'habilidade' ? 'Perfeito: ' : ''}{worth}</strong>
 				</p>
 				{#if mine}
-					<p class="hint">{enough ? 'Já deu tudo certo. Não precisa gastar Brasa.' : picked.length ? 'Reacender acerta o slot com certeza.' : failed === 1 ? 'Toque no slot que falhou para gastar 1 Brasa nele.' : 'Toque nos slots que falharam para gastar 1 Brasa em cada.'}</p>
+					<p class="hint">{enough ? 'Já deu tudo certo. Não precisa gastar Brasa.' : waiting.brasa ? 'Cada slot reaceso gasta 1 Brasa e dá certo.' : 'Sem Brasa para reacender.'}</p>
 					<div class="two">
 						<button class="nv-btn" class:main={enough} disabled={jogo.locked} onclick={() => answer([])}>Ficar assim</button>
 						<button class="nv-btn" class:main={!enough} disabled={jogo.locked || !picked.length} onclick={() => answer(picked)}>
-							<Glifo nome="brasa" size={18} />Reacender{picked.length ? ` (${picked.length})` : ''}
+							<Glifo nome="brasa" size={18} />{picked.length ? `Reacender (${picked.length})` : enough || !waiting.brasa ? 'Reacender' : failed === 1 ? 'Toque no slot que falhou' : 'Toque nos que falharam'}
 						</button>
 					</div>
 				{:else}
@@ -105,15 +113,46 @@
 	.veil {
 		position: absolute;
 		inset: 0;
-		z-index: 28;
+		/* Over whatever sheet asked for it. */
+		z-index: 32;
 		display: grid;
 		place-items: center;
 		padding: 16px;
 		background: rgba(244, 237, 224, 0.42);
 	}
-	/* It waits for an answer: over any sheet left open. */
-	.veil.ask {
-		z-index: 32;
+	.docked {
+		inset: auto 0 0;
+		min-height: 100%;
+		place-items: stretch;
+		padding: 0;
+		background: var(--nv-paper);
+	}
+	.docked .card {
+		max-width: 460px;
+		justify-self: center;
+		justify-content: center;
+		gap: 6px;
+		padding: 6px 14px calc(8px + var(--safe-bottom));
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+	.docked .card.perfect {
+		box-shadow: none;
+	}
+	.docked .note {
+		min-height: 20px;
+		line-height: 20px;
+	}
+	/* The panel is as tall as the actions were: the heroes' lives stay in sight above it. */
+	@media (max-height: 620px) {
+		.docked .hint {
+			display: none;
+		}
+	}
+	.docked .perfect .note strong {
+		font-size: 21px;
+		color: var(--nv-bronze-ink, #7a5a24);
 	}
 	.card {
 		width: 100%;

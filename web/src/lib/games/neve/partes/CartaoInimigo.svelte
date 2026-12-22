@@ -14,28 +14,31 @@
 	const gone = $derived(foe.hp <= 0 || !!foe.fled);
 	const acting = $derived(jogo.act_?.foe === foe.id ? jogo.act_ : null);
 	const intent = $derived(foe.intent);
+	const acted = $derived.by(() => {
+		const f = jogo.v.fight;
+		const turn = f?.order.findIndex((o) => o.foe === foe.id) ?? -1;
+		return !gone && turn >= 0 && turn < (f?.at ?? 0);
+	});
 	const icon = { golpe: 'lutar', todos: 'todos', estado: 'magia', espera: 'esperar' } as const;
 	const who = $derived(!intent ? '' : intent.kind === 'todos' ? 'em todos' : intent.target ? `em ${heroName(intent.target)}` : '');
 </script>
 
-<div class="foe" class:gone class:open class:aimed class:out>
-	<div class="intent" class:hot={!!acting}>
+<button class="foe" class:gone class:open class:aimed class:out onclick={onpick} disabled={gone} aria-label="{foe.name}, {foe.hp} de {foe.max} de vida{foe.status.map((s) => `, ${statusDef(s.id).name}`).join('')}{intent ? `. Vai usar ${intent.name} ${who}${intent.max ? `, até ${intent.max} de dano` : ''}` : ''}{aimed ? '. Escolhido; tocar de novo abre a ficha' : open ? '. Escolher como alvo' : '. Abrir a ficha'}">
+	<span class="intent" class:hot={!!acting}>
 		{#if acting}
 			<b>{acting.text}</b>
 			{#if acting.slots.length}<Slots slots={acting.slots} shown={acting.shown} size={13} />{/if}
 		{:else if intent && !gone}
 			<span class="what"><Glifo nome={icon[intent.kind]} size={13} /><b>{intent.name}</b></span>
 			<small>{who}{intent.max ? ` até ${intent.max}` : ''}{!who && !intent.max ? (intent.text ?? '') : ''}</small>
-		{/if}
-	</div>
-	<button class="body" onclick={onpick} disabled={gone} aria-label="{foe.name}, {foe.hp} de {foe.max} de vida{foe.status.map((s) => `, ${statusDef(s.id).name}`).join('')}{intent ? `. Vai usar ${intent.name} ${who}${intent.max ? `, até ${intent.max} de dano` : ''}` : ''}{aimed ? '. Escolhido; tocar de novo abre a ficha' : open ? '. Escolher como alvo' : '. Abrir a ficha'}">
-		<span class="plate">
-			<span class="name">{foe.name}{#if foe.aloft}{' '}<small>(voa)</small>{/if}</span>
-			<Vida hp={foe.hp} max={foe.max} foe small />
-			<span class="st"><Estados list={foe.status} size={13} /></span>
-		</span>
-	</button>
-</div>
+		{:else if acted}<small>já agiu</small>{/if}
+	</span>
+	<span class="plate">
+		<span class="name">{foe.name}{#if foe.aloft}{' '}<small>(voa)</small>{/if}</span>
+		<Vida hp={foe.hp} max={foe.max} foe small />
+		<span class="st"><Estados list={foe.status} size={13} /></span>
+	</span>
+</button>
 
 <style>
 	.foe {
@@ -47,6 +50,10 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 3px;
+		padding: 0;
+		border: 0;
+		background: none;
+		border-radius: 12px;
 		transition: opacity 0.4s;
 	}
 	.gone {
@@ -63,14 +70,15 @@
 		justify-content: center;
 		gap: 1px;
 		padding: 2px 7px;
+		border: 1px solid transparent;
 		border-radius: 9px;
-		font-size: 11.5px;
+		font-size: 12px;
 		line-height: 1.15;
 		text-align: center;
 	}
 	.intent:not(:empty) {
-		background: rgba(244, 237, 224, 0.92);
-		border: 1px solid rgba(59, 58, 69, 0.4);
+		background: rgba(244, 237, 224, 0.94);
+		border-color: rgba(59, 58, 69, 0.4);
 	}
 	.intent.hot {
 		border-color: #8a3d35;
@@ -82,25 +90,22 @@
 		gap: 3px;
 	}
 	.intent small {
-		font-size: 11.5px;
+		max-width: 100%;
+		font-size: 12px;
 		color: #5a5966;
-	}
-	.body {
-		position: relative;
-		width: 100%;
-		padding: 0;
-		border: 0;
-		background: none;
-		border-radius: 14px;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.plate {
+		position: relative;
 		width: 100%;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		padding: 3px 5px;
+		padding: 4px 5px;
 		border-radius: 9px;
-		background: rgba(244, 237, 224, 0.9);
+		background: rgba(244, 237, 224, 0.92);
 		border: 1.5px solid transparent;
 	}
 	.name {
@@ -131,7 +136,36 @@
 		background: #fff3df;
 	}
 	.out .plate {
-		opacity: 0.6;
+		background: rgba(228, 220, 203, 0.92);
+	}
+	/* Little room: what it means to do and who it is share one card. */
+	@media (max-height: 620px) {
+		.foe {
+			gap: 0;
+			border-radius: 10px;
+			background: rgba(244, 237, 224, 0.93);
+			box-shadow: 0 0 0 1px rgba(59, 58, 69, 0.3);
+		}
+		.foe.aimed {
+			background: #fff3df;
+			box-shadow: 0 0 0 1.5px #a8501f;
+		}
+		.intent {
+			min-height: 30px;
+			padding: 2px 4px 0;
+		}
+		.foe .intent,
+		.foe .plate {
+			border-color: transparent;
+			background: none;
+			box-shadow: none;
+		}
+		.intent.hot b {
+			color: #8a3d35;
+		}
+		.plate {
+			padding-block: 0 3px;
+		}
 	}
 	@media (min-width: 900px) {
 		.foe {

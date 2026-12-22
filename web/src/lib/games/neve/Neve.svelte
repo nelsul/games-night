@@ -12,6 +12,7 @@
 	import { Music, musicWanted, saveMusicWanted } from './audio/music';
 	import { Wind } from './audio/sfx';
 	import { heroName, levelName } from './dados';
+	import { glossario } from './glossario';
 	import { Jogo, provide } from './jogo.svelte';
 	import Calendario from './mapa/Calendario.svelte';
 	import Alforje from './partes/Alforje.svelte';
@@ -20,6 +21,7 @@
 	import Folha from './partes/Folha.svelte';
 	import Rolagem from './partes/Rolagem.svelte';
 	import { rules } from './rules';
+	import Abertura from './telas/Abertura.svelte';
 	import Combate from './telas/Combate.svelte';
 	import Encontro from './telas/Encontro.svelte';
 	import Espolio from './telas/Espolio.svelte';
@@ -87,6 +89,13 @@
 		});
 	});
 
+	/** The same from a keyboard. */
+	function onskipkey(e: KeyboardEvent) {
+		if (!jogo.held || !['Enter', ' ', 'Escape'].includes(e.key) || (e.target as Element).closest?.('header, [role="presentation"]')) return;
+		e.stopPropagation();
+		e.preventDefault();
+		if (!e.repeat) jogo.skip();
+	}
 	/** A tap while something plays only skips it: it never lands on what was underneath. */
 	function ontap(e: MouseEvent) {
 		if (!jogo.playing || (e.target as Element).closest('header, [role="presentation"]')) return;
@@ -155,6 +164,9 @@
 	$effect(() => {
 		const onhide = () => {
 			hush(document.hidden);
+			// Nothing goes on being drawn behind: coming back finds things as they are.
+			if (document.hidden) jogo.skip();
+			jogo.anim.clear();
 			// The journey may have moved on meanwhile: the right track, once the sound is back.
 			if (!document.hidden) setTimeout(start, 300);
 		};
@@ -201,6 +213,7 @@
 		keys = false;
 		wake();
 	}}
+	onkeydowncapture={onskipkey}
 	onkeydown={() => {
 		keys = true;
 		wake();
@@ -215,6 +228,7 @@
 		<button class="round" onclick={onchat} aria-label={unread ? `Chat, ${unread} novas` : 'Chat'}><Icon name="chat" size={21} />{#if unread}<i aria-hidden="true">{unread}</i>{/if}</button>
 	</header>
 
+	{#if jogo.stoodBy}<p class="stood">{jogo.person(jogo.stoodBy)} está jogando por você. É só fazer uma jogada para assumir de volta.</p>{/if}
 	{#if v.phase === 'preparo'}<Preparo />
 	{:else if v.phase === 'encontro' && v.meeting}<Encontro />
 	{:else if v.phase === 'combate' && v.fight}<Combate />
@@ -223,14 +237,17 @@
 	{:else if v.phase === 'fim' && v.ending}<Fim onagain={again} onlobby={toLobby} busy={ending} />
 	{:else if v.map}<Estrada />{/if}
 
-	<Rolagem />
+	{#if v.phase !== 'combate'}<Rolagem />{/if}
 
 	{#if sheet?.kind === 'alforje'}<Folha title="Alforje" onclose={jogo.close}><Alforje /></Folha>
 	{:else if sheet?.kind === 'diario'}<Folha title="Diário" onclose={jogo.close}><Diario /></Folha>
 	{:else if sheet?.kind === 'calendario'}<Folha title="Calendário" onclose={jogo.close}><Calendario full /></Folha>
 	{:else if sheet?.kind === 'ficha' && jogo.hero(sheet.hero)}<Folha title={heroName(sheet.hero)} onclose={jogo.close}><Ficha hero={jogo.hero(sheet.hero)!} /></Folha>
 	{:else if sheet?.kind === 'regras'}
-		<Folha title="Como jogar" onclose={jogo.close}><ol class="rules">{#each rules as r, i (i)}<li>{r}</li>{/each}</ol></Folha>
+		<Folha title="Como jogar" onclose={jogo.close}><ol class="rules">{#each rules as r, i (i)}<li>{r}</li>{/each}</ol>
+			<h3>As palavras do jogo</h3>
+			<dl class="words">{#each Object.entries(glossario) as [k, [name, text]] (k)}<div><dt>{name}</dt><dd>{text}</dd></div>{/each}</dl>
+		</Folha>
 	{:else if sheet?.kind === 'menu'}
 		<Folha title="Antes da Neve" onclose={jogo.close}>
 			<p class="nv-muted">Sala {room.code} · {levelName[v.difficulty]}</p>
@@ -241,16 +258,25 @@
 				<button class="nv-btn" disabled={ending} onclick={toLobby}>Voltar ao lobby</button>
 			{:else if isHost}
 				{#if leaving}
-					<p>Acabar agora encerra a jornada de todo mundo, sem volta.</p>
-					<button class="nv-btn main" disabled={ending} onclick={toLobby}>Acabar a jornada</button>
+					<p class="sure">Acabar agora encerra a jornada de todo mundo, sem volta.</p>
+					<button class="nv-btn danger" disabled={ending} onclick={toLobby}>Acabar a jornada</button>
+					<!-- The sheet grows upwards: this one is where the finger already is. -->
+					<button class="nv-btn main" onclick={() => (leaving = false)}>Continuar jogando</button>
 				{:else}<button class="nv-btn" onclick={() => (leaving = true)}>Acabar a jornada…</button>{/if}
 			{:else}<button class="nv-btn" onclick={onleave}>Sair</button>{/if}
 		</Folha>
 	{/if}
 
+	{#if jogo.term}
+		{@const [name, text] = glossario[jogo.term]}
+		<Folha title={name} onclose={() => (jogo.term = '')}><p class="term">{text}</p></Folha>
+	{/if}
+
+	{#if jogo.opening}<Abertura />{/if}
+
 	{#if jogo.banner}
 		{#key jogo.banner.id}
-			<div class="banner {jogo.banner.tone}" in:fade={{ duration: ms(220) }}>
+			<div class="banner {jogo.banner.tone}" class:clear={jogo.banner.clear} in:fade={{ duration: ms(220) }}>
 				<Glifo nome={jogo.banner.glyph} size={46} />
 				<h2>{jogo.banner.title}</h2>
 				<p>{jogo.banner.text}</p>
@@ -275,6 +301,8 @@
 		--nv-line: #d5c9b1;
 		--nv-ember: #a8501f;
 		--nv-bronze: #b08d57;
+		--nv-off-bg: #e4dccb;
+		--nv-off: #5b5963;
 		--nv-serif: 'Cormorant Garamond', Georgia, serif;
 		position: relative;
 		height: 100dvh;
@@ -383,9 +411,9 @@
 		border-color: var(--nv-ember);
 	}
 	:global(:where(.neve) .nv-btn:disabled) {
-		background: #e4dccb;
+		background: var(--nv-off-bg);
 		border-color: #cfc4ad;
-		color: #6d6b74;
+		color: var(--nv-off);
 	}
 	:global(:where(.neve) .nv-link) {
 		align-self: center;
@@ -432,7 +460,11 @@
 		flex: none;
 	}
 	:global(:where(.neve) button.nv-row:disabled) {
-		opacity: 0.6;
+		background: var(--nv-off-bg);
+		color: var(--nv-off);
+	}
+	:global(:where(.neve) button.nv-row:disabled small) {
+		color: var(--nv-off);
 	}
 	:global(:where(.neve) .nv-card) {
 		display: flex;
@@ -464,6 +496,25 @@
 	}
 	:global(:where(.neve) .nv-float.mau) {
 		background: #8a3d35;
+	}
+	/* Damage is a number, with nothing around it: the blow stays in sight. */
+	:global(:where(.neve) .nv-float.dano) {
+		padding: 0;
+		background: none;
+		color: #9c2f25;
+		font-size: 27px;
+		line-height: 1;
+		font-weight: 800;
+		text-shadow:
+			2px 0 #fffaf0,
+			-2px 0 #fffaf0,
+			0 2px #fffaf0,
+			0 -2px #fffaf0,
+			1.5px 1.5px #fffaf0,
+			-1.5px 1.5px #fffaf0,
+			1.5px -1.5px #fffaf0,
+			-1.5px -1.5px #fffaf0,
+			0 3px 6px rgba(47, 42, 51, 0.45);
 	}
 	:global(:where(.neve) .nv-float.bom) {
 		background: #35634d;
@@ -517,13 +568,64 @@
 	}
 	.banner p {
 		margin: 0;
+		white-space: pre-line;
 		max-width: 340px;
+		text-wrap: balance;
 		font-size: 16px;
 		line-height: 1.45;
 	}
 	.banner.mau {
 		background: rgba(52, 48, 66, 0.95);
 		color: #f4ede0;
+	}
+	/* Over what it talks about, which goes on behind it. */
+	.banner.clear {
+		inset: auto 0 auto;
+		top: 16%;
+		padding: 22px 26px;
+		background: linear-gradient(transparent, rgba(244, 237, 224, 0.94) 16%, rgba(244, 237, 224, 0.94) 84%, transparent);
+	}
+	.banner.clear h2 {
+		font-size: 34px;
+	}
+	.stood {
+		flex: none;
+		margin: 0;
+		padding: 7px 14px;
+		background: #fbe9d3;
+		font-size: 13.5px;
+		text-align: center;
+	}
+	.term {
+		margin: 0;
+		font-size: 16px;
+		line-height: 1.45;
+	}
+	.words {
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.words dt {
+		font: 600 18px/1.2 var(--nv-serif);
+	}
+	.words dd {
+		margin: 0;
+		font-size: 14.5px;
+		line-height: 1.4;
+	}
+	h3 {
+		margin: 8px 0 0;
+		font: 600 21px/1.2 var(--nv-serif);
+	}
+	.sure {
+		margin: 0;
+	}
+	:global(:where(.neve) .nv-btn.danger) {
+		border-color: #8a3d35;
+		background: none;
+		color: #8a3d35;
 	}
 	.toasts {
 		position: absolute;

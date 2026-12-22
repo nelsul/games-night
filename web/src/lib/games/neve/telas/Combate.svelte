@@ -8,7 +8,8 @@
 	import Item from '../art/Item.svelte';
 	import Retrato from '../art/Retrato.svelte';
 	import { atLeast, glyphOf, heroName, inName, item, statusDef } from '../dados';
-	import { heroKey, useJogo } from '../jogo.svelte';
+	import { foeKey, heroKey, useJogo } from '../jogo.svelte';
+	import Tempo from '../mapa/Tempo.svelte';
 	import Brasas from '../partes/Brasas.svelte';
 	import CartaoInimigo from '../partes/CartaoInimigo.svelte';
 	import Estados from '../partes/Estados.svelte';
@@ -16,6 +17,9 @@
 	import Folha from '../partes/Folha.svelte';
 	import Palco from '../partes/Palco.svelte';
 	import PorOutro from '../partes/PorOutro.svelte';
+	import Rolagem from '../partes/Rolagem.svelte';
+	import Dica from '../partes/Dica.svelte';
+	import Termo from '../partes/Termo.svelte';
 	import { arrows } from '../partes/teclas';
 	import Vida from '../partes/Vida.svelte';
 	import type { Foe, Hero } from '../types';
@@ -33,12 +37,18 @@
 	const fighters = $derived(f.heroes.map((id) => jogo.hero(id)).filter((h): h is Hero => !!h));
 
 	// ---- What is being chosen ----
-	type Pick = { kind: 'basica' | 'especial' | 'classe' } | { kind: 'item'; item: string; bySkill: boolean };
+	type Pick = { kind: 'basica' | 'especial' | 'classe' | 'defender' | 'fugir' | 'ampulheta' } | { kind: 'item'; item: string; bySkill: boolean };
 	let pick = $state<Pick>({ kind: 'basica' });
 	let foeAim = $state(0);
 	let allyAim = $state('');
 
-	let sure = $state(false);
+	let scene = $state<HTMLElement>();
+	/** The panel stays as tall as the actions were while something plays, so the stage never jumps. */
+	let height = $state(0);
+	let tall = $state(0);
+	$effect(() => {
+		if (mine && tall !== height) tall = height;
+	});
 
 	// Each turn starts from the basic attack, on the creature aimed at last if it still stands.
 	// News that changes nothing here leaves what was being chosen alone.
@@ -47,14 +57,26 @@
 		void turn;
 		pick = { kind: 'basica' };
 		allyAim = '';
-		sure = false;
 	});
+
+	// The buttons come up where people were tapping to hurry things along: for half a second
+	// after they show, a tap does nothing.
+	const asked = $derived(mine ? turn : actor?.roll && !jogo.held ? `roll:${turn}` : '');
+	let since = 0;
+	$effect(() => {
+		if (asked) since = performance.now();
+	});
+	function early(e: MouseEvent) {
+		if (performance.now() - since > 500) return;
+		e.stopPropagation();
+		e.preventDefault();
+	}
 
 	const ability = $derived(pick.kind === 'basica' ? acts?.abilities[0] : pick.kind === 'especial' ? acts?.abilities[1] : undefined);
 	const basic = $derived(acts?.abilities[0]);
 	/** Who the choice asks for: a creature, a hero, or nobody. */
 	const asks = $derived.by((): 'inimigo' | 'aliado' | '' => {
-		if (!acts) return '';
+		if (!acts || pick.kind === 'defender' || pick.kind === 'fugir' || pick.kind === 'ampulheta') return '';
 		if (pick.kind === 'item') return item(pick.item).aim ?? '';
 		if (pick.kind === 'classe') {
 			if (acts.class.side === 'inimigo') return basic?.side === 'inimigos' ? '' : 'inimigo';
@@ -72,6 +94,21 @@
 	// The one worst off is the likely target of help.
 	const ally = $derived(allies.find((h) => h.id === allyAim) ?? [...allies].sort((a, b) => a.hp / a.max - b.hp / b.max)[0]);
 
+	/** A blow on every creature, a song for the whole company: all of them are marked. */
+	const everyone = $derived.by((): 'inimigos' | 'aliados' | '' => {
+		const side = pick.kind === 'classe' ? (acts?.class.side === 'inimigo' ? basic?.side : acts?.class.side) : ability?.side;
+		return side === 'inimigos' || side === 'aliados' ? side : '';
+	});
+	/** While a roll waits or plays, whoever it was for stays marked. */
+	const eyed = $derived(jogo.roll ? jogo.roll.foe : actor?.roll?.target);
+	const aimed = $derived.by((): string[] => {
+		if (!mine) return eyed ? [foeKey(eyed)] : [];
+		if (everyone === 'inimigos') return foes.map((e) => foeKey(e.id));
+		if (everyone === 'aliados') return fighters.filter((h) => h.hp > 0).map((h) => heroKey(h.id));
+		if (asks === 'inimigo') return foe ? [foeKey(foe.id)] : [];
+		return asks === 'aliado' && ally ? [heroKey(ally.id)] : [];
+	});
+
 	const aim = $derived(aims?.find((a) => a.foe === foe?.id));
 	const shown = $derived(ability ?? (pick.kind === 'classe' && acts?.class.side === 'inimigo' ? basic : undefined));
 	const chance = $derived(aim?.chance ?? shown?.chance ?? 0);
@@ -87,11 +124,14 @@
 			return lo === hi ? `${lo}` : `${lo} a ${hi}`;
 		});
 	});
-	const words = $derived(pick.kind === 'classe' ? acts?.class.text : shown?.text);
+	const words = $derived(pick.kind === 'classe' ? acts?.class.text : (aim?.text ?? shown?.text));
 
 	const label = $derived.by(() => {
 		if (!acts) return '';
-		const on = asks === 'inimigo' && foe ? ` ${inName(foe.name)}` : asks === 'aliado' && ally ? ` em ${heroName(ally.id)}` : '';
+		const on = asks === 'inimigo' && foe ? ` ${inName(foe.name)}` : asks === 'aliado' && ally ? ` em ${heroName(ally.id)}` : everyone ? ' em todos' : '';
+		if (pick.kind === 'defender') return 'Defender';
+		if (pick.kind === 'fugir') return `Tentar fugir (${acts.flee}%)`;
+		if (pick.kind === 'ampulheta') return 'Virar a Ampulheta';
 		if (pick.kind === 'item') return `${item(pick.item).name}${on}`;
 		if (pick.kind === 'classe') return `${acts.class.name}${on}`;
 		return `${ability?.name ?? ''}${on}`;
@@ -102,12 +142,14 @@
 	async function act(action: Parameters<typeof jogo.act>[0]) {
 		if (!(await jogo.act(action))) return;
 		pick = { kind: 'basica' };
-		sure = false;
 	}
 	function confirm() {
 		if (!actor) return;
 		const who = { target: asks === 'inimigo' ? foe?.id : undefined, ally: asks === 'aliado' ? ally?.id : undefined };
-		if (pick.kind === 'item') act({ type: pick.bySkill ? 'class' : 'item', hero: actor.id, item: pick.item, ...who });
+		if (pick.kind === 'defender') act({ type: 'defend', hero: actor.id });
+		else if (pick.kind === 'fugir') act({ type: 'flee', hero: actor.id });
+		else if (pick.kind === 'ampulheta') act({ type: 'hourglass', hero: actor.id });
+		else if (pick.kind === 'item') act({ type: pick.bySkill ? 'class' : 'item', hero: actor.id, item: pick.item, ...who });
 		else if (pick.kind === 'classe') act({ type: 'class', hero: actor.id, ...who });
 		else act({ type: 'ability', hero: actor.id, ability: pick.kind, ...who });
 	}
@@ -121,6 +163,8 @@
 	}
 	const usable = $derived([...new Set(v.bag)].filter((id) => item(id).kind === 'consumivel' && item(id).where !== 'estrada'));
 	const looked = $derived(jogo.sheet?.kind === 'inimigo' ? f.foes.find((e) => e.id === (jogo.sheet as { foe: number }).foe) : undefined);
+	/** The reason fits under the ability's name. */
+	const brief = (why: string) => (/usada/i.test(why) ? 'Usada' : why);
 	const about = (h: Hero) =>
 		[
 			heroName(h.id),
@@ -135,40 +179,47 @@
 			.join(', ');
 </script>
 
-<div class="fight">
+<svelte:window onresize={() => (tall = 0)} />
+
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div class="fight" onclickcapture={early}>
 	<div class="field">
-		<div class="back"><Cena id={f.tower ? 'combate/torre' : `combate/${f.region}`} /></div>
+		<div class="back"><div class="scene" bind:this={scene}><Cena id={f.tower ? 'combate/torre' : `combate/${f.region}`} winter={v.season === 'neve'} />{#if v.season === 'neve' || v.season === 'geada'}<Tempo season={v.season} />{/if}</div></div>
 		<Fila />
 		<div class="foes">
-			{#each stage as e (e.id)}<CartaoInimigo foe={e} aimed={mine && asks === 'inimigo' && foe?.id === e.id} open={mine && asks === 'inimigo' && !outOf(e)} out={mine && outOf(e)} onpick={() => onfoe(e)} />{/each}
+			{#each stage as e (e.id)}<CartaoInimigo foe={e} aimed={aimed.includes(foeKey(e.id))} open={mine && asks === 'inimigo' && !outOf(e)} out={mine && outOf(e)} onpick={() => onfoe(e)} />{/each}
 		</div>
-		<Palco heroes={fighters} foes={f.foes} shown={stage} acting={f.acting ?? ''} near={f.tower} foeAimed={mine && asks === 'inimigo' ? foe?.id : undefined} allyAimed={mine && asks === 'aliado' ? ally?.id : undefined} out={(e) => mine && outOf(e)} {onhero} {onfoe} />
+		<Palco heroes={fighters} foes={f.foes} shown={stage} acting={f.acting ?? ''} near={f.tower} behind={scene} {aimed} threat={jogo.act_?.on} out={(e) => mine && outOf(e)} {onhero} {onfoe} />
 		<div class="heroes">
 			{#each fighters as h (h.id)}
-				{@const aimed = mine && asks === 'aliado' && ally?.id === h.id}
-				<div class="hero {jogo.fx[heroKey(h.id)] ?? ''}" class:now={f.acting === h.id} class:down={h.hp <= 0} class:aimed class:open={mine && asks === 'aliado' && allies.some((a) => a.id === h.id)}>
+				{@const down = h.hp <= 0 && !jogo.falling.includes(h.id)}
+				<div class="hero {jogo.fx[heroKey(h.id)] ?? ''}" class:now={f.acting === h.id} class:down class:threat={jogo.act_?.on.includes(h.id)} class:aimed={aimed.includes(heroKey(h.id))} class:open={mine && asks === 'aliado' && allies.some((a) => a.id === h.id)}>
 					<button onclick={() => onhero(h)} aria-label={about(h)}>
 						<span class="plate">
 							<span class="name">{heroName(h.id)}{#if f.guard.includes(h.id)}<Glifo nome="defender" size={13} />{/if}{#if f.cover.for === h.id}<Retrato id={f.cover.by ?? ''} size={14} />{/if}</span>
 							<Vida hp={h.hp} max={h.max} small />
 							<Brasas n={h.brasa} max={h.max_brasa} sparks={h.sparks} size={11} />
-							{#if h.status.length}<Estados list={h.status} size={12} />{/if}
 						</span>
+						{#if h.status.length}<span class="st"><Estados list={h.status} size={12} /></span>{/if}
 					</button>
 				</div>
 			{/each}
 		</div>
 	</div>
 
-	<div class="panel">
+	{#if mine && acts}<Dica id="luta" />{/if}
+	<div class="panel" bind:offsetHeight={height} style:min-height={!mine && tall ? `${tall}px` : undefined}>
 		{#if !inside && jogo.controlled.length}<p class="far">{ran ? 'Quem fugiu espera a luta acabar.' : 'Você está longe demais para ajudar.'}</p>{/if}
 		{#if mine && acts && actor}
 			<div class="what">
 				{#if shown}
-					<p>{#if strong}<b>{acts.ready ? spread.at(-1) : spread.slice(1).join(' / ')}</b> de {shown.heal ? 'cura' : 'dano'}{shown.magic ? ' mágico' : ''} ·{' '}{/if}{acts.ready ? 'Perfeito, sem rolar' : `${shown.slots} ${shown.slots > 1 ? 'slots' : 'slot'} a ${chance}%`}</p>
+					<p>{#if strong}<b>{acts.ready ? spread.at(-1) : spread.slice(1).join(' / ')}</b> <Termo id="dano">de {shown.heal ? 'cura' : 'dano'}{shown.magic ? ' mágico' : ''}</Termo> ·{' '}{/if}{acts.ready ? 'Perfeito, sem rolar' : `${shown.slots} ${shown.slots > 1 ? 'slots' : 'slot'} a ${chance}%`}</p>
 					<p class="nv-muted">{acts.ready ? '' : `Perfeito ${atLeast(shown.slots, shown.slots, chance)}%${shown.slots > 1 ? ` · pelo menos ${shown.slots - 1}: ${atLeast(shown.slots - 1, shown.slots, chance)}%` : ''}`}{words ? `${acts.ready ? '' : ' · '}${words}` : ''}</p>
 				{:else if pick.kind === 'classe'}<p>{acts.class.text}</p>
-				{:else if pick.kind === 'item'}<p>{item(pick.item).text}</p>{/if}
+				{:else if pick.kind === 'item'}<p>{item(pick.item).text}</p>
+				{:else if pick.kind === 'defender'}<p><b>Metade do dano</b> até a próxima vez de {heroName(actor.id)}.</p><p class="nv-muted">{#if acts.spark}Atacaram {heroName(actor.id)} há pouco: ganha também 1 <Termo id="faisca">Faísca</Termo>.{:else}Sem <Termo id="faisca">Faísca</Termo>: ninguém atacou {heroName(actor.id)} desde a última vez.{/if}</p>
+				{:else if pick.kind === 'fugir'}<p><b>{acts.flee}% de chance.</b> Só {heroName(actor.id)} sai da luta, e perde os passos do dia.</p><p class="nv-muted">Se falhar, gasta a vez.</p>
+				{:else if pick.kind === 'ampulheta'}<p>{heroName(actor.id)} age duas vezes neste turno. <span class="nv-muted">Uma vez por combate.</span></p>{/if}
 			</div>
 			<div class="picks" role="radiogroup" aria-label="Ações de {heroName(actor.id)}" use:arrows>
 				{#each acts.abilities as a (a.id)}
@@ -177,26 +228,35 @@
 					</button>
 				{/each}
 				<button role="radio" aria-checked={pick.kind === 'classe'} class="class" class:on={pick.kind === 'classe'} disabled={!!acts.class.why} onclick={() => (acts.class.side === 'item' ? jogo.open({ kind: 'usar', bySkill: true }) : (pick = { kind: 'classe' }))}>
-					<Glifo nome="coroa" size={18} /><span>{acts.class.name}{#if acts.class.why}<small>{acts.class.why}</small>{/if}</span>
+					<Glifo nome="coroa" size={18} /><span>{acts.class.name}{#if acts.class.why}<small>{brief(acts.class.why)}</small>{/if}</span>
 				</button>
 			</div>
 			<button class="nv-btn main go" disabled={!ready} onclick={confirm}>{label}</button>
 			<div class="rest">
-				<button class="nv-btn small" disabled={jogo.locked || !usable.length} onclick={() => jogo.open({ kind: 'usar', bySkill: false })}><Glifo nome="alforje" size={16} />Item</button>
-				<button class="nv-btn small" disabled={jogo.locked} onclick={() => jogo.act({ type: 'defend', hero: actor.id })}><Glifo nome="defender" size={16} />Defender</button>
-				<button class="nv-btn small" disabled={jogo.locked} onclick={() => (sure ? act({ type: 'flee', hero: actor.id }) : (sure = true))}><Glifo nome="fugir" size={16} />{sure ? 'Fugir mesmo?' : `Fugir ${acts.flee}%`}</button>
-				{#if acts.hourglass}<button class="nv-btn small" disabled={jogo.locked} onclick={() => jogo.act({ type: 'hourglass', hero: actor.id })}><Glifo nome="ampulheta" size={16} />Ampulheta</button>{/if}
+				<button class="nv-btn small" class:on={pick.kind === 'item'} disabled={jogo.locked || !usable.length} onclick={() => jogo.open({ kind: 'usar', bySkill: false })}><Glifo nome="alforje" size={16} />Item</button>
+				{#each [['defender', 'defender', 'Defender'], ['fugir', 'fugir', 'Fugir'], ...(acts.hourglass ? [['ampulheta', 'ampulheta', 'Ampulheta']] : [])] as [kind, glyph, name] (kind)}
+					<button class="nv-btn small" class:on={pick.kind === kind} aria-pressed={pick.kind === kind} disabled={jogo.locked} onclick={() => (pick = pick.kind === kind ? { kind: 'basica' } : { kind: kind as 'defender' })}><Glifo nome={glyph} size={16} />{name}</button>
+				{/each}
 			</div>
 		{:else}
-			<p class="wait" role="status">
-				{#if actor && !jogo.playing}
-					{#if actor.roll}{jogo.can(actor.id) ? 'Decida sobre os slots que falharam.' : `${jogo.waited(actor.owner)} está decidindo.`}
-					{:else}Vez de {heroName(actor.id)}, com {jogo.waited(actor.owner)}.{/if}
-				{:else}&nbsp;{/if}
-			</p>
+			{#if jogo.playing && jogo.tale}
+				<div class="tale">
+					{#if jogo.tale.was}<small>{jogo.tale.was}</small>{/if}
+					<b>{jogo.tale.title}</b>
+					{#each jogo.tale.lines as l, i (i)}<p>{l}</p>{/each}
+				</div>
+			{:else}
+				<p class="wait" role="status">
+					{#if actor && !jogo.playing}
+						{#if actor.roll}{jogo.can(actor.id) ? 'Decida sobre os slots que falharam.' : `${jogo.waited(actor.owner)} está decidindo.`}
+						{:else}Vez de {heroName(actor.id)}, com {jogo.waited(actor.owner)}.{/if}
+					{:else}&nbsp;{/if}
+				</p>
+			{/if}
 			{#if jogo.playing}<p class="nv-muted skip">Toque para adiantar.</p>
 			{:else}<div class="stand"><PorOutro hero={actor} /></div>{/if}
 		{/if}
+		<Rolagem docked />
 	</div>
 </div>
 
@@ -206,11 +266,12 @@
 			<div>
 				<p>Nível {looked.level}</p>
 				<Vida hp={looked.hp} max={looked.max} foe />
-				<p class="nv-muted">Armadura {looked.armor} · Resistência {looked.resist}</p>
-				<p class="nv-muted">Presteza {looked.speed} · acerta {looked.aim}% por slot</p>
+				<p class="nv-muted"><Termo id="armadura">Armadura</Termo> {looked.armor} · Resistência {looked.resist}</p>
+				<p class="nv-muted"><Termo id="presteza">Presteza</Termo> {looked.speed} · acerta {looked.aim}% por slot</p>
 			</div>
 		</div>
 		{#if looked.trait}<p>{looked.trait}</p>{/if}
+		{#if looked.no_stun}<p class="nv-muted">Não fica Atordoado: só Atrapalhado.</p>{/if}
 		{#if looked.status.length}<Estados list={looked.status} words />{/if}
 		<h3>O que costuma fazer</h3>
 		{#each looked.moves as m (m.name)}<p class="move"><b>{m.name}.</b> {m.text}</p>{/each}
@@ -246,6 +307,11 @@
 		position: absolute;
 		inset: 42px 0 0;
 		opacity: 0.8;
+		overflow: hidden;
+	}
+	.scene {
+		height: 100%;
+		will-change: transform;
 	}
 	.foes,
 	.heroes {
@@ -309,7 +375,17 @@
 		box-shadow: 0 0 0 1px #35634d;
 	}
 	.down .plate {
-		opacity: 0.75;
+		background: rgba(228, 220, 203, 0.94);
+	}
+	.threat .plate {
+		border-color: #8a3d35;
+		box-shadow: 0 0 0 1px #8a3d35;
+	}
+	/* Over the card, so a new state never moves the field. */
+	.st {
+		position: absolute;
+		bottom: calc(100% + 1px);
+		right: 2px;
 	}
 	.brilho .plate {
 		box-shadow: 0 0 0 4px rgba(242, 193, 78, 0.6);
@@ -327,8 +403,11 @@
 	p {
 		margin: 0;
 	}
+	/* Always as tall as its longest words: choosing never moves the field. */
 	.what {
-		min-height: 38px;
+		height: 52px;
+		overflow: hidden;
+		line-height: 1.3;
 		font-size: 14px;
 		font-variant-numeric: tabular-nums;
 	}
@@ -367,7 +446,7 @@
 	}
 	.picks small {
 		display: block;
-		font-size: 10.5px;
+		font-size: 11.5px;
 		font-weight: 500;
 	}
 	.picks .class {
@@ -379,7 +458,9 @@
 		box-shadow: 0 0 0 1px var(--nv-ember);
 	}
 	.picks button:disabled {
-		opacity: 0.55;
+		background: var(--nv-off-bg);
+		border-color: var(--nv-line);
+		color: var(--nv-off);
 	}
 	.rest {
 		display: flex;
@@ -394,6 +475,25 @@
 		place-items: center;
 		font-weight: 600;
 		text-align: center;
+	}
+	.tale {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		text-align: center;
+		font-size: 15.5px;
+		font-variant-numeric: tabular-nums;
+	}
+	.tale small {
+		font-size: 13.5px;
+		color: var(--nv-ink-2);
+	}
+	.tale b {
+		font: 600 21px/1.15 var(--nv-serif);
+		text-wrap: balance;
 	}
 	.skip {
 		text-align: center;
@@ -436,6 +536,15 @@
 		}
 		.picks button {
 			min-height: 44px;
+		}
+		.what {
+			height: 47px;
+			font-size: 13px;
+			line-height: 1.2;
+		}
+		.what .nv-muted {
+			font-size: 12px;
+			line-height: 1.2;
 		}
 		.back {
 			top: 36px;
@@ -485,8 +594,12 @@
 		.rest {
 			flex-wrap: wrap;
 		}
-		.wait {
+		.wait,
+		.tale {
 			flex: none;
+		}
+		.what {
+			height: 76px;
 		}
 	}
 	@media (max-width: 359px) {
@@ -523,6 +636,9 @@
 		}
 		.rest {
 			flex-wrap: nowrap;
+		}
+		.what {
+			height: 47px;
 		}
 	}
 </style>

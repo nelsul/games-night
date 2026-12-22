@@ -50,6 +50,8 @@ export interface Item {
 	hearth?: number;
 	/** Who a consumable is for. */
 	aim?: 'aliado' | 'inimigo';
+	/** All it does is give life back. */
+	heals?: boolean;
 	/** When it can be used, if not always. */
 	where?: 'combate' | 'estrada';
 }
@@ -94,13 +96,20 @@ export const seasonName: Record<string, string> = {
 };
 export const levelName: Record<string, string> = { passeio: 'Passeio', jornada: 'Jornada', invernada: 'Invernada' };
 
-/** "Bento, Dália e Quim". */
 /** "em" before a creature's name: "na Velha Galhada", "no Coração da Invernia", "em Gralha". */
 export const inName = (name: string) => (name.startsWith('A ') ? `na ${name.slice(2)}` : name.startsWith('O ') ? `no ${name.slice(2)}` : `em ${name}`);
 
+/** "Bento, Dália e Quim". */
 export function join(list: string[]): string {
 	if (list.length < 2) return list.join('');
 	return `${list.slice(0, -1).join(', ')} e ${list[list.length - 1]}`;
+}
+
+/** "Bento e Quim ainda têm 4 passos, e Isolda ainda tem 1 passo": the walking left for today. */
+export function stepsLeft(hs: { id: string; steps: number }[]): string {
+	const by = new Map<number, string[]>();
+	for (const h of hs) if (h.steps > 0) by.set(h.steps, [...(by.get(h.steps) ?? []), heroName(h.id)]);
+	return join([...by].map(([n, names]) => `${join(names)} ainda ${names.length > 1 ? 'têm' : 'tem'} ${n === 1 ? '1 passo' : `${n} passos`}`));
 }
 
 /** What wearing something changes, in short pieces: "+1 Armadura", "+4 Vida"… */
@@ -113,6 +122,33 @@ export function bonuses(it: Item): string[] {
 	add(it.hearth, 'Brasa máxima');
 	it.attr?.forEach((n, i) => add(n, attrs[i]));
 	return out;
+}
+
+/** What a hero would gain or lose by wearing this instead: "7 → 11 de dano, 78% por slot". */
+export function compare(h: { attr: number[]; weapon: string; outfit: string; trinkets: string[] }, id: string, index = 0): string {
+	const it = item(id);
+	const cap = (n: number) => Math.max(5, Math.min(95, n));
+	if (it.kind === 'arma') {
+		const [a, b] = [item(h.weapon), it].map((w) => ({ w, a: w.abilities?.[0] }));
+		const what = (x: typeof a) => (x.a?.heal ? 'cura' : 'dano');
+		const n = (x: typeof a) => x.a?.power ?? x.a?.heal ?? 0;
+		const odds = (x: typeof a) => cap((h.attr[x.w.uses ?? 0] ?? 0) + (x.a?.mod ?? 0));
+		const same = what(a) === what(b);
+		return `${same ? `${n(a)} → ${n(b)}` : `${n(a)} de ${what(a)} → ${n(b)}`} de ${what(b)}, ${odds(a) === odds(b) ? '' : `${odds(a)}% → `}${odds(b)}% por slot`;
+	}
+	const old = it.kind === 'traje' ? h.outfit : (h.trinkets[index] ?? '');
+	const was = old ? item(old) : null;
+	const out: string[] = [];
+	const add = (to: number | undefined, from: number | undefined, what: string) => {
+		const n = (to ?? 0) - (from ?? 0);
+		if (n) out.push(`${n > 0 ? '+' : '−'}${Math.abs(n)} ${what}`);
+	};
+	add(it.armor, was?.armor, 'Armadura');
+	add(it.resist, was?.resist, 'Resistência');
+	add(it.life, was?.life, 'Vida');
+	add(it.hearth, was?.hearth, 'Brasa máxima');
+	attrs.forEach((name, i) => add(it.attr?.[i], was?.attr?.[i], name));
+	return [old && `troca ${was!.name}`, out.join(', ')].filter(Boolean).join(': ') || 'lugar vazio';
 }
 
 /** The odds of at least `need` of `slots` slots, each with `chance` percent. */
