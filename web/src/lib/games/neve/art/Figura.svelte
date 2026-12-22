@@ -26,11 +26,14 @@
 
 <style>
 	.figura {
+		position: relative;
 		display: block;
 		flex: none;
 	}
 	img {
-		display: block;
+		/* Out of the flow, so a large picture never stretches what holds it. */
+		position: absolute;
+		inset: 0;
 		width: 100%;
 		height: 100%;
 		object-fit: contain;
