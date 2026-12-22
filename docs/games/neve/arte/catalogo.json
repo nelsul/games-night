@@ -17,7 +17,10 @@
 		{ "nome": "Os eventos e os baús dos Campos e do Bosque", "imagens": ["cena/evento/carroca_atolada", "cena/evento/espantalho_que_acena", "cena/evento/feira_de_outono", "cena/evento/gato_na_arvore", "cena/evento/moinho_parado", "cena/evento/poco_dos_desejos", "cena/evento/cogumelos_em_roda", "cena/evento/urso_no_caminho", "cena/evento/cabana_do_carvoeiro", "cena/evento/ponte_de_corda", "cena/evento/lenhador_ferido", "cena/evento/chuva_de_folhas", "cena/bau/0", "cena/bau/1"] },
 		{ "nome": "Os eventos e os baús da Charneca e da Serra", "imagens": ["cena/evento/vozes_na_bruma", "cena/evento/barco_sem_dono", "cena/evento/lanterna_no_atoleiro", "cena/evento/estalagem_afundada", "cena/evento/pescador_de_enguias", "cena/evento/pedras_empilhadas", "cena/evento/cabra_teimosa", "cena/evento/fenda_no_gelo", "cena/evento/monge_que_nao_dorme", "cena/evento/ninho_da_gargula", "cena/evento/vento_que_canta", "cena/evento/ultima_fogueira", "cena/bau/2", "cena/bau/3"] },
 		{ "nome": "Os itens bons, os raros e as relíquias", "imagens": ["item/arco_composto", "item/arco_de_nuno", "item/besta_de_manivela", "item/cajado_de_ambar", "item/cajado_de_hilda", "item/cajado_de_vidro", "item/carrilhao_de_viagem", "item/cetro_da_romaria", "item/espada_longa_da_guarda", "item/grimorio_do_moleiro", "item/lanca_de_caca", "item/machado_dentado", "item/montante_do_passo", "item/sineta_de_tobias", "item/sino_de_bronze", "item/ticao_de_baltazar", "item/capa_da_comitiva", "item/capote_de_batedor", "item/cota_de_malha", "item/couraca_da_guarda", "item/habito_de_romeiro", "item/manto_forrado", "item/ampulheta_rachada", "item/amuleto_de_sorveira", "item/bolsa_de_fundo_duplo", "item/botas_ferradas", "item/dedal_de_prata", "item/fivela_de_touro", "item/guizo_de_gato", "item/lente_de_aumento", "item/luneta_de_latao", "item/luvas_de_ferreiro", "item/pingente_de_ambar", "item/ramo_de_azevinho", "item/relicario_vazio", "item/terco_de_madeira"] },
-		{ "nome": "Os heróis caídos", "imagens": ["heroi/bento/caido", "heroi/isolda/caido", "heroi/coruja/caido", "heroi/anselmo/caido", "heroi/dalia/caido", "heroi/quim/caido"] }
+		{ "nome": "Os heróis caídos", "imagens": ["heroi/bento/caido", "heroi/isolda/caido", "heroi/coruja/caido", "heroi/anselmo/caido", "heroi/dalia/caido", "heroi/quim/caido"] },
+		{ "nome": "Os heróis em movimento: as poses de uma luta", "imagens": ["poses/heroi/bento", "poses/heroi/isolda", "poses/heroi/coruja", "poses/heroi/anselmo", "poses/heroi/dalia", "poses/heroi/quim"] },
+		{ "nome": "As criaturas em movimento", "imagens": ["poses/inimigo/espantalho_torto", "poses/inimigo/corvo_do_restolho", "poses/inimigo/raposa_gatuna", "poses/inimigo/javali_ruivo", "poses/inimigo/salteador", "poses/inimigo/ceifador_de_palha", "poses/inimigo/lobo_de_cobre", "poses/inimigo/urso_sonolento", "poses/inimigo/cogumelo_andante", "poses/inimigo/tecela_de_folhas", "poses/inimigo/carvoeiro_renegado", "poses/inimigo/lobo_claro", "poses/inimigo/velha_galhada", "poses/inimigo/eco_da_bruma", "poses/inimigo/sapo_boi", "poses/inimigo/fogo_fatuo", "poses/inimigo/cavaleiro_afogado", "poses/inimigo/garca_cinzenta", "poses/inimigo/barqueiro", "poses/inimigo/gelido", "poses/inimigo/lince_das_neves", "poses/inimigo/rola_neve", "poses/inimigo/gargula_de_gelo", "poses/inimigo/monge_oco", "poses/inimigo/uivante", "poses/inimigo/ceifeira_de_geada", "poses/inimigo/coruja_palida", "poses/inimigo/lobo_magro", "poses/inimigo/dama_do_silencio", "poses/inimigo/invernia", "poses/inimigo/coracao_da_invernia"] },
+		{ "nome": "Com outra arma na mão, a torre e o inverno", "imagens": ["poses/heroi/bento/outras", "poses/heroi/isolda/outras", "poses/heroi/coruja/outras", "poses/heroi/anselmo/outras", "poses/heroi/dalia/outras", "poses/heroi/quim/outras", "peca/sino", "cena/combate/0_neve", "cena/combate/1_neve", "cena/combate/2_neve", "cena/trigal_de_baixo_neve", "cena/carvoaria_neve", "cena/porto_bruma_neve"] }
 	],
 	"figuras": [
 		{ "tipo": "heroi", "id": "bento", "rosto": [0.533, 0.197, 0.393], "altura": 800, "fundo": "magenta", "desc": "a tall broad-shouldered 19-year-old baker's boy with short straw-colored hair and freckles, shy and steady, wearing a quilted moss-green gambeson and brown trousers, a round wooden plank shield with a peeling painted bell on one arm and a plain short sword held low" },
@@ -28,7 +31,7 @@
 		{ "tipo": "heroi", "id": "quim", "rosto": [0.564, 0.335, 0.512], "altura": 800, "estatura": 0.95, "desc": "a friendly 41-year-old peddler with a thin mustache and a wide straw hat, wearing a patched rust-red vest over a white shirt, carrying a backpack taller than himself with pots, pans and rolled blankets hanging from it" },
 		{ "tipo": "inimigo", "id": "espantalho_torto", "altura": 560, "desc": "a crooked scarecrow on a leaning pole, burlap face with stitched eyes, a floppy brown hat, a patched blue-gray shirt, straw sticking out of the sleeves" },
 		{ "tipo": "inimigo", "id": "corvo_do_restolho", "rosto": [0.26, 0.191, 0.494], "animal": true, "altura": 560, "desc": "a large dark slate-gray crow standing on the ground, head tilted, an ear of wheat in its beak" },
-		{ "tipo": "inimigo", "id": "raposa_gatuna", "rosto": [0.17, 0.216, 0.4], "animal": true, "altura": 560, "desc": "a lean rusty-orange fox caught mid-step, a small stolen cloth pouch in its mouth, a cunning look" },
+		{ "tipo": "inimigo", "id": "raposa_gatuna", "rosto": [0.137, 0.142, 0.272], "animal": true, "altura": 560, "desc": "a lean rusty-orange fox caught mid-step, mouth closed and empty, a small stolen cloth pouch hanging against its chest from a cord tied around its neck, a cunning look" },
 		{ "tipo": "inimigo", "id": "javali_ruivo", "rosto": [0.188, 0.384, 0.521], "animal": true, "altura": 560, "desc": "a stocky reddish-brown wild boar with bristling back and short tusks, head lowered, pawing the ground" },
 		{ "tipo": "inimigo", "id": "salteador", "altura": 560, "fundo": "magenta", "desc": "a road bandit in a dark green hood with a red scarf over the mouth, padded jacket, holding a knobbly wooden club" },
 		{ "tipo": "inimigo", "id": "lobo_de_cobre", "rosto": [0.152, 0.17, 0.354], "animal": true, "altura": 560, "desc": "a wolf with coarse copper-colored fur that looks like fallen beech leaves, standing guard, ears up" },
@@ -64,6 +67,380 @@
 		{ "tipo": "heroi", "id": "dalia/caido", "de": "heroi/dalia", "altura": 800, "estatura": 0.62, "quadrado": true, "pose": "kneeling, both hands resting on her knees, eyes closed, mouth closed, a tired worried face, not smiling, catching her breath, the headscarf slipping" },
 		{ "tipo": "heroi", "id": "quim/caido", "de": "heroi/quim", "altura": 800, "estatura": 0.6, "quadrado": true, "pose": "slumped sitting against his huge backpack, the straw hat tipped over his eyes, his hands loose in his lap" }
 	],
+	"poses": [
+		{ "tipo": "heroi", "id": "bento", "que": "young man", "mesmo": "quilted moss-green gambeson, brown trousers, round wooden plank shield with a painted bell on one arm and plain short sword in the other hand", "altura": 600, "pronto": 0.94, "poses": [
+			["pronto", "guard stance, knees a little bent, shield held in front of the chest, sword held low"],
+			["arma", "winding up a blow: weight on the back leg, sword raised high behind his head, shield forward"],
+			["golpe", "the blow: one lunging step forward, sword arm stretched out cutting down in front of him, body leaning far forward, sword short enough to stay inside his own cell"],
+			["fim", "the end of the swing: coming back up, sword low across his body, shoulders turned"],
+			["defende", "crouched behind the shield, which covers him from chin to knee, only his eyes over its rim"],
+			["gesto", "standing tall, sword lifted straight up, calling out to his friends"],
+			["apanha", "taking a hit: thrown backward, eyes shut, teeth clenched, one heel off the ground, sword still in his hand"],
+			["vence", "relaxed after a won fight, shield lowered, sword resting on his shoulder, a shy smile"]
+		] },
+		{ "tipo": "heroi", "id": "isolda", "que": "woman", "mesmo": "rain-worn brown cloak, leather jerkin, patched boots, long black braid with gray strands, one single curved old falchion in her hand and one plain EMPTY leather scabbard at her hip (an open dark mouth, no hilt, no grip, no second sword anywhere)", "altura": 600, "poses": [
+			["pronto", "side-on fighting stance, the falchion held low in her front hand, the cloak gathered in the other"],
+			["arma", "winding up: body twisted away, the falchion drawn far back at her hip"],
+			["golpe", "a wide flat slash in front of her with the arm stretched out, one long step forward, the cloak flaring behind, the blade short enough to stay inside her own cell"],
+			["fim", "the end of the slash: low on bent knees, the falchion past her other side, looking over her shoulder at the opponent"],
+			["defende", "the falchion held flat across in front of her face, the other hand bracing the back of the blade, feet wide"],
+			["gesto", "standing straight, two fingers raised beside her head, signalling the others forward"],
+			["apanha", "taking a hit: bent backward, eyes shut, the empty hand up in front of her face, the falchion still gripped in the other hand and pointing down, the cloak thrown forward"],
+			["vence", "calm after a won fight, the one falchion resting on her shoulder, the scabbard at her hip empty, her other hand open at her side, a small tired smile"]
+		] },
+		{ "tipo": "heroi", "id": "coruja", "que": "girl", "mesmo": "far too big gray-blue coat with rolled sleeves, owl feather in her short messy dark hair, soot smudges and yew bow", "altura": 600, "poses": [
+			["pronto", "standing ready and relaxed, the bow held low in her front hand, no arrow anywhere"],
+			["arma", "raising the bow in front of her while the back hand sets an arrow on the string, knees a little bent"],
+			["mira", "full draw: front arm straight out holding the bow upright, back hand at her cheek, the string running in two straight lines from both tips of the bow to that hand, the arrow level, both eyes wide open and focused, leaning back a little"],
+			["golpe", "the instant after letting go: front arm still straight, the string straight again, NO arrow in the drawing, the back hand flung open behind her ear, coat and hair blown backward, the owl feather still in her hair"],
+			["defende", "crouched low, the bow held crosswise in front of her, chin down in the big collar"],
+			["gesto", "a sly grin, one hand lifted in front of her with a small cloth pouch on the open palm, the bow low in the other"],
+			["apanha", "taking a hit: thrown backward, eyes shut, one foot off the ground, the bow still in her hand"],
+			["vence", "grinning with both arms thrown up, the bow in one hand"]
+		] },
+		{ "tipo": "heroi", "id": "anselmo", "que": "old man", "mesmo": "student's blue cloak over a flour-dusted apron, round glasses, thick white mustache and small worn red book", "altura": 600, "poses": [
+			["pronto", "standing with the red book open on one hand, the other hand half raised, ready"],
+			["arma", "bent over the book, one finger following a line, reading it aloud, eyebrows up"],
+			["mira", "the free hand lifted high above his head with the fingers spread, eyes closed in effort, the book held open at his chest, the cloak lifting around him"],
+			["golpe", "casting a spell at the opponent: the empty hand pushed far out toward the RIGHT edge of the picture, arm straight, open palm facing right, that hand is the rightmost thing in the drawing; the open book pulled back against his chest; one long step to the right, cloak and apron blown to the left, eyes wide open"],
+			["defende", "hunched behind his cloak, hugging the closed book to his chest"],
+			["gesto", "standing straight, one finger raised as if he just remembered something, delighted"],
+			["apanha", "taking a hit: thrown backward, glasses crooked, eyes shut, the book clutched in one hand"],
+			["vence", "laughing, the closed book under one arm, the other hand fixing his glasses"]
+		] },
+		{ "tipo": "heroi", "id": "dalia", "que": "woman", "mesmo": "cream-colored habit with an ochre sash, terracotta headscarf over curly reddish-brown hair and brass hand bell", "altura": 600, "poses": [
+			["pronto", "standing firm with a smile, the brass bell held in front of her at the waist, the other hand open at her side"],
+			["arma", "winding up: the arm with the bell swung far back and low behind her, the other hand forward, one knee bent"],
+			["golpe", "ringing: the bell thrust out in front of her at the end of a straight arm, one step forward, mouth open in a call, sash and habit swinging backward"],
+			["fim", "the bell swung up high over her head, weight on the front leg, looking at the opponent"],
+			["defende", "both forearms crossed in front of her face, the bell held close, feet wide"],
+			["gesto", "both hands lifted in front of her with open palms, the bell hanging from one of them, eyes gently closed, a blessing"],
+			["apanha", "taking a hit: thrown backward, eyes shut, one foot off the ground, the bell still in her hand"],
+			["vence", "laughing out loud, the bell raised high in one hand, the other fist on her hip"]
+		] },
+		{ "tipo": "heroi", "id": "quim", "que": "man", "mesmo": "wide straw hat, patched rust-red vest over a white shirt, and backpack taller than himself with pots, pans and rolled blankets", "altura": 600, "poses": [
+			["pronto", "a wary friendly stance, a leather shepherd's sling hanging from his front hand, the other hand on the strap of the backpack, no walking staff"],
+			["arma", "setting a round stone in the pouch of the leather sling with both hands in front of his chest, no walking staff"],
+			["mira", "the arm lifted over his head swinging the sling, its strap taut behind him with the stone in the pouch, leaning back; the backpack stays behind him on the left with the same rolled blankets, pots and pans, no walking staff"],
+			["golpe", "the throw: the arm flung out straight in front of him, the empty sling strap loose from his hand, one step forward, the pots on the backpack swinging, NO stone in the drawing, no walking staff"],
+			["defende", "crouched, holding a big iron frying pan up in front of his face as a shield, one eye peeking past it"],
+			["gesto", "delighted, reaching over his shoulder and pulling a small bottle out of the backpack"],
+			["apanha", "taking a hit: thrown backward, eyes shut, the hat flying up from his head, one foot off the ground"],
+			["vence", "tipping his straw hat with a broad grin, the other hand on his hip"]
+		] },
+		{ "tipo": "inimigo", "id": "espantalho_torto", "que": "scarecrow", "mesmo": "burlap face with stitched eyes, floppy brown hat, patched blue-gray shirt, straw sleeves and leaning wooden pole", "altura": 430, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful, arms hanging a little lower"],
+			["arma", "the whole body twisted back on its pole, one straw arm drawn far behind it"],
+			["golpe", "swinging the straw arm flat in front of it, bent forward from the pole, sleeve flapping"],
+			["gesto", "both arms thrown wide, head tilted, a sudden frightening pose"],
+			["apanha", "bent backward on its pole, hat tipping, arms loose, straw sticking out"],
+			["cai", "slumped down to the ground around its broken pole, hat over its face"]
+		] },
+		{ "tipo": "inimigo", "id": "corvo_do_restolho", "que": "crow", "espelhar": ["pronto"], "mesmo": "large dark slate-gray body and an ear of wheat in its beak", "altura": 380, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful, head tilted"],
+			["arma", "crouched low, wings half lifted, neck pulled back ready to peck"],
+			["golpe", "hopping forward with the wings half open, neck stretched out and beak striking down"],
+			["gesto", "wings spread wide, beak open in a caw, neck up"],
+			["apanha", "thrown backward, wings up in alarm, eyes shut, one foot off the ground"],
+			["cai", "lying on its side on the ground, wings folded loosely, eyes shut"]
+		] },
+		{ "tipo": "inimigo", "id": "raposa_gatuna", "que": "fox", "mesmo": "lean rusty-orange body, white tail tip and small cloth pouch hanging against its chest from a cord around its neck in every drawing (never in its mouth)", "altura": 380, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful"],
+			["arma", "crouched low in front, hind legs loaded, ears back"],
+			["golpe", "in a short leap forward, front paws reaching, mouth open to bite"],
+			["gesto", "sitting up, head high, a sly look over its shoulder"],
+			["apanha", "bent sideways and pushed back, eyes shut, front paws lifted"],
+			["cai", "lying down on its side, eyes shut, tail curled around it"]
+		] },
+		{ "tipo": "inimigo", "id": "javali_ruivo", "que": "wild boar", "mesmo": "stocky reddish-brown body, bristling back and short tusks", "altura": 400, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful, head low"],
+			["arma", "head down almost to the ground, one front hoof pawing, back arched, bristles up"],
+			["golpe", "charging: body stretched forward, head low, tusks first, hooves off the ground"],
+			["gesto", "head thrown up, mouth open in a squeal, front hooves stamping"],
+			["apanha", "pushed back on its hind legs, head turned away, eyes shut"],
+			["cai", "lying on its side, legs folded, eyes shut"]
+		] },
+		{ "tipo": "inimigo", "id": "salteador", "que": "bandit", "mesmo": "dark green hood, red scarf over the mouth, padded jacket and knobbly wooden club", "altura": 460, "poses": [
+			["pronto", "standing side-on with bent knees, the club held low in both hands"],
+			["arma", "the club raised high behind his shoulder, weight on the back leg"],
+			["golpe", "one long step forward, the club smashing down in front of him, body bent forward"],
+			["gesto", "low sweep with one leg stretched out in front of him, a hand on the ground"],
+			["apanha", "thrown backward, eyes shut, one foot off the ground, the club still in his hand"],
+			["cai", "fallen to his knees, bent forward, one hand on the ground, the club dropped beside him"]
+		] },
+		{ "tipo": "inimigo", "id": "ceifador_de_palha", "que": "straw giant", "mesmo": "broad body made only of bundled straw sheaves and rope, dark hollow for a face, wide straw hat with a red ribbon and huge farm scythe", "altura": 600, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful, the scythe held across its body"],
+			["arma", "the scythe swung far back behind it, body twisted, one heavy foot back"],
+			["golpe", "the scythe swept across low in front of it, body leaning forward, the blade close enough to stay inside its own cell"],
+			["gesto", "standing tall with one arm lifted high, open hand, calling something up from the ground"],
+			["apanha", "staggering backward, straw coming loose from the ropes, hat tipping, the scythe lowered"],
+			["cai", "collapsing: sunk into a heap of loose straw sheaves and rope, the hat on top, the scythe lying in front"]
+		] },
+		{ "tipo": "inimigo", "id": "lobo_de_cobre", "que": "wolf", "mesmo": "coarse copper-colored fur and dark tail tip", "altura": 430, "poses": [
+			["pronto", "standing guard on four legs, head level, ears up, tail low"],
+			["arma", "crouching low before a leap, hind legs loaded, ears back, teeth bared"],
+			["golpe", "in the middle of a leap, body stretched, front legs reaching, mouth open to bite, all paws off the ground"],
+			["gesto", "head thrown back in a long howl, standing on four legs"],
+			["apanha", "recoiling: body bent and pushed back, head turned away, eyes shut, front paws lifted a little"],
+			["cai", "lying on its side on the ground, eyes shut, legs loose"]
+		] },
+		{ "tipo": "inimigo", "id": "urso_sonolento", "que": "bear", "mesmo": "huge brown body and autumn leaves stuck in its fur", "altura": 520, "poses": [
+			["pronto", "sitting up exactly as in the reference picture, half-closed eyes"],
+			["arma", "rising on its hind legs, one great paw drawn back behind its head"],
+			["golpe", "leaning far forward on its hind legs, the great paw swinging down in front of it"],
+			["gesto", "sitting with both front paws lifted wide, mouth open in a huge yawning roar"],
+			["apanha", "rocked backward while sitting, eyes shut, one paw in front of its face"],
+			["cai", "lying down curled up asleep, chin on its paws, eyes shut"]
+		] },
+		{ "tipo": "inimigo", "id": "cogumelo_andante", "que": "mushroom creature", "mesmo": "big spotted rust-red cap, pale stubby body, tiny feet and grumpy little face", "altura": 400, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful"],
+			["arma", "squatting down low, the cap pulled down over its eyes, about to jump"],
+			["golpe", "headbutting: the whole body thrown forward with the cap first, tiny feet off the ground"],
+			["gesto", "puffed up fat with its cheeks full, arms pressed to its sides, cap tilted up"],
+			["apanha", "squashed backward, eyes shut tight, one tiny foot in the air"],
+			["cai", "toppled over on its side, the cap on the ground, eyes shut"]
+		] },
+		{ "tipo": "inimigo", "id": "tecela_de_folhas", "que": "spider", "mesmo": "round body wrapped in dry orange autumn leaves and long thin dark legs", "altura": 340, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful"],
+			["arma", "reared up on its back legs, the front legs lifted high and folded"],
+			["golpe", "lunging forward low, both front legs stabbing down in front of it, fangs first"],
+			["gesto", "standing tall on stretched legs, the round leafy body curled forward under it"],
+			["apanha", "pushed back, legs pulled in, two of them lifted in front of its head"],
+			["cai", "on its back, all the legs curled in over its leafy body"]
+		] },
+		{ "tipo": "inimigo", "id": "carvoeiro_renegado", "que": "burly man", "mesmo": "sooty leather apron, black hood, thick beard and charred wooden brand whose thick end is a bright orange ember in every drawing", "altura": 470, "poses": [
+			["pronto", "standing side-on with bent knees, the brand held low in front of him"],
+			["arma", "the brand swung up behind his head with both hands"],
+			["golpe", "one long step forward, the brand thrust out in front of him at arm's length"],
+			["gesto", "crouched, beating the brand against the ground in front of him"],
+			["apanha", "thrown backward, eyes shut, an arm in front of his face, the brand still in his hand"],
+			["cai", "sunk to one knee, head hanging, leaning on the burnt-out brand"]
+		] },
+		{ "tipo": "inimigo", "id": "lobo_claro", "que": "wolf", "mesmo": "thick pale-cream coat, old and calm", "altura": 440, "poses": [
+			["pronto", "standing still on four legs, looking straight ahead"],
+			["arma", "crouching low before a leap, hind legs loaded, ears back"],
+			["golpe", "in the middle of a leap, body stretched, front legs reaching, mouth open to bite, all paws off the ground"],
+			["gesto", "head thrown back in a long howl, standing on four legs"],
+			["apanha", "recoiling: pushed back on its hind legs, head turned away, eyes shut"],
+			["cai", "lying down on its belly, head on its front paws, eyes shut"]
+		] },
+		{ "tipo": "inimigo", "id": "velha_galhada", "que": "giant old stag", "mesmo": "antlers like old oak branches with copper leaves, moss on the shoulders and tired wise eyes", "altura": 600, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful"],
+			["arma", "head lowered until the antlers point ahead, one front hoof drawn back, neck arched"],
+			["golpe", "charging with the antlers first, front legs reaching, neck stretched forward"],
+			["gesto", "reared up on its hind legs, front hooves in the air, mouth open in a bellow"],
+			["apanha", "stepping back with its head thrown aside, eyes shut"],
+			["cai", "kneeling down on its folded front legs, head bowed to the ground, eyes shut"]
+		] },
+		{ "tipo": "inimigo", "id": "eco_da_bruma", "que": "hooded ghost", "mesmo": "body of dense slate-blue mist with no face, narrowing into one single tapering tail", "altura": 460, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful, floating"],
+			["arma", "drawn back and curled, both sleeves gathered at its chest"],
+			["golpe", "swooping forward, one long sleeve reaching out in front of it like a hand"],
+			["gesto", "upright with both sleeves opened wide, the empty hood lifted as if calling"],
+			["apanha", "bent backward, the hood thrown back, the tail whipped forward"],
+			["cai", "sinking and thinning, bowed low, the hood hanging, the tail spread on the ground"]
+		] },
+		{ "tipo": "inimigo", "id": "sapo_boi", "que": "giant bullfrog", "mesmo": "olive green warty skin, big throat and reeds stuck to its back", "altura": 400, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful"],
+			["arma", "pressed flat and low on its legs, eyes half closed, throat in, about to spring"],
+			["golpe", "in the middle of a heavy leap, long hind legs stretched out behind, front feet reaching, mouth open"],
+			["gesto", "sitting tall, throat blown up like a great ball, mouth shut, eyes wide"],
+			["apanha", "rocked backward, eyes squeezed shut, one front foot lifted"],
+			["cai", "flopped on its back, pale belly up, legs loose, eyes shut"]
+		] },
+		{ "tipo": "inimigo", "id": "fogo_fatuo", "que": "living flame", "mesmo": "single teal flame, clear drop shape brighter at the heart, two calm dark eyes", "altura": 380, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful"],
+			["arma", "shrunk small and round and dense, eyes narrowed"],
+			["golpe", "stretched long and thin toward its opponent like a thrown spear of flame, eyes wide"],
+			["gesto", "tall and wide, leaning gently to one side as if beckoning, eyes soft"],
+			["apanha", "blown flat to the back, eyes shut tight"],
+			["cai", "almost out: a very small low flame, eyes closed"]
+		] },
+		{ "tipo": "inimigo", "id": "cavaleiro_afogado", "que": "drowned knight", "mesmo": "rusted plate armor covered with moss and waterweed, closed helmet, rusty sword in one hand and slimy round shield on the other arm, no scabbard and nothing hanging from the belt", "altura": 470, "poses": [
+			["pronto", "guard stance, shield in front of the chest, sword low"],
+			["arma", "the rusty sword lifted high behind the helmet, weight on the back leg"],
+			["golpe", "one long step forward, the sword cutting down in front of him, the blade short enough to stay inside its own cell"],
+			["gesto", "crouched behind the slimy shield, which covers him from helmet to knee"],
+			["apanha", "thrown backward, shield flung aside, one foot off the ground, the sword still in his hand"],
+			["cai", "fallen to his knees, leaning on the sword stuck in the ground, helmet bowed"]
+		] },
+		{ "tipo": "inimigo", "id": "garca_cinzenta", "que": "heron", "mesmo": "tall gray body, long pointed beak, black crest and gray wings", "altura": 460, "poses": [
+			["pronto", "standing exactly as in the reference picture, one leg raised, wings half open"],
+			["arma", "neck folded back into a tight S, beak aimed ahead, wings lifted"],
+			["golpe", "neck shot straight out in front of it, long beak stabbing ahead, one step forward, wings swept back"],
+			["fim", "pulling the beak back up, neck half folded, wings settling"],
+			["voa", "flying: wings spread wide open, neck folded, long legs trailing behind, body level, both feet off the ground"],
+			["gesto", "standing tall with both wings opened wide and high, beak up"],
+			["apanha", "thrown backward, wings up in alarm, eyes shut, one leg in the air"],
+			["cai", "folded down on the ground, neck laid along its back, eyes shut"]
+		] },
+		{ "tipo": "inimigo", "id": "barqueiro", "que": "ferryman", "mesmo": "long soaked gray-green cloak, wide hat hiding the face, lantern at the belt and long oar", "altura": 600, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful"],
+			["arma", "the long oar drawn back over his shoulder with both hands, feet wide"],
+			["golpe", "the oar swung down in front of him, body leaning forward, cloak flying behind, the oar held short enough to stay inside his own cell"],
+			["gesto", "standing tall, one thin hand stretched out in front of him with the palm up, asking for his fare"],
+			["apanha", "bent backward, hat tipping, one hand on it, the oar as a crutch"],
+			["cai", "sunk down into his own soaked cloak on the ground, the hat on top, the oar lying in front"]
+		] },
+		{ "tipo": "inimigo", "id": "gelido", "que": "ice giant", "mesmo": "hunched body of rough steel-blue ice, icicles on the arms and long spear of ice", "altura": 500, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful"],
+			["arma", "the spear drawn far back in one hand, the other arm in front, body twisted"],
+			["golpe", "one heavy step forward, the spear thrust out in front of it, held short enough to stay inside its own cell"],
+			["gesto", "both fists lifted high over its head, about to smash the ground, the spear in one of them"],
+			["apanha", "staggering backward, cracks across the chest, one empty hand up in front of its face, the ice spear still gripped in the other hand"],
+			["cai", "broken: sunk to its knees and crumbling into blocks of ice, head down"]
+		] },
+		{ "tipo": "inimigo", "id": "lince_das_neves", "que": "lynx", "mesmo": "thick gray fur, clear dark spots, black-tufted ears and short tail", "altura": 340, "poses": [
+			["pronto", "low on its four paws, exactly as in the reference picture"],
+			["arma", "pressed flat to the ground, hind legs loaded and hips raised, ears back, eyes fixed ahead"],
+			["golpe", "in the middle of a leap, front paws reaching with the claws out, mouth open, all paws off the ground"],
+			["gesto", "walking slowly sideways, head low, looking at its opponent, one front paw lifted"],
+			["apanha", "arched and pushed back, eyes shut, ears flat"],
+			["cai", "lying on its side, eyes shut, paws loose"]
+		] },
+		{ "tipo": "inimigo", "id": "rola_neve", "que": "snow creature", "mesmo": "big round body of old packed snow with dark twigs and stones stuck in it, short legs, wide mouth and small dark eyes", "altura": 440, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful"],
+			["arma", "leaning back on its short legs with a deep breath, arms up"],
+			["golpe", "tumbling forward curled up as one great ball of packed snow and twigs, face half hidden"],
+			["gesto", "standing with its wide mouth open in a roar, arms spread"],
+			["apanha", "knocked backward, eyes shut, one short leg in the air, a dent in its belly"],
+			["cai", "collapsed into a low heap of snow with twigs and two shut eyes"]
+		] },
+		{ "tipo": "inimigo", "id": "gargula_de_gelo", "que": "gargoyle", "mesmo": "cracked deep blue ice, wings, long claws and stern stone-like face", "altura": 500, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful"],
+			["arma", "crouched on its clawed feet, wings raised high and folded, about to spring"],
+			["golpe", "diving forward, wings spread behind, both clawed feet and hands reaching ahead"],
+			["fim", "landed on one knee after the dive, one clawed hand on the ground, wings settling"],
+			["voa", "flying upright: wings spread wide open, clawed feet hanging loose off the ground, looking down at its opponent"],
+			["gesto", "wrapped in its own wings like a shell of ice, only the eyes showing"],
+			["apanha", "thrown backward, one wing cracked, face turned away"],
+			["cai", "fallen to its knees and broken, wings on the ground, head down"]
+		] },
+		{ "tipo": "inimigo", "id": "monge_oco", "que": "empty monk's robe", "mesmo": "dark-gray hooded robe with only shadow inside and wooden staff with a cracked bell", "altura": 470, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful"],
+			["arma", "the staff lifted back over the shoulder with both sleeves"],
+			["golpe", "one step forward, the staff brought down in front of it, sleeves flying, the staff held short enough to stay inside its own cell"],
+			["gesto", "the staff held straight up high, the cracked bell swinging, hood bowed"],
+			["apanha", "blown backward, the robe hollow and rippling, the hood thrown back empty"],
+			["cai", "collapsed: the empty robe flat in a heap on the ground, the staff lying across it"]
+		] },
+		{ "tipo": "inimigo", "id": "uivante", "que": "wind beast", "mesmo": "slender wolf-like body made of wind and torn pale-blue ribbons of cloud", "altura": 520, "poses": [
+			["pronto", "standing on four legs, head level, looking ahead, ribbons streaming behind"],
+			["arma", "crouched low, all the ribbons drawn in tight, head down"],
+			["golpe", "rushing forward, body stretched into long ribbons, mouth open"],
+			["gesto", "head thrown back in a howl, chest out, ribbons spread around it"],
+			["apanha", "blown apart to the back, head turned away, eyes shut"],
+			["cai", "lying down, thin and fading, few ribbons left, head on the ground"]
+		] },
+		{ "tipo": "inimigo", "id": "ceifeira_de_geada", "que": "thin frost woman", "mesmo": "long frost-white dress, hood of dead wheat and sickle of dark ice", "altura": 540, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful"],
+			["arma", "the sickle drawn far back behind her, the other hand reaching ahead"],
+			["golpe", "one long gliding step forward, the sickle sweeping in front of her, dress flying behind"],
+			["gesto", "standing still with one open hand held out low, palm down, eyes closed, making everything wither"],
+			["apanha", "bent backward, the hood slipping, one arm before her face"],
+			["cai", "sinking to her knees, head bowed, the dress spread on the ground, the sickle dropped"]
+		] },
+		{ "tipo": "inimigo", "id": "coruja_palida", "que": "giant owl", "mesmo": "pale lavender-gray feathers and huge amber eyes", "altura": 480, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful"],
+			["arma", "crouched, wings lifted high and folded back, talons gripping"],
+			["golpe", "striking: wings wide open behind, both feet thrown forward with open talons, eyes wide"],
+			["gesto", "perfectly still and upright, wings closed, head turned fully to its opponent, the amber eyes enormous"],
+			["apanha", "thrown backward, one wing across its face, eyes shut"],
+			["cai", "fallen forward on the ground, wings spread flat, eyes shut"]
+		] },
+		{ "tipo": "inimigo", "id": "lobo_magro", "que": "starving giant wolf", "mesmo": "thin dark-gray fur over showing ribs, long legs and hollow eyes", "altura": 520, "poses": [
+			["pronto", "standing on four long legs, head low, looking ahead"],
+			["arma", "crouching low, shoulder blades up, teeth bared, ready to leap"],
+			["golpe", "in the middle of a leap, body stretched, long front legs reaching, jaws wide open, all paws off the ground"],
+			["gesto", "standing stiff with its hackles up, head low, growling with all its teeth"],
+			["apanha", "recoiling: hips down, head turned away, eyes shut"],
+			["cai", "lying on its side, thin and tired, eyes shut"]
+		] },
+		{ "tipo": "inimigo", "id": "dama_do_silencio", "que": "veiled lady", "mesmo": "layered white and pale violet mourning clothes, long veil and long thin hands", "altura": 540, "poses": [
+			["pronto", "standing tall, hands folded in front of her, face behind the veil"],
+			["arma", "leaning back, both long hands drawn to her chest, fingers spread"],
+			["golpe", "gliding forward, one long thin hand stretched out to touch, veil flowing behind"],
+			["gesto", "commanding silence: one arm raised straight up above her head with the open palm facing her opponent, the wide sleeve sliding down that arm, the other arm stretched low to the side, veil and ribbons lifting around her"],
+			["apanha", "bent backward, veil blown over her face, one hand up"],
+			["cai", "sinking down into her own clothes on the ground, head bowed, veil spread around her"]
+		] },
+		{ "tipo": "inimigo", "id": "invernia", "que": "winter queen", "mesmo": "wide mantle of blue ice and snow, crown of icicles, pale mask-like face with frozen tears and long clawed hands of frost", "altura": 640, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful"],
+			["arma", "one long clawed hand drawn far back, the mantle swept behind her, head lowered"],
+			["golpe", "leaning forward, the clawed hand raking down in front of her, the mantle flying behind"],
+			["gesto", "both arms opened wide and high, head lifted, the mantle spread like a storm"],
+			["apanha", "bent backward, one arm across her mask, the crown tilted"],
+			["cai", "fallen to her knees, the mantle broken and spread on the ground, head bowed, hands open"]
+		] },
+		{ "tipo": "inimigo", "id": "coracao_da_invernia", "que": "ice heart", "mesmo": "floating heart-shaped crystal of deep blue ice with a faint warm light in its core and a burst of long pale ice shards", "altura": 560, "poses": [
+			["pronto", "standing exactly as in the reference picture, calm and watchful, floating"],
+			["arma", "the shards drawn in close and folded around the heart, small and dense"],
+			["golpe", "all the shards thrust out toward its opponent like spears"],
+			["gesto", "the shards opened wide in a full ring around the bright heart"],
+			["apanha", "tilted back, a crack across the heart, some shards broken"],
+			["cai", "cracked open and dim, the shards fallen around it, the warm light showing through"]
+		] },
+		{ "tipo": "heroi", "id": "bento/outras", "que": "young man", "mesmo": "quilted moss-green gambeson and brown trousers, WITHOUT his sword and WITHOUT his shield", "altura": 600, "regua": "arco_pronto", "poses": [
+			["arco_pronto", "standing ready, a plain wooden bow held low in his front hand, its upper tip lower than his shoulder, no arrow anywhere"],
+			["arco_arma", "raising the plain wooden bow in front of him while the back hand sets an arrow on the string, knees a little bent"],
+			["arco_mira", "full draw with the plain wooden bow: front arm straight out toward the RIGHT holding it upright, back hand at his cheek, the string running in two straight lines from both tips to that hand, the arrow level and pointing right, eyes wide open, leaning back a little"],
+			["arco_golpe", "the instant after letting go: front arm still straight toward the right holding the bow, its string straight again, NO arrow in the drawing, the back hand flung open behind his ear, clothes blown backward"],
+			["luz_pronto", "standing ready, a plain wooden staff no taller than his chin held upright in his front hand, its foot on the ground"],
+			["luz_arma", "drawing the plain wooden staff back low behind him with both hands, body twisted, knees bent"],
+			["luz_mira", "lifting the plain wooden staff level over his head with both hands, eyes closed in effort, clothes lifting around him"],
+			["luz_golpe", "thrusting the plain wooden staff straight out toward the RIGHT edge of the picture with both hands, one long step forward, mouth open, clothes blown backward"]
+		] },
+		{ "tipo": "heroi", "id": "isolda/outras", "que": "woman", "mesmo": "rain-worn brown cloak, leather jerkin, patched boots, long black braid with gray strands, WITHOUT her sword and without any scabbard", "altura": 600, "regua": "arco_pronto", "poses": [
+			["arco_pronto", "standing ready, a plain wooden bow held low in her front hand, its upper tip lower than her shoulder, no arrow anywhere"],
+			["arco_arma", "raising the plain wooden bow in front of her while the back hand sets an arrow on the string, knees a little bent"],
+			["arco_mira", "full draw with the plain wooden bow: front arm straight out toward the RIGHT holding it upright, back hand at her cheek, the string running in two straight lines from both tips to that hand, the arrow level and pointing right, eyes wide open, leaning back a little"],
+			["arco_golpe", "the instant after letting go: front arm still straight toward the right holding the bow, its string straight again, NO arrow in the drawing, the back hand flung open behind her ear, clothes blown backward"],
+			["luz_pronto", "standing ready, a plain wooden staff no taller than her chin held upright in her front hand, its foot on the ground"],
+			["luz_arma", "drawing the plain wooden staff back low behind her with both hands, body twisted, knees bent"],
+			["luz_mira", "lifting the plain wooden staff level over her head with both hands, eyes closed in effort, clothes lifting around her"],
+			["luz_golpe", "thrusting the plain wooden staff straight out toward the RIGHT edge of the picture with both hands, one long step forward, mouth open, clothes blown backward"]
+		] },
+		{ "tipo": "heroi", "id": "coruja/outras", "que": "girl", "mesmo": "far too big gray-blue coat with rolled sleeves, owl feather in her short messy dark hair and soot smudges, WITHOUT her bow", "altura": 600, "regua": "perto_pronto", "pronto": 0.93, "poses": [
+			["perto_pronto", "guard stance with bent knees, a plain short sword held low in her front hand, its point lower than her waist"],
+			["perto_arma", "winding up: weight on the back leg, the plain short sword raised high behind her head"],
+			["perto_golpe", "the blow: one lunging step toward the RIGHT, sword arm stretched out cutting down in front of her, body leaning far forward, the plain short sword short enough to stay inside its own cell"],
+			["perto_fim", "the end of the swing: coming back up, the plain short sword low across her body, shoulders turned"],
+			["luz_pronto", "standing ready, a plain wooden staff no taller than her chin held upright in her front hand, its foot on the ground"],
+			["luz_arma", "drawing the plain wooden staff back low behind her with both hands, body twisted, knees bent"],
+			["luz_mira", "lifting the plain wooden staff level over her head with both hands, eyes closed in effort, clothes lifting around her"],
+			["luz_golpe", "thrusting the plain wooden staff straight out toward the RIGHT edge of the picture with both hands, one long step forward, mouth open, clothes blown backward"]
+		] },
+		{ "tipo": "heroi", "id": "anselmo/outras", "que": "old man", "mesmo": "student's blue cloak over a flour-dusted apron, round glasses and thick white mustache, WITHOUT his book", "altura": 600, "regua": "perto_pronto", "pronto": 0.93, "poses": [
+			["perto_pronto", "guard stance with bent knees, a plain short sword held low in his front hand, its point lower than his waist"],
+			["perto_arma", "winding up: weight on the back leg, the plain short sword raised high behind his head"],
+			["perto_golpe", "the blow: one lunging step toward the RIGHT, sword arm stretched out cutting down in front of him, body leaning far forward, the plain short sword short enough to stay inside its own cell"],
+			["perto_fim", "the end of the swing: coming back up, the plain short sword low across his body, shoulders turned"],
+			["arco_pronto", "standing ready, a plain wooden bow held low in his front hand, its upper tip lower than his shoulder, no arrow anywhere"],
+			["arco_arma", "raising the plain wooden bow in front of him while the back hand sets an arrow on the string, knees a little bent"],
+			["arco_mira", "full draw with the plain wooden bow: front arm straight out toward the RIGHT holding it upright, back hand at his cheek, the string running in two straight lines from both tips to that hand, the arrow level and pointing right, eyes wide open, leaning back a little"],
+			["arco_golpe", "the instant after letting go: front arm still straight toward the right holding the bow, its string straight again, NO arrow in the drawing, the back hand flung open behind his ear, clothes blown backward"]
+		] },
+		{ "tipo": "heroi", "id": "dalia/outras", "que": "woman", "mesmo": "cream-colored habit with an ochre sash and terracotta headscarf over curly reddish-brown hair, WITHOUT her bell", "altura": 600, "regua": "perto_pronto", "pronto": 0.93, "poses": [
+			["perto_pronto", "guard stance with bent knees, a plain short sword held low in her front hand, its point lower than her waist"],
+			["perto_arma", "winding up: weight on the back leg, the plain short sword raised high behind her head"],
+			["perto_golpe", "the blow: one lunging step toward the RIGHT, sword arm stretched out cutting down in front of her, body leaning far forward, the plain short sword short enough to stay inside its own cell"],
+			["perto_fim", "the end of the swing: coming back up, the plain short sword low across her body, shoulders turned"],
+			["arco_pronto", "standing ready, a plain wooden bow held low in her front hand, its upper tip lower than her shoulder, no arrow anywhere"],
+			["arco_arma", "raising the plain wooden bow in front of her while the back hand sets an arrow on the string, knees a little bent"],
+			["arco_mira", "full draw with the plain wooden bow: front arm straight out toward the RIGHT holding it upright, back hand at her cheek, the string running in two straight lines from both tips to that hand, the arrow level and pointing right, eyes wide open, leaning back a little"],
+			["arco_golpe", "the instant after letting go: front arm still straight toward the right holding the bow, its string straight again, NO arrow in the drawing, the back hand flung open behind her ear, clothes blown backward"]
+		] },
+		{ "tipo": "heroi", "id": "quim/outras", "que": "man", "mesmo": "wide straw hat, patched rust-red vest over a white shirt and backpack taller than himself with pots, pans and rolled blankets always behind him on the left, WITHOUT his walking staff and WITHOUT his sling", "altura": 600, "regua": "perto_pronto", "pronto": 0.93, "poses": [
+			["perto_pronto", "guard stance with bent knees, a plain short sword held low in his front hand, its point lower than his waist"],
+			["perto_arma", "winding up: weight on the back leg, the plain short sword raised high behind his head"],
+			["perto_golpe", "the blow: one lunging step toward the RIGHT, sword arm stretched out cutting down in front of him, body leaning far forward, the plain short sword short enough to stay inside its own cell"],
+			["arco_pronto", "standing ready, a plain wooden bow held low in his front hand, its upper tip lower than his shoulder, no arrow anywhere"],
+			["arco_mira", "full draw with the plain wooden bow: front arm straight out toward the RIGHT holding it upright, back hand at his cheek, the string running in two straight lines from both tips to that hand, the arrow level and pointing right, eyes wide open, leaning back a little"],
+			["arco_golpe", "the instant after letting go: front arm still straight toward the right holding the bow, its string straight again, NO arrow in the drawing, the back hand flung open behind his ear, clothes blown backward"],
+			["luz_pronto", "standing ready, a plain wooden staff no taller than his chin held upright in his front hand, its foot on the ground"],
+			["luz_golpe", "thrusting the plain wooden staff straight out toward the RIGHT edge of the picture with both hands, one long step forward, mouth open, clothes blown backward"]
+		] }
+	],
 	"cenas": [
 		{ "id": "combate/0", "quadrado": true, "tamanho": [1560, 1560], "desc": "a harvested wheat field at the edge of a country road, golden stubble, round green trees far away, low blue hills" },
 		{ "id": "combate/1", "quadrado": true, "tamanho": [1560, 1560], "desc": "a clearing in a copper-leaved beech forest in autumn, fallen leaves, thin smoke from a charcoal kiln far away, the trees standing far back, flat open ground covering the whole lower half of the picture" },
@@ -86,7 +463,13 @@
 		{ "id": "gruta_das_raizes", "sem_ceu": true, "tamanho": [1560, 880], "desc": "the entrance of a cave framed by huge twisted tree roots in a copper forest, faint glowing mushrooms inside" },
 		{ "id": "torre_torta", "tamanho": [1560, 880], "desc": "a leaning round stone tower half sunk in a foggy marsh, one window lit in pale teal" },
 		{ "id": "mina_do_sino_rachado", "tamanho": [1560, 880], "desc": "the dark timbered entrance of an old bronze mine in a snowy mountainside, large in the picture, a faint warm bronze gleam deep inside the tunnel, an old ore cart by the entrance" },
-		{ "id": "fim/sino", "alto": true, "tamanho": [1170, 1560], "desc": "a great bronze bell ringing in an open stone arch at dawn, three small travelers under it seen from behind, a golden valley far below" },
+		{ "id": "combate/0_neve", "quadrado": true, "tamanho": [1560, 1560], "ref": "cena/combate/0", "muda": "the wheat stubble almost covered by a calm layer of fresh snow, a few golden stalks showing, the far trees bare or white" },
+		{ "id": "combate/1_neve", "quadrado": true, "tamanho": [1560, 1560], "ref": "cena/combate/1", "muda": "the ground under a calm layer of fresh snow with a few copper leaves on it, the beeches nearly bare with snow on their branches" },
+		{ "id": "combate/2_neve", "quadrado": true, "tamanho": [1560, 1560], "ref": "cena/combate/2", "muda": "the grass under a thin calm layer of snow, the far pools frozen pale, reeds white with frost" },
+		{ "id": "trigal_de_baixo_neve", "tamanho": [1560, 880], "ref": "cena/trigal_de_baixo", "muda": "snow on the thatched roofs, the chapel and the fields, smoke rising from the chimneys, warm windows" },
+		{ "id": "carvoaria_neve", "tamanho": [1560, 880], "ref": "cena/carvoaria", "muda": "snow on the dark roofs and the ground, the trees nearly bare, the forge and the kilns still glowing warm" },
+		{ "id": "porto_bruma_neve", "tamanho": [1560, 880], "ref": "cena/porto_bruma", "muda": "snow on the roofs and piers, thin ice on the marsh, the lantern still lit" },
+		{ "id": "fim/sino", "alto": true, "tamanho": [1170, 1560], "sino": [0.507, 0.275, 0.36], "ref": "cena/combate/torre", "desc": "the open top of the very same bell tower as in the reference picture, now seen from its upper platform at golden dawn: four thick dark weathered timber posts with cross braces standing on the same old gray stone wall, patches of melting snow dripping on the beams and stones, and ONE strong horizontal dark timber beam crossing the upper half of the picture from side to side, completely EMPTY, with nothing hanging from it, no bell anywhere in the picture; below the beam a wide clear opening of open luminous sky in the exact middle; one single rope tied to the side post; three small travelers seen from behind standing on the stone platform at the bottom, looking at a golden valley far below where the snow is melting" },
 		{ "id": "fim/estrada", "alto": true, "tamanho": [1170, 1560], "desc": "an empty mountain road disappearing under fresh snow at dusk, one lantern left on a post, footprints fading" },
 		{ "id": "poster", "cartaz": true, "tamanho": [1920, 1600], "desc": "three travelers seen from behind at the exact center of the picture, their feet above the lower third, walking away side by side on a winding road through golden wheat fields, small in the landscape but easy to see, autumn trees with copper leaves on low hills, a far snowy mountain range with one tiny stone bell tower on the highest peak, a wide late-afternoon sky with the first snow clouds coming, the whole lower third of the picture only plain wheat" },
 		{ "id": "evento/carroca_atolada", "tamanho": [1560, 880], "desc": "a farm cart stuck axle-deep in the mud of a country road between wheat fields, large in the picture, sacks on the cart, a small gray donkey standing in front of it looking the other way, the carter in a straw hat scratching his head beside the wheel" },
@@ -117,6 +500,9 @@
 		{ "id": "bau/1", "tamanho": [1560, 880], "desc": "a small old brown wooden chest with dark iron bands and a brass lock, closed, large in the middle of the picture, between the roots of a copper-leaved beech, a few fallen leaves on its lid" },
 		{ "id": "bau/2", "tamanho": [1560, 880], "desc": "a small old brown wooden chest with dark iron bands and a brass lock, closed, large in the middle of the picture, on a mossy hummock among reeds in a misty marsh" },
 		{ "id": "bau/3", "tamanho": [1560, 880], "desc": "a small old brown wooden chest with dark iron bands and a brass lock, closed, large in the middle of the picture, half buried in snow beside a gray rock on a mountain slope" }
+	],
+	"pecas": [
+		{ "id": "sino", "tamanho": 900, "desc": "one single great old bronze church bell hanging straight down, seen exactly from the front and perfectly symmetrical, green-brown patina, two simple bands of ornament, with its short dark wooden yoke bolted on top of it and its clapper showing a little under the rim, no beam, no rope, no frame, nothing else" }
 	],
 	"itens": [
 		{ "id": "alfanje_gasto", "desc": "a worn old European farm cutlass, a short very wide curved blade with a few nicks, a plain iron knuckle guard and a dark leather grip, lying on a clean diagonal from the lower left corner to the upper right corner, the point at the upper right" },
@@ -206,7 +592,7 @@
 		{ "id": "bau", "escala": 0.8, "lado": 168, "desc": "a small wooden treasure chest with brass fittings" },
 		{ "id": "passagem", "lado": 168, "desc": "a stone gate between two square pillars, closed by an iron portcullis" },
 		{ "id": "passagem_aberta", "de": "mapa/passagem", "lado": 168, "desc": "the iron portcullis is gone, the arch stands open and empty, and through it only the empty background" },
-		{ "id": "torre", "lado": 256, "desc": "a tall slim stone bell tower with a blue-gray pointed roof and a bronze bell in its top window" },
+		{ "id": "torre", "lado": 256, "desc": "a tall old bell tower: a broad square base of rough gray stone with a dark arched door, and on top of it an open frame of thick dark brown timber posts with crossed braces and a small flat timber roof, one large bronze bell hanging inside the open frame, a little snow on the ledges" },
 		{ "id": "terreno/campo", "escala": 0.6, "lado": 168, "desc": "a few tufts of wheat-colored grass" },
 		{ "id": "terreno/floresta", "lado": 168, "desc": "a clump of three round leafy trees with copper and gold autumn leaves" },
 		{ "id": "terreno/pinhal", "lado": 168, "desc": "a clump of three dark green pine trees" },

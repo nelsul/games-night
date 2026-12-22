@@ -89,12 +89,12 @@
 	},
 	"inimigo/raposa_gatuna": {
 		"src": "/games/neve/figuras/raposa_gatuna.webp",
-		"w": 678,
+		"w": 804,
 		"h": 560,
 		"face": [
-			0.17,
-			0.216,
-			0.4
+			0.137,
+			0.142,
+			0.272
 		],
 		"retrato": "/games/neve/rostos/inimigo-raposa_gatuna.webp"
 	},
@@ -541,10 +541,45 @@
 		"w": 1560,
 		"h": 880
 	},
+	"cena/combate/0_neve": {
+		"src": "/games/neve/cenas/combate-0_neve.webp",
+		"w": 1560,
+		"h": 1560
+	},
+	"cena/combate/1_neve": {
+		"src": "/games/neve/cenas/combate-1_neve.webp",
+		"w": 1560,
+		"h": 1560
+	},
+	"cena/combate/2_neve": {
+		"src": "/games/neve/cenas/combate-2_neve.webp",
+		"w": 1560,
+		"h": 1560
+	},
+	"cena/trigal_de_baixo_neve": {
+		"src": "/games/neve/cenas/trigal_de_baixo_neve.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/carvoaria_neve": {
+		"src": "/games/neve/cenas/carvoaria_neve.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/porto_bruma_neve": {
+		"src": "/games/neve/cenas/porto_bruma_neve.webp",
+		"w": 1560,
+		"h": 880
+	},
 	"cena/fim/sino": {
 		"src": "/games/neve/cenas/fim-sino.webp",
 		"w": 1170,
-		"h": 1560
+		"h": 1560,
+		"sino": [
+			0.507,
+			0.275,
+			0.36
+		]
 	},
 	"cena/fim/estrada": {
 		"src": "/games/neve/cenas/fim-estrada.webp",
@@ -695,6 +730,11 @@
 		"src": "/games/neve/cenas/bau-3.webp",
 		"w": 1560,
 		"h": 880
+	},
+	"peca/sino": {
+		"src": "/games/neve/figuras/peca-sino.webp",
+		"w": 631,
+		"h": 900
 	},
 	"item/alfanje_gasto": {
 		"src": "/games/neve/itens/alfanje_gasto.webp",
