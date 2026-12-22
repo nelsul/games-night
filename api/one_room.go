@@ -214,7 +214,8 @@ type leftRoom struct {
 }
 
 // leaveRoom takes uid out of a room inside tx, for POST /rooms/{code}/leave and for switching
-// rooms. When the host leaves, the next person to have joined becomes host; a room with nobody
+// rooms. When the host leaves, the role goes back to whoever they were standing in for
+// (host.go), or else to the next person to have joined; a room with nobody
 // but bots left closes, so its code can be reused. A match being played can't be left
 // (refused), unless it is stale: then it is stopped first, as the host's stop would. Once tx
 // commits, afterLeave tells the room.
@@ -266,10 +267,10 @@ func (a *App) leaveRoom(ctx context.Context, tx pgx.Tx, roomID, uid string) (lef
 		return l, err
 	}
 	var next *string
-	// The next host is the next person to have joined; bots never host, and a room with only
+	// The next host is the one this host was standing in for, or the next to have joined; bots never host, and a room with only
 	// bots left is closed.
-	if err := tx.QueryRow(ctx, `SELECT p.user_id::text FROM room_players p JOIN users u ON u.id = p.user_id
-		WHERE p.room_id = $1 AND NOT u.is_bot ORDER BY p.joined_at, p.user_id LIMIT 1`, roomID).Scan(&next); err != nil && !isNoRows(err) {
+	if err := tx.QueryRow(ctx, `SELECT p.user_id::text FROM room_players p JOIN users u ON u.id = p.user_id JOIN rooms r ON r.id = p.room_id
+		WHERE p.room_id = $1 AND NOT u.is_bot ORDER BY p.user_id = r.host_from DESC NULLS LAST, p.joined_at, p.user_id LIMIT 1`, roomID).Scan(&next); err != nil && !isNoRows(err) {
 		return l, err
 	}
 	var err error
@@ -278,9 +279,10 @@ func (a *App) leaveRoom(ctx context.Context, tx pgx.Tx, roomID, uid string) (lef
 		l.closed = true
 		_, err = tx.Exec(ctx, `UPDATE rooms SET status = 'closed', updated_at = now() WHERE id = $1`, roomID)
 	case hostID == uid:
-		_, err = tx.Exec(ctx, `UPDATE rooms SET host_id = $2, updated_at = now() WHERE id = $1`, roomID, *next)
+		_, err = tx.Exec(ctx, `UPDATE rooms SET host_id = $2, host_from = NULL, updated_at = now() WHERE id = $1`, roomID, *next)
 	default:
-		_, err = tx.Exec(ctx, `UPDATE rooms SET updated_at = now() WHERE id = $1`, roomID)
+		// The room no longer goes back to someone who left it.
+		_, err = tx.Exec(ctx, `UPDATE rooms SET host_from = NULLIF(host_from, $2), updated_at = now() WHERE id = $1`, roomID, uid)
 	}
 	return l, err
 }
@@ -298,7 +300,7 @@ func (a *App) afterLeave(l leftRoom, uid string) {
 	if l.closed {
 		a.roomChanged(l.id) // closed: its Live Activities end
 	} else {
-		go a.broadcastRoom(l.id)
+		go a.roomPresence(l.id) // whoever hosts now may be gone
 	}
 }
 

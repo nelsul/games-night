@@ -76,6 +76,30 @@
 		if (match) leaving = null;
 	});
 
+	// Another host: the one there was is gone for now, or is back (api/host.go). Everyone is told,
+	// since only the host can start or end a match.
+	let hostWas = '';
+	// The answer to joining may still name whoever stood in for me: only what comes live counts.
+	let following = false;
+	let hostNote = $state('');
+	let hostTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		const now = room?.host_id ?? '';
+		untrack(() => {
+			if (now && hostWas && now !== hostWas) {
+				const was = room?.players.find((p) => p.id === hostWas);
+				const name = room?.players.find((p) => p.id === now)?.name ?? '';
+				const gone = was && !was.online ? `${was.name} está sem conexão. ` : '';
+				hostNote = now === me ? `${gone}Agora você é o host.` : gone || !was ? `${gone}Agora o host é ${name}.` : `${name} voltou e é o host de novo.`;
+				clearTimeout(hostTimer);
+				hostTimer = setTimeout(() => (hostNote = ''), 7000);
+			}
+			hostWas = following ? now : '';
+		});
+	});
+
+	$effect(() => () => clearTimeout(hostTimer));
+
 	// A chime when someone (or a bot) arrives in the lobby.
 	let seenPlayers = -1;
 	$effect(() => {
@@ -234,10 +258,12 @@
 						return;
 					}
 					backInRoom(c);
+					following = false;
 					room = joined;
 					s = socket = connectRoom(c, {
 						onRoom: (r) => {
 							if (done) return;
+							following = true;
 							room = r;
 							if (!r.players.some((p) => p.id === me)) leftElsewhere();
 						},
@@ -580,6 +606,7 @@
 	<p class="leave-error" role="alert">{leaveError}</p>
 {/if}
 
+{#if hostNote}<p class="toast host-note" role="status">{hostNote}</p>{/if}
 {#if toast && !chatOpen}
 	<button class="toast" onclick={openChat}>
 		<strong>{toast.user.name}:</strong> {toast.body}
@@ -690,6 +717,14 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		cursor: pointer;
+	}
+	/* Only read, never in the way of what is under it. */
+	.host-note {
+		margin: 0;
+		white-space: normal;
+		text-align: center;
+		cursor: default;
+		pointer-events: none;
 	}
 	.center {
 		text-align: center;
