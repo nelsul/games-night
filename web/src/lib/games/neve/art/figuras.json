@@ -252,5 +252,115 @@
 		"src": "/games/neve/cenas/poster.webp",
 		"w": 1920,
 		"h": 1600
+	},
+	"mapa/vila": {
+		"src": "/games/neve/mapa/vila.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/fogueira": {
+		"src": "/games/neve/mapa/fogueira.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/marco": {
+		"src": "/games/neve/mapa/marco.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/sitio": {
+		"src": "/games/neve/mapa/sitio.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/evento": {
+		"src": "/games/neve/mapa/evento.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/bau": {
+		"src": "/games/neve/mapa/bau.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/passagem": {
+		"src": "/games/neve/mapa/passagem.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/passagem_aberta": {
+		"src": "/games/neve/mapa/passagem_aberta.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/torre": {
+		"src": "/games/neve/mapa/torre.webp",
+		"w": 256,
+		"h": 256
+	},
+	"mapa/terreno/campo": {
+		"src": "/games/neve/mapa/terreno-campo.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/floresta": {
+		"src": "/games/neve/mapa/terreno-floresta.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/pinhal": {
+		"src": "/games/neve/mapa/terreno-pinhal.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/charco": {
+		"src": "/games/neve/mapa/terreno-charco.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/encosta": {
+		"src": "/games/neve/mapa/terreno-encosta.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/neve_funda": {
+		"src": "/games/neve/mapa/terreno-neve_funda.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/penhasco": {
+		"src": "/games/neve/mapa/terreno-penhasco.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/campo_inverno": {
+		"src": "/games/neve/mapa/terreno-campo_inverno.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/floresta_inverno": {
+		"src": "/games/neve/mapa/terreno-floresta_inverno.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/pinhal_inverno": {
+		"src": "/games/neve/mapa/terreno-pinhal_inverno.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/charco_inverno": {
+		"src": "/games/neve/mapa/terreno-charco_inverno.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/encosta_inverno": {
+		"src": "/games/neve/mapa/terreno-encosta_inverno.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/penhasco_inverno": {
+		"src": "/games/neve/mapa/terreno-penhasco_inverno.webp",
+		"w": 168,
+		"h": 168
 	}
 }
