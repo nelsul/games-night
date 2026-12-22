@@ -541,7 +541,8 @@
 			opacity: 1;
 		}
 		to {
-			transform: translate(-50%, -34px);
+			/* Less than a line: what comes after it never lands on it. */
+			transform: translate(-50%, -10px);
 			opacity: 0;
 		}
 	}
@@ -594,6 +595,29 @@
 	}
 	.banner.clear h2 {
 		font-size: 34px;
+	}
+	/* A low stage would be all title: in a fight it goes over the panel instead. */
+	@media (max-height: 620px) {
+		.banner.clear {
+			top: 9%;
+			gap: 4px;
+			padding: 16px 20px 22px;
+		}
+		.banner.clear > :global(svg) {
+			display: none;
+		}
+		.banner.clear p {
+			max-width: none;
+			font-size: 14.5px;
+			line-height: 1.35;
+		}
+		.banner.clear.brasa {
+			top: auto;
+			bottom: 0;
+			min-height: 212px;
+			padding-block: 14px;
+			background: var(--nv-paper);
+		}
 	}
 	.stood {
 		flex: none;

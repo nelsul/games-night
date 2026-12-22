@@ -101,6 +101,12 @@
 		white-space: nowrap;
 		overflow: hidden;
 	}
+	/* "acampou" is the longest of them: on a narrow phone it goes without its moon. */
+	@media (max-width: 385px) {
+		.done small:not(.of) :global(svg) {
+			display: none;
+		}
+	}
 	@media (max-width: 359px) {
 		.card {
 			padding: 6px 5px;

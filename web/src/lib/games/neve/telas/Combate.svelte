@@ -637,6 +637,15 @@
 		.rest {
 			flex-wrap: nowrap;
 		}
+		/* Half a phone's width: the words matter more than the drawings beside them. */
+		.picks button :global(svg),
+		.rest :global(.nv-btn svg) {
+			display: none;
+		}
+		.picks button {
+			justify-content: center;
+			text-align: center;
+		}
 		.what {
 			height: 47px;
 		}

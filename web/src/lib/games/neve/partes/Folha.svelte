@@ -92,6 +92,10 @@
 		.art {
 			height: 80px;
 		}
+		/* A strip this low would be all sky: it shows where things stand. */
+		.art :global(img) {
+			object-position: 50% 80%;
+		}
 	}
 	@media (max-height: 460px) {
 		.art {

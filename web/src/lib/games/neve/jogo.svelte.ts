@@ -435,6 +435,7 @@ export class Jogo {
 				this.wound = h.id;
 				this.move(heroKey(h.id), 'tensiona');
 			}
+			if (this.v.phase === 'combate') this.told([`${heroName(h.id)}: ${h.roll.label}`, this.aimOf(h.roll.target)].filter(Boolean).join(' '));
 			h.roll = undefined;
 		}
 		this.stage = this.v.fight?.foes.filter((f) => f.hp > 0 && !f.fled).map((f) => f.id) ?? [];
@@ -903,6 +904,7 @@ export class Jogo {
 				return;
 			case 'phase2': {
 				const n = e.amount ?? 0;
+				this.tale = null;
 				// The tower shakes, and the heart comes up from where the mantle fell.
 				sfx.omen();
 				haptic('warning');

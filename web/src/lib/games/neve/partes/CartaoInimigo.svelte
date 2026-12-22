@@ -166,6 +166,14 @@
 		.plate {
 			padding-block: 0 3px;
 		}
+		/* A long name keeps to its line: another one would come out of the stage. */
+		.name {
+			width: 100%;
+			line-height: 1.3;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
 	}
 	@media (min-width: 900px) {
 		.foe {
