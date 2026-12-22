@@ -78,7 +78,7 @@ var heroList = []*HeroDef{
 		Line:  "Passei a vida moendo trigo dos outros. Agora é a minha vez de aprender.",
 		Attr:  [6]int{44, 50, 82, 64, 56, 64}, Brasa: 3, Hearth: 5, Keys: [2]Attr{Arc, Dev},
 		Weapon: "cartilha_de_feiticos", Outfit: "roupa_de_estrada", Pack: []string{"pao_de_viagem", "giz_de_runas"},
-		Skill:   Skill{"Sem Pressa", "Anselmo se defende neste turno, e o próximo feitiço dele é Perfeito, sem rolar.", ""},
+		Skill:   Skill{"Sem Pressa", "Anselmo se defende neste turno, e a próxima habilidade de arma dele é um Perfeito, sem rolar.", ""},
 		Passive: [2]string{"Nunca é Tarde", "Ganha 25% mais experiência."},
 		Ending:  "Anselmo anotou tudo na Cartilha. Ainda sobraram páginas.",
 	},
@@ -89,7 +89,7 @@ var heroList = []*HeroDef{
 		Attr:  [6]int{46, 54, 62, 80, 60, 58}, Brasa: 2, Hearth: 4, Keys: [2]Attr{Dev, Arc},
 		Weapon: "sineta_de_capela", Outfit: "roupa_de_estrada", Pack: []string{"pao_de_viagem", "sal_bento"},
 		Skill:   Skill{"Toque de Alento", "Cura todos os aliados em 6 + o nível dela e tira 1 estado ruim de cada um. Não rola.", ""},
-		Passive: [2]string{"Ressoar", "Quando um aliado faz um Perfeito, Dália ganha 1 Faísca. Quando ela faz, todos os aliados ganham 1."},
+		Passive: [2]string{"Ressoar", "Em combate, quando um aliado faz um Perfeito com a arma, Dália ganha 1 Faísca. Quando ela faz, todos os aliados ganham 1."},
 		Ending:  "Dália toca o sino da capela todo dia. Diz que o de cima tem o som mais limpo.",
 	},
 	{
@@ -227,31 +227,44 @@ func (s *State) gainXP(h *Hero, xp int) {
 		s.addBrasa(h, 1)
 		s.emit(Event{Type: EvLevel, Hero: h.ID, Amount: h.Level, HP: h.HP})
 		if s.Loot != nil {
-			s.Loot.Notes = append(s.Loot.Notes, h.name()+" chegou ao nível "+itoa(h.Level)+".")
+			life := 4
+			if h.ID == Bento {
+				life++
+			}
+			var keys []string
+			for _, k := range h.def().Keys {
+				keys = append(keys, attrNames[k])
+			}
+			s.Loot.Notes = append(s.Loot.Notes, h.name()+" chegou ao nível "+itoa(h.Level)+": +"+itoa(life)+" de vida, +3 em "+joinNames(keys)+".")
 		}
 	}
 }
 
-// heal gives life back, with what the road and the hero's clothes add or take.
-func (s *State) heal(h *Hero, n int, from string) int {
-	if n <= 0 || h.HP <= 0 {
-		return 0
-	}
-	if s.Fight != nil && s.Fight.Hush {
+// mended is what a healing of n is worth, with what the road and the hero's clothes add or
+// take. h may be nil: whoever it turns out to be.
+func (s *State) mended(h *Hero, n int) int {
+	if n <= 0 || s.Fight != nil && s.Fight.Hush {
 		return 0
 	}
 	pct := 100
 	if s.Flags[flagBaker] > 0 {
 		pct += 20
 	}
-	if h.wears("habito_de_romeiro") {
+	if h != nil && h.wears("habito_de_romeiro") {
 		pct += 25
 	}
 	if s.omen("geada_negra") {
 		pct -= 30
 	}
-	n = max((n*pct+50)/100, 1)
-	n = min(n, h.maxHP()-h.HP)
+	return max((n*pct+50)/100, 1)
+}
+
+// heal gives life back to someone standing.
+func (s *State) heal(h *Hero, n int, from string) int {
+	if h.HP <= 0 {
+		return 0
+	}
+	n = min(s.mended(h, n), h.maxHP()-h.HP)
 	if n <= 0 {
 		return 0
 	}

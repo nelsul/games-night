@@ -88,6 +88,9 @@ func (*Game) Act(ctx context.Context, tx pgx.Tx, roomID, userID string, raw json
 	if err != nil {
 		return err
 	}
+	if m.late(a) {
+		return ruleErr("Esse turno já passou.")
+	}
 	if err := Apply(&m.state, userID, games.IsHost(ctx, userID), a, newRng()); err != nil {
 		return err
 	}
@@ -103,17 +106,24 @@ var errNoMatch = ruleErr("Não há jornada nessa sala.")
 
 type match struct {
 	id    string
+	rev   int
 	state State
 }
 
+// late says an action was meant for a turn of the fight that is over: the host and a hero's
+// player may both press a button, and a hero alone gets the next turn at once.
+func (m *match) late(a Action) bool {
+	return m.state.Phase == PhaseFight && a.Rev != 0 && a.Rev != m.rev
+}
+
 func load(ctx context.Context, q games.Querier, roomID string, forUpdate bool) (*match, error) {
-	sql := `SELECT id, state FROM neve.matches WHERE room_id = $1 AND closed_at IS NULL`
+	sql := `SELECT id, version, state FROM neve.matches WHERE room_id = $1 AND closed_at IS NULL`
 	if forUpdate {
 		sql += ` FOR UPDATE`
 	}
 	var m match
 	var state []byte
-	err := q.QueryRow(ctx, sql, roomID).Scan(&m.id, &state)
+	err := q.QueryRow(ctx, sql, roomID).Scan(&m.id, &m.rev, &state)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errNoMatch
 	} else if err != nil {
@@ -135,7 +145,9 @@ func (*Game) View(ctx context.Context, q games.Querier, roomID, userID string) (
 	} else if err != nil {
 		return nil, err
 	}
-	return ViewOf(&m.state, userID), nil
+	v := ViewOf(&m.state, userID)
+	v.Match, v.Rev = m.id, m.rev
+	return v, nil
 }
 
 func (*Game) Over(ctx context.Context, q games.Querier, roomID string) (bool, error) {

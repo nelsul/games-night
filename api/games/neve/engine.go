@@ -124,7 +124,7 @@ type Hero struct {
 	Steps    int       `json:"steps"`
 	Done     bool      `json:"done"`    // camped for today
 	Marched  bool      `json:"marched"` // forced march used today
-	Rested   string    `json:"rested"`  // where they sleep tonight: "", inn, fire
+	Rested   string    `json:"rested"`  // a day that ended for good: "", inn (a bed), vigil
 	Status   []Status  `json:"status,omitempty"`
 	Busy     *Busy     `json:"busy,omitempty"`  // what they are looking at: a village, an event…
 	Roll     *Roll     `json:"roll,omitempty"`  // a roll of theirs on the road, waiting for Brasa
@@ -241,6 +241,10 @@ type Action struct {
 	Ally    string `json:"ally,omitempty"`   // a hero
 	Slots   []int  `json:"slots,omitempty"`
 	How     string `json:"how,omitempty"`
+	For     string `json:"for,omitempty"`  // pick: whoever the host is choosing for
+	Day     int    `json:"day,omitempty"`  // the day it was meant for: a late one is refused
+	Rev     int    `json:"rev,omitempty"`  // in a fight: the View.Rev it answers
+	Room    *int   `json:"room,omitempty"` // choose, in a site: the room it was meant for
 }
 
 // CheckDifficulty normalizes the lobby's options.
@@ -348,14 +352,23 @@ func Apply(s *State, user string, host bool, a Action, rng *rand.Rand) error {
 	if !slices.Contains(s.Players, user) {
 		return ruleErr("Você não está nessa jornada.")
 	}
+	// Two people pressing the same button: the second finds it done, and that is fine.
+	switch {
+	case a.Type == "depart" && s.Phase != PhasePick, a.Type == "move_on" && s.Phase != PhaseLoot,
+		a.Type == "ring" && s.Phase == PhaseOver && s.Won:
+		return nil
+	}
 	if s.Phase == PhaseOver {
 		return ruleErr("A jornada já acabou.")
+	}
+	if a.Day != 0 && a.Day != s.Day {
+		return ruleErr("Esse dia já passou.")
 	}
 	switch s.Phase {
 	case PhasePick:
 		return s.applyPick(user, host, a, rng)
 	case PhaseLoot:
-		return s.applyLoot(a)
+		return s.applyLoot(user, host, a)
 	}
 	// Everything else is done by a hero: by whoever plays them, or by the host in their
 	// place (when that person's phone is off).
@@ -401,10 +414,18 @@ func (s *State) applyPick(user string, host bool, a Action, rng *rand.Rand) erro
 		if len(s.Heroes) >= PartySize {
 			return ruleErr("A comitiva já tem três heróis.")
 		}
-		if s.picker() != user {
+		// The host may choose for whoever's turn it is, by name: their phone may be off.
+		who := user
+		if a.For != "" && a.For != user {
+			if !host {
+				return ruleErr("Só o anfitrião escolhe por outra pessoa.")
+			}
+			who = a.For
+		}
+		if s.picker() != who {
 			return ruleErr("Agora é a vez de outra pessoa escolher.")
 		}
-		s.Heroes = append(s.Heroes, newHero(def, user))
+		s.Heroes = append(s.Heroes, newHero(def, who))
 		s.emit(Event{Type: EvPick, Hero: a.Hero})
 		return nil
 	case "unpick":
@@ -473,10 +494,17 @@ func (s *State) finish(won bool) {
 	s.emit(Event{Type: EvOver})
 }
 
-// ringer is the hero who rings the bell: the most devout still standing.
+// ringer is the hero who rings the bell: the most devout still standing at the tower.
 func (s *State) ringer() *Hero {
+	here := s.Heroes
+	if i := slices.IndexFunc(s.Map.Places, func(p Place) bool { return p.Kind == KindTower }); i >= 0 {
+		at := slices.DeleteFunc(s.near(s.Map.Places[i].At), func(h *Hero) bool { return h.HP < 1 })
+		if len(at) > 0 {
+			here = at
+		}
+	}
 	var best *Hero
-	for _, h := range s.Heroes {
+	for _, h := range here {
 		if h.HP > 0 && (best == nil || h.attr(s, Dev) > best.attr(s, Dev)) {
 			best = h
 		}

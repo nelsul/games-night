@@ -74,10 +74,10 @@ func init() {
 				{Name: "Susto", Slots: 2, Need: 1, Effect: st("alvo", StRattled, 0)},
 			}, Pattern: []int{0, 0, 1}},
 		&FoeDef{ID: "corvo_do_restolho", Name: "Corvo-do-Restolho", Level: 1, Life: 14, Speed: 85, Aim: 70,
-			Trait: TraitShy, TraitTxt: "Arisco: o primeiro ataque contra ele tem −15%.",
+			Trait: TraitShy, TraitTxt: "Arisco: o primeiro ataque só contra ele tem −15%.",
 			Moves: []Move{
 				{Name: "Bicada", Power: 5, Slots: 2},
-				{Name: "Furto", Special: "furto", Text: "leva 5 de ouro; volta se ele cair"},
+				{Name: "Furto", Special: "furto", Text: "leva 5 de ouro; volta se ele cair nesta luta"},
 			}, Pattern: []int{0, 1, 0}},
 		&FoeDef{ID: "raposa_gatuna", Name: "Raposa Gatuna", Level: 1, Life: 16, Speed: 75, Aim: 70,
 			Trait: TraitPounce, TraitTxt: "Bote: se age antes do alvo, causa +2.",
@@ -159,7 +159,7 @@ func init() {
 				{Name: "Salto", Power: 17, Slots: 3},
 			}, Pattern: []int{0, 1, 2}},
 		&FoeDef{ID: "fogo_fatuo", Name: "Fogo-Fátuo", Level: 5, Life: 30, Resist: 3, Speed: 90, Aim: 78,
-			Trait: TraitWisp, TraitTxt: "Tremeluz: ataques de 4 slots têm −10% contra ele.",
+			Trait: TraitWisp, TraitTxt: "Tremeluz: ataques de 4 slots só contra ele têm −10%.",
 			Moves: []Move{
 				{Name: "Atrair", Slots: 2, Need: 1, Effect: st("alvo", StExposed, 0)},
 				{Name: "Fagulha", Power: 13, Slots: 2, Magic: true},
@@ -210,7 +210,7 @@ func init() {
 			Moves: []Move{
 				{Name: "Sino Mudo", Slots: 3, Need: 2, Effect: st("alvo", StMuted, 0)},
 				{Name: "Cajadada", Power: 21, Slots: 3},
-				{Name: "Ladainha", Special: "ladainha", Text: "cura 15 de um companheiro"},
+				{Name: "Ladainha", Special: "ladainha", Text: "cura 15 do companheiro mais ferido, ou dele mesmo"},
 			}, Pattern: []int{0, 1, 2}},
 		&FoeDef{ID: "invernia", Name: "A Invernia", Level: 10, Life: 225, Armor: 3, Resist: 3, Speed: 60, Aim: 80, Elite: true,
 			TraitTxt: "O Manto. Quando ele cair, o Sino treme, e a lembrança de quem veio antes aquece a comitiva.",

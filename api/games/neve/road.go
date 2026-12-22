@@ -111,8 +111,13 @@ func (s *State) applyRoad(h *Hero, a Action, rng *rand.Rand) error {
 	case "town":
 		return s.town(h, a, rng)
 	case "wake":
-		if !h.Done || h.Rested == "inn" {
+		switch {
+		case !h.Done:
+			return ruleErr("%s já está de pé.", h.name())
+		case h.Rested == "inn":
 			return ruleErr("%s já está dormindo na estalagem.", h.name())
+		case h.Rested != "":
+			return ruleErr("%s vai passar a noite em vigília.", h.name())
 		}
 		h.Done = false
 		return nil
@@ -289,7 +294,11 @@ func (s *State) arrive(h *Hero, rng *rand.Rand) {
 	}
 	p.Visited = true
 	if p.Kind == KindTown {
-		s.note("A comitiva chegou a %s.", townDefs[p.Def].Name)
+		to := map[string]string{"carvoaria": "à", "refugio_do_passo": "ao"}[p.Def]
+		if to == "" {
+			to = "a"
+		}
+		s.note("A comitiva chegou %s %s.", to, townDefs[p.Def].Name)
 	}
 	s.deliver(p, rng)
 }
@@ -407,6 +416,11 @@ func (s *State) shelter(h *Hero) (shelter, fire bool) {
 	return h.Rested == "inn", false
 }
 
+// warm says the night's cold doesn't reach a hero, even out in the open.
+func (s *State) warm(h *Hero) bool {
+	return h.wears("capa_de_la") || h.wears("cachecol_listrado") || s.Flags[flagBeam] > 0 || s.Flags[flagVigil] > 0
+}
+
 // dusk turns the day once everyone has camped.
 func (s *State) dusk(rng *rand.Rand) {
 	for _, h := range s.Heroes {
@@ -424,7 +438,8 @@ func (s *State) dusk(rng *rand.Rand) {
 		for _, o := range s.Heroes[i+1:] {
 			together = together && dist(h.At, o.At) <= 1
 		}
-		together = together && h.Rested != "inn"
+		p := s.Map.at(h.At)
+		together = together && h.Rested != "inn" && (p == nil || p.Kind != KindTown)
 	}
 	if together {
 		s.Stats.Camps++
@@ -456,10 +471,11 @@ func (s *State) dusk(rng *rand.Rand) {
 				s.scrape(h, st.N)
 			}
 		}
-		warm := h.wears("capa_de_la") || h.wears("cachecol_listrado") || s.Flags[flagBeam] > 0 || s.Flags[flagVigil] > 0
-		if cold && !shelter && !warm {
-			s.emit(Event{Type: EvCold, Hero: h.ID})
-			if !s.takeBrasa(h) {
+		if cold && !shelter && !s.warm(h) {
+			if s.takeBrasa(h) {
+				s.emit(Event{Type: EvCold, Hero: h.ID})
+			} else {
+				s.emit(Event{Type: EvCold, Hero: h.ID, Amount: 4})
 				s.scrape(h, 4)
 			}
 		}
@@ -523,10 +539,12 @@ func (s *State) loseDays(n int, rng *rand.Rand) {
 			s.dawn(rng)
 		}
 	}
+	// A new day for everyone, for whoever had already camped too.
 	for _, h := range s.Heroes {
-		if !h.Done {
-			h.Steps, h.Marched = s.steps(h), false
+		if h.Roll != nil && h.Roll.Kind == RollMarch {
+			h.Roll = nil
 		}
+		h.Done, h.Marched, h.Rested, h.Steps = false, false, "", s.steps(h)
 	}
 }
 
@@ -555,7 +573,7 @@ func (s *State) wakeOmen(o *Omen, rng *rand.Rand) {
 			}
 		}
 		if len(list) > 0 {
-			o.Place = s.Map.add(Place{Kind: KindOmen, At: list[rng.IntN(len(list))], Def: o.Def, Foes: []string{def.Foe}}).ID
+			o.Place = s.Map.add(Place{Kind: KindOmen, Home: north.At.region(), At: list[rng.IntN(len(list))], Def: o.Def, Foes: []string{def.Foe}}).ID
 			s.Map.Seen[s.Map.place(o.Place).At.index()] = true
 			return
 		}
@@ -598,6 +616,15 @@ func (s *State) prowl(o *Omen) {
 		p.At = x
 	}
 	s.Map.Seen[p.At.index()] = true
+}
+
+// light starts a fire for the night; false when there is already one there.
+func (s *State) light(at Hex) bool {
+	if slices.Contains(s.Map.Fires, at) {
+		return false
+	}
+	s.Map.Fires = append(s.Map.Fires, at)
+	return true
 }
 
 // caught is an omen's creature falling on a hero it woke up next to, out on the road.
@@ -665,6 +692,9 @@ func (s *State) wear(h *Hero, id string, slot int) error {
 	return nil
 }
 
+// keeps says a thing can't be dropped: a relic, or an errand's load.
+func keeps(id string) bool { return isRelic(id) || item(id).Kind == ItemCargo }
+
 func (s *State) dress(h *Hero, a Action) error {
 	if a.Type == "unequip" {
 		var from *string
@@ -694,7 +724,7 @@ func (s *State) dress(h *Hero, a Action) error {
 		return ruleErr("Isso não está no alforje.")
 	}
 	if a.Type == "drop" {
-		if isRelic(a.Item) {
+		if keeps(a.Item) {
 			return ruleErr("Isso não se larga na estrada.")
 		}
 		return nil
@@ -770,7 +800,9 @@ func (s *State) useItem(h *Hero, a Action, rng *rand.Rand) error {
 		}
 		s.settled(rng)
 	case "lenha_seca":
-		s.Map.Fires = append(s.Map.Fires, h.At)
+		if !s.light(h.At) {
+			return ruleErr("Já tem um fogo aceso aí esta noite.")
+		}
 	case "pergaminho_do_vento_sul":
 		s.revealAround(h.At, 4)
 	case "pergaminho_do_atalho":
@@ -798,7 +830,7 @@ func (s *State) useItem(h *Hero, a Action, rng *rand.Rand) error {
 	return nil
 }
 
-func (s *State) applyLoot(a Action) error {
+func (s *State) applyLoot(user string, host bool, a Action) error {
 	l := s.Loot
 	switch a.Type {
 	case "take":
@@ -821,21 +853,27 @@ func (s *State) applyLoot(a Action) error {
 		if h == nil {
 			return ruleErr("Esse herói não está na comitiva.")
 		}
-		slot := 0
+		if h.Owner != user && !host {
+			return ruleErr("Quem joga com %s é outra pessoa.", h.name())
+		}
+		slot, held := 0, len(s.Bag)
 		if a.Option == "1" {
 			slot = 1
 		}
 		if err := s.wear(h, it.Item, slot); err != nil {
 			return err
 		}
+		if len(s.Bag) > max(held, BagSize) {
+			return ruleErr("O alforje está cheio para o que %s tiraria: largue algo primeiro.", h.name())
+		}
 		it.By = h.ID
 		return nil
 	case "drop":
-		if isRelic(a.Item) {
-			return ruleErr("Isso não se larga na estrada.")
-		}
 		if !s.takeItem(a.Item) {
 			return ruleErr("Isso não está no alforje.")
+		}
+		if keeps(a.Item) {
+			return ruleErr("Isso não se larga na estrada.")
 		}
 		return nil
 	case "move_on":

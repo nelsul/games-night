@@ -366,7 +366,7 @@ func effectText(e *Effect) string {
 	case e.Cleanse == 1:
 		return who + "tira 1 estado ruim"
 	case e.Mark:
-		return "o próximo ataque de um aliado no mesmo alvo tem +20%"
+		return "o próximo ataque no mesmo alvo tem +20%"
 	case e.Lift:
 		return who + "tira Lento e Atrapalhado"
 	}

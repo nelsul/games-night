@@ -1000,7 +1000,7 @@ func TestEveryChoice(t *testing.T) {
 				p := visit(s, h, KindEvent, id)
 				pid := p.ID
 				shown := s.busyView(h).Choices
-				if !slices.ContainsFunc(shown, func(v ChoiceView) bool { return v.ID == c.ID && v.Why == "" }) {
+				if !slices.ContainsFunc(shown, func(v ChoiceView) bool { return (v.ID == c.ID || v.Option == c.ID) && v.Why == "" }) {
 					t.Fatalf("%s: %s isn't offered", id, c.ID)
 				}
 				if c.Only != "" {
@@ -1376,5 +1376,378 @@ func TestScore(t *testing.T) {
 	s.Won, s.Stats.Farthest = false, 20
 	if got := s.score(); got != 5*60+100+100+200 {
 		t.Errorf("a loss is worth %d", got)
+	}
+}
+
+// ---- What the testers broke ----
+
+// Whoever stayed in the valley doesn't ring a bell thirty rows away.
+func TestTheBellIsRungByWhoeverIsThere(t *testing.T) {
+	s := onRoad(t)
+	tower := s.Map.Places[slices.IndexFunc(s.Map.Places, func(p Place) bool { return p.Kind == KindTower })].At
+	most := s.ringer()
+	for _, h := range s.Heroes {
+		if h != most {
+			h.At = tower
+			if got := s.ringer(); got != h {
+				t.Errorf("%s rings it, want %s", got.ID, h.ID)
+			}
+			h.At = s.Haven
+		}
+	}
+	if s.ringer() != most {
+		t.Error("with nobody there, the most devout should")
+	}
+}
+
+func TestTheSecondTapOfATurn(t *testing.T) {
+	m := &match{rev: 7}
+	m.state.Phase = PhaseFight
+	if m.late(Action{Rev: 7}) || m.late(Action{}) || !m.late(Action{Rev: 6}) {
+		t.Error("a tap counts for the turn it was made in, and only for it")
+	}
+	m.state.Phase = PhaseRoad
+	if m.late(Action{Rev: 6}) {
+		t.Error("on the road everybody acts at once")
+	}
+}
+
+func TestTradingAsksWhichThing(t *testing.T) {
+	s := onRoad(t)
+	h := s.Heroes[0]
+	p := visit(s, h, KindEvent, "cabana_do_carvoeiro")
+	s.Bag = []string{"rojao_de_feira", "pao_de_viagem", "pao_de_viagem"}
+	var offered []string
+	for _, c := range s.busyView(h).Choices {
+		if c.Option == "trocar" {
+			offered = append(offered, c.Item)
+		}
+	}
+	if !slices.Equal(offered, []string{"rojao_de_feira", "pao_de_viagem"}) {
+		t.Fatalf("offered %v in %d", offered, p.ID)
+	}
+	must(t, s, Action{Type: "choose", Hero: h.ID, Option: "trocar", Item: "pao_de_viagem"})
+	if !slices.Contains(s.Bag, "rojao_de_feira") || slices.Index(s.Bag, "pao_de_viagem") < 0 || slices.Contains(s.Bag[slices.Index(s.Bag, "pao_de_viagem")+1:], "pao_de_viagem") {
+		t.Errorf("the bag is now %v", s.Bag)
+	}
+}
+
+func TestTheNightCountsThePoison(t *testing.T) {
+	s := onRoad(t)
+	h := s.Heroes[0]
+	h.HP = 10
+	h.Status = []Status{{ID: StPoison, N: 2, Turns: 3}}
+	if got := s.night(h); !strings.Contains(got, "menos 2 do veneno") {
+		t.Errorf("the night says %q", got)
+	}
+}
+
+// "At most" stays true for the whole round: a guard that drops before the blow doesn't count.
+func TestTheMostACreatureCanDoCountsWhatWillBeGone(t *testing.T) {
+	s := onRoad(t)
+	h := s.Heroes[0]
+	s.startFight(h, &Fight{Event: -1, From: s.Haven, First: "herois"}, []string{"lobo_de_cobre"}, nil, seeded(3))
+	f := s.Fight
+	e := f.Foes[0]
+	e.Target, e.Move = h.ID, slices.IndexFunc(e.def().Moves, func(m Move) bool { return m.Power > 0 && !m.All })
+	f.Order, f.At = []Turn{{Hero: s.Heroes[1].ID}, {Hero: h.ID}, {Foe: e.ID}}, 0
+	open := s.intent(e).Max
+	f.Guard[h.ID], h.Status = true, []Status{{ID: StProtected, Turns: 1}}
+	if n := s.intent(e).Max; n != open || !f.Guard[h.ID] || len(h.Status) != 1 {
+		t.Errorf("announced %d with a guard about to drop, want %d", n, open)
+	}
+	f.Order = []Turn{{Hero: s.Heroes[1].ID}, {Foe: e.ID}, {Hero: h.ID}}
+	if n := s.intent(e).Max; n >= open {
+		t.Errorf("announced %d with the guard still up, want less than %d", n, open)
+	}
+}
+
+func TestACloverInThePreview(t *testing.T) {
+	s := onRoad(t)
+	h := s.Heroes[0]
+	s.startFight(h, &Fight{Event: -1, From: s.Haven, First: "herois"}, []string{"lobo_de_cobre"}, nil, seeded(3))
+	h.Trinkets = [2]string{"trevo_prensado"}
+	r := &Roll{Kind: RollFlee, Hero: h.ID, Need: 1, Slots: make([]Slot, 1)}
+	if got := s.rollView(h, r).ByHits[0]; got != "dá certo (Trevo Prensado)" {
+		t.Errorf("with a clover: %q", got)
+	}
+	s.Fight.Used["trevo:"+h.ID] = true
+	if got := s.rollView(h, r).ByHits[0]; got != "não dá certo" {
+		t.Errorf("with the clover spent: %q", got)
+	}
+}
+
+func TestALateChoiceStaysInItsRoom(t *testing.T) {
+	s := onRoad(t)
+	i := slices.IndexFunc(s.Map.Places, func(p Place) bool { return p.Kind == KindSite })
+	p, h, late := &s.Map.Places[i], s.Heroes[0], 0
+	h.At, h.Busy, p.Room = p.At, &Busy{Kind: KindSite, Place: p.ID}, 1
+	if err := act(s, Action{Type: "choose", Hero: h.ID, Option: "teste", Room: &late}, seeded(1)); err == nil || s.Fight != nil {
+		t.Errorf("a tap on the first room counted in the second: %v", err)
+	}
+}
+
+// The company beats the gate's guardian and runs from what it called: the gate is open.
+func TestLeavingWithTheGuardianDown(t *testing.T) {
+	s := onRoad(t)
+	i := slices.IndexFunc(s.Map.Places, func(p Place) bool { return p.Kind == KindGate })
+	gate := &s.Map.Places[i]
+	for _, h := range s.Heroes {
+		h.At, h.Brasa = s.Haven, 0
+	}
+	s.startFight(s.Heroes[0], &Fight{Place: gate.ID, Event: -1, From: s.Haven, First: "herois"}, gate.Foes, nil, seeded(3))
+	s.addFoe("lobo_de_cobre", 0).Called = true
+	s.Fight.Foes[0].HP = 0
+	for n := range 200 {
+		if s.Fight == nil {
+			break
+		}
+		for _, h := range s.Heroes {
+			h.HP = h.maxHP()
+		}
+		must(t, s, Action{Type: "flee"}, seeded(uint64(n)))
+	}
+	if s.Phase != PhaseLoot || !s.Map.place(gate.ID).Gone {
+		t.Fatalf("phase %s, gone %v: want the gate beaten", s.Phase, s.Map.place(gate.ID).Gone)
+	}
+}
+
+// With the Manto down and its heart still to come, running starts the last fight over.
+func TestLeavingBetweenTheTwoHalves(t *testing.T) {
+	s := onRoad(t)
+	i := slices.IndexFunc(s.Map.Places, func(p Place) bool { return p.Kind == KindTower })
+	id := s.Map.Places[i].ID
+	s.startFight(s.Heroes[0], &Fight{Place: id, Event: -1, From: s.Haven, First: "herois"}, []string{"invernia"}, nil, seeded(3))
+	s.addFoe("lobo_de_cobre", 0).Called = true
+	s.Fight.Foes[0].HP = 0
+	for _, h := range s.standing() {
+		s.leave(h)
+	}
+	if !s.settled(seeded(1)) || s.Phase != PhaseRoad {
+		t.Fatalf("phase %s: want the road", s.Phase)
+	}
+	if p := s.Map.place(id); p.Gone || p.HP != nil || !slices.Equal(p.Foes, []string{"invernia"}) {
+		t.Errorf("the tower was left as %+v", p)
+	}
+}
+
+func TestThievesThatRanStayAway(t *testing.T) {
+	s := onRoad(t)
+	p := s.Map.add(Place{Kind: KindGroup, At: Hex{1, 1}, Foes: []string{"lobo_de_cobre", "lobo_de_cobre"}})
+	id := p.ID
+	s.startFight(s.Heroes[0], &Fight{Place: id, Event: -1, From: s.Haven, First: "herois"}, p.Foes, nil, seeded(3))
+	s.Fight.Foes[0].Fled = true
+	for _, h := range s.standing() {
+		s.leave(h)
+	}
+	s.settled(seeded(1))
+	if p := s.Map.place(id); len(p.Foes) != 1 || len(p.HP) != 1 {
+		t.Errorf("left %v with %v life: want the one that stayed", p.Foes, p.HP)
+	}
+}
+
+func TestOneFireAHex(t *testing.T) {
+	s := onRoad(t)
+	s.Bag = []string{"lenha_seca", "lenha_seca"}
+	must(t, s, Action{Type: "use", Hero: Bento, Item: "lenha_seca"})
+	refuse(t, s, Action{Type: "use", Hero: Bento, Item: "lenha_seca"}, "Já tem um fogo")
+	seen := map[int]bool{}
+	for _, p := range ViewOf(s, "ana").Map.Places {
+		if seen[p.ID] {
+			t.Errorf("two places with the id %d", p.ID)
+		}
+		seen[p.ID] = true
+	}
+}
+
+func TestVigilLastsTheNight(t *testing.T) {
+	s := onRoad(t)
+	p := s.Map.add(Place{Kind: KindEvent, At: s.Heroes[0].At, Def: "ninho_da_gargula"})
+	var c *Choice
+	for _, def := range eventDefs {
+		if x := def.choice("vigiar"); x != nil {
+			c, p.Def = x, def.ID
+		}
+	}
+	s.eventResult(s.Heroes[0], p, c, 0, false, seeded(1))
+	refuse(t, s, Action{Type: "wake", Hero: s.Heroes[0].ID}, "vigília")
+	must(t, s, Action{Type: "end_day", Hero: Coruja, All: true})
+	if s.Day != 2 || s.Heroes[0].Done || s.Heroes[0].Rested != "" {
+		t.Errorf("day %d, %+v: want everyone up on day 2", s.Day, s.Heroes[0])
+	}
+}
+
+func TestLateAndRepeatedActions(t *testing.T) {
+	s := onRoad(t)
+	must(t, s, Action{Type: "depart"}) // already on the road: nothing to do
+	must(t, s, Action{Type: "move_on"})
+	must(t, s, Action{Type: "end_day", Hero: Bento, All: true, Day: 1})
+	refuse(t, s, Action{Type: "end_day", Hero: Bento, All: true, Day: 1}, "já passou")
+	if s.Day != 2 {
+		t.Errorf("day %d, want 2", s.Day)
+	}
+	refuse(t, s, Action{Type: "wake", Hero: Bento}, "já está de pé")
+}
+
+func TestHostChoosesForSomeoneAway(t *testing.T) {
+	s, err := Setup([]string{"ana", "bia"}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	must(t, s, Action{Type: "pick", Hero: Bento})
+	refuse(t, s, Action{Type: "pick", Hero: Coruja}, "vez de outra pessoa")
+	if Apply(s, "bia", false, Action{Type: "pick", Hero: Coruja, For: "ana"}, seeded(1)) == nil {
+		t.Error("bia chose for ana")
+	}
+	must(t, s, Action{Type: "pick", Hero: Coruja, For: "bia"})
+	if h := s.hero(Coruja); h == nil || h.Owner != "bia" {
+		t.Errorf("Coruja is %+v, want bia's", h)
+	}
+}
+
+func TestLootGoesOnYourOwnHeroes(t *testing.T) {
+	s := onRoad(t)
+	s.Players = []string{"ana", "bia"}
+	s.hero(Coruja).Owner = "bia"
+	s.Phase, s.Loot = PhaseLoot, &Loot{Items: []LootItem{{Item: "capa_de_la"}, {Item: "capa_de_la"}}}
+	take := Action{Type: "take", Hero: Coruja, Index: 0}
+	s.Heroes[0].Owner = "bia"
+	if Apply(s, "bia", false, Action{Type: "take", Hero: Anselmo}, seeded(1)) == nil {
+		t.Error("bia dressed ana's hero")
+	}
+	for len(s.Bag) < BagSize {
+		s.Bag = append(s.Bag, "pao_de_viagem")
+	}
+	if s.hero(Coruja).Outfit != "" {
+		refuse(t, s, take, "alforje está cheio")
+	}
+	s.Bag = s.Bag[:3]
+	must(t, s, take)
+	s.Bag = append(s.Bag, "fardo_de_lenha")
+	refuse(t, s, Action{Type: "drop", Item: "fardo_de_lenha"}, "não se larga")
+}
+
+// What the screens say an ability does is what it does.
+func TestSkillPreviews(t *testing.T) {
+	s := onRoad(t, Isolda, Coruja, Anselmo)
+	brawl(t, s, "ceifador_de_palha")
+	h := until(t, s, Isolda)
+	a := s.acts(h)
+	plain, skill := a.Abilities[0].Aims[0], a.Class.Aims[0]
+	if skill.Chance != min(plain.Chance+15, maxChance) {
+		t.Errorf("Isolda's blow shows %d%%, the basic one %d%%", skill.Chance, plain.Chance)
+	}
+	if n := len(skill.Damage) - 1; skill.Damage[n] <= plain.Damage[n] {
+		t.Errorf("past the armor %v, against it %v", skill.Damage, plain.Damage)
+	}
+	h = until(t, s, Coruja)
+	a = s.acts(h)
+	if plain, skill = a.Abilities[0].Aims[0], a.Class.Aims[0]; skill.Chance <= plain.Chance {
+		t.Errorf("Coruja's shot shows %d%%, the basic one %d%%", skill.Chance, plain.Chance)
+	}
+	until(t, s, Anselmo)
+	must(t, s, Action{Type: "class"})
+	if s.Fight != nil {
+		if a = s.acts(until(t, s, Anselmo)); !a.Ready {
+			t.Error("Anselmo's sure hit isn't shown")
+		}
+	}
+}
+
+func TestHealingPreviews(t *testing.T) {
+	s := onRoad(t)
+	h := s.Heroes[0]
+	h.HP = 1
+	h.Outfit = "habito_de_romeiro"
+	s.Flags[flagBaker] = 1
+	want := s.mended(h, 10)
+	if got := s.heal(h, 10, ""); got != want || want != 15 {
+		t.Errorf("healed %d, shown %d, want 15", got, want)
+	}
+}
+
+func TestNightPreview(t *testing.T) {
+	s := onRoad(t)
+	for _, h := range s.Heroes {
+		h.At, h.HP, h.Brasa = Hex{4, 3}, 5, 0
+	}
+	if n := s.night(s.Heroes[0]); !strings.HasSuffix(n, "de vida e 1 Brasa") {
+		t.Errorf("together: %q", n)
+	}
+	s.light(Hex{4, 3})
+	if n := s.night(s.Heroes[0]); !strings.Contains(n, "todas as Brasas") {
+		t.Errorf("by the fire: %q", n)
+	}
+}
+
+func TestTheMeetingCountsWhoJoins(t *testing.T) {
+	s := onRoad(t)
+	s.Day = s.level().Snow + 1
+	h := s.Heroes[0]
+	p := s.Map.add(Place{Kind: KindGroup, At: h.At, Foes: []string{"lobo_de_cobre", "lobo_de_cobre"}})
+	shown := len(s.foeCards(p))
+	s.startFight(h, &Fight{Place: p.ID, From: h.At, First: "herois"}, p.Foes, nil, seeded(3))
+	if len(s.Fight.Foes) != 3 || shown != 3 {
+		t.Errorf("%d shown, %d fighting, want 3 and 3", shown, len(s.Fight.Foes))
+	}
+	s = onRoad(t)
+	s.Day = s.level().Snow + 1
+	s.startFight(s.Heroes[0], &Fight{Event: 1}, []string{"fogo_fatuo", "fogo_fatuo"}, nil, seeded(3))
+	if len(s.Fight.Foes) != 2 {
+		t.Errorf("an event that promised 2 brought %d", len(s.Fight.Foes))
+	}
+}
+
+func TestOmensKeepTheirStrength(t *testing.T) {
+	s := onRoad(t)
+	o := &s.Omens[0]
+	foe := omenDef(o.Def).Foe
+	p := s.Map.add(Place{Kind: KindOmen, At: s.Heroes[0].At, Def: o.Def, Home: 2, Foes: []string{foe}})
+	card := s.foeCards(p)[0]
+	s.startFight(s.Heroes[0], &Fight{Place: p.ID, First: "herois"}, p.Foes, nil, seeded(3))
+	if e := s.Fight.Foes[0]; e.Level != card.Level || e.Max != card.Max || e.Level != 8 {
+		t.Errorf("shown at level %d with %d, fought at level %d with %d", card.Level, card.Max, e.Level, e.Max)
+	}
+}
+
+func TestLostDaysWakeEveryone(t *testing.T) {
+	s := onRoad(t)
+	h := s.Heroes[0]
+	h.Done, h.Rested, h.Marched, h.Steps, h.Roll = true, "inn", true, 0, &Roll{Kind: RollMarch}
+	s.loseDays(2, seeded(1))
+	if h.Done || h.Rested != "" || h.Marched || h.Roll != nil || h.Steps != s.steps(h) {
+		t.Errorf("after two days %+v", h)
+	}
+}
+
+func TestWhetstoneAddsTwo(t *testing.T) {
+	s := onRoad(t)
+	brawl(t, s, "espantalho_torto")
+	h, e := s.hero(Bento), s.Fight.Foes[0]
+	ab := &item(h.Weapon).Abilities[0]
+	for k := 1; k <= ab.Slots; k++ {
+		s.Fight.Whet[h.ID] = 0
+		before := s.blow(h, ab, e, k, false, true)
+		s.Fight.Whet[h.ID] = 2
+		if after := s.blow(h, ab, e, k, false, true); after != before+2 {
+			t.Errorf("%d successes: %d, then %d", k, before, after)
+		}
+	}
+}
+
+func TestNoBlessingWasted(t *testing.T) {
+	s := onRoad(t)
+	h := s.Heroes[0]
+	s.Candles = MaxCandles
+	for id, def := range markDefs {
+		if !def.A.Vela {
+			continue
+		}
+		p := s.Map.add(Place{Kind: KindMark, At: h.At, Def: id})
+		h.Busy = &Busy{Kind: KindMark, Place: p.ID}
+		if s.busyView(h).Choices[0].Why == "" {
+			t.Errorf("%s offers a candle there is no room for", id)
+		}
+		refuse(t, s, Action{Type: "choose", Hero: h.ID, Option: "a"}, "mais de 5 Velas")
 	}
 }

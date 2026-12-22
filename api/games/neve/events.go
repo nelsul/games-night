@@ -109,16 +109,18 @@ func init() {
 	heals := func(id string) bool {
 		return id == "pao_de_viagem" || id == "caldo_quente" || id == "mel_de_urze" || id == "unguento_de_arnica"
 	}
-	spendable = func(s *State, want string) string {
+	spendable = func(s *State, want string) []string {
+		var out []string
 		for _, id := range s.Bag {
 			switch {
+			case slices.Contains(out, id):
 			case id == want,
 				want == "cura" && heals(id),
 				want == "consumivel" && items[id].Kind == ItemUse:
-				return id
+				out = append(out, id)
 			}
 		}
-		return ""
+		return out
 	}
 	list := []*EventDef{
 		// Campos de Trigal.
@@ -405,7 +407,7 @@ func init() {
 			{ID: "vigiar", Label: "Vigiar com ele", Text: "Encerra o dia do herói. Todos ganham 1 Brasa, e o frio desta noite não pega ninguém.", Run: func(c *Ctx) string {
 				c.Flags[flagVigil] = 1
 				c.everyone(func(h *Hero) { c.addBrasa(h, 1) })
-				c.h.Done = true
+				c.h.Done, c.h.Rested = true, "vigil"
 				return "A noite passou devagar e ninguém teve frio."
 			}},
 		}},
@@ -435,7 +437,7 @@ func init() {
 		{ID: "ultima_fogueira", Name: "A Última Fogueira", Text: "Cinzas velhas num abrigo de pedra, e lenha deixada pronta por alguém que não esperava ser agradecido.", Choices: []Choice{
 			{ID: "acender", Label: "Acender", Text: "Com os três heróis a até 2 hexágonos, todos recuperam toda a vida e todas as Brasas. Sem os três, vale como Fogueira esta noite.", Run: func(c *Ctx) string {
 				if len(c.near(c.p.At)) < PartySize {
-					c.Map.Fires = append(c.Map.Fires, c.p.At)
+					c.light(c.p.At)
 					c.keep = true
 					return "O fogo pegou. Ainda tem lenha para quando os outros chegarem."
 				}
@@ -460,8 +462,8 @@ func lantern(c *Ctx) string {
 	return "A luz não levava a lugar nenhum, mas ao lado dela alguém tinha perdido 30 de ouro e " + itemName(id) + "."
 }
 
-// spendable finds something in the bag a choice can take ("" when there is nothing).
-var spendable func(s *State, want string) string
+// spendable lists the different things in the bag a choice can take.
+var spendable func(s *State, want string) []string
 
 // told says the choice was already used up, though its event stays on the map.
 func (c *Choice) told(s *State) bool { return c.ID == "ouvir" && s.Flags[flagFerry] > 0 }
@@ -489,17 +491,19 @@ func (s *State) chooseEvent(h *Hero, p *Place, a Action, rng *rand.Rand) error {
 		return ruleErr("%s não tem passos para isso hoje.", h.name())
 	}
 	if c.Item != "" {
-		id := spendable(s, c.Item)
-		if id == "" {
+		list := spendable(s, c.Item)
+		if len(list) == 0 || a.Item != "" && !slices.Contains(list, a.Item) {
 			return ruleErr("Não há nada no alforje para isso.")
 		}
-		if a.Item != "" && slices.Contains(s.Bag, a.Item) && items[a.Item].Kind == ItemUse && c.Item == "consumivel" {
-			id = a.Item
+		if a.Item == "" {
+			a.Item = list[0]
 		}
-		s.takeItem(id)
 	}
 	if err := s.pay(c.Gold); err != nil {
 		return err
+	}
+	if c.Item != "" {
+		s.takeItem(a.Item)
 	}
 	h.Steps -= c.Steps
 	if c.Slots == 0 {
@@ -517,7 +521,7 @@ func (s *State) eventResult(h *Hero, p *Place, c *Choice, hits int, perfect bool
 	id, name := p.ID, eventDefs[p.Def].Name
 	ctx := &Ctx{State: s, h: h, p: p, hits: hits, ok: c.Slots == 0 || hits >= c.Need, perfect: perfect, rng: rng}
 	text := c.Run(ctx)
-	if text == "" { // a fight started: winning it settles the event
+	if text == "" { // a fight started: whoever was here is gone, however it ends
 		s.Map.place(id).Gone = true
 		h.Busy = nil
 		s.note("%s: %s.", name, c.Label)

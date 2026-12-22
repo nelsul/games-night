@@ -93,6 +93,8 @@ const (
 	soupPrice   = 5
 	blessPrice  = 10
 	candlePrice = 45
+
+	soupLife = 10
 )
 
 func (s *State) pay(n int) error {
@@ -149,7 +151,7 @@ func (s *State) town(h *Hero, a Action, rng *rand.Rand) error {
 		if err := s.pay(s.price(p, soupPrice)); err != nil {
 			return err
 		}
-		s.heal(h, 10, "")
+		s.heal(h, soupLife, "")
 		return nil
 	case "bless":
 		if !def.Chapel {
@@ -316,15 +318,18 @@ func (s *State) acceptQuest(p *Place, rng *rand.Rand) {
 	if len(def.Foes) > 0 {
 		reach, _ := s.prowlWays(at)
 		var list []Hex
+		taken := func(x Hex) bool {
+			return s.Map.at(x) != nil || slices.ContainsFunc(s.Heroes, func(h *Hero) bool { return h.At == x })
+		}
 		for i := range s.Map.Tiles {
 			x := hexAt(i)
-			if x.region() == def.Region && reach[i] < far && s.Map.at(x) == nil && !s.Map.narrow(x) && dist(x, at) >= 2 && dist(x, at) <= 5 {
+			if x.region() == def.Region && reach[i] < far && !taken(x) && !s.Map.narrow(x) && dist(x, at) >= 2 && dist(x, at) <= 5 {
 				list = append(list, x)
 			}
 		}
 		if len(list) == 0 {
 			for i := range s.Map.Tiles {
-				if x := hexAt(i); x.region() == def.Region && terrainCost(s.Map.tile(x)) > 0 && s.Map.at(x) == nil && !s.Map.narrow(x) {
+				if x := hexAt(i); x.region() == def.Region && terrainCost(s.Map.tile(x)) > 0 && !taken(x) && !s.Map.narrow(x) {
 					list = append(list, x)
 				}
 			}

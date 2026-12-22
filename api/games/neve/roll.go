@@ -54,7 +54,8 @@ type Roll struct {
 	Chance int    `json:"chance"`
 	Need   int    `json:"need"` // successes needed; 0 when every one counts
 	Slots  []Slot `json:"slots"`
-	Burned int    `json:"burned"` // Brasa spent on it
+	Burned int    `json:"burned"`         // Brasa spent on it
+	Sure   bool   `json:"sure,omitempty"` // Sem Pressa: nobody rolled it
 	// What it is for.
 	Ability string `json:"ability,omitempty"`
 	Target  int    `json:"target,omitempty"`
@@ -193,7 +194,7 @@ func (s *State) settleRoll(h *Hero, r *Roll) {
 		return
 	}
 	s.Stats.Perfects++
-	if len(r.Slots) >= 4 && r.Burned == 0 && !slices.Contains(s.Stats.SureHand, h.Owner) {
+	if len(r.Slots) >= 4 && r.Burned == 0 && !r.Sure && !slices.Contains(s.Stats.SureHand, h.Owner) {
 		s.Stats.SureHand = append(s.Stats.SureHand, h.Owner)
 	}
 }

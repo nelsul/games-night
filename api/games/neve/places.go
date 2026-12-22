@@ -30,6 +30,7 @@ type Blessing struct {
 	Name string
 	Text string
 	One  bool // it is for a hero the company chooses
+	Vela bool // it is a candle and nothing else: no use to a company that has them all
 	Run  func(s *State, h *Hero)
 }
 
@@ -58,6 +59,9 @@ func raiseAttr(attrs ...Attr) func(*State, *Hero) {
 }
 
 func (s *State) addCandle() {
+	if s.Candles >= MaxCandles {
+		return
+	}
 	s.Candles = min(s.Candles+1, MaxCandles)
 	s.emit(Event{Type: EvCandle, Amount: s.Candles})
 }
@@ -87,7 +91,7 @@ var markDefs = map[string]*MarkDef{
 		B: Blessing{Name: "Mão de padeiro", Text: "Até o fim da jornada, toda cura vale 20% mais.", Run: func(s *State, _ *Hero) { s.Flags[flagBaker] = 1 }}},
 	"arvore_de_hilda": {ID: "arvore_de_hilda", Name: "A Árvore de Hilda",
 		Memory: []string{"Hilda plantou uma bolota aqui.", "Alguém perguntou para quê, se ela não ia ver a árvore crescer.", "Ela disse: \"Alguém vai.\""},
-		A:      Blessing{Name: "Sombra", Text: "+1 Vela.", Run: func(s *State, _ *Hero) { s.addCandle() }},
+		A:      Blessing{Name: "Sombra", Text: "+1 Vela.", Vela: true, Run: func(s *State, _ *Hero) { s.addCandle() }},
 		B:      Blessing{Name: "Raiz", Text: "Todos ganham +4 de Arcano e de Devoção.", Run: raiseAttr(Arc, Dev)}},
 	"marcas_na_porta": {ID: "marcas_na_porta", Name: "As Marcas na Porta",
 		Memory: []string{"Numa cabana vazia, cinco riscos na ombreira da porta, cada um com uma inicial.", "O da Alda é o mais baixo.", "Tem um segundo risco dela, um dedo acima, feito na volta."},
@@ -107,8 +111,8 @@ var markDefs = map[string]*MarkDef{
 		}}},
 	"sino_pequeno": {ID: "sino_pequeno", Name: "O Sino Pequeno",
 		Memory: []string{"Um sininho num poste, com um cordão.", "A Comitiva deixou para quem se perdesse na bruma.", "O cordão é novo: alguém troca todo ano."},
-		A:      Blessing{Name: "Tocar", Text: "+1 Vela.", Run: func(s *State, _ *Hero) { s.addCandle() }},
-		B:      Blessing{Name: "Trocar o cordão", Text: "Até o fim da jornada, a primeira ação de cada herói em todo combate tem +10%.", Run: func(s *State, _ *Hero) { s.Flags[flagCord] = 1 }}},
+		A:      Blessing{Name: "Tocar", Text: "+1 Vela.", Vela: true, Run: func(s *State, _ *Hero) { s.addCandle() }},
+		B:      Blessing{Name: "Trocar o cordão", Text: "Até o fim da jornada, a primeira habilidade de arma de cada herói em todo combate tem +10%.", Run: func(s *State, _ *Hero) { s.Flags[flagCord] = 1 }}},
 	"abrigo_dos_cinco": {ID: "abrigo_dos_cinco", Name: "O Abrigo dos Cinco",
 		Memory: []string{"Cinco nomes riscados numa viga.", "Embaixo, um espaço vazio.", "E uma faca velha enfiada na madeira, esperando."},
 		A:      Blessing{Name: "O que ficou no gancho", Text: "A Capa da Comitiva, uma relíquia.", Run: func(s *State, _ *Hero) { s.give("capa_da_comitiva") }},
@@ -238,6 +242,9 @@ func (s *State) choose(h *Hero, a Action, rng *rand.Rand) error {
 		} else if a.Option != "a" {
 			return ruleErr("Escolha uma das duas bênçãos.")
 		}
+		if b.Vela && s.Candles >= MaxCandles {
+			return ruleErr("A comitiva não leva mais de %d Velas.", MaxCandles)
+		}
 		who := h
 		if b.One && a.Ally != "" {
 			if who = s.hero(a.Ally); who == nil {
@@ -270,6 +277,9 @@ func (s *State) choose(h *Hero, a Action, rng *rand.Rand) error {
 
 func (s *State) chooseRoom(h *Hero, p *Place, a Action, rng *rand.Rand) error {
 	def := siteDefs[p.Def]
+	if a.Room != nil && *a.Room != p.Room {
+		return ruleErr("Essa sala já passou.")
+	}
 	room := &def.Rooms[p.Room]
 	switch {
 	case len(room.Foes) > 0:
@@ -297,7 +307,7 @@ func (s *State) chooseRoom(h *Hero, p *Place, a Action, rng *rand.Rand) error {
 		if room.Relic != "" {
 			got = append(got, room.Relic)
 		}
-		var names []string
+		names := []string{itoa(room.Gold) + " de ouro"}
 		for _, id := range got {
 			names = append(names, itemName(id))
 		}
@@ -316,7 +326,7 @@ func (s *State) chooseRoom(h *Hero, p *Place, a Action, rng *rand.Rand) error {
 			s.give(id)
 		}
 		h.Busy.Over = true
-		h.Busy.Text = "No baú: " + itoa(room.Gold) + " de ouro, " + joinNames(names) + "."
+		h.Busy.Text = "No baú: " + joinNames(names) + "."
 		s.note("%s: %s.", def.Name, joinNames(names))
 	}
 	return nil
