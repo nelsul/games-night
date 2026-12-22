@@ -1,0 +1,59 @@
+<script lang="ts">
+	// The weather over the map: leaves in autumn, a few flakes in the frost, snow after the
+	// First Snow. Only CSS, and nothing at all for people who asked for less motion.
+	import { reducedMotion } from '$lib/feel.svelte';
+	let { season }: { season: string } = $props();
+	const snow = $derived(season === 'neve' || season === 'geada');
+	const n = $derived(season === 'neve' ? 26 : season === 'folhas' ? 14 : season === 'dourado' ? 5 : 8);
+	const bits = $derived(Array.from({ length: n }, (_, i) => ({ x: (i * 37 + 11) % 100, d: 7 + ((i * 53) % 60) / 10, w: -((i * 29) % 130) / 10, s: 0.6 + ((i * 17) % 10) / 14, c: i % 3 })));
+</script>
+
+{#if !reducedMotion}
+	<div class="tempo" class:snow aria-hidden="true">
+		{#each bits as b, i (i)}<i class="c{b.c}" style="left: {b.x}%; animation-duration: {b.d}s; animation-delay: {b.w}s; --s: {b.s}"></i>{/each}
+	</div>
+{/if}
+
+<style>
+	.tempo {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+		pointer-events: none;
+	}
+	i {
+		position: absolute;
+		top: -14px;
+		width: 9px;
+		height: 6px;
+		border-radius: 90% 10% 90% 10%;
+		background: #b8673a;
+		opacity: 0.75;
+		animation: fall linear infinite;
+	}
+	.c1 {
+		background: #d08a3e;
+	}
+	.c2 {
+		background: #8c4a2f;
+	}
+	.snow i {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: #fff;
+		box-shadow: 0 0 2px rgba(110, 133, 150, 0.6);
+		opacity: 0.9;
+	}
+	@keyframes fall {
+		from {
+			transform: translate(0, 0) rotate(0) scale(var(--s));
+		}
+		50% {
+			transform: translate(26px, 45cqh) rotate(190deg) scale(var(--s));
+		}
+		to {
+			transform: translate(-8px, 104cqh) rotate(400deg) scale(var(--s));
+		}
+	}
+</style>

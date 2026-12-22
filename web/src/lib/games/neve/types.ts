@@ -1,0 +1,348 @@
+// The journey as the server sends it (api/games/neve/view.go). Names, texts and numbers that
+// never change come from catalogo.json instead (dados.ts); here there are only their ids.
+
+export type Phase = 'preparo' | 'estrada' | 'encontro' | 'combate' | 'espolio' | 'sino' | 'fim';
+export type Season = 'dourado' | 'folhas' | 'geada' | 'neve';
+
+export interface Slot {
+	ok: boolean;
+	/** It had failed, and a Brasa lit it again. */
+	lit?: boolean;
+}
+
+export interface GameEvent {
+	seq: number;
+	type: string;
+	hero?: string;
+	foe?: number;
+	from_hero?: string;
+	from_foe?: number;
+	amount?: number;
+	/** Life left after a hit or a heal. */
+	hp: number;
+	status?: string;
+	item?: string;
+	text?: string;
+	slots?: Slot[];
+	perfect?: boolean;
+	x?: number;
+	y?: number;
+}
+
+export interface Status {
+	id: string;
+	n?: number;
+	turns: number;
+}
+
+export interface Words {
+	name: string;
+	text: string;
+}
+
+export interface CalendarMark {
+	day: number;
+	kind: 'pressagio' | 'neve' | 'fecha';
+	name?: string;
+	down?: boolean;
+}
+
+export interface Quest extends Words {
+	reward: string;
+	done: boolean;
+}
+
+export interface Roll {
+	kind: 'habilidade' | 'fuga' | 'emboscada' | 'marcha' | 'escolha';
+	label: string;
+	attr: number;
+	chance: number;
+	/** Successes needed; 0 when every one counts. */
+	need: number;
+	slots: Slot[];
+	/** What each number of successes is worth, from 0. */
+	by_hits: string[];
+}
+
+export interface Choice {
+	id: string;
+	label: string;
+	text: string;
+	attr?: string;
+	slots?: number;
+	need?: number;
+	/** Of each slot. */
+	chance?: number;
+	/** Of the whole thing working. */
+	odds?: number;
+	gold?: number;
+	/** Who takes the test, or gets the gift. */
+	ally?: string;
+	/** It is there because of this hero. */
+	only?: string;
+	/** Why it can't be chosen now. */
+	why?: string;
+	/** What to send, when it isn't the id. */
+	option?: string;
+}
+
+export interface Busy {
+	kind: 'evento' | 'marco' | 'sitio' | 'bau';
+	def?: string;
+	name: string;
+	lines: string[];
+	result?: string;
+	over: boolean;
+	choices: Choice[];
+	rooms?: number;
+	room?: number;
+}
+
+export interface Hero {
+	id: string;
+	owner: string;
+	level: number;
+	xp: number;
+	xp_from: number;
+	xp_to: number;
+	hp: number;
+	max: number;
+	brasa: number;
+	max_brasa: number;
+	sparks: number;
+	attr: number[];
+	armor: number;
+	resist: number;
+	weapon: string;
+	outfit: string;
+	trinkets: [string, string];
+	x: number;
+	y: number;
+	steps: number;
+	max_steps: number;
+	/** Camped for today. */
+	done: boolean;
+	marched: boolean;
+	rested?: string;
+	/** The forced march's chance. */
+	march: number;
+	status: Status[];
+	busy?: Busy;
+	roll?: Roll;
+}
+
+export interface Tile {
+	x: number;
+	y: number;
+	t: string;
+	/** A hero sees it now. */
+	near?: boolean;
+	cost?: number;
+}
+
+export interface FoeCard {
+	def: string;
+	name: string;
+	level: number;
+	hp: number;
+	max: number;
+}
+
+export interface Place {
+	id: number;
+	kind: string;
+	x: number;
+	y: number;
+	def?: string;
+	name: string;
+	text?: string;
+	foes?: FoeCard[];
+	done?: boolean;
+	quest?: boolean;
+}
+
+export interface JourneyMap {
+	cols: number;
+	rows: number;
+	tiles: Tile[];
+	places: Place[];
+}
+
+export interface Step {
+	x: number;
+	y: number;
+	cost: number;
+	/** The way there, as x,y pairs one after the other. */
+	way: number[];
+}
+
+export interface Town {
+	place: number;
+	def: string;
+	name: string;
+	folk: string;
+	line: string;
+	heroes: string[];
+	inn: number;
+	soup: number;
+	bless?: number;
+	candle?: number;
+	forge?: number;
+	/** The next work at the forge is on the house. */
+	free?: boolean;
+	offers: { item: string; price: number; sold?: boolean }[];
+	sell: Record<string, number>;
+	quest?: Quest;
+	relic?: string;
+	quim?: boolean;
+}
+
+export interface Meeting {
+	hero: string;
+	with: string[];
+	name: string;
+	foes: FoeCard[];
+	/** The odds of an ambush working. */
+	ambush: number;
+	chance: number;
+	/** There is no retreat. */
+	stuck?: boolean;
+	toll?: number;
+	region: number;
+}
+
+export interface Intent {
+	name: string;
+	kind: 'golpe' | 'todos' | 'estado' | 'espera';
+	target?: string;
+	/** The most it can do. */
+	max?: number;
+	text?: string;
+}
+
+export interface Foe {
+	id: number;
+	def: string;
+	name: string;
+	level: number;
+	hp: number;
+	max: number;
+	armor: number;
+	resist: number;
+	speed: number;
+	aim: number;
+	trait?: string;
+	status: Status[];
+	fled?: boolean;
+	aloft?: boolean;
+	intent?: Intent;
+	moves: Words[];
+}
+
+export interface Aim {
+	foe: number;
+	chance: number;
+	/** By successes, from 0. */
+	damage: number[];
+	/** Out of reach. */
+	out?: boolean;
+}
+
+export interface Ability {
+	id: 'basica' | 'especial';
+	name: string;
+	side: 'inimigo' | 'inimigos' | 'aliado' | 'aliados';
+	magic?: boolean;
+	slots: number;
+	text?: string;
+	/** By successes, from 0. */
+	heal?: number[];
+	aims?: Aim[];
+	chance?: number;
+}
+
+export interface Acts {
+	abilities: Ability[];
+	class: { name: string; text: string; side: string; why?: string };
+	flee: number;
+	hourglass?: boolean;
+}
+
+export interface Fight {
+	region: number;
+	tower?: boolean;
+	round: number;
+	order: { hero?: string; foe?: number }[];
+	at: number;
+	acting?: string;
+	heroes: string[];
+	guard: string[];
+	cover: { by?: string; for?: string };
+	hush?: boolean;
+	foes: Foe[];
+	acts?: Acts;
+}
+
+export interface Loot {
+	title: string;
+	gold: number;
+	xp: number;
+	items: { item: string; by?: string }[];
+	/** Only one of them may be taken. */
+	one: boolean;
+	notes: string[] | null;
+}
+
+export interface Ending {
+	won: boolean;
+	summary: string;
+	score: number;
+	day: number;
+	marks: number;
+	omens: number;
+	candles: number;
+	fights: number;
+	perfects: number;
+	/** Hero id, and how it goes on for them. */
+	lines: Words[];
+	last: string;
+}
+
+export interface View {
+	phase: Phase;
+	difficulty: string;
+	seq: number;
+	day: number;
+	/** The last day before the First Snow. */
+	snow: number;
+	/** The day the pass closes. */
+	close: number;
+	season: Season;
+	region: number;
+	calendar: CalendarMark[];
+	picker?: string;
+	mine: string[];
+	heroes: Hero[];
+	purse: number;
+	candles: number;
+	max_candles: number;
+	bag: string[];
+	bag_size: number;
+	omens: Words[];
+	effects: Words[];
+	quests: Quest[];
+	marks: string[];
+	map?: JourneyMap;
+	reach: Record<string, Step[]>;
+	towns: Town[];
+	meeting?: Meeting;
+	fight?: Fight;
+	loot?: Loot;
+	ringer?: string;
+	events: GameEvent[];
+	diary: { day: number; text: string }[];
+	ending?: Ending;
+}
+
+/** What a phone sends. The server checks everything. */
+export type Action = { type: string } & Record<string, unknown>;

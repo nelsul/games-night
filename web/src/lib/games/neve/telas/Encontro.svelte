@@ -1,0 +1,148 @@
+<script lang="ts">
+	// Face to face with a group: who they are, who would fight, and three ways to go.
+	import Cena from '../art/Cena.svelte';
+	import Figura from '../art/Figura.svelte';
+	import Glifo from '../art/Glifo.svelte';
+	import Retrato from '../art/Retrato.svelte';
+	import { heroName, join } from '../dados';
+	import { useJogo } from '../jogo.svelte';
+	import Vida from '../partes/Vida.svelte';
+
+	const jogo = useJogo();
+	const m = $derived(jogo.v.meeting!);
+	const mine = $derived(jogo.can(m.hero));
+	const hero = $derived(jogo.hero(m.hero));
+	const away = $derived(jogo.v.heroes.filter((h) => !m.with.includes(h.id)));
+	const engage = (how: string) => jogo.act({ type: 'engage', hero: m.hero, how });
+	const off = $derived(!mine || jogo.locked || !!hero?.roll);
+</script>
+
+<div class="meet">
+	<div class="stage">
+		<Cena id={m.foes[0]?.def === 'invernia' ? 'combate/torre' : `combate/${m.region}`} />
+		<div class="foes">
+			{#each m.foes as f, i (i)}<div class="foe"><Figura tipo="inimigo" id={f.def} height="min(100cqh, {104 / m.foes.length}cqw)" label={f.name} /></div>{/each}
+		</div>
+	</div>
+	<div class="info">
+		<h2>{m.name}</h2>
+		<ul>
+			{#each m.foes as f, i (i)}<li><b>{f.name}</b><small>nível {f.level}</small><span class="bar"><Vida hp={f.hp} max={f.max} foe small label="Vida de {f.name}" /></span></li>{/each}
+		</ul>
+		<p class="with">
+			<span class="faces">{#each m.with as id (id)}<Retrato {id} size={28} />{/each}</span>
+			{m.with.length === 1 ? `${heroName(m.with[0])} luta só.` : `${join(m.with.map(heroName))} lutam.`}
+			{#if away.length}<span class="nv-muted">{join(away.map((h) => heroName(h.id)))} {away.length === 1 ? 'está longe demais' : 'estão longe demais'}.</span>{/if}
+		</p>
+		{#if !mine}<p class="nv-muted">{jogo.person(hero?.owner ?? '')} decide por {heroName(m.hero)}, que chegou primeiro.</p>{/if}
+	</div>
+	<div class="acts">
+		<button class="nv-btn main" disabled={off} onclick={() => engage('fight')}><Glifo nome="lutar" size={19} />Lutar</button>
+		{#if m.toll}
+			<button class="nv-btn" disabled={off || jogo.v.purse < m.toll} onclick={() => engage('pay')}><Glifo nome="ouro" size={18} />Pagar a travessia ({m.toll} de ouro)</button>
+		{/if}
+		{#if !m.stuck}
+			<div class="two">
+				<button class="nv-btn" disabled={off} onclick={() => engage('ambush')}><span>Emboscar<small>{m.ambush}% de dar certo</small></span></button>
+				<button class="nv-btn" disabled={off} onclick={() => engage('retreat')}><span>Recuar<small>perde os passos de hoje</small></span></button>
+			</div>
+		{:else}<p class="nv-muted">Foram eles que encontraram vocês: não dá para recuar.</p>{/if}
+	</div>
+</div>
+
+<style>
+	.meet {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		max-width: 620px;
+		margin: 0 auto;
+	}
+	.stage {
+		position: relative;
+		flex: 1 1 200px;
+		min-height: 130px;
+		overflow: hidden;
+	}
+	.foes {
+		position: absolute;
+		inset: 12% 8px 4%;
+		display: flex;
+		justify-content: center;
+		align-items: flex-end;
+		container-type: size;
+	}
+	.foe {
+		margin: 0 -4px;
+	}
+	.info {
+		padding: 12px 16px 4px;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		overflow-y: auto;
+	}
+	h2 {
+		margin: 0;
+		font: 600 25px/1.1 var(--nv-serif);
+	}
+	ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	li {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 14.5px;
+	}
+	li small {
+		color: var(--nv-ink-2);
+	}
+	.bar {
+		margin-left: auto;
+		width: 104px;
+	}
+	.with {
+		margin: 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 8px;
+		font-size: 14px;
+	}
+	.faces {
+		display: flex;
+		gap: 5px;
+	}
+	p {
+		margin: 0;
+	}
+	.acts {
+		padding: 10px 16px calc(12px + var(--safe-bottom));
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.two {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+	}
+	.two small {
+		display: block;
+		font-size: 12px;
+		font-weight: 500;
+	}
+	@media (min-width: 900px) {
+		.stage {
+			border-radius: 16px;
+		}
+	}
+</style>

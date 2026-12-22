@@ -1,0 +1,187 @@
+// Sound effects, all synthesized. The roll is the game's signature, being what people hear
+// the most: each success is a harp note one step higher up a chord, each failure a dry knock
+// on wood, and a Perfeito closes the chord with a small bell.
+// They follow the hub's sound setting (feel.sound).
+import { feel } from '$lib/feel.svelte';
+import { ac, freq, noise, roomIn, running, sfxOut } from './core';
+import { bell, drum, play, type Out } from './voices';
+
+function ready(): { a: AudioContext; out: Out; t: number } | null {
+	if (!feel.sound) return null;
+	const a = ac();
+	return a && running() ? { a, out: { dry: sfxOut(), wet: roomIn() }, t: a.currentTime } : null;
+}
+
+interface Hiss {
+	dur: number;
+	vol: number;
+	f: number;
+	to?: number;
+	kind?: BiquadFilterType;
+	q?: number;
+	attack?: number;
+}
+function hiss(a: AudioContext, t: number, o: Hiss) {
+	const src = a.createBufferSource();
+	src.buffer = noise(a);
+	src.loop = true;
+	const f = a.createBiquadFilter();
+	f.type = o.kind ?? 'bandpass';
+	f.Q.value = o.q ?? 0.8;
+	f.frequency.setValueAtTime(o.f, t);
+	if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + o.dur);
+	const g = a.createGain();
+	g.gain.setValueAtTime(0.0001, t);
+	g.gain.exponentialRampToValueAtTime(o.vol, t + (o.attack ?? 0.005));
+	g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
+	src.connect(f).connect(g).connect(sfxOut());
+	src.start(t, Math.random());
+	src.stop(t + o.dur + 0.02);
+}
+function tone(a: AudioContext, t: number, f: number, to: number, dur: number, vol: number, type: OscillatorType = 'sine', attack = 0.004) {
+	const osc = a.createOscillator();
+	const g = a.createGain();
+	osc.type = type;
+	osc.frequency.setValueAtTime(f, t);
+	osc.frequency.exponentialRampToValueAtTime(to, t + dur);
+	g.gain.setValueAtTime(0.0001, t);
+	g.gain.exponentialRampToValueAtTime(vol, t + attack);
+	g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+	osc.connect(g).connect(sfxOut());
+	osc.start(t);
+	osc.stop(t + dur + 0.03);
+}
+type Ready = NonNullable<ReturnType<typeof ready>>;
+const fx =
+	<A extends unknown[]>(f: (r: Ready, ...args: A) => void) =>
+	(...args: A) => {
+		const r = ready();
+		if (r) f(r, ...args);
+	};
+
+const LADDER = ['D4', 'F#4', 'A4', 'D5', 'F#5'];
+let foot = false;
+
+export const sfx = {
+	/** The nth success of a roll, from 0. */
+	slot: fx(({ a, out, t }, n: number) => play(a, out, 'harpa', freq(LADDER[Math.min(n, 4)]), t, 0.5, 0.26)),
+	miss: fx(({ a, t }) => {
+		tone(a, t, 240, 150, 0.07, 0.2, 'triangle');
+		hiss(a, t, { dur: 0.05, vol: 0.13, f: 900, q: 1.5 });
+	}),
+	perfect: fx(({ a, out, t }) => {
+		['D4', 'F#4', 'A4', 'D5'].forEach((n, i) => play(a, out, 'harpa', freq(n), t + i * 0.03, 0.8, 0.18));
+		bell(a, out, freq('A5'), t + 0.16, 1.8, 0.13);
+	}),
+	nothing: fx(({ a, t }) => hiss(a, t, { dur: 0.35, vol: 0.07, f: 700, to: 260, attack: 0.08 })),
+	reignite: fx(({ a, out, t }) => {
+		hiss(a, t, { dur: 0.09, vol: 0.24, f: 2600, kind: 'highpass' });
+		hiss(a, t + 0.05, { dur: 0.4, vol: 0.09, f: 500, to: 1500, attack: 0.12 });
+		play(a, out, 'harpa', freq('A4'), t + 0.12, 0.6, 0.24);
+	}),
+	spark: fx(({ a, t }) => tone(a, t, 2400, 3200, 0.06, 0.07, 'sine')),
+	brasa: fx(({ a, t }) => {
+		for (let i = 0; i < 3; i++) tone(a, t + i * 0.07, 2000 + i * 400, 2700 + i * 400, 0.06, 0.07);
+		hiss(a, t + 0.2, { dur: 0.5, vol: 0.12, f: 400, to: 1300, attack: 0.15 });
+	}),
+	hit: fx(({ a, t }, n: number) => {
+		const v = Math.min(0.42, 0.2 + n / 80);
+		tone(a, t, 170, 52, 0.16, v, 'sine');
+		hiss(a, t, { dur: 0.1, vol: v * 0.6, f: 1100, to: 300 });
+	}),
+	magic: fx(({ a, out, t }) => {
+		['A5', 'F#5', 'D5', 'B4', 'A4'].forEach((n, i) => play(a, out, 'caixa', freq(n), t + i * 0.045, 0.3, 0.13));
+		hiss(a, t, { dur: 0.45, vol: 0.06, f: 5000, to: 1200 });
+	}),
+	hurt: fx(({ a, t }) => {
+		tone(a, t, 130, 45, 0.22, 0.36, 'sine');
+		hiss(a, t, { dur: 0.13, vol: 0.17, f: 700, to: 200 });
+	}),
+	heal: fx(({ a, out, t }) => {
+		bell(a, out, freq('F#5'), t, 1.1, 0.11);
+		bell(a, out, freq('A5'), t + 0.13, 1.3, 0.11);
+	}),
+	guard: fx(({ a, out, t }) => {
+		drum(a, out, 't', t, 0.3);
+		tone(a, t, 420, 380, 0.18, 0.07, 'triangle');
+	}),
+	down: fx(({ a, t }) => tone(a, t, 110, 62, 1.1, 0.28, 'sawtooth', 0.05)),
+	gone: fx(({ a, t }) => hiss(a, t, { dur: 0.6, vol: 0.13, f: 1500, to: 200, attack: 0.04 })),
+	status: fx(({ a, t }) => tone(a, t, 520, 360, 0.2, 0.08, 'triangle')),
+	candle: fx(({ a, t }) => {
+		hiss(a, t, { dur: 0.4, vol: 0.13, f: 800, to: 350, attack: 0.1 });
+		hiss(a, t + 0.42, { dur: 0.12, vol: 0.1, f: 3200, kind: 'highpass' });
+	}),
+	step: fx(({ a, out, t }) => {
+		foot = !foot;
+		drum(a, out, foot ? 'b' : 't', t, 0.13);
+	}),
+	day: fx(({ a, out, t }) => ['D3', 'A3', 'D4', 'F#4', 'A4'].forEach((n, i) => play(a, out, 'harpa', freq(n), t + i * 0.06, 1, 0.16))),
+	omen: fx(({ a, out, t }) => bell(a, out, freq('D3'), t, 5, 0.34)),
+	mark: fx(({ a, out, t }) => ['A5', 'D6', 'F#6'].forEach((n, i) => play(a, out, 'caixa', freq(n), t + i * 0.22, 0.6, 0.13))),
+	gold: fx(({ a, t }) => {
+		tone(a, t, 2100, 2080, 0.13, 0.09, 'triangle');
+		tone(a, t + 0.08, 2800, 2780, 0.2, 0.09, 'triangle');
+	}),
+	item: fx(({ a, out, t }) => {
+		play(a, out, 'harpa', freq('A4'), t, 0.4, 0.16);
+		play(a, out, 'harpa', freq('D5'), t + 0.08, 0.5, 0.16);
+	}),
+	level: fx(({ a, out, t }) => ['D4', 'A4', 'D5', 'F#5', 'A5'].forEach((n, i) => play(a, out, 'harpa', freq(n), t + i * 0.08, 0.7, 0.2))),
+	win: fx(({ a, out, t }) => ['A4', 'D5', 'F#5', 'E5', 'D5'].forEach((n, i) => play(a, out, 'harpa', freq(n), t + i * 0.13, 0.7, 0.2))),
+	lost: fx(({ a, out, t }) => ['D4', 'C4', 'A3'].forEach((n, i) => play(a, out, 'cordas', freq(n), t + i * 0.3, 0.5, 0.06))),
+	/** The great Bell, each stroke fuller than the last. */
+	ring: fx(({ a, out, t }) => {
+		for (let i = 0; i < 3; i++) {
+			bell(a, out, freq('D3'), t + i * 1.5, 5.5, 0.2 + i * 0.09);
+			if (i) bell(a, out, freq('A3'), t + i * 1.5 + 0.02, 5, 0.07 * i);
+			if (i > 1) bell(a, out, freq('D4'), t + i * 1.5 + 0.04, 4.5, 0.09);
+		}
+	}),
+	tap: fx(({ a, t }) => tone(a, t, 620, 480, 0.05, 0.06, 'triangle'))
+};
+
+/** The wind under everything after the First Snow. */
+export class Wind {
+	private src: AudioBufferSourceNode | null = null;
+	private gain: GainNode | null = null;
+
+	set(on: boolean) {
+		const a = ac();
+		if (!on || !feel.sound || !a || !running()) {
+			if (!on || !feel.sound) this.stop();
+			return;
+		}
+		if (this.src) return;
+		const src = a.createBufferSource();
+		src.buffer = noise(a);
+		src.loop = true;
+		const f = a.createBiquadFilter();
+		f.type = 'bandpass';
+		f.frequency.value = 420;
+		f.Q.value = 0.9;
+		const lfo = a.createOscillator();
+		const depth = a.createGain();
+		lfo.frequency.value = 0.09;
+		depth.gain.value = 190;
+		lfo.connect(depth).connect(f.frequency);
+		const g = a.createGain();
+		g.gain.setValueAtTime(0.0001, a.currentTime);
+		g.gain.linearRampToValueAtTime(0.03, a.currentTime + 4);
+		src.connect(f).connect(g).connect(sfxOut());
+		src.start();
+		lfo.start();
+		this.src = src;
+		this.gain = g;
+	}
+
+	stop() {
+		const a = ac();
+		if (!this.src || !this.gain || !a) return;
+		this.gain.gain.cancelScheduledValues(a.currentTime);
+		this.gain.gain.setValueAtTime(this.gain.gain.value, a.currentTime);
+		this.gain.gain.linearRampToValueAtTime(0.0001, a.currentTime + 1);
+		this.src.stop(a.currentTime + 1.1);
+		this.src = this.gain = null;
+	}
+}
