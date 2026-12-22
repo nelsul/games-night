@@ -1,7 +1,10 @@
 """Turns the pictures in raw/ into the game's: figures cut out of their flat background, everything as WebP, and the
 list the site reads (web/src/lib/games/neve/art/figuras.json). A picture that isn't in raw/ keeps its drawing in code.
 
-Run: python3 preparar.py          (needs Pillow; writes revisao/folha.jpg to look at them all at once)
+Run: python3 preparar.py          (needs Pillow)
+
+It also writes two sheets to look at, in revisao/: folha.jpg, with every picture as the game will have it, and
+rostos.jpg, with the round portraits the game cuts out of the figures, at twice their size on a phone.
 """
 import json, os
 from concurrent.futures import ProcessPoolExecutor
@@ -84,10 +87,41 @@ def scene(p):
     w, h = p['tamanho']
     k = max(w / im.width, h / im.height)
     im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
-    x, y = (im.width - w) // 2, (im.height - h) // 2
+    # "foco" says which part must stay when the picture is cut to its shape: [0.5, 0] keeps the top.
+    fx, fy = p.get('foco', [0.5, 0.5])
+    x, y = round((im.width - w) * fx), round((im.height - h) * fy)
     name = f"cenas/{p['id'].replace('/', '-')}.webp"
     im.crop((x, y, x + w, y + h)).save(os.path.join(OUT, name), quality=80, method=6)
     return f"cena/{p['id']}", {'src': '/games/neve/' + name, 'w': w, 'h': h}
+
+
+def portrait(e, im):
+    """The round portrait as Retrato.svelte cuts it: a square around the face, 88 px across."""
+    x, y, side = e['face']
+    w = im.width
+    box = [round(v) for v in ((x - side / 2) * w, (y - side / 2) * w, (x + side / 2) * w, (y + side / 2) * w)]
+    piece = im.crop(box)  # past the picture's edge it is empty, as in the game
+    back = Image.new('RGBA', piece.size, '#e6dcc6')
+    back.paste(piece, (0, 0), piece)
+    face = back.convert('RGB').resize((88, 88), Image.LANCZOS)
+    mask = Image.new('L', (88, 88), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, 87, 87), fill=255)
+    out = Image.new('RGBA', (88, 88))
+    out.paste(face, (0, 0), mask)
+    return out
+
+
+def sheet(name, entries, cell, show):
+    """A page with every picture and its name under it."""
+    cols = 8
+    page = Image.new('RGB', (cols * cell, -(-len(entries) // cols) * (cell + 14)), '#f4ede0')
+    pen = ImageDraw.Draw(page)
+    for i, (key, e) in enumerate(entries.items()):
+        im = show(e, Image.open(os.path.join(OUT, *e['src'].split('/')[3:])).convert('RGBA'))
+        x, y = i % cols * cell, i // cols * (cell + 14)
+        page.paste(im, (x + (cell - im.width) // 2, y + 5), im)
+        pen.text((x + 4, y + cell), key.split('/', 1)[1][:cell // 6], fill='#3a3640')
+    page.save(os.path.join(REV, name), quality=88)
 
 
 def main():
@@ -99,13 +133,10 @@ def main():
         json.dump(done, f, ensure_ascii=False, indent='\t')
         f.write('\n')
     if done:
-        cols = 8
-        page = Image.new('RGB', (cols * 200, -(-len(done) // cols) * 200), '#f4ede0')
-        for i, e in enumerate(done.values()):
-            im = Image.open(os.path.join(OUT, *e['src'].split('/')[3:]))
-            im.thumbnail((190, 190))
-            page.paste(im, (i % cols * 200 + 5, i // cols * 200 + 5), im if im.mode == 'RGBA' else None)
-        page.save(os.path.join(REV, 'folha.jpg'), quality=88)
+        sheet('folha.jpg', done, 200, lambda e, im: im.thumbnail((190, 190)) or im)
+        faces = {k: e for k, e in done.items() if 'face' in e}
+        if faces:
+            sheet('rostos.jpg', faces, 110, portrait)
     print(len(done), 'de', len(cat['figuras']) + len(cat['cenas']), 'imagens; as outras seguem desenhadas em código')
 
 
