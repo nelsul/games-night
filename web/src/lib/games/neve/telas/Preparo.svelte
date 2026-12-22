@@ -16,6 +16,7 @@
 	const def = $derived(open ? heroDef(open) : null);
 	const taken = $derived(new Map(v.heroes.map((h) => [h.id, h.owner])));
 	const myTurn = $derived(v.picker === jogo.me);
+	const own = $derived(v.heroes.filter((h) => h.owner === jogo.me).length);
 	const full = $derived(v.heroes.length >= 3);
 	const level = $derived(levels[v.difficulty]);
 
@@ -24,7 +25,8 @@
 		sfx.tap();
 	}
 	async function choose() {
-		if (await jogo.act({ type: 'pick', hero: open })) open = '';
+		// The host can choose for whoever's turn it is: their phone may be off.
+		if (await jogo.act({ type: 'pick', hero: open, for: myTurn ? undefined : v.picker })) open = '';
 	}
 	async function back(id: string) {
 		if (await jogo.act({ type: 'unpick', hero: id })) open = '';
@@ -61,7 +63,7 @@
 	{#if full && jogo.host}
 		<button class="nv-btn main" disabled={jogo.locked} onclick={() => jogo.act({ type: 'depart' })}>Pegar a estrada</button>
 	{:else}
-		<p class="state" role="status">{full ? 'Esperando o anfitrião abrir a estrada' : myTurn ? (v.heroes.length ? 'Escolha mais um herói' : 'Escolha um herói') : `Vez de ${jogo.person(v.picker ?? '')} escolher`}</p>
+		<p class="state" role="status">{full ? 'Esperando o anfitrião abrir a estrada' : myTurn ? (own ? 'Escolha mais um herói' : 'Escolha um herói') : `Vez de ${jogo.waited(v.picker ?? '')} escolher`}</p>
 	{/if}
 </footer>
 
@@ -91,7 +93,7 @@
 			{#if owner}
 				{#if owner === jogo.me || jogo.host}<button class="nv-btn" disabled={jogo.locked} onclick={() => back(def.id)}>Devolver {def.name}</button>{:else}<p class="state">{def.name} vai com {jogo.person(owner)}.</p>{/if}
 			{:else}
-				<button class="nv-btn main" disabled={jogo.locked || !myTurn || full} onclick={choose}>{full ? 'A comitiva está completa' : myTurn ? `Escolher ${def.name}` : `Vez de ${jogo.person(v.picker ?? '')}`}</button>
+				<button class="nv-btn" class:main={myTurn || full || !jogo.host} disabled={jogo.locked || !(myTurn || jogo.host) || full} onclick={choose}>{full ? 'A comitiva está completa' : myTurn ? `Escolher ${def.name}` : jogo.host ? `Escolher por ${jogo.person(v.picker ?? '')}` : `Vez de ${jogo.person(v.picker ?? '')}`}</button>
 			{/if}
 		{/snippet}
 	</Folha>
@@ -232,7 +234,7 @@
 		border-color: var(--nv-ember);
 	}
 	.state {
-		margin: 0;
+		margin-block: 0;
 		min-height: 48px;
 		display: grid;
 		place-items: center;
@@ -319,7 +321,33 @@
 			font-size: 13.5px;
 		}
 	}
+	@media (max-width: 359px) {
+		.hero {
+			grid-template-columns: 54px 1fr;
+			padding-right: 4px;
+		}
+		.info,
+		.info small {
+			font-size: 11px;
+		}
+		.info b {
+			font-size: 17px;
+		}
+	}
+	@media (max-height: 460px) {
+		.bar {
+			flex-direction: row;
+			align-items: center;
+		}
+	}
 	@media (max-height: 620px) {
+		/* The next row shows its head: there is more below. */
+		.hero {
+			height: 128px;
+		}
+		.fig {
+			height: 112px;
+		}
 		.place small {
 			display: none;
 		}

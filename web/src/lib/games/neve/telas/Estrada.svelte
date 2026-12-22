@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The road: the map in the middle, the days on top, the company at the bottom. Everyone
 	// moves at the same time; the day turns when the whole company has camped.
+	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { ms } from '$lib/feel.svelte';
 	import Glifo from '../art/Glifo.svelte';
@@ -13,6 +14,7 @@
 	import CartaoHeroi from '../partes/CartaoHeroi.svelte';
 	import Diario from '../partes/Diario.svelte';
 	import Folha from '../partes/Folha.svelte';
+	import PorOutro from '../partes/PorOutro.svelte';
 	import Lugar from './Lugar.svelte';
 	import Vila from './Vila.svelte';
 
@@ -47,22 +49,37 @@
 
 	// Someone standing at a place that needs an answer: this person's own, or one they chose to
 	// watch. A roll left waiting comes first.
-	const busy = $derived(jogo.playing || jogo.controlled.some((h) => h.roll) ? undefined : (jogo.controlled.find((h) => h.busy && !h.roll) ?? v.heroes.find((h) => h.id === watching && h.busy)));
+	const busy = $derived(jogo.held || jogo.controlled.some((h) => h.roll) ? undefined : (jogo.controlled.find((h) => h.busy && !h.roll) ?? v.heroes.find((h) => h.id === watching && h.busy)));
 
-	// What was picked no longer stands once the hero has moved, or another one is chosen.
 	$effect(() => {
-		void me?.id;
-		void me?.x;
-		void me?.y;
-		target = null;
+		if (watching && !v.heroes.some((h) => h.id === watching && h.busy)) watching = '';
 	});
 
+	// What was picked no longer stands once the hero has moved, or another one is chosen. News
+	// about somebody else doesn't touch it.
+	const spot = $derived(me ? `${me.id}:${me.x},${me.y}` : '');
+	let was = '';
+	$effect(() => {
+		void spot;
+		target = null;
+		// For screen readers: where a walk ended.
+		untrack(() => {
+			if (me && was && was !== spot && was.split(':')[0] === me.id) jogo.said = `${heroName(me.id)} chegou: ${at?.name ?? ground[v.map?.tiles.find((t) => t.x === me.x && t.y === me.y)?.t ?? ''] ?? ''}. ${steps(me.steps)}.`;
+			was = spot;
+		});
+	});
+
+	/** The card about the place goes to whichever end of the map leaves the place in sight. */
+	let above = $state(false);
 	function pick(x: number, y: number) {
 		if (target?.x === x && target?.y === y) {
 			target = null;
 			return;
 		}
 		target = me && me.x === x && me.y === y ? null : { x, y };
+		if (!target) return;
+		above = map?.low(x, y) ?? false;
+		jogo.said = step ? `Destino: ${goal?.name ?? ground[tile?.t ?? '']}, ${steps(step.cost)}. Enter de novo para ${foes.length ? 'encarar' : 'ir'}, Esc para desistir.` : 'Fora de alcance hoje.';
 	}
 	async function go() {
 		if (!me || !target) return;
@@ -71,33 +88,44 @@
 		await jogo.act({ type: 'move', hero: me.id, x, y, with: together && others.length > 0 });
 	}
 	function end() {
-		if (jogo.controlled.length > 1 ? late.length : me && me.steps > 0) jogo.open({ kind: 'encerrar' });
+		if ((jogo.controlled.length > 1 ? late.length : me && me.steps > 0) || march) jogo.open({ kind: 'encerrar' });
 		else camp(true);
 	}
 	async function camp(all: boolean) {
 		jogo.close();
 		if (!me) return;
-		await jogo.act({ type: 'end_day', hero: (all ? (jogo.controlled.find((h) => !h.done) ?? me) : me).id, all });
+		const day = v.day;
+		if (!all) return void (await jogo.act({ type: 'end_day', hero: me.id, day }));
+		// One person's heroes at a time: the host may be playing for others too.
+		const up = jogo.controlled.filter((h) => !h.done);
+		for (const h of up.filter((o, i) => up.findIndex((b) => b.owner === o.owner) === i)) {
+			if (v.day !== day || !(await jogo.act({ type: 'end_day', hero: h.id, all: true, day }))) return;
+		}
 	}
 	function card(id: string) {
 		const h = jogo.hero(id)!;
 		if (jogo.can(id)) {
-			if (jogo.sel === id || jogo.controlled.length === 1) jogo.open({ kind: 'ficha', hero: id });
+			if (jogo.current?.id === id || jogo.controlled.length === 1) jogo.open({ kind: 'ficha', hero: id });
 			jogo.sel = id;
 		} else if (h.busy) watching = id;
 		else jogo.open({ kind: 'ficha', hero: id });
 		map?.show(h.x, h.y);
 	}
 	const ground: Record<string, string> = { estrada: 'Estrada', campo: 'Campo', floresta: 'Floresta', charco: 'Charco', encosta: 'Encosta', neve_funda: 'Neve funda', agua: 'Água', penhasco: 'Penhasco' };
+	/** Out of steps at a place with something else to do: the forced march is asked at the end. */
+	const march = $derived(!!me && !me.done && me.steps === 0 && !me.marched && !!(town || enterable));
+	const camping = $derived((jogo.controlled.length > 1 ? jogo.controlled : me ? [me] : []).filter((h) => !h.done));
 	const steps = (n: number) => (n === 1 ? '1 passo' : `${n} passos`);
 </script>
+
+<svelte:window onkeydown={(e) => e.key === 'Escape' && !jogo.sheet && (target = null)} />
 
 <div class="road">
 	<div class="board">
 		<div class="sky">
 			<Calendario />
 			<div class="purse">
-				<span class="res" role="img" aria-label="{v.candles} Velas"><Glifo nome="vela" size={17} />{v.candles}</span>
+				<span class="res" role="img" aria-label={v.candles === 1 ? '1 Vela' : `${v.candles} Velas`}><Glifo nome="vela" size={17} />{v.candles}</span>
 				<span class="res" role="img" aria-label="{v.purse} de ouro"><Glifo nome="ouro" size={16} />{v.purse}</span>
 				<span class="season">{seasonName[v.season]}</span>
 				{#each v.omens as o (o.name)}<button class="omen" onclick={() => jogo.open({ kind: 'calendario' })}><Glifo nome="sineta" size={13} />{o.name}</button>{/each}
@@ -105,9 +133,12 @@
 		</div>
 
 		<div class="map">
-			<Mapa bind:this={map} {target} onpick={pick} colors={palettes[v.season] ?? palettes.dourado} />
+			<Mapa bind:this={map} {target} onpick={pick} ongo={() => step && go()} colors={palettes[v.season] ?? palettes.dourado} />
+			{#if !target && v.day === 1 && me && !me.done && !me.busy && me.steps > 0 && town && v.heroes.every((h) => h.x === me.x && h.y === me.y)}
+				<p class="goal above hint">Toque num hexágono claro do mapa para escolher aonde {heroName(me.id)} vai.</p>
+			{/if}
 			{#if target && (goal || tile)}
-				<div class="goal" in:fly={{ y: 10, duration: ms(150) }}>
+				<div class="goal" class:above in:fly={{ y: 10, duration: ms(150) }}>
 					{#if foes.length}<Retrato tipo="inimigo" id={foes[0].def} size={40} ring="#b5524a" />{/if}
 					<div>
 						<b>{goal ? goal.name : ground[tile?.t ?? '']}</b>
@@ -125,7 +156,7 @@
 			{#if target && step && me}
 				<div class="acts">
 					{#if others.length}
-						<button class="nv-btn side" class:on={together} aria-pressed={together} onclick={() => (together = !together)}>{together ? 'Todos juntos' : `Só ${heroName(me.id)}`}</button>
+						<button class="nv-btn side" class:on={together} aria-pressed={together} onclick={() => (together = !together)}><span><small>Quem vai: trocar</small>{together ? 'Todos juntos' : `Só ${heroName(me.id)}`}</span></button>
 					{:else}<button class="nv-btn side" onclick={() => (target = null)}>Cancelar</button>{/if}
 					<button class="nv-btn main" disabled={jogo.locked} onclick={go}><Glifo nome={foes.length ? 'lutar' : 'passo'} size={18} />{foes.length ? 'Encarar' : 'Ir'} ({steps(step.cost)})</button>
 				</div>
@@ -136,8 +167,9 @@
 					{#if !me}
 						<p class="state">Só assistindo.</p>
 					{:else if allMine}
-						<p class="state">{waiting.length ? `Esperando ${join([...new Set(waiting.map((h) => jogo.person(h.owner)))])}` : 'O dia está virando'}</p>
-						{#if me.rested !== 'inn'}<button class="nv-btn side" disabled={jogo.locked} onclick={() => jogo.act({ type: 'wake', hero: me.id })}>Levantar</button>{/if}
+						<p class="state">{waiting.length ? `Esperando ${join([...new Set(waiting.map((h) => jogo.waited(h.owner)))])}` : 'O dia está virando'}</p>
+						<PorOutro hero={waiting[0]} />
+						{#if !me.rested}<button class="nv-btn side" disabled={jogo.locked} onclick={() => jogo.act({ type: 'wake', hero: me.id })}>Levantar</button>{/if}
 					{:else if me.done}
 						<button class="nv-btn main" onclick={() => (jogo.sel = jogo.controlled.find((h) => !h.done)?.id ?? '')}>Ir para {heroName(jogo.controlled.find((h) => !h.done)?.id)}</button>
 					{:else}
@@ -147,7 +179,7 @@
 							<button class="nv-btn main" disabled={jogo.locked} onclick={() => jogo.act({ type: 'enter', hero: me.id })}>Entrar</button>
 						{/if}
 						{#if !town && !enterable && me.steps === 0 && !me.marched}
-							<button class="nv-btn side" disabled={jogo.locked} onclick={() => jogo.act({ type: 'march', hero: me.id })}><span>Marcha forçada<small>Vigor {me.march}%, 2 slots</small></span></button>
+							<button class="nv-btn side" disabled={jogo.locked} onclick={() => jogo.act({ type: 'march', hero: me.id })}><span>Marchar mais<small>Vigor {me.march}%, 2 slots</small></span></button>
 						{/if}
 						<button class="nv-btn" class:main={!town && !enterable} class:side={town || enterable} disabled={jogo.locked} onclick={end}><Glifo nome="lua" size={18} />{town || enterable ? 'Acampar' : 'Encerrar o dia'}</button>
 					{/if}
@@ -168,8 +200,11 @@
 	<Vila heroId={jogo.sheet.hero} />
 {:else if jogo.sheet?.kind === 'encerrar' && me}
 	<Folha title="Encerrar o dia?" onclose={jogo.close}>
-		<p class="ask">{join((jogo.controlled.length > 1 ? late : [me]).map((h) => `${heroName(h.id)} ainda tem ${steps(h.steps)}`))}. Passo que sobra não fica para amanhã.</p>
-		<p class="ask nv-muted">Dormir na estrada cura 15% da vida (10% na geada e na neve). Com um aliado a até 1 hexágono, cada um ganha 1 Brasa.</p>
+		{@const left = camping.filter((h) => h.steps > 0)}
+		{#if left.length}<p class="ask">{join(left.map((h) => `${heroName(h.id)} ainda tem ${steps(h.steps)}`))}. Passo que sobra não fica para amanhã.</p>{/if}
+		<ul class="ask">{#each camping as h (h.id)}<li><Retrato id={h.id} size={28} /><span><b>{heroName(h.id)}</b> {h.night}</span></li>{/each}</ul>
+		<p class="ask nv-muted">Isso é o que cada um ganha dormindo onde está. Perto de um aliado (até 1 hexágono), 1 Brasa; junto a um fogo, todas.</p>
+		{#if march}<button class="nv-btn" disabled={jogo.locked} onclick={() => (jogo.close(), jogo.act({ type: 'march', hero: me.id }))}><span>Marcha forçada de {heroName(me.id)}<small>Vigor {me.march}%, 2 slots: 1 passo por sucesso, ou −3 de vida</small></span></button>{/if}
 		{#snippet foot()}
 			<button class="nv-btn main" disabled={jogo.locked} onclick={() => camp(true)}>{jogo.controlled.length > 1 ? 'Todos acampam' : 'Acampar'}</button>
 			{#if jogo.controlled.length > 1 && !me.done}<button class="nv-btn" disabled={jogo.locked} onclick={() => camp(false)}>Só {heroName(me.id)} acampa</button>{/if}
@@ -197,10 +232,10 @@
 		display: flex;
 		align-items: center;
 		gap: 12px;
+		flex-wrap: wrap;
+		row-gap: 4px;
 		min-height: 24px;
 		font-size: 13px;
-		overflow-x: auto;
-		scrollbar-width: none;
 	}
 	.res {
 		display: inline-flex;
@@ -253,6 +288,16 @@
 		border-radius: 12px;
 		background: var(--nv-paper);
 		box-shadow: 0 4px 16px rgba(40, 38, 48, 0.22);
+	}
+	.goal.hint {
+		margin: 0;
+		font-size: 14px;
+		line-height: 1.35;
+		pointer-events: none;
+	}
+	.goal.above {
+		top: 8px;
+		bottom: auto;
 	}
 	.goal b {
 		display: block;
@@ -330,9 +375,35 @@
 		margin: 0;
 		line-height: 1.45;
 	}
+	ul.ask {
+		padding: 0;
+		list-style: none;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	ul.ask li {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
 	h2 {
 		margin: 0 0 8px;
 		font: 600 21px/1.2 var(--nv-serif);
+	}
+	/* A phone on its side: the map gets one half, everything else the other. */
+	@media (min-width: 560px) and (max-width: 899px) and (max-height: 500px) {
+		.board {
+			display: grid;
+			grid-template: auto 1fr / 1fr 1fr;
+		}
+		.map {
+			grid-area: 1 / 2 / 3 / 3;
+		}
+		.bar {
+			align-self: end;
+			border-top: 0;
+		}
 	}
 	@media (min-width: 900px) {
 		.road {

@@ -6,7 +6,8 @@ export const rules = [
 	'Depois de rolar, gaste Brasa para reacender os slots que falharam. Azar dá Faíscas, e 4 Faíscas viram 1 Brasa.',
 	'Quem está a até 2 hexágonos entra na luta. Os inimigos mostram o que vão fazer antes de vocês agirem.',
 	'As habilidades de ataque vêm da arma. Cada herói tem uma habilidade própria, uma vez por combate.',
-	'Ninguém morre: quem cai levanta gastando uma Vela da comitiva. Sem Vela, a comitiva perde 2 dias.',
+	'Defender corta o dano pela metade até a próxima vez e dá uma Faísca. Quem foge sai da luta sozinho e perde os passos do dia.',
+	'Ninguém morre: quem cai levanta gastando uma Vela da comitiva. Sem Vela, cada um que caiu custa 2 dias.',
 	'O calendário mostra o que vem: os Presságios e a Primeira Neve. Depois da neve o frio apaga Brasas, e no fim do último dia o passo fecha.',
 	'Parem nos marcos da Comitiva. Cada um dá uma bênção, e todos contam na hora de enfrentar a Invernia.'
 ];

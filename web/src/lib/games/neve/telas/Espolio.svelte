@@ -13,8 +13,10 @@
 	const l = $derived(v.loot!);
 	const taken = $derived(l.items.some((i) => i.by));
 	const left = $derived(l.items.filter((i) => !i.by).length);
-	const room = $derived(v.bag_size - v.bag.length);
+	const room = $derived(Math.max(0, v.bag_size - v.bag.length));
 	const over = $derived(!l.one && left > room);
+	// Each one dresses their own heroes; the host, anyone's.
+	const dressed = $derived(v.heroes.filter((h) => jogo.host || h.owner === jogo.me));
 	const wearable = (id: string) => ['arma', 'traje', 'acessorio'].includes(item(id).kind);
 	let dress = $state(-1);
 	let bag = $state(false);
@@ -39,7 +41,7 @@
 				{:else if !(l.one && taken)}
 					{#if dress === i}
 						<div class="acts">
-							{#each v.heroes as h (h.id)}
+							{#each dressed as h (h.id)}
 								{#if item(it.item).kind === 'acessorio'}
 									{#each [0, 1] as n (n)}<button class="nv-btn small" disabled={jogo.locked} onclick={() => take(i, h.id, n ? '1' : undefined)}>{heroName(h.id)}<small>{h.trinkets[n] ? `troca ${item(h.trinkets[n]).name}` : 'lugar vazio'}</small></button>{/each}
 								{:else}
@@ -51,7 +53,7 @@
 						<button class="nv-link" onclick={() => (dress = -1)}>Cancelar</button>
 					{:else}
 						<div class="two">
-							{#if wearable(it.item)}<button class="nv-btn small" disabled={jogo.locked} onclick={() => (dress = i)}>Vestir em…</button>{/if}
+							{#if wearable(it.item) && dressed.length}<button class="nv-btn small" disabled={jogo.locked} onclick={() => (dress = i)}>Equipar em…</button>{/if}
 							<button class="nv-btn small" disabled={jogo.locked || room < 1} onclick={() => take(i)}>{room < 1 ? 'Alforje cheio' : 'Guardar'}</button>
 						</div>
 					{/if}

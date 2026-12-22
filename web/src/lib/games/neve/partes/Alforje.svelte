@@ -16,11 +16,15 @@
 	const wearable = $derived(it && ['arma', 'traje', 'acessorio'].includes(it.kind));
 	let sure = $state(false);
 
-	// What was open left the bag: nothing is open any more.
+	// Somebody else may take or drop things meanwhile: what is open stays open while it is
+	// still in the bag, wherever it went.
 	let was = '';
+	let had = 0;
 	$effect(() => {
-		if (was && open !== was) at = -1;
-		was = at >= 0 ? open : '';
+		const n = v.bag.filter((id) => id === was).length;
+		if (was && open !== was) at = n && n >= had ? v.bag.indexOf(was) : -1;
+		was = at >= 0 ? (v.bag[at] ?? '') : '';
+		had = v.bag.filter((id) => id === was).length;
 	});
 	function pick(i: number) {
 		was = '';
@@ -38,7 +42,7 @@
 	}
 </script>
 
-<p class="nv-muted">{v.bag.length} de {v.bag_size} lugares.{road ? '' : ' Fora da estrada, só dá para olhar.'}</p>
+<p class="nv-muted">{v.bag.length > v.bag_size ? `${v.bag.length} coisas onde cabem ${v.bag_size}: sem comprar nem guardar mais até sobrar lugar.` : `${v.bag.length} de ${v.bag_size} lugares.`}{road ? '' : ' Fora da estrada, só dá para olhar.'}</p>
 <div class="grid">
 	{#each Array(Math.max(v.bag_size, v.bag.length)) as _, i (i)}
 		{@const id = v.bag[i]}
@@ -48,7 +52,7 @@
 	{/each}
 </div>
 {#if open && it}
-	<div class="nv-card">
+	<div class="nv-card" {@attach (n) => n.scrollIntoView({ block: 'nearest' })}>
 		<CartaoItem id={open} />
 		{#if road && actor}
 			{#if wearable}

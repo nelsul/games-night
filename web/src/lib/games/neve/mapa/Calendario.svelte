@@ -23,7 +23,7 @@
 	<ol>
 		<li><span class="n">{v.day}</span><b>Hoje</b></li>
 		{#each v.calendar.toSorted((a, b) => a.day - b.day) as m (m.kind + m.day)}
-			<li class:past={m.day < v.day || m.down}>
+			<li class:past={m.down || (m.kind !== 'pressagio' && m.day < v.day)}>
 				<span class="n">{m.day}</span>
 				<Glifo nome={icon[m.kind]} size={22} />
 				<span>
@@ -147,8 +147,13 @@
 		font-size: 13.5px;
 		line-height: 1.35;
 	}
-	.past {
-		opacity: 0.55;
+	.past :global(svg),
+	.past .n {
+		opacity: 0.5;
+	}
+	.past b {
+		color: var(--nv-ink-2);
+		text-decoration: line-through;
 	}
 	.n {
 		flex: none;

@@ -10,6 +10,7 @@
 	import { attrIcons, attrs, heroName } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import Folha from '../partes/Folha.svelte';
+	import PorOutro from '../partes/PorOutro.svelte';
 	import type { Choice, Hero } from '../types';
 
 	let { hero, onclose }: { hero: Hero; onclose: () => void } = $props();
@@ -20,16 +21,18 @@
 	const scene = $derived(b.kind === 'marco' || b.kind === 'sitio' ? (b.def ?? '') : `combate/${region}`);
 	const mark = $derived(b.kind === 'marco');
 
+	// The music box, once a visit: news about somebody else doesn't start it over.
+	const memory = $derived(mark && !b.over ? `${hero.id}:${b.def}` : '');
 	$effect(() => {
-		if (mark && !b.over) sfx.mark();
+		if (memory) sfx.mark();
 	});
 
 	const leave = () => (mine ? jogo.act({ type: 'leave', hero: hero.id }) : onclose());
-	const choose = (c: Choice) => jogo.act({ type: 'choose', hero: hero.id, option: c.option ?? c.id, ally: c.ally });
+	const choose = (c: Choice) => jogo.act({ type: 'choose', hero: hero.id, option: c.option ?? c.id, ally: c.ally, item: c.item, room: b.rooms ? (b.room ?? 0) : undefined });
 	const attrIcon = (name?: string) => attrIcons[attrs.indexOf(name ?? '')] ?? 'vigor';
 </script>
 
-<Folha title={b.name} onclose={leave} wide={mark}>
+<Folha title={b.name} onclose={leave} wide={mark || b.kind === 'sitio'}>
 	{#snippet art()}<Cena id={scene} />{/snippet}
 	{#if b.rooms && b.rooms > 1}
 		<p class="rooms nv-muted">Sala {(b.room ?? 0) + 1} de {b.rooms}<span aria-hidden="true">{#each Array(b.rooms) as _, i (i)}<i class:on={i <= (b.room ?? 0)}></i>{/each}</span></p>
@@ -41,6 +44,7 @@
 	</div>
 	{#if b.result}<p class="result" role="status">{b.result}</p>{/if}
 	{#if !b.over}
+		{#if b.choices.some((c) => c.slots) && !b.choices.some((c) => c.ally)}<p class="nv-muted">Quem tenta é {heroName(hero.id)}.</p>{/if}
 		<div class="choices" class:pair={mark && b.choices.length === 2}>
 			{#each b.choices as c (c.id)}
 				<button class="choice" disabled={!mine || jogo.locked || !!c.why} onclick={() => choose(c)}>
@@ -54,7 +58,7 @@
 				</button>
 			{/each}
 		</div>
-		{#if !mine}<p class="nv-muted">{jogo.person(hero.owner)} está escolhendo por {heroName(hero.id)}.</p>{/if}
+		{#if !mine}<p class="nv-muted">{jogo.waited(hero.owner)} está escolhendo por {heroName(hero.id)}.</p><PorOutro {hero} />{/if}
 	{/if}
 	{#snippet foot()}
 		<button class="nv-btn" class:main={b.over} disabled={jogo.locked} onclick={leave}>{!mine ? 'Voltar ao mapa' : b.over ? 'Seguir viagem' : 'Deixar para depois'}</button>

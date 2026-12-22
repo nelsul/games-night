@@ -6,13 +6,15 @@
 	import Figura from '../art/Figura.svelte';
 	import Glifo from '../art/Glifo.svelte';
 	import Retrato from '../art/Retrato.svelte';
-	import { atLeast, glyphOf, heroName, item } from '../dados';
+	import { atLeast, glyphOf, heroName, inName, item, statusDef } from '../dados';
 	import { heroKey, useJogo } from '../jogo.svelte';
 	import Brasas from '../partes/Brasas.svelte';
 	import CartaoInimigo from '../partes/CartaoInimigo.svelte';
 	import Estados from '../partes/Estados.svelte';
 	import Fila from '../partes/Fila.svelte';
 	import Folha from '../partes/Folha.svelte';
+	import PorOutro from '../partes/PorOutro.svelte';
+	import { arrows } from '../partes/teclas';
 	import Vida from '../partes/Vida.svelte';
 	import type { Foe, Hero } from '../types';
 
@@ -21,8 +23,11 @@
 	const f = $derived(v.fight!);
 	const actor = $derived(jogo.hero(f.acting));
 	const acts = $derived(f.acts);
-	const mine = $derived(!!actor && !!acts && jogo.can(actor.id) && !jogo.playing && !actor.roll);
+	const mine = $derived(!!actor && !!acts && jogo.can(actor.id) && !jogo.held && !actor.roll);
 	const inside = $derived(jogo.controlled.some((h) => f.heroes.includes(h.id)));
+	const ran = $derived(jogo.controlled.some((h) => f.left?.includes(h.id)));
+	// The fallen leave the stage once what brought them down has been shown.
+	const stage = $derived(f.foes.filter((e) => (e.hp > 0 && !e.fled) || jogo.stage.includes(e.id)));
 	const fighters = $derived(f.heroes.map((id) => jogo.hero(id)).filter((h): h is Hero => !!h));
 
 	// ---- What is being chosen ----
@@ -31,13 +36,16 @@
 	let foeAim = $state(0);
 	let allyAim = $state('');
 
+	let sure = $state(false);
+
 	// Each turn starts from the basic attack, on the creature aimed at last if it still stands.
+	// News that changes nothing here leaves what was being chosen alone.
+	const turn = $derived(`${f.round}:${f.at}:${f.acting}:${acts?.class.why ?? ''}:${acts?.hourglass ?? ''}`);
 	$effect(() => {
-		void f.acting;
-		void f.round;
-		void v.seq;
+		void turn;
 		pick = { kind: 'basica' };
 		allyAim = '';
+		sure = false;
 	});
 
 	const ability = $derived(pick.kind === 'basica' ? acts?.abilities[0] : pick.kind === 'especial' ? acts?.abilities[1] : undefined);
@@ -53,33 +61,53 @@
 		return ability?.side === 'inimigo' || ability?.side === 'aliado' ? ability.side : '';
 	});
 	const up = (e: Foe) => e.hp > 0 && !e.fled;
-	const outOf = (e: Foe) => (pick.kind === 'item' ? false : !!(ability ?? basic)?.aims?.find((a) => a.foe === e.id)?.out);
+	/** What the choice does to each creature: a class blow has numbers of its own. */
+	const aims = $derived(pick.kind === 'classe' ? acts?.class.aims : ability?.aims);
+	const outOf = (e: Foe) => !!aims?.find((a) => a.foe === e.id)?.out;
 	const foes = $derived(f.foes.filter((e) => up(e) && !outOf(e)));
 	const allies = $derived(fighters.filter((h) => h.hp > 0 && !(pick.kind === 'classe' && h.id === actor?.id)));
 	const foe = $derived(foes.find((e) => e.id === foeAim) ?? foes[0]);
 	// The one worst off is the likely target of help.
 	const ally = $derived(allies.find((h) => h.id === allyAim) ?? [...allies].sort((a, b) => a.hp / a.max - b.hp / b.max)[0]);
 
-	const aim = $derived((ability ?? basic)?.aims?.find((a) => a.foe === foe?.id));
+	const aim = $derived(aims?.find((a) => a.foe === foe?.id));
 	const shown = $derived(ability ?? (pick.kind === 'classe' && acts?.class.side === 'inimigo' ? basic : undefined));
 	const chance = $derived(aim?.chance ?? shown?.chance ?? 0);
-	const numbers = $derived(shown?.heal ?? aim?.damage ?? []);
+	const numbers = $derived((shown?.heal ? shown.heal[(asks === 'aliado' ? ally?.id : actor?.id) ?? ''] : aim?.damage) ?? []);
+	const strong = $derived(numbers.some((n) => n > 0));
+	/** By successes. A blow on everyone may be worth more on one than on another: "6 a 8". */
+	const spread = $derived.by(() => {
+		const side = pick.kind === 'classe' ? (acts?.class.side === 'inimigo' ? basic?.side : '') : ability?.side;
+		const all = side === 'inimigos' && !shown?.heal ? (aims ?? []).filter((a) => !a.out).map((a) => a.damage) : [];
+		return numbers.map((n, k) => {
+			const ns = all.length ? all.map((d) => d[k] ?? 0) : [n];
+			const [lo, hi] = [Math.min(...ns), Math.max(...ns)];
+			return lo === hi ? `${lo}` : `${lo} a ${hi}`;
+		});
+	});
+	const words = $derived(pick.kind === 'classe' ? acts?.class.text : shown?.text);
 
 	const label = $derived.by(() => {
 		if (!acts) return '';
-		const on = asks === 'inimigo' && foe ? ` em ${foe.name}` : asks === 'aliado' && ally ? ` em ${heroName(ally.id)}` : '';
+		const on = asks === 'inimigo' && foe ? ` ${inName(foe.name)}` : asks === 'aliado' && ally ? ` em ${heroName(ally.id)}` : '';
 		if (pick.kind === 'item') return `${item(pick.item).name}${on}`;
 		if (pick.kind === 'classe') return `${acts.class.name}${on}`;
 		return `${ability?.name ?? ''}${on}`;
 	});
 	const ready = $derived(mine && !jogo.locked && (asks !== 'inimigo' || !!foe) && (asks !== 'aliado' || !!ally) && !(ability?.side === 'inimigos' && !foes.length) && !(pick.kind === 'classe' && acts?.class.side === 'inimigo' && !foes.length));
 
+	/** Once something is done, the next choice starts afresh, the same hero's or not. */
+	async function act(action: Parameters<typeof jogo.act>[0]) {
+		if (!(await jogo.act(action))) return;
+		pick = { kind: 'basica' };
+		sure = false;
+	}
 	function confirm() {
 		if (!actor) return;
 		const who = { target: asks === 'inimigo' ? foe?.id : undefined, ally: asks === 'aliado' ? ally?.id : undefined };
-		if (pick.kind === 'item') jogo.act({ type: pick.bySkill ? 'class' : 'item', hero: actor.id, item: pick.item, ...who });
-		else if (pick.kind === 'classe') jogo.act({ type: 'class', hero: actor.id, ...who });
-		else jogo.act({ type: 'ability', hero: actor.id, ability: pick.kind, ...who });
+		if (pick.kind === 'item') act({ type: pick.bySkill ? 'class' : 'item', hero: actor.id, item: pick.item, ...who });
+		else if (pick.kind === 'classe') act({ type: 'class', hero: actor.id, ...who });
+		else act({ type: 'ability', hero: actor.id, ability: pick.kind, ...who });
 	}
 	function onfoe(e: Foe) {
 		if (mine && asks === 'inimigo' && !outOf(e) && foe?.id !== e.id) foeAim = e.id;
@@ -91,11 +119,18 @@
 	}
 	const usable = $derived([...new Set(v.bag)].filter((id) => item(id).kind === 'consumivel' && item(id).where !== 'estrada'));
 	const looked = $derived(jogo.sheet?.kind === 'inimigo' ? f.foes.find((e) => e.id === (jogo.sheet as { foe: number }).foe) : undefined);
-	let sure = $state(false);
-	$effect(() => {
-		void v.seq;
-		sure = false;
-	});
+	const about = (h: Hero) =>
+		[
+			heroName(h.id),
+			f.acting === h.id ? 'é a vez' : '',
+			h.hp <= 0 ? 'caiu' : `${h.hp} de ${h.max} de vida`,
+			`${h.brasa} de ${h.max_brasa} Brasas`,
+			f.guard.includes(h.id) ? 'em guarda' : '',
+			f.cover.for === h.id ? `${heroName(f.cover.by)} protege` : '',
+			...h.status.map((s) => statusDef(s.id).name)
+		]
+			.filter(Boolean)
+			.join(', ');
 </script>
 
 <div class="fight">
@@ -103,13 +138,13 @@
 		<div class="back"><Cena id={f.tower ? 'combate/torre' : `combate/${f.region}`} /></div>
 		<Fila />
 		<div class="foes">
-			{#each f.foes as e (e.id)}<CartaoInimigo foe={e} aimed={mine && asks === 'inimigo' && foe?.id === e.id} open={mine && asks === 'inimigo' && !outOf(e)} out={mine && outOf(e)} onpick={() => onfoe(e)} />{/each}
+			{#each stage as e (e.id)}<CartaoInimigo foe={e} aimed={mine && asks === 'inimigo' && foe?.id === e.id} open={mine && asks === 'inimigo' && !outOf(e)} out={mine && outOf(e)} onpick={() => onfoe(e)} />{/each}
 		</div>
 		<div class="heroes">
 			{#each fighters as h (h.id)}
 				{@const aimed = mine && asks === 'aliado' && ally?.id === h.id}
 				<div class="hero {jogo.fx[heroKey(h.id)] ?? ''}" class:now={f.acting === h.id} class:down={h.hp <= 0} class:aimed class:open={mine && asks === 'aliado' && allies.some((a) => a.id === h.id)}>
-					<button onclick={() => onhero(h)} aria-label="{heroName(h.id)}, {h.hp} de {h.max} de vida{f.guard.includes(h.id) ? ', em guarda' : ''}{h.hp <= 0 ? ', caiu' : ''}">
+					<button onclick={() => onhero(h)} aria-label={about(h)}>
 						<span class="fig"><Figura tipo="heroi" id={h.id} height="100%" /></span>
 						<span class="plate">
 							<span class="name">{heroName(h.id)}{#if f.guard.includes(h.id)}<Glifo nome="defender" size={13} />{/if}{#if f.cover.for === h.id}<Retrato id={f.cover.by ?? ''} size={14} />{/if}</span>
@@ -125,16 +160,16 @@
 	</div>
 
 	<div class="panel">
-		{#if !inside}<p class="far">Você está longe demais para ajudar.</p>{/if}
+		{#if !inside && jogo.controlled.length}<p class="far">{ran ? 'Quem fugiu espera a luta acabar.' : 'Você está longe demais para ajudar.'}</p>{/if}
 		{#if mine && acts && actor}
 			<div class="what">
 				{#if shown}
-					<p><b>{numbers.slice(1).join(' / ')}</b> de {shown.heal ? 'cura' : 'dano'}{shown.magic ? ' mágico' : ''} · {shown.slots} {shown.slots > 1 ? 'slots' : 'slot'} a {chance}%</p>
-					<p class="nv-muted">Perfeito {atLeast(shown.slots, shown.slots, chance)}%{shown.slots > 1 ? ` · pelo menos ${shown.slots - 1}: ${atLeast(shown.slots - 1, shown.slots, chance)}%` : ''}{(pick.kind === 'classe' ? acts.class.text : shown.text) ? ` · ${pick.kind === 'classe' ? acts.class.text : shown.text}` : ''}</p>
+					<p>{#if strong}<b>{acts.ready ? spread.at(-1) : spread.slice(1).join(' / ')}</b> de {shown.heal ? 'cura' : 'dano'}{shown.magic ? ' mágico' : ''} ·{' '}{/if}{acts.ready ? 'Perfeito, sem rolar' : `${shown.slots} ${shown.slots > 1 ? 'slots' : 'slot'} a ${chance}%`}</p>
+					<p class="nv-muted">{acts.ready ? '' : `Perfeito ${atLeast(shown.slots, shown.slots, chance)}%${shown.slots > 1 ? ` · pelo menos ${shown.slots - 1}: ${atLeast(shown.slots - 1, shown.slots, chance)}%` : ''}`}{words ? `${acts.ready ? '' : ' · '}${words}` : ''}</p>
 				{:else if pick.kind === 'classe'}<p>{acts.class.text}</p>
 				{:else if pick.kind === 'item'}<p>{item(pick.item).text}</p>{/if}
 			</div>
-			<div class="picks" role="radiogroup" aria-label="Ações de {heroName(actor.id)}">
+			<div class="picks" role="radiogroup" aria-label="Ações de {heroName(actor.id)}" use:arrows>
 				{#each acts.abilities as a (a.id)}
 					<button role="radio" aria-checked={pick.kind === a.id} class:on={pick.kind === a.id} onclick={() => (pick = { kind: a.id })}>
 						<Glifo nome={a.side.startsWith('aliado') ? 'devocao' : a.magic ? 'magia' : glyphOf(actor.weapon)} size={18} /><span>{a.name}</span>
@@ -148,20 +183,18 @@
 			<div class="rest">
 				<button class="nv-btn small" disabled={jogo.locked || !usable.length} onclick={() => jogo.open({ kind: 'usar', bySkill: false })}><Glifo nome="alforje" size={16} />Item</button>
 				<button class="nv-btn small" disabled={jogo.locked} onclick={() => jogo.act({ type: 'defend', hero: actor.id })}><Glifo nome="defender" size={16} />Defender</button>
-				<button class="nv-btn small" disabled={jogo.locked} onclick={() => (sure ? jogo.act({ type: 'flee', hero: actor.id }) : (sure = true))}><Glifo nome="fugir" size={16} />{sure ? 'Fugir mesmo?' : `Fugir ${acts.flee}%`}</button>
+				<button class="nv-btn small" disabled={jogo.locked} onclick={() => (sure ? act({ type: 'flee', hero: actor.id }) : (sure = true))}><Glifo nome="fugir" size={16} />{sure ? 'Fugir mesmo?' : `Fugir ${acts.flee}%`}</button>
 				{#if acts.hourglass}<button class="nv-btn small" disabled={jogo.locked} onclick={() => jogo.act({ type: 'hourglass', hero: actor.id })}><Glifo nome="ampulheta" size={16} />Ampulheta</button>{/if}
 			</div>
 		{:else}
 			<p class="wait" role="status">
 				{#if actor && !jogo.playing}
-					{#if actor.roll}{jogo.can(actor.id) ? 'Decida sobre os slots que falharam.' : `${jogo.person(actor.owner)} está decidindo.`}
-					{:else}Vez de {heroName(actor.id)}, com {jogo.person(actor.owner)}.{/if}
+					{#if actor.roll}{jogo.can(actor.id) ? 'Decida sobre os slots que falharam.' : `${jogo.waited(actor.owner)} está decidindo.`}
+					{:else}Vez de {heroName(actor.id)}, com {jogo.waited(actor.owner)}.{/if}
 				{:else}&nbsp;{/if}
 			</p>
 			{#if jogo.playing}<p class="nv-muted skip">Toque para adiantar.</p>
-			{:else if actor && jogo.host && !jogo.can(actor.id)}
-				<button class="nv-btn small stand" onclick={() => (jogo.stand = [...jogo.stand, actor.id])}>Jogar por {jogo.person(actor.owner)}</button>
-			{/if}
+			{:else}<div class="stand"><PorOutro hero={actor} /></div>{/if}
 		{/if}
 	</div>
 </div>
@@ -284,8 +317,8 @@
 	}
 	.down .fig {
 		filter: grayscale(1);
-		opacity: 0.5;
-		transform: rotate(-78deg) translateX(-30%);
+		opacity: 0.45;
+		transform: rotate(-9deg) scale(0.72);
 		transform-origin: bottom;
 		transition: transform 0.4s;
 	}
@@ -434,7 +467,8 @@
 			display: none;
 		}
 	}
-	@media (min-width: 900px) {
+	/* Side by side: a computer, or a phone on its side, too short for one over the other. */
+	@media (min-width: 900px), (min-width: 560px) and (max-height: 500px) {
 		.fight {
 			flex-direction: row;
 			gap: 20px;
@@ -471,6 +505,42 @@
 		}
 		.wait {
 			flex: none;
+		}
+	}
+	@media (max-width: 359px) {
+		.picks button {
+			gap: 3px;
+			padding-inline: 3px;
+			font-size: 12px;
+		}
+		.rest :global(.nv-btn) {
+			gap: 4px;
+			padding-inline: 4px;
+			font-size: 12.5px;
+		}
+	}
+	@media (min-width: 560px) and (max-height: 500px) {
+		.fight {
+			gap: 8px;
+			padding: 0 8px 8px;
+		}
+		.panel {
+			flex: 1.15;
+			justify-content: flex-start;
+			gap: 6px;
+			min-height: 0;
+			padding: 8px;
+			overflow-y: auto;
+		}
+		.picks {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+		.picks button {
+			padding: 4px;
+			font-size: 12.5px;
+		}
+		.rest {
+			flex-wrap: nowrap;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

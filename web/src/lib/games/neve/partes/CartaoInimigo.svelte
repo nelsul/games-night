@@ -2,7 +2,7 @@
 	// A creature on the field: what it is about to do on top, then itself, its life and name.
 	import Figura from '../art/Figura.svelte';
 	import Glifo from '../art/Glifo.svelte';
-	import { heroName } from '../dados';
+	import { heroName, statusDef } from '../dados';
 	import { foeKey, useJogo } from '../jogo.svelte';
 	import type { Foe } from '../types';
 	import Estados from './Estados.svelte';
@@ -28,10 +28,10 @@
 			<small>{who}{intent.max ? ` até ${intent.max}` : ''}{!who && !intent.max ? (intent.text ?? '') : ''}</small>
 		{/if}
 	</div>
-	<button class="body" onclick={onpick} disabled={gone} aria-label="{foe.name}, {foe.hp} de {foe.max} de vida{intent ? `. Vai usar ${intent.name} ${who}${intent.max ? `, até ${intent.max} de dano` : ''}` : ''}{aimed ? '. Escolhido; tocar de novo abre a ficha' : open ? '. Escolher como alvo' : '. Abrir a ficha'}">
+	<button class="body" onclick={onpick} disabled={gone} aria-label="{foe.name}, {foe.hp} de {foe.max} de vida{foe.status.map((s) => `, ${statusDef(s.id).name}`).join('')}{intent ? `. Vai usar ${intent.name} ${who}${intent.max ? `, até ${intent.max} de dano` : ''}` : ''}{aimed ? '. Escolhido; tocar de novo abre a ficha' : open ? '. Escolher como alvo' : '. Abrir a ficha'}">
 		<span class="fig"><Figura tipo="inimigo" id={foe.def} height="min(100cqh, 100cqw)" /></span>
 		<span class="plate">
-			<span class="name">{foe.name}{#if foe.aloft} <small>voa</small>{/if}</span>
+			<span class="name">{foe.name}{#if foe.aloft}{' '}<small>(voa)</small>{/if}</span>
 			<Vida hp={foe.hp} max={foe.max} foe small />
 			<span class="st"><Estados list={foe.status} size={13} /></span>
 		</span>

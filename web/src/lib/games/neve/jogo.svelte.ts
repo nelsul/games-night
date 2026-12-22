@@ -2,11 +2,11 @@
 // its events say what happened since the last one, and this plays them in order (a roll
 // settles slot by slot, a creature strikes, a day turns) before showing the new state.
 // Nothing here decides a rule. Reloading in the middle just shows the latest view.
-import { getContext, setContext } from 'svelte';
+import { getContext, setContext, tick } from 'svelte';
 import { api, ApiError, type Room } from '$lib/api';
 import { haptic, reducedMotion } from '$lib/feel.svelte';
 import { sfx } from './audio/sfx';
-import { heroName, item, seasonName, statusDef } from './dados';
+import { heroName, inName, item, seasonName, statusDef } from './dados';
 import type { Action, GameEvent, Hero, Slot, View } from './types';
 
 export type Tone = 'bom' | 'mau' | 'neutro' | 'brasa';
@@ -51,6 +51,12 @@ export const heroKey = (id: string) => `h:${id}`;
 export const foeKey = (id: number) => `f:${id}`;
 
 const SLOT = 340;
+/** More than this since the last look (a phone that was locked): it goes straight to now. */
+const LONG = 45;
+/** So is this many actions at once: a phone sees them one by one while it is awake. */
+const MANY = 4;
+/** Sheets with something to read, which somebody else's news doesn't close. */
+const READING = ['alforje', 'diario', 'calendario', 'menu', 'regras'];
 
 export class Jogo {
 	room = $state.raw<Room>()!;
@@ -80,6 +86,11 @@ export class Jogo {
 	/** For screen readers: the last thing that happened. */
 	said = $state('');
 
+	/** The creatures that were up when what is playing began: they stay on stage until it ends. */
+	stage = $state<number[]>([]);
+
+	private match = '';
+	private rev = 0;
 	private last = 0;
 	private queue: View | null = null;
 	private run = 0;
@@ -94,12 +105,16 @@ export class Jogo {
 		this.v = view;
 		this.room = room;
 		this.last = view.seq;
+		this.match = view.match;
+		this.rev = view.rev;
 		this.onroom = onroom;
 	}
 
 	// ---- Who and what ----
 
-	locked = $derived.by(() => this.busy || (this.playing && this.holding));
+	/** What is playing is for this person to watch before doing anything else. */
+	held = $derived.by(() => this.playing && this.holding);
+	locked = $derived.by(() => this.busy || this.held);
 
 	hero(id?: string): Hero | undefined {
 		return this.v.heroes.find((h) => h.id === id);
@@ -116,6 +131,26 @@ export class Jogo {
 		if (userId === this.me) return 'Você';
 		return this.room.players.find((p) => p.id === userId)?.name ?? 'Alguém';
 	}
+	away(userId: string): boolean {
+		return userId !== this.me && this.room.players.find((p) => p.id === userId)?.online === false;
+	}
+	/** The person everyone waits for, and whether their phone is off. */
+	waited(userId: string): string {
+		return this.person(userId) + (this.away(userId) ? ' (sem conexão)' : '');
+	}
+	/** The host plays for someone else, with all their heroes, until they are back or the host
+	 *  gives it back. */
+	standIn(id: string) {
+		this.stand = [...new Set([...this.stand, ...this.kin(id)])];
+	}
+	/** All the heroes of the person one belongs to. */
+	kin(id: string): string[] {
+		const owner = this.hero(id)?.owner;
+		return this.v.heroes.filter((h) => h.owner === owner).map((h) => h.id);
+	}
+	giveBack(...ids: string[]) {
+		if (this.stand.some((s) => ids.includes(s))) this.stand = this.stand.filter((s) => !ids.includes(s));
+	}
 	foeName(id?: number): string {
 		return this.v.fight?.foes.find((f) => f.id === id)?.name ?? 'O inimigo';
 	}
@@ -127,10 +162,16 @@ export class Jogo {
 		this.error = '';
 		this.busy = true;
 		try {
-			this.onroom(await api.post<Room>(`/rooms/${this.room.code}/action`, action));
+			// In a fight an action is for the turn on screen: somebody else may have just played it.
+			const now = this.v.phase === 'combate' ? { ...action, rev: this.v.rev } : action;
+			this.onroom(await api.post<Room>(`/rooms/${this.room.code}/action`, now));
+			// Somebody else's walk may still be playing: what this person did comes first.
+			await tick();
+			if (this.queue) this.skip();
 			return true;
 		} catch (err) {
-			this.fail(err);
+			// The bell was already rung by the other one who could: the journey is over, and won.
+			if (action.type !== 'ring' || !(err instanceof ApiError) || err.status !== 409) this.fail(err);
 			return false;
 		} finally {
 			this.busy = false;
@@ -167,32 +208,47 @@ export class Jogo {
 		for (const f of w) f();
 	};
 
-	private pause(n: number): Promise<void> {
+	/** Waits, unless it was skipped. Words to read keep their time with reduced motion too. */
+	private pause(n: number, read = false): Promise<void> {
 		if (this.fast) return Promise.resolve();
+		const run = this.run;
 		return new Promise((done) => {
-			const t = setTimeout(done, reducedMotion ? Math.min(n, 260) : n);
+			// What was stopped never goes on.
+			const go = () => run === this.run && done();
+			const t = setTimeout(go, reducedMotion && !read ? Math.min(n, 260) : n);
 			this.wakes.push(() => {
 				clearTimeout(t);
-				done();
+				go();
 			});
 		});
 	}
 
 	receive(next: View) {
+		if (next.match !== this.match) {
+			// A new journey in the same room.
+			this.stop();
+			this.match = next.match;
+			this.rev = next.rev;
+			this.last = next.seq;
+			this.show(next);
+			this.reset();
+			return;
+		}
+		// The answer to an action may come after newer news: what is already here wins.
+		if (next.rev <= Math.max(this.rev, this.queue?.rev ?? 0)) return;
 		if (this.playing) {
 			this.queue = next;
 			return;
 		}
+		const missed = next.rev - this.rev;
+		this.rev = next.rev;
 		if (next.seq <= this.last) {
-			// The same moment again, a hero equipped, or a new journey in the same room.
-			const other = next.seq < this.last;
-			this.last = next.seq;
+			// Nothing to play: a hero equipped, say.
 			this.show(next);
-			if (other) this.reset();
 			return;
 		}
 		const fresh = next.events.filter((e) => e.seq > this.last);
-		const gap = !fresh.length || fresh[0].seq > this.last + 1;
+		const gap = !fresh.length || fresh[0].seq > this.last + 1 || fresh.length > LONG || (missed >= MANY && fresh.length > 12);
 		if (gap || document.hidden) {
 			this.last = next.seq;
 			this.show(next);
@@ -204,14 +260,25 @@ export class Jogo {
 	private reset() {
 		this.sheet = null;
 		this.sel = '';
-		this.roll = null;
+		this.stand = [];
 		this.toasts = [];
 	}
 
+	/** The match went on to something else. What someone is reading stays open while it isn't
+	 *  about their own heroes. */
+	private turnTo(next: View) {
+		const there = next.fight?.heroes ?? next.meeting?.with ?? [];
+		const apart = next.phase !== 'fim' && next.phase !== 'preparo' && !!this.controlled.length && !this.controlled.some((h) => there.includes(h.id) || h.id === next.meeting?.hero);
+		if (!apart || !READING.includes(this.sheet?.kind ?? '')) this.sheet = null;
+	}
+
 	private show(next: View) {
-		if (this.v.phase !== next.phase) this.sheet = null;
+		if (this.v.phase !== next.phase) this.turnTo(next);
 		if (next.phase === 'fim' && this.v.phase !== 'fim') this.toasts = [];
+		const turn = next.fight?.acting;
+		if (turn && turn !== this.v.fight?.acting && next.fight?.acts) this.said = `Vez de ${heroName(turn)}${this.can(turn) ? ': escolha o que fazer.' : '.'}`;
 		this.v = next;
+		this.stage = [];
 		this.roll = null;
 		this.act_ = null;
 		this.fx = {};
@@ -220,12 +287,16 @@ export class Jogo {
 	stop() {
 		this.run++;
 		this.playing = false;
+		this.wakes = [];
+		this.queue = null;
+		this.banner = null;
 	}
 
 	private async play(next: View, events: GameEvent[]) {
 		const run = ++this.run;
 		this.playing = true;
 		this.fast = false;
+		this.stage = this.v.fight?.foes.filter((f) => f.hp > 0 && !f.fled).map((f) => f.id) ?? [];
 		const big = ['day', 'fight', 'omen', 'first_snow', 'over'];
 		this.holding = this.v.phase !== 'estrada' || next.phase !== 'estrada' || events.some((e) => this.can(e.hero) || big.includes(e.type));
 		for (const e of events) {
@@ -256,7 +327,7 @@ export class Jogo {
 	private async sign(title: string, text: string, tone: Tone, glyph: string, n: number) {
 		this.banner = { id: ++this.ids, title, text, tone, glyph };
 		this.said = `${title}. ${text}`;
-		await this.pause(n);
+		await this.pause(n, true);
 		this.banner = null;
 	}
 
@@ -341,7 +412,7 @@ export class Jogo {
 				// The stage as it is set, before anybody moved.
 				const kept = $state.snapshot(v.heroes);
 				const before = new Map(kept.map((o) => [o.id, o]));
-				this.sheet = null;
+				this.turnTo(next);
 				this.v = {
 					...next,
 					phase: 'combate',
@@ -351,6 +422,7 @@ export class Jogo {
 					}),
 					fight: { ...next.fight, round: 1, at: -1, acting: undefined, acts: undefined, foes: next.fight.foes.map((f) => ({ ...f, status: [] })) }
 				};
+				this.stage = next.fight.foes.map((f) => f.id);
 				sfx.lost();
 				haptic('thud');
 				await this.pause(900);
@@ -391,7 +463,7 @@ export class Jogo {
 					this.flash(foeKey(foe.id), this.lastPerfect ? 'perfeito' : 'dano', 520);
 					if (this.lastMagic) sfx.magic();
 					else sfx.hit(n);
-					this.said = `${heroName(e.from_hero)} causou ${n} de dano em ${foe.name}.`;
+					this.said = `${heroName(e.from_hero)} causou ${n} de dano ${inName(foe.name)}.`;
 				} else if (h) {
 					h.hp = Math.max(0, e.hp);
 					this.float(heroKey(h.id), n ? `−${n}` : 'Nada', n ? 'mau' : 'neutro');
@@ -446,7 +518,7 @@ export class Jogo {
 			}
 			case 'cleanse':
 				if (h) h.status = h.status.filter((s) => !statusDef(s.id).bad);
-				this.float(heroKey(e.hero ?? ''), 'Aliviado', 'bom');
+				this.float(heroKey(e.hero ?? ''), 'Alívio', 'bom');
 				sfx.heal();
 				await this.pause(260);
 				return;
@@ -464,7 +536,7 @@ export class Jogo {
 				return;
 			case 'cover':
 				if (v.fight) v.fight.cover = { by: e.from_hero, for: e.hero };
-				this.float(heroKey(e.hero ?? ''), 'Protegido por ' + heroName(e.from_hero), 'bom');
+				this.float(heroKey(e.hero ?? ''), `${heroName(e.from_hero)} protege`, 'bom');
 				sfx.guard();
 				await this.pause(420);
 				return;
@@ -488,7 +560,8 @@ export class Jogo {
 			}
 			case 'summon': {
 				const add = next.fight?.foes.find((f) => f.id === e.foe);
-				if (v.fight && add) v.fight.foes = [...v.fight.foes, { ...add, hp: e.hp, status: [], intent: undefined }];
+				if (v.fight && add && !v.fight.foes.some((f) => f.id === add.id)) v.fight.foes = [...v.fight.foes, { ...add, hp: e.hp, status: [], intent: undefined }];
+				if (add) this.stage = [...this.stage, add.id];
 				sfx.gone();
 				await this.pause(620);
 				return;
@@ -523,6 +596,7 @@ export class Jogo {
 				const n = e.amount ?? 0;
 				await this.sign('O Sino treme na torre', n ? `A Comitiva responde: ${n === 1 ? '1 marco visitado' : `${n} marcos visitados`}.` : 'O manto caiu. Falta o coração.', 'brasa', 'sineta', 2400);
 				if (v.fight && next.fight) v.fight.foes = next.fight.foes.map((f) => ({ ...f, hp: f.max, status: [], intent: undefined }));
+				this.stage = next.fight?.foes.map((f) => f.id) ?? [];
 				sfx.omen();
 				return;
 			}
@@ -534,14 +608,15 @@ export class Jogo {
 				return;
 			case 'lost_fight':
 				sfx.lost();
-				await this.sign('A comitiva caiu', 'Alguém acende uma Vela, e vocês acordam no último lugar seguro.', 'mau', 'vela', 1900);
+				await this.sign('A comitiva caiu', `${v.candles ? 'Alguém acende uma Vela, e vocês acordam' : 'Não há mais Velas. Vocês acordam, dias depois,'} no último lugar seguro.`, 'mau', 'vela', 1900);
 				return;
 
 			// ---- The road ----
 			case 'move':
 				if (h) {
-					h.x = e.x ?? h.x;
-					h.y = e.y ?? h.y;
+					// The server leaves zeros out.
+					h.x = e.x ?? 0;
+					h.y = e.y ?? 0;
 				}
 				if (mine) sfx.step();
 				await this.pause(mine ? 180 : 60);
@@ -560,7 +635,7 @@ export class Jogo {
 				await this.sign('A Primeira Neve', 'Dormir ao relento agora apaga 1 Brasa de cada um. O passo fecha no dia ' + next.close + '.', 'neutro', 'neve', 2600);
 				return;
 			case 'cold_night':
-				this.toast(`O frio da noite pegou ${name}.`, 'mau');
+				this.toast(e.amount ? `O frio da noite tirou ${e.amount} de vida de ${name}.` : `O frio da noite apagou 1 Brasa de ${name}.`, 'mau');
 				return;
 			case 'days_lost':
 				await this.sign(e.amount === 1 ? '1 dia perdido' : `${e.amount} dias perdidos`, 'Sem Velas, a comitiva precisou parar para se recuperar.', 'mau', 'esperar', 2000);
@@ -590,7 +665,7 @@ export class Jogo {
 				await this.pause(200);
 				return;
 			case 'candle':
-				v.candles = e.amount ?? v.candles;
+				v.candles = e.amount ?? 0;
 				if (e.hero) {
 					if (h) h.hp = e.hp;
 					sfx.candle();
