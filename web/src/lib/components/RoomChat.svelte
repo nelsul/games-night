@@ -39,15 +39,26 @@
 	// Fixed elements follow the layout viewport, which the keyboard doesn't shrink, so without
 	// this the header goes off the top and the composer ends up under the keyboard.
 	let view = $state<{ top: number; height: number } | null>(null);
+	// The keyboard is up: it covers the home indicator, so nothing has to stay clear of that. It
+	// is told by how tall the view has been, since in the app window.innerHeight shrinks with it.
+	let typing = $state(false);
 	$effect(() => {
 		const vv = window.visualViewport;
 		if (!vv || wide) {
 			view = null;
+			typing = false;
 			return;
 		}
 		let last = vv.height;
+		let tallest = vv.height;
+		let width = vv.width;
 		const on = () => {
 			view = { top: vv.offsetTop, height: vv.height };
+			// On its side the phone is another height altogether.
+			if (vv.width !== width) tallest = 0;
+			width = vv.width;
+			tallest = Math.max(tallest, vv.height);
+			typing = tallest - vv.height > 120;
 			// Smaller (the keyboard came up): the newest message stays in sight.
 			if (vv.height < last) tick().then(() => list?.scrollTo({ top: list.scrollHeight }));
 			last = vv.height;
@@ -130,6 +141,7 @@
 >
 	<div
 		class="sheet"
+		class:typing
 		role="dialog"
 		aria-modal={wide ? undefined : 'true'}
 		aria-labelledby="chat-title"
@@ -213,13 +225,18 @@
 		width: 100%;
 		max-width: 560px;
 		height: min(82dvh, 720px);
-		max-height: 100%;
+		/* With the keyboard up it takes all the room there is, but never under the status bar: the
+		   way to close it is up there. */
+		max-height: calc(100% - var(--safe-top));
 		background: #181818;
 		border-radius: 16px 16px 0 0;
 		display: flex;
 		flex-direction: column;
 		padding-bottom: var(--safe-bottom);
 		color: #fff;
+	}
+	.sheet.typing {
+		padding-bottom: 0;
 	}
 	.sheet:focus {
 		outline: none;
@@ -413,6 +430,7 @@
 		pointer-events: auto;
 		max-width: 400px;
 		height: 100dvh;
+		max-height: 100%;
 		border-radius: 0;
 		border-left: 1px solid var(--line);
 		padding-bottom: 0;
