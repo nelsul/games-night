@@ -7,12 +7,14 @@
 
 	const kind = $derived(place.kind === 'lenha' ? 'fogueira' : place.kind === 'passagem' && place.done ? 'passagem_aberta' : place.kind);
 	const img = $derived(pintada(`mapa/${kind}`));
+	/** Every piece stands on the same line; the tower, where the road ends, rises above its hex. */
+	const size = $derived(kind === 'torre' ? 76 : 50);
 	const ticked = $derived(place.done && place.kind !== 'vila' && place.kind !== 'passagem' && place.kind !== 'fogueira');
 </script>
 
 {#if img}
 	<g class="marcador" class:done={place.done && place.kind !== 'vila' && place.kind !== 'passagem'}>
-		<image href={img.src} x="-25" y="-28" width="50" height="50" />
+		<image href={img.src} x={-size / 2} y={16 - size * 0.88} width={size} height={size} />
 		{#if ticked}<g stroke="#3b3a45" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><circle cx="13" cy="12" r="7" fill="#f4ede0" stroke-width="1.4" /><path d="M10 12l2.5 2.5L16.5 9.5" /></g>{/if}
 	</g>
 {:else}

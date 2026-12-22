@@ -249,7 +249,8 @@
 		position: relative;
 		width: 100%;
 		max-width: 480px;
-		margin: 0 auto 20px;
+		/* Room on top for the tower, which is taller than the last row. */
+		margin: 26px auto 20px;
 		background: repeating-linear-gradient(115deg, #e6ddcb 0 16px, #e9e1d1 16px 34px);
 	}
 	svg {
@@ -258,6 +259,7 @@
 		width: 100%;
 		height: 100%;
 		display: block;
+		overflow: visible;
 	}
 	.land {
 		font: 600 22px var(--nv-serif);
