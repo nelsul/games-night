@@ -65,6 +65,97 @@
 		],
 		"retrato": "/games/neve/rostos/heroi-quim.webp"
 	},
+	"inimigo/espantalho_torto": {
+		"src": "/games/neve/figuras/espantalho_torto.webp",
+		"w": 372,
+		"h": 560,
+		"face": [
+			0.465,
+			0.247,
+			0.434
+		],
+		"retrato": "/games/neve/rostos/inimigo-espantalho_torto.webp"
+	},
+	"inimigo/corvo_do_restolho": {
+		"src": "/games/neve/figuras/corvo_do_restolho.webp",
+		"w": 436,
+		"h": 560,
+		"face": [
+			0.26,
+			0.191,
+			0.494
+		],
+		"retrato": "/games/neve/rostos/inimigo-corvo_do_restolho.webp"
+	},
+	"inimigo/raposa_gatuna": {
+		"src": "/games/neve/figuras/raposa_gatuna.webp",
+		"w": 678,
+		"h": 560,
+		"face": [
+			0.17,
+			0.216,
+			0.4
+		],
+		"retrato": "/games/neve/rostos/inimigo-raposa_gatuna.webp"
+	},
+	"inimigo/javali_ruivo": {
+		"src": "/games/neve/figuras/javali_ruivo.webp",
+		"w": 723,
+		"h": 560,
+		"face": [
+			0.188,
+			0.384,
+			0.521
+		],
+		"retrato": "/games/neve/rostos/inimigo-javali_ruivo.webp"
+	},
+	"inimigo/salteador": {
+		"src": "/games/neve/figuras/salteador.webp",
+		"w": 205,
+		"h": 560,
+		"face": [
+			0.59,
+			0.448,
+			0.787
+		],
+		"retrato": "/games/neve/rostos/inimigo-salteador.webp"
+	},
+	"inimigo/ceifador_de_palha": {
+		"src": "/games/neve/figuras/ceifador_de_palha.webp",
+		"w": 548,
+		"h": 760,
+		"face": [
+			0.544,
+			0.227,
+			0.4
+		],
+		"retrato": "/games/neve/rostos/inimigo-ceifador_de_palha.webp"
+	},
+	"cena/combate/0": {
+		"src": "/games/neve/cenas/combate-0.webp",
+		"w": 1560,
+		"h": 1560
+	},
+	"cena/trigal_de_baixo": {
+		"src": "/games/neve/cenas/trigal_de_baixo.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/banco_do_mirante": {
+		"src": "/games/neve/cenas/banco_do_mirante.webp",
+		"w": 1560,
+		"h": 1040
+	},
+	"cena/forno_de_pedra": {
+		"src": "/games/neve/cenas/forno_de_pedra.webp",
+		"w": 1560,
+		"h": 1040
+	},
+	"cena/celeiro_abandonado": {
+		"src": "/games/neve/cenas/celeiro_abandonado.webp",
+		"w": 1560,
+		"h": 880
+	},
 	"cena/poster": {
 		"src": "/games/neve/cenas/poster.webp",
 		"w": 1920,
