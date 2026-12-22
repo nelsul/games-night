@@ -4,10 +4,11 @@
 	import Cena from '../art/Cena.svelte';
 	import Glifo from '../art/Glifo.svelte';
 	import Retrato from '../art/Retrato.svelte';
-	import { glyphOf, heroName, item, rarityName } from '../dados';
+	import { glyphOf, heroName, item, join, rarityName } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import CartaoItem from '../partes/CartaoItem.svelte';
 	import Folha from '../partes/Folha.svelte';
+	import { arrows } from '../partes/teclas';
 
 	let { heroId }: { heroId: string } = $props();
 	const jogo = useJogo();
@@ -15,7 +16,13 @@
 	const town = $derived(v.towns.find((t) => t.heroes.includes(heroId)));
 	const here = $derived((town?.heroes ?? []).filter((id) => jogo.can(id) && !jogo.hero(id)?.done));
 	const who = $derived(jogo.hero(here.includes(jogo.sel) ? jogo.sel : (here[0] ?? heroId)));
-	const beds = $derived(here.filter((id) => jogo.hero(id)?.rested !== 'inn'));
+	// Who a bed for everyone is for: the heroes here of the same person, as the server counts.
+	const beds = $derived(
+		(town?.heroes ?? []).filter((id) => {
+			const h = jogo.hero(id);
+			return h && h.owner === who?.owner && h.rested !== 'inn' && !h.roll;
+		})
+	);
 	let look = $state('');
 	let door = $state<'' | 'mercado' | 'vender'>('');
 
@@ -37,14 +44,14 @@
 {/snippet}
 
 {#if town && who}
-	<Folha title={town.name} onclose={jogo.close} wide>
-		{#snippet art()}<Cena id={town.def} />{/snippet}
+	{#snippet picture()}<Cena id={town.def} />{/snippet}
+	<Folha title={door ? `Mercado de ${town.name}` : town.name} onclose={jogo.close} wide art={door ? undefined : picture}>
 		<div class="folk">
-			<p><b>{town.folk}:</b> {town.line}</p>
+			{#if door}<p class="nv-muted">A comitiva tem</p>{:else}<p><b>{town.folk}:</b> {town.line}</p>{/if}
 			<span class="price big"><Glifo nome="ouro" size={18} />{v.purse}</span>
 		</div>
-		{#if here.length > 1}
-			<div class="who" role="radiogroup" aria-label="Quem está falando">
+		{#if here.length > 1 && !door}
+			<div class="who" role="radiogroup" aria-label="Quem está falando" use:arrows>
 				{#each here as id (id)}<button role="radio" aria-checked={who.id === id} class:on={who.id === id} onclick={() => (jogo.sel = id)}><Retrato {id} size={30} />{heroName(id)}</button>{/each}
 			</div>
 		{/if}
@@ -54,11 +61,11 @@
 			{#if town.relic}
 				{@render door_('relicario', item(town.relic).name, 'Alguém guardou isto para vocês.', null, () => does('relic'))}
 			{/if}
-			{@render door_('cama', `Estalagem: ${heroName(who.id)} dorme`, 'Cura tudo, tira os estados e devolve as Brasas. Encerra o dia.', town.inn, () => does('inn'), who.rested === 'inn' ? 'Já tem cama.' : '')}
+			{@render door_('cama', `Estalagem: ${heroName(who.id)} dorme`, `Cura ${town.half ? 'metade da vida (é a Fome de Inverno)' : 'tudo'}, tira os estados e devolve as Brasas. Encerra o dia.`, town.inn, () => does('inn', { day: v.day }), who.rested === 'inn' ? 'Já tem cama.' : '')}
 			{#if beds.length > 1}
-				{@render door_('cama', `Estalagem: ${beds.length === 2 ? 'os dois dormem' : 'os três dormem'}`, 'Uma cama para cada um. Encerra o dia deles.', town.inn * beds.length, () => does('inn', { all: true }))}
+				{@render door_('cama', `Estalagem: ${join(beds.map(heroName))} dormem`, 'Uma cama para cada um. Encerra o dia deles.', town.inn * beds.length, () => does('inn', { all: true, day: v.day }))}
 			{/if}
-			{@render door_('tigela', 'Sopa', `Cura 10 de ${heroName(who.id)} (${who.hp} de ${who.max}).`, town.soup, () => does('soup'), who.hp >= who.max ? `${heroName(who.id)} está sem fome.` : '')}
+			{@render door_('tigela', 'Sopa', `Cura ${town.broth} de ${heroName(who.id)} (${who.hp} de ${who.max}).`, town.soup, () => does('soup'), who.hp >= who.max ? `${heroName(who.id)} está sem fome.` : '')}
 			<button class="nv-row" onclick={() => (door = 'mercado')}>
 				<Glifo nome="mercado" size={26} /><span class="grow"><b>Mercado</b><small>{town.offers.filter((o) => !o.sold).length} coisas à venda</small></span><span class="go">Ver</span>
 			</button>
@@ -74,8 +81,12 @@
 					<Glifo nome="quadro" size={26} /><span class="grow"><b>{town.quest.name}</b><small>{town.quest.text} Em troca: {town.quest.reward}</small></span><span class="go">Aceitar</span>
 				</button>
 			{/if}
-		{:else if door === 'mercado'}
-			<div class="tabs"><button class="on">Comprar</button><button onclick={() => (door = 'vender')}>Vender</button></div>
+		{:else}
+			<div class="tabs" role="tablist" use:arrows>
+				{#each [['mercado', 'Comprar'], ['vender', 'Vender']] as const as [d, name] (d)}<button role="tab" aria-selected={door === d} class:on={door === d} onclick={() => (door = d)}>{name}</button>{/each}
+			</div>
+		{/if}
+		{#if door === 'mercado'}
 			{#each town.offers as o, i (o.item + i)}
 				<div class="offer" class:sold={o.sold}>
 					<button class="nv-row" onclick={() => (look = look === o.item ? '' : o.item)} aria-expanded={look === o.item}>
@@ -91,8 +102,7 @@
 					{/if}
 				</div>
 			{/each}
-		{:else}
-			<div class="tabs"><button onclick={() => (door = 'mercado')}>Comprar</button><button class="on">Vender</button></div>
+		{:else if door === 'vender'}
 			{#each v.bag as id, i (id + i)}
 				{#if town.sell[id]}
 					<div class="nv-row">
@@ -148,6 +158,7 @@
 	.who button,
 	.tabs button {
 		flex: 1;
+		min-width: 0;
 		min-height: 44px;
 		display: flex;
 		align-items: center;
@@ -163,6 +174,13 @@
 	.tabs .on {
 		border-color: var(--nv-ember);
 		box-shadow: 0 0 0 1px var(--nv-ember);
+	}
+	@media (max-width: 359px) {
+		.who button {
+			gap: 4px;
+			padding: 0 4px;
+			font-size: 13px;
+		}
 	}
 	.offer.sold {
 		opacity: 0.55;

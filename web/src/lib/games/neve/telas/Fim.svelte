@@ -36,7 +36,7 @@
 			<dl>{#each numbers as [k, n] (k)}<div><dd>{n}</dd><dt>{k}</dt></div>{/each}</dl>
 			<p class="score">{e.score} pontos</p>
 			<button class="nv-link" onclick={() => (diary = !diary)} aria-expanded={diary}>{diary ? 'Fechar o diário' : 'Ler o diário da jornada'}</button>
-			{#if diary}<Diario />{/if}
+			{#if diary}<div {@attach (n) => n.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' })}><Diario /></div>{/if}
 		</div>
 	</div>
 	<footer>
@@ -60,7 +60,12 @@
 		overflow-y: auto;
 	}
 	.scene {
-		height: 42dvh;
+		height: 34dvh;
+	}
+	@media (max-height: 460px) {
+		.scene {
+			display: none;
+		}
 	}
 	.text,
 	footer {

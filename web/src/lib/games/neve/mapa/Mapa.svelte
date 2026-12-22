@@ -13,7 +13,7 @@
 	import Tempo from './Tempo.svelte';
 	import Terrenos from './Terrenos.svelte';
 
-	let { target, onpick, colors }: { target: { x: number; y: number } | null; onpick: (x: number, y: number) => void; colors: Record<string, string> } = $props();
+	let { target, onpick, ongo, colors }: { target: { x: number; y: number } | null; onpick: (x: number, y: number) => void; ongo: () => void; colors: Record<string, string> } = $props();
 
 	const jogo = useJogo();
 	const map = $derived(jogo.v.map!);
@@ -60,6 +60,13 @@
 		const c = center(x, y, map.rows);
 		return `left: ${(c.cx / w) * 100}%; top: ${(c.cy / h) * 100}%`;
 	};
+	/** Where a hero's token goes: like pc, but never cut by the edge of the map. */
+	const inside = (o: Hero) => {
+		const c = center(o.x, o.y, map.rows);
+		const n = jogo.v.heroes.filter((b) => b.x === o.x && b.y === o.y).length;
+		const room = 20 + ((n - 1) / 2) * 21;
+		return `left: clamp(${room}px, ${(c.cx / w) * 100}%, calc(100% - ${room}px)); top: ${(c.cy / h) * 100}%`;
+	};
 	/** Heroes on the same hex stand side by side. */
 	function shift(o: Hero): string {
 		const same = jogo.v.heroes.filter((b) => b.x === o.x && b.y === o.y);
@@ -78,6 +85,11 @@
 		const c = center(x, y, map.rows);
 		const top = (c.cy / h) * sheet.clientHeight - box.clientHeight * 0.58;
 		box.scrollTo({ top, behavior: smooth && !reducedMotion ? 'smooth' : 'instant' });
+	}
+	/** Whether a hex is in the lower half of what is showing. */
+	export function low(x: number, y: number): boolean {
+		if (!box || !sheet) return false;
+		return (center(x, y, map.rows).cy / h) * sheet.clientHeight - box.scrollTop > box.clientHeight / 2;
 	}
 	let seen = '';
 	$effect(() => {
@@ -114,8 +126,18 @@
 			show(x, y);
 		} else if ((e.key === 'Enter' || e.key === ' ') && cursor) {
 			e.preventDefault();
-			onpick(cursor.x, cursor.y);
+			// On the hex already chosen, Enter goes there.
+			if (target && target.x === cursor.x && target.y === cursor.y) ongo();
+			else onpick(cursor.x, cursor.y);
 		}
+	}
+
+	// A tap on one of this person's heroes chooses them, unless they stand where the hero already
+	// chosen could go: then it picks the place, and a second tap chooses the one standing there.
+	function tap(o: Hero) {
+		const there = target?.x === o.x && target?.y === o.y;
+		if (!jogo.can(o.id) || o.id === current?.id || (!there && reach.has(key(o.x, o.y)))) onpick(o.x, o.y);
+		else jogo.sel = o.id;
 	}
 
 	const label = (p: Place) => `${p.name}${p.foes?.length ? `: ${p.foes.map((f) => f.name).join(', ')}` : ''}`;
@@ -147,7 +169,7 @@
 					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 					<polygon points={hex} transform="translate({c.cx.toFixed(2)} {c.cy.toFixed(2)})" class="cell" class:can={!!s} onclick={() => onpick(t.x, t.y)} />
 				{/each}
-				{#each marks as p (p.id)}
+				{#each marks as p, i (`${p.id}:${i}`)}
 					{@const c = center(p.x, p.y, map.rows)}
 					<g transform="translate({c.cx.toFixed(2)} {(c.cy - 1).toFixed(2)})" class="mark"><Marcador place={p} /></g>
 				{/each}
@@ -175,7 +197,7 @@
 				</span>
 			{/each}
 			{#each jogo.v.heroes as o (o.id)}
-				<button class="token" class:mine={jogo.can(o.id)} class:sel={current?.id === o.id} class:done={o.done} style="{pc(o.x, o.y)}; {shift(o)}" tabindex="-1" onclick={() => (jogo.can(o.id) ? (jogo.sel = o.id) : onpick(o.x, o.y))} aria-label="{heroName(o.id)}{o.done ? ', acampou' : ''}">
+				<button class="token" class:mine={jogo.can(o.id)} class:sel={current?.id === o.id} class:done={o.done} style="{inside(o)}; {shift(o)}" tabindex="-1" onclick={() => tap(o)} aria-label="{heroName(o.id)}{o.done ? ', acampou' : ''}">
 					<Retrato id={o.id} size={32} ring={jogo.can(o.id) ? '#a8501f' : '#3b5a7a'} twice={current?.id === o.id} />
 				</button>
 			{/each}
@@ -199,9 +221,17 @@
 		overscroll-behavior: contain;
 		scrollbar-width: none;
 	}
+	/* The board would paint over the box's own ring. */
 	.box:focus-visible {
-		outline: 3px solid var(--nv-ember);
-		outline-offset: -3px;
+		outline: none !important;
+	}
+	.frame:has(.box:focus-visible)::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: 5;
+		border: 3px solid #3b5a7a;
+		pointer-events: none;
 	}
 	.sheet {
 		position: relative;
@@ -344,6 +374,11 @@
 			left 0.17s linear,
 			top 0.17s linear,
 			margin 0.17s;
+	}
+	/* The site's pressed buttons shrink with a transform, which would take this one off its hex
+	   and lose the tap. */
+	.token:not(:disabled):active {
+		transform: translate(-50%, -50%);
 	}
 	/* The token is small, but its place to tap isn't. */
 	.token::before {

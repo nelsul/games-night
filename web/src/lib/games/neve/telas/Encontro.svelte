@@ -6,6 +6,7 @@
 	import Retrato from '../art/Retrato.svelte';
 	import { heroName, join } from '../dados';
 	import { useJogo } from '../jogo.svelte';
+	import PorOutro from '../partes/PorOutro.svelte';
 	import Vida from '../partes/Vida.svelte';
 
 	const jogo = useJogo();
@@ -34,7 +35,7 @@
 			{m.with.length === 1 ? `${heroName(m.with[0])} luta só.` : `${join(m.with.map(heroName))} lutam.`}
 			{#if away.length}<span class="nv-muted">{join(away.map((h) => heroName(h.id)))} {away.length === 1 ? 'está longe demais' : 'estão longe demais'}.</span>{/if}
 		</p>
-		{#if !mine}<p class="nv-muted">{jogo.person(hero?.owner ?? '')} decide por {heroName(m.hero)}, que chegou primeiro.</p>{/if}
+		{#if !mine}<p class="nv-muted">{jogo.waited(hero?.owner ?? '')} decide por {heroName(m.hero)}, que chegou primeiro.</p><PorOutro {hero} />{/if}
 	</div>
 	<div class="acts">
 		<button class="nv-btn main" disabled={off} onclick={() => engage('fight')}><Glifo nome="lutar" size={19} />Lutar</button>

@@ -3,6 +3,7 @@
 	// and the hero has Brasa, it stops there: tap the ones to light again, or let it be. What
 	// the result would be worth changes with each tap.
 	import { fade, fly } from 'svelte/transition';
+	import { dialog } from '$lib/dialog';
 	import { haptic, ms } from '$lib/feel.svelte';
 	import Glifo from '../art/Glifo.svelte';
 	import Retrato from '../art/Retrato.svelte';
@@ -11,6 +12,7 @@
 	import { useJogo } from '../jogo.svelte';
 	import type { Hero } from '../types';
 	import Brasas from './Brasas.svelte';
+	import PorOutro from './PorOutro.svelte';
 	import Slots from './Slots.svelte';
 
 	const jogo = useJogo();
@@ -18,27 +20,32 @@
 	// The hero whose roll waits for an answer: in a fight everyone watches it; on the road,
 	// only whoever is playing it.
 	const waiting = $derived.by((): Hero | undefined => {
-		if (jogo.playing) return undefined;
+		if (jogo.held) return undefined;
 		const v = jogo.v;
 		if (v.phase === 'combate') return jogo.hero(v.fight?.acting)?.roll ? jogo.hero(v.fight?.acting) : undefined;
 		if (v.phase === 'encontro') return jogo.hero(v.meeting?.hero)?.roll ? jogo.hero(v.meeting?.hero) : undefined;
-		return jogo.controlled.find((h) => h.roll);
+		// After a fight the loot comes first: a roll left on the road waits its turn.
+		return v.phase === 'estrada' ? jogo.controlled.find((h) => h.roll) : undefined;
 	});
 	const roll = $derived(waiting?.roll);
 	const live = $derived(jogo.roll);
 	const mine = $derived(jogo.can(waiting?.id));
 	let picked = $state<number[]>([]);
+	// A new roll starts with nothing chosen. News about somebody else doesn't touch it.
+	const which = $derived(waiting && roll ? `${waiting.id}:${roll.label}:${roll.slots.map((s) => +s.ok).join('')}` : '');
 	$effect(() => {
-		// A new roll starts with nothing chosen.
-		void waiting?.id;
-		void roll?.label;
-		void jogo.v.seq;
+		void which;
 		picked = [];
 	});
+	/** Waiting for an answer, it takes the keyboard, and only an answer closes it. */
+	const hold = (node: HTMLElement) => dialog(node, () => {}).destroy;
 
 	const hits = $derived(roll ? roll.slots.filter((s) => s.ok).length + picked.length : 0);
 	const worth = $derived(roll?.by_hits[hits] ?? '');
 	const failed = $derived(roll ? roll.slots.filter((s) => !s.ok).length : 0);
+
+	/** Lighting the rest again would change nothing. */
+	const enough = $derived(!!roll && roll.by_hits[hits - picked.length] === roll.by_hits[roll.slots.length]);
 
 	function pick(i: number) {
 		if (!waiting || jogo.locked) return;
@@ -56,8 +63,8 @@
 
 {#if live || (waiting && roll)}
 	{@const id = live?.hero ?? waiting?.id ?? ''}
-	<div class="veil" class:live={!!live} in:fade={{ duration: ms(130) }}>
-		<div class="card" class:perfect={live?.perfect && live.shown === live.slots.length} role={roll && mine ? 'dialog' : 'status'} aria-label="Rolagem de {heroName(id)}" in:fly={{ y: 16, duration: ms(180) }}>
+	<div class="veil" class:live={!!live} class:ask={roll && mine && !live} in:fade={{ duration: ms(130) }}>
+		<div class="card" class:perfect={live?.perfect && live.shown === live.slots.length} role={roll && mine && !live ? 'dialog' : 'status'} aria-modal={roll && mine && !live ? 'true' : undefined} aria-label="Rolagem de {heroName(id)}" {@attach roll && mine && !live ? hold : undefined} in:fly={{ y: 16, duration: ms(180) }}>
 			<div class="who">
 				<Retrato {id} size={40} ring="var(--nv-bronze)" />
 				<div>
@@ -78,15 +85,16 @@
 					<strong class:good={!roll.need || hits >= roll.need}>{hits === roll.slots.length && roll.kind === 'habilidade' ? 'Perfeito: ' : ''}{worth}</strong>
 				</p>
 				{#if mine}
-					<p class="hint">{picked.length ? 'Reacender acerta o slot com certeza.' : failed === 1 ? 'Toque no slot que falhou para gastar 1 Brasa nele.' : 'Toque nos slots que falharam para gastar 1 Brasa em cada.'}</p>
+					<p class="hint">{enough ? 'Já deu tudo certo. Não precisa gastar Brasa.' : picked.length ? 'Reacender acerta o slot com certeza.' : failed === 1 ? 'Toque no slot que falhou para gastar 1 Brasa nele.' : 'Toque nos slots que falharam para gastar 1 Brasa em cada.'}</p>
 					<div class="two">
-						<button class="nv-btn" disabled={jogo.locked} onclick={() => answer([])}>Ficar assim</button>
-						<button class="nv-btn main" disabled={jogo.locked || !picked.length} onclick={() => answer(picked)}>
+						<button class="nv-btn" class:main={enough} disabled={jogo.locked} onclick={() => answer([])}>Ficar assim</button>
+						<button class="nv-btn" class:main={!enough} disabled={jogo.locked || !picked.length} onclick={() => answer(picked)}>
 							<Glifo nome="brasa" size={18} />Reacender{picked.length ? ` (${picked.length})` : ''}
 						</button>
 					</div>
 				{:else}
-					<p class="hint">{jogo.person(waiting.owner)} decide se gasta Brasa.</p>
+					<p class="hint">{jogo.waited(waiting.owner)} decide se gasta Brasa.</p>
+					<PorOutro hero={waiting} />
 				{/if}
 			{/if}
 		</div>
@@ -97,11 +105,15 @@
 	.veil {
 		position: absolute;
 		inset: 0;
-		z-index: 35;
+		z-index: 28;
 		display: grid;
 		place-items: center;
 		padding: 16px;
 		background: rgba(244, 237, 224, 0.42);
+	}
+	/* It waits for an answer: over any sheet left open. */
+	.veil.ask {
+		z-index: 32;
 	}
 	.card {
 		width: 100%;
@@ -114,6 +126,7 @@
 		border: 1.5px solid var(--nv-ink);
 		background: var(--nv-paper);
 		box-shadow: 0 10px 34px rgba(40, 38, 48, 0.28);
+		outline: none;
 	}
 	.card.perfect {
 		border-color: var(--nv-bronze);

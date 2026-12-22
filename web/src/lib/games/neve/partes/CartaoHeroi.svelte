@@ -2,7 +2,7 @@
 	// A hero of the company on the road's bottom bar: life, Brasas, steps, and what they are up to.
 	import Glifo from '../art/Glifo.svelte';
 	import Retrato from '../art/Retrato.svelte';
-	import { heroName } from '../dados';
+	import { heroName, statusDef } from '../dados';
 	import { heroKey, useJogo } from '../jogo.svelte';
 	import type { Hero } from '../types';
 	import Brasas from './Brasas.svelte';
@@ -14,14 +14,25 @@
 	const mine = $derived(jogo.can(hero.id));
 	const on = $derived(jogo.current?.id === hero.id && mine);
 	const doing = $derived(hero.roll ? 'rolando' : hero.busy ? hero.busy.name || 'ocupado' : '');
+	const slept = $derived(hero.rested === 'inn' ? 'na cama' : hero.rested === 'vigil' ? 'em vigília' : 'acampou');
+	const label = $derived(
+		[
+			heroName(hero.id),
+			jogo.person(hero.owner),
+			hero.done ? slept : doing || (hero.steps === 1 ? '1 passo' : `${hero.steps} passos`),
+			`${hero.hp} de ${hero.max} de vida`,
+			`${hero.brasa} de ${hero.max_brasa} Brasas`,
+			...hero.status.map((s) => statusDef(s.id).name)
+		].join(', ')
+	);
 </script>
 
 <div class="wrap">
-	<button class="card" class:on class:done={hero.done} onclick={onpick} aria-pressed={on} aria-label="{heroName(hero.id)}, {jogo.person(hero.owner)}{hero.done ? ', acampou' : `, ${hero.steps} passos`}">
+	<button class="card" class:on class:done={hero.done} onclick={onpick} aria-pressed={on} aria-label={label}>
 		<span class="head">
 			<Retrato id={hero.id} size={30} ring={mine ? '#a8501f' : '#3b5a7a'} />
 			<span class="name"><b>{heroName(hero.id)}</b>
-				<small>{#if hero.done}<Glifo nome="lua" size={12} />{hero.rested === 'inn' ? 'na cama' : 'acampou'}{:else if doing}{doing}{:else}<Glifo nome="passo" size={12} />{hero.steps} de {hero.max_steps}{/if}</small></span>
+				<small>{#if hero.done}<Glifo nome="lua" size={12} />{slept}{:else if doing}{doing}{:else}<Glifo nome="passo" size={12} />{hero.steps} de {hero.max_steps}{/if}</small></span>
 		</span>
 		<Vida hp={hero.hp} max={hero.max} small />
 		<span class="low"><Brasas n={hero.brasa} max={hero.max_brasa} sparks={hero.sparks} size={12} /><Estados list={hero.status} size={12} /></span>
@@ -76,6 +87,24 @@
 		color: var(--nv-ink-2);
 		white-space: nowrap;
 		overflow: hidden;
+	}
+	@media (max-width: 359px) {
+		.card {
+			padding: 6px 5px;
+		}
+		.head {
+			gap: 4px;
+		}
+		.head > :global(:first-child) {
+			width: 24px;
+			height: 24px;
+		}
+		b {
+			font-size: 14.5px;
+		}
+		small {
+			font-size: 11px;
+		}
 	}
 	.low {
 		display: flex;

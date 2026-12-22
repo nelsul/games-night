@@ -2,13 +2,13 @@
 	// A journey of Antes da Neve. This file is the frame: it hands the server's view to the
 	// controller (jogo.svelte.ts), picks the screen for the phase, and keeps the music, the
 	// wind and the sheets that any screen can open.
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import { api, type Room } from '$lib/api';
 	import Icon from '$lib/components/Icon.svelte';
 	import { feel, ms, saveFeel } from '$lib/feel.svelte';
 	import Glifo from './art/Glifo.svelte';
-	import { hush, unlock } from './audio/core';
+	import { hush, rest, stay, unlock } from './audio/core';
 	import { Music, musicWanted, saveMusicWanted } from './audio/music';
 	import { Wind } from './audio/sfx';
 	import { heroName, levelName } from './dados';
@@ -63,12 +63,39 @@
 		untrack(() => jogo.receive(next));
 	});
 	$effect(() => () => jogo.stop());
-	// Someone the host was playing for is back: their heroes are theirs again when they act,
-	// but a person who left the room gives nothing back, so the list only drops other journeys'.
+	// Someone the host was playing for is back: their heroes are theirs again.
+	let off = new Set<string>();
 	$effect(() => {
-		const here = new Set(jogo.v.heroes.map((h) => h.id));
-		if (untrack(() => jogo.stand).some((s) => !here.has(s))) jogo.stand = untrack(() => jogo.stand).filter((s) => here.has(s));
+		const now = new Set(room.players.filter((p) => !p.online).map((p) => p.id));
+		const back = [...off].filter((id) => !now.has(id));
+		off = now;
+		untrack(() => jogo.giveBack(...jogo.v.heroes.filter((h) => back.includes(h.owner)).map((h) => h.id)));
 	});
+
+	// Someone on a keyboard loses their place when the button they pressed goes away: it goes on
+	// from the next main button.
+	let keys = false;
+	let main: HTMLElement;
+	$effect(() => {
+		if (jogo.locked || !keys) return;
+		void jogo.v;
+		tick().then(() => {
+			const at = document.activeElement;
+			if (at && at !== document.body) return;
+			const box = main?.querySelector('[role="dialog"]') ?? main;
+			box?.querySelector<HTMLElement>('.nv-btn.main:not(:disabled), .nv-btn:not(:disabled)')?.focus({ preventScroll: true });
+		});
+	});
+
+	/** A tap while something plays only skips it: it never lands on what was underneath. */
+	function ontap(e: MouseEvent) {
+		if (!jogo.playing || (e.target as Element).closest('header, [role="presentation"]')) return;
+		if (jogo.held) {
+			e.stopPropagation();
+			e.preventDefault();
+		}
+		jogo.skip();
+	}
 
 	const v = $derived(jogo.v);
 	const sheet = $derived(jogo.sheet);
@@ -108,21 +135,29 @@
 	});
 	$effect(() => music.play(...tune));
 	$effect(() => wind.set(snowing && feel.sound && v.phase !== 'fim'));
-	$effect(() => () => {
-		music.destroy();
-		wind.stop();
+	$effect(() => {
+		stay();
+		return () => {
+			music.destroy();
+			wind.stop();
+			rest();
+		};
 	});
 	// Browsers only let sound start from a tap, so every one of them wakes it.
+	function start() {
+		music.sync();
+		wind.set(snowing && feel.sound && v.phase !== 'fim');
+	}
 	function wake() {
-		const start = () => {
-			music.sync();
-			wind.set(snowing && feel.sound && v.phase !== 'fim');
-		};
 		if (unlock()) start();
 		else setTimeout(start, 250);
 	}
 	$effect(() => {
-		const onhide = () => hush(document.hidden);
+		const onhide = () => {
+			hush(document.hidden);
+			// The journey may have moved on meanwhile: the right track, once the sound is back.
+			if (!document.hidden) setTimeout(start, 300);
+		};
 		document.addEventListener('visibilitychange', onhide);
 		return () => document.removeEventListener('visibilitychange', onhide);
 	});
@@ -161,13 +196,22 @@
 	}
 </script>
 
-<svelte:window onpointerdown={wake} />
+<svelte:window
+	onpointerdown={() => {
+		keys = false;
+		wake();
+	}}
+	onkeydown={() => {
+		keys = true;
+		wake();
+	}}
+/>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<main class="neve" aria-busy={jogo.busy || jogo.playing} onclickcapture={jogo.skip}>
+<main class="neve" bind:this={main} aria-busy={jogo.busy || jogo.playing} onclickcapture={ontap}>
 	<header>
-		<button class="round" onclick={() => jogo.open({ kind: 'menu' })} aria-label="Menu"><Glifo nome="ajustes" size={22} /></button>
-		<h1><Title size={34} /></h1>
+		<button class="round" onclick={() => ((leaving = false), jogo.open({ kind: 'menu' }))} aria-label="Menu"><Glifo nome="ajustes" size={22} /></button>
+		<h1><Title size={34} ink /></h1>
 		<button class="round" onclick={onchat} aria-label={unread ? `Chat, ${unread} novas` : 'Chat'}><Icon name="chat" size={21} />{#if unread}<i aria-hidden="true">{unread}</i>{/if}</button>
 	</header>
 
@@ -188,12 +232,14 @@
 	{:else if sheet?.kind === 'regras'}
 		<Folha title="Como jogar" onclose={jogo.close}><ol class="rules">{#each rules as r, i (i)}<li>{r}</li>{/each}</ol></Folha>
 	{:else if sheet?.kind === 'menu'}
-		<Folha title="Antes da Neve" onclose={() => ((leaving = false), jogo.close())}>
+		<Folha title="Antes da Neve" onclose={jogo.close}>
 			<p class="nv-muted">Sala {room.code} · {levelName[v.difficulty]}</p>
 			<button class="nv-row" onclick={() => jogo.open({ kind: 'regras' })}><Icon name="book" size={20} /><span class="grow"><b>Como jogar</b></span></button>
 			<button class="nv-row" role="switch" aria-checked={musicOn} onclick={flipMusic}><Glifo nome="musica" size={22} /><span class="grow"><b>Música</b></span><span>{musicOn ? 'Ligada' : 'Desligada'}</span></button>
 			<button class="nv-row" role="switch" aria-checked={feel.sound} onclick={flipSound}><Icon name={feel.sound ? 'sound' : 'mute'} size={20} /><span class="grow"><b>Efeitos</b></span><span>{feel.sound ? 'Ligados' : 'Desligados'}</span></button>
-			{#if isHost}
+			{#if isHost && v.phase === 'fim'}
+				<button class="nv-btn" disabled={ending} onclick={toLobby}>Voltar ao lobby</button>
+			{:else if isHost}
 				{#if leaving}
 					<p>Acabar agora encerra a jornada de todo mundo, sem volta.</p>
 					<button class="nv-btn main" disabled={ending} onclick={toLobby}>Acabar a jornada</button>
@@ -256,7 +302,7 @@
 	:global(:where(.neve) button:disabled) {
 		cursor: default;
 	}
-	.neve :global(:focus-visible:not(.folha)) {
+	.neve :global(:focus-visible:not([role='dialog'])) {
 		outline: 3px solid #3b5a7a;
 		outline-offset: 2px;
 	}
@@ -354,6 +400,7 @@
 		text-underline-offset: 3px;
 	}
 	:global(:where(.neve) .nv-row) {
+		flex-shrink: 0;
 		display: flex;
 		align-items: center;
 		gap: 12px;
@@ -454,7 +501,7 @@
 	.banner {
 		position: absolute;
 		inset: 0;
-		z-index: 25;
+		z-index: 36;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -480,9 +527,9 @@
 	}
 	.toasts {
 		position: absolute;
-		top: calc(112px + var(--safe-top));
-		left: 12px;
-		right: 12px;
+		top: calc(4px + var(--safe-top));
+		left: 54px;
+		right: 54px;
 		z-index: 40;
 		display: flex;
 		flex-direction: column;
@@ -535,9 +582,5 @@
 			animation-timing-function: step-end;
 		}
 	}
-	@media (max-height: 620px) {
-		.toasts {
-			top: 60px;
-		}
-	}
+
 </style>

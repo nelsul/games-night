@@ -78,6 +78,8 @@ export interface Choice {
 	gold?: number;
 	/** Who takes the test, or gets the gift. */
 	ally?: string;
+	/** What it takes from the bag. */
+	item?: string;
 	/** It is there because of this hero. */
 	only?: string;
 	/** Why it can't be chosen now. */
@@ -123,7 +125,10 @@ export interface Hero {
 	/** Camped for today. */
 	done: boolean;
 	marched: boolean;
-	rested?: string;
+	/** A day that ended for good: a bed at the inn, or a vigil. */
+	rested?: 'inn' | 'vigil';
+	/** What sleeping where they are would give, in words. */
+	night?: string;
 	/** The forced march's chance. */
 	march: number;
 	status: Status[];
@@ -184,7 +189,11 @@ export interface Town {
 	line: string;
 	heroes: string[];
 	inn: number;
+	/** The inn only gives half the life back. */
+	half?: boolean;
 	soup: number;
+	/** The life a soup is worth. */
+	broth: number;
 	bless?: number;
 	candle?: number;
 	forge?: number;
@@ -255,17 +264,19 @@ export interface Ability {
 	magic?: boolean;
 	slots: number;
 	text?: string;
-	/** By successes, from 0. */
-	heal?: number[];
+	/** For each hero it could go to, by successes, from 0. */
+	heal?: Record<string, number[]>;
 	aims?: Aim[];
 	chance?: number;
 }
 
 export interface Acts {
 	abilities: Ability[];
-	class: { name: string; text: string; side: string; why?: string };
+	class: { name: string; text: string; side: string; why?: string; aims?: Aim[] };
 	flee: number;
 	hourglass?: boolean;
+	/** The next ability is a Perfeito, with nothing to roll. */
+	ready?: boolean;
 }
 
 export interface Fight {
@@ -276,6 +287,8 @@ export interface Fight {
 	at: number;
 	acting?: string;
 	heroes: string[];
+	/** Who ran. */
+	left?: string[];
 	guard: string[];
 	cover: { by?: string; for?: string };
 	hush?: boolean;
@@ -309,6 +322,9 @@ export interface Ending {
 }
 
 export interface View {
+	/** Which journey this is, and how many actions it has taken. */
+	match: string;
+	rev: number;
 	phase: Phase;
 	difficulty: string;
 	seq: number;

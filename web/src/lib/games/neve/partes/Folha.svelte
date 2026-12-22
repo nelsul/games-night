@@ -83,6 +83,15 @@
 		flex-direction: column;
 		gap: 12px;
 	}
+	/* On a short screen it scrolls: nothing in it is squeezed. */
+	.body > :global(*) {
+		flex-shrink: 0;
+	}
+	@media (max-height: 460px) {
+		.art {
+			display: none;
+		}
+	}
 	footer {
 		display: flex;
 		flex-direction: column;
@@ -104,6 +113,9 @@
 		}
 		.folha.wide {
 			max-width: 760px;
+		}
+		.wide .art {
+			height: min(38dvh, 340px);
 		}
 	}
 </style>

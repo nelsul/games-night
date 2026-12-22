@@ -95,6 +95,9 @@ export const seasonName: Record<string, string> = {
 export const levelName: Record<string, string> = { passeio: 'Passeio', jornada: 'Jornada', invernada: 'Invernada' };
 
 /** "Bento, Dália e Quim". */
+/** "em" before a creature's name: "na Velha Galhada", "no Coração da Invernia", "em Gralha". */
+export const inName = (name: string) => (name.startsWith('A ') ? `na ${name.slice(2)}` : name.startsWith('O ') ? `no ${name.slice(2)}` : `em ${name}`);
+
 export function join(list: string[]): string {
 	if (list.length < 2) return list.join('');
 	return `${list.slice(0, -1).join(', ')} e ${list[list.length - 1]}`;

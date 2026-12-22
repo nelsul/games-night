@@ -71,14 +71,14 @@
 	{/each}
 </div>
 {#if place}
-	<div class="nv-card">
+	<div class="nv-card" {@attach (n) => n.scrollIntoView({ block: 'nearest' })}>
 		{#if place.id}<CartaoItem id={place.id} />{:else}<p class="nv-muted">Nada aí ainda.</p>{/if}
 		{#if free}
 			{#each fits as id (id)}
 				<button class="nv-row" disabled={jogo.locked} onclick={() => wear(id)}>
 					<Glifo nome={glyphOf(id)} size={24} />
 					<span class="grow"><b>{item(id).name}</b><small>{item(id).abilities?.map((a) => a.name).join(', ') ?? (bonuses(item(id)).join(' · ') || item(id).text)}</small></span>
-					<span class="go">Vestir</span>
+					<span class="go">Equipar</span>
 				</button>
 			{:else}
 				<p class="nv-muted">Não há outro item de {kindName[place.kind].toLowerCase()} no alforje.</p>
@@ -96,7 +96,7 @@
 </section>
 <blockquote>{def.line}</blockquote>
 {#if jogo.host && !jogo.v.mine.includes(hero.id)}
-	<button class="nv-btn" onclick={() => (jogo.stand = jogo.stand.includes(hero.id) ? jogo.stand.filter((s) => s !== hero.id) : [...jogo.stand, hero.id])}>
+	<button class="nv-btn" onclick={() => (jogo.stand.includes(hero.id) ? jogo.giveBack(...jogo.kin(hero.id)) : jogo.standIn(hero.id))}>
 		{jogo.stand.includes(hero.id) ? `Devolver ${def.name} a ${jogo.person(hero.owner)}` : `Jogar por ${jogo.person(hero.owner)}`}
 	</button>
 {/if}
