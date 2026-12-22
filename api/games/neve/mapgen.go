@@ -55,7 +55,8 @@ type Place struct {
 	Candle  bool     `json:"candle,omitempty"`
 	Item    string   `json:"item,omitempty"` // in a chest
 	Gold    int      `json:"gold,omitempty"`
-	For     string   `json:"for,omitempty"` // the errand a group belongs to
+	For     string   `json:"for,omitempty"`  // the errand a group belongs to
+	Home    int      `json:"home,omitempty"` // the region an omen's creature woke in
 }
 
 // Map is the whole board. Only what was revealed leaves the server.

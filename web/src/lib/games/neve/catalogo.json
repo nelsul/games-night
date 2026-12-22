@@ -146,7 +146,7 @@
 			],
 			"skill": {
 				"name": "Sem Pressa",
-				"text": "Anselmo se defende neste turno, e o próximo feitiço dele é Perfeito, sem rolar.",
+				"text": "Anselmo se defende neste turno, e a próxima habilidade de arma dele é um Perfeito, sem rolar.",
 				"side": ""
 			},
 			"passive": [
@@ -190,7 +190,7 @@
 			},
 			"passive": [
 				"Ressoar",
-				"Quando um aliado faz um Perfeito, Dália ganha 1 Faísca. Quando ela faz, todos os aliados ganham 1."
+				"Em combate, quando um aliado faz um Perfeito com a arma, Dália ganha 1 Faísca. Quando ela faz, todos os aliados ganham 1."
 			]
 		},
 		{
@@ -365,7 +365,7 @@
 					"power": 16,
 					"slots": 3,
 					"mod": 5,
-					"text": "Perfeito: o próximo ataque de um aliado no mesmo alvo tem +20%"
+					"text": "Perfeito: o próximo ataque no mesmo alvo tem +20%"
 				},
 				{
 					"name": "Revoada",
@@ -388,7 +388,7 @@
 					"power": 18,
 					"slots": 3,
 					"mod": 5,
-					"text": "Perfeito: o próximo ataque de um aliado no mesmo alvo tem +20%"
+					"text": "Perfeito: o próximo ataque no mesmo alvo tem +20%"
 				},
 				{
 					"name": "Revoada",

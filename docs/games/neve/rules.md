@@ -8,7 +8,7 @@ Where the rules live, all in `api/games/neve/`: the journey and its calendar in 
 
 ## The company
 
-Always three heroes out of six, whoever is playing: one person leads all three, two people pick in turns, three take one each. The host can play for someone who left the room.
+Always three heroes out of six, whoever is playing: one person leads all three, two people pick in turns, three take one each. The host can choose heroes and play for anyone whose phone is off or who left the room.
 
 | Hero | Is good at | Class ability (once per fight) | Always |
 |---|---|---|---|
@@ -27,7 +27,7 @@ Anything risky is a row of one to four **slots**. The attribute is the chance, i
 
 ## A day on the road
 
-Everybody walks at the same time, 4 steps each. Fields and the road cost 1 step, woods, marsh, slopes and deep snow cost 2. The fog lifts 2 hexes around each hero. The day turns when all three have ended it.
+Everybody walks at the same time, 4 steps each. Fields and the road cost 1 step; woods, marsh, slopes and deep snow cost 2, and deep snow 3 after the first snow. The fog lifts 2 hexes around each hero. The day turns when all three have ended it.
 
 On the way there are villages (inn, market, chapel, forge, a board with an errand), campfires, chests, events with a choice, sites of two or three rooms, and the **landmarks** the last Company left behind: each one gives one of two blessings, and all of them count in the last fight.
 
@@ -53,13 +53,13 @@ The hero who meets a group fights it along with everyone up to 2 hexes away. The
 
 Each round the creatures show what they are about to do, to whom, and for how much at most. Turns follow Presteza. On a turn a hero does one thing: the weapon's basic or special ability, the class ability, an item, defend, or flee. The target of a creature is drawn among those standing, with twice the weight for whoever hurt them most in the last round.
 
-Nobody dies. A fallen hero gets up after the fight at the price of a **candle**. With none left, the company loses 2 days instead.
+Nobody dies. A fallen hero gets up after the fight at the price of a **candle**. With none left, each fallen hero costs the company 2 days instead.
 
-A Invernia, at the tower, has two phases. When the first ends, the landmarks visited heal the company and give Brasa back. Whoever is standing with the most Devoção gets to ring the bell.
+A Invernia, at the tower, has two phases. When the first ends, the landmarks visited heal the company and give Brasa back. Whoever is standing at the tower with the most Devoção gets to ring the bell.
 
 ## The end
 
-The journey is won when the bell rings, and lost when the pass closes. The score goes to the match history only: 1,000 for the bell, 40 for each day to spare, 60 for each landmark, 100 for each omen beaten, 50 for each candle left, times 1.5 on Invernada and 0.75 on Passeio. It isn't ranked: everybody wins or loses together.
+The journey is won when the bell rings, and lost when the pass closes. The score goes to the match history only: 1,000 for the bell, 40 for each day to spare, 60 for each landmark, 100 for each omen beaten, 50 for each candle left and, when the pass closed first, 10 for each row reached. All of it times 1.5 on Invernada and 0.75 on Passeio. It isn't ranked: everybody wins or loses together.
 
 ## Hidden information
 
