@@ -40,7 +40,8 @@
 		onroom,
 		onchat,
 		onleave,
-		unread = 0
+		unread = 0,
+		onmoment
 	}: {
 		room: Room;
 		match: View;
@@ -51,6 +52,8 @@
 		onleave: () => void;
 		unread?: number;
 		onplayer?: (userId: string) => void;
+		/** Asks the hub to keep its notices for later. */
+		onmoment?: (on: boolean) => void;
 	} = $props();
 
 	const jogo = untrack(() => new Jogo($state.snapshot(match) as View, room, (r) => onroom(r)));
@@ -64,7 +67,11 @@
 		const next = $state.snapshot(match) as View;
 		untrack(() => jogo.receive(next));
 	});
-	$effect(() => () => jogo.stop());
+	$effect(() => onmoment?.(jogo.finale));
+	$effect(() => () => {
+		jogo.stop();
+		onmoment?.(false);
+	});
 	// Someone the host was playing for is back: their heroes are theirs again.
 	let off = new Set<string>();
 	$effect(() => {
