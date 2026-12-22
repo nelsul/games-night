@@ -586,6 +586,66 @@
 		"w": 1560,
 		"h": 880
 	},
+	"cena/evento/vozes_na_bruma": {
+		"src": "/games/neve/cenas/evento-vozes_na_bruma.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/barco_sem_dono": {
+		"src": "/games/neve/cenas/evento-barco_sem_dono.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/lanterna_no_atoleiro": {
+		"src": "/games/neve/cenas/evento-lanterna_no_atoleiro.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/estalagem_afundada": {
+		"src": "/games/neve/cenas/evento-estalagem_afundada.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/pescador_de_enguias": {
+		"src": "/games/neve/cenas/evento-pescador_de_enguias.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/pedras_empilhadas": {
+		"src": "/games/neve/cenas/evento-pedras_empilhadas.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/cabra_teimosa": {
+		"src": "/games/neve/cenas/evento-cabra_teimosa.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/fenda_no_gelo": {
+		"src": "/games/neve/cenas/evento-fenda_no_gelo.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/monge_que_nao_dorme": {
+		"src": "/games/neve/cenas/evento-monge_que_nao_dorme.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/ninho_da_gargula": {
+		"src": "/games/neve/cenas/evento-ninho_da_gargula.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/vento_que_canta": {
+		"src": "/games/neve/cenas/evento-vento_que_canta.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/ultima_fogueira": {
+		"src": "/games/neve/cenas/evento-ultima_fogueira.webp",
+		"w": 1560,
+		"h": 880
+	},
 	"cena/bau/0": {
 		"src": "/games/neve/cenas/bau-0.webp",
 		"w": 1560,
@@ -593,6 +653,16 @@
 	},
 	"cena/bau/1": {
 		"src": "/games/neve/cenas/bau-1.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/bau/2": {
+		"src": "/games/neve/cenas/bau-2.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/bau/3": {
+		"src": "/games/neve/cenas/bau-3.webp",
 		"w": 1560,
 		"h": 880
 	},
