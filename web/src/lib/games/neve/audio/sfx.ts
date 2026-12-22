@@ -89,6 +89,39 @@ export const sfx = {
 		tone(a, t, 170, 52, 0.16, v, 'sine');
 		hiss(a, t, { dur: 0.1, vol: v * 0.6, f: 1100, to: 300 });
 	}),
+	/** A blade through the air, and where it lands. */
+	swing: fx(({ a, t }) => hiss(a, t, { dur: 0.16, vol: 0.12, f: 900, to: 3200, attack: 0.07, q: 0.7 })),
+	blade: fx(({ a, t }, n: number) => {
+		const v = Math.min(0.34, 0.16 + n / 90);
+		hiss(a, t, { dur: 0.09, vol: v, f: 4200, to: 1300, kind: 'highpass' });
+		tone(a, t, 1480, 1120, 0.14, v * 0.24, 'triangle');
+		tone(a, t, 150, 58, 0.14, v, 'sine');
+	}),
+	/** A bowstring let go. */
+	string: fx(({ a, t }) => {
+		tone(a, t, 210, 128, 0.2, 0.2, 'triangle', 0.002);
+		hiss(a, t + 0.01, { dur: 0.15, vol: 0.09, f: 2600, to: 900 });
+	}),
+	/** Teeth and claws. */
+	bite: fx(({ a, t }) => {
+		hiss(a, t, { dur: 0.07, vol: 0.2, f: 1700, to: 700, q: 1.4 });
+		hiss(a, t + 0.06, { dur: 0.08, vol: 0.17, f: 1200, to: 400, q: 1.2 });
+		tone(a, t + 0.03, 140, 50, 0.2, 0.32, 'sine');
+	}),
+	/** A fight begins: two drums and a low string. */
+	battle: fx(({ a, out, t }) => {
+		drum(a, out, 'b', t, 0.4);
+		drum(a, out, 'b', t + 0.2, 0.32);
+		drum(a, out, 't', t + 0.4, 0.3);
+		play(a, out, 'cordas', freq('D3'), t + 0.4, 0.9, 0.09);
+		play(a, out, 'cordas', freq('A3'), t + 0.4, 0.9, 0.06);
+	}),
+	/** The First Snow: the wind drops, and far away a bell that isn't the Bell. */
+	snow: fx(({ a, out, t }) => {
+		hiss(a, t, { dur: 2.6, vol: 0.08, f: 700, to: 260, attack: 0.9 });
+		bell(a, out, freq('A4'), t + 0.9, 3.2, 0.09);
+		bell(a, out, freq('D5'), t + 2, 3.4, 0.07);
+	}),
 	magic: fx(({ a, out, t }) => {
 		['A5', 'F#5', 'D5', 'B4', 'A4'].forEach((n, i) => play(a, out, 'caixa', freq(n), t + i * 0.045, 0.3, 0.13));
 		hiss(a, t, { dur: 0.45, vol: 0.06, f: 5000, to: 1200 });

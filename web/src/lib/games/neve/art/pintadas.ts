@@ -10,6 +10,8 @@ export interface Pintada {
 	face?: [number, number, number];
 	/** The head again, as a small square picture of its own. */
 	retrato?: string;
+	/** Where the Bell hangs in the last scene: x and y of its beam and its width, as parts of the picture. */
+	sino?: [number, number, number];
 }
 
 const all = figuras as unknown as Record<string, Pintada>;

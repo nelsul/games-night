@@ -4,10 +4,23 @@
 	// takes a drawing's place.
 	import figuras from './figuras.json';
 
-	let { id, label = '' }: { id: string; label?: string } = $props();
+	/** `winter`: after the First Snow. A scene painted for it ("cena/<id>_neve") takes over; without
+	 *  one, the light goes cold. */
+	let { id, label = '', winter = false }: { id: string; label?: string; winter?: boolean } = $props();
 	const uid = $props.id();
 
-	const img = $derived((figuras as Record<string, { src: string }>)[`cena/${id}`]);
+	const all = figuras as Record<string, { src: string }>;
+	const snowed = $derived(winter ? all[`cena/${id}_neve`] : undefined);
+	const img = $derived(snowed ?? all[`cena/${id}`]);
+	/** A picture that didn't come: the drawing shows, and it is asked for once more. */
+	let failed = $state<string[]>([]);
+	const again = new Set<string>();
+	function lost(src: string) {
+		failed = [...failed, src];
+		if (again.has(src)) return;
+		again.add(src);
+		setTimeout(() => (failed = failed.filter((f) => f !== src)), 4000);
+	}
 
 	interface Mood {
 		sky: [string, string];
@@ -113,8 +126,8 @@
 {/snippet}
 
 <span class="cena" role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : 'true'}>
-	{#if img}
-		<img src={img.src} alt="" draggable="false" />
+	{#if img && !failed.includes(img.src)}
+		<img class:bleak={winter && !snowed && scenes[id]?.[0] !== 'serra'} src={img.src} alt="" draggable="false" onerror={() => lost(img.src)} />
 	{:else}
 		<svg viewBox="0 0 780 520" width="100%" height="100%" preserveAspectRatio={what === 'badalo' || what === 'porta' ? 'xMidYMid slice' : 'xMidYMax slice'} fill="none" stroke="#3b3a45" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
 			<defs>
@@ -264,6 +277,10 @@
 	}
 	img {
 		object-fit: cover;
+	}
+	/* Autumn under the snow, until there is a winter picture. */
+	.bleak {
+		filter: saturate(0.42) brightness(1.1) hue-rotate(-8deg);
 	}
 	svg {
 		display: block;
