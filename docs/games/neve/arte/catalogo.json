@@ -1,5 +1,13 @@
 {
 	"estilo": "Soft hand-painted fantasy illustration, thin clean ink linework, gentle watercolor washes, muted pastel palette, diffuse overcast light, calm mood, no text",
+	"ondas": [
+		{ "nome": "A cara do jogo: o cartaz e os seis heróis", "imagens": ["cena/poster", "heroi/bento", "heroi/isolda", "heroi/coruja", "heroi/anselmo", "heroi/dalia", "heroi/quim"] },
+		{ "nome": "Campos de Trigal, por onde toda jornada começa", "imagens": ["cena/combate/0", "cena/trigal_de_baixo", "inimigo/espantalho_torto", "inimigo/corvo_do_restolho", "inimigo/raposa_gatuna", "inimigo/javali_ruivo", "inimigo/salteador", "inimigo/ceifador_de_palha", "cena/banco_do_mirante", "cena/forno_de_pedra", "cena/celeiro_abandonado"] },
+		{ "nome": "Os dois finais, a torre e os presságios", "imagens": ["cena/fim/sino", "cena/fim/estrada", "cena/combate/torre", "inimigo/invernia", "inimigo/coracao_da_invernia", "inimigo/uivante", "inimigo/ceifeira_de_geada", "inimigo/coruja_palida", "inimigo/lobo_magro", "inimigo/dama_do_silencio"] },
+		{ "nome": "Bosque de Cobre", "imagens": ["cena/combate/1", "cena/carvoaria", "inimigo/lobo_de_cobre", "inimigo/urso_sonolento", "inimigo/cogumelo_andante", "inimigo/tecela_de_folhas", "inimigo/carvoeiro_renegado", "inimigo/lobo_claro", "inimigo/velha_galhada", "cena/arvore_de_hilda", "cena/marcas_na_porta", "cena/gruta_das_raizes"] },
+		{ "nome": "Charneca das Brumas", "imagens": ["cena/combate/2", "cena/porto_bruma", "inimigo/eco_da_bruma", "inimigo/sapo_boi", "inimigo/fogo_fatuo", "inimigo/cavaleiro_afogado", "inimigo/garca_cinzenta", "inimigo/barqueiro", "cena/canoa_emborcada", "cena/sino_pequeno", "cena/torre_torta"] },
+		{ "nome": "Serra do Sino", "imagens": ["cena/combate/3", "cena/refugio_do_passo", "inimigo/gelido", "inimigo/lince_das_neves", "inimigo/rola_neve", "inimigo/gargula_de_gelo", "inimigo/monge_oco", "cena/abrigo_dos_cinco", "cena/pedra_do_nuno", "cena/mina_do_sino_rachado"] }
+	],
 	"figuras": [
 		{ "tipo": "heroi", "id": "bento", "altura": 480, "fundo": "magenta", "desc": "a tall broad-shouldered 19-year-old baker's boy with short straw-colored hair and freckles, shy and steady, wearing a quilted moss-green gambeson and brown trousers, a round wooden plank shield with a peeling painted bell on one arm and a plain short sword held low" },
 		{ "tipo": "heroi", "id": "isolda", "altura": 480, "desc": "a tall 52-year-old woman of the road with brown skin, a long black braid with gray strands and a small scar on the chin, serious and watchful, wearing a rain-worn brown cloak, a leather jerkin and boots patched many times, a curved old falchion held at her side" },
@@ -67,6 +75,6 @@
 		{ "id": "mina_do_sino_rachado", "tamanho": [780, 440], "desc": "the timbered entrance of an old bronze mine in a snowy mountainside, a large cracked bell lying beside it" },
 		{ "id": "fim/sino", "alto": true, "tamanho": [780, 1040], "desc": "a great bronze bell ringing in an open stone arch at dawn, three small travelers under it seen from behind, a golden valley far below" },
 		{ "id": "fim/estrada", "alto": true, "tamanho": [780, 1040], "desc": "an empty mountain road disappearing under fresh snow at dusk, one lantern left on a post, footprints fading" },
-		{ "id": "poster", "alto": true, "tamanho": [780, 1040], "desc": "three small travelers seen from behind on a winding road through golden wheat fields, a far snowy mountain range with a tiny bell tower on top, a wide late-afternoon autumn sky" }
+		{ "id": "poster", "quadrado": true, "tamanho": [960, 800], "desc": "three small travelers seen from behind in the middle of the picture, walking away on a winding road through golden wheat fields, autumn trees with copper leaves on low hills, a far snowy mountain range with one tiny stone bell tower on the highest peak, a wide late-afternoon sky with the first snow clouds coming, the bottom fifth of the picture only plain shaded wheat" }
 	]
 }
