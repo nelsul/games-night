@@ -1,12 +1,11 @@
 <script lang="ts">
-	// A fight: the round's order on top, the creatures with what they mean to do, the heroes
-	// facing them, and what the hero whose turn it is can do, odds and damage included,
-	// before anything is rolled.
+	// A fight: the round's order on top, what the creatures mean to do, both sides face to face
+	// on the same ground, the heroes' cards, and what the hero whose turn it is can do, odds and
+	// damage included, before anything is rolled.
 	import Cena from '../art/Cena.svelte';
 	import Figura from '../art/Figura.svelte';
 	import Glifo from '../art/Glifo.svelte';
 	import Item from '../art/Item.svelte';
-	import { pintada } from '../art/pintadas';
 	import Retrato from '../art/Retrato.svelte';
 	import { atLeast, glyphOf, heroName, inName, item, statusDef } from '../dados';
 	import { heroKey, useJogo } from '../jogo.svelte';
@@ -15,6 +14,7 @@
 	import Estados from '../partes/Estados.svelte';
 	import Fila from '../partes/Fila.svelte';
 	import Folha from '../partes/Folha.svelte';
+	import Palco from '../partes/Palco.svelte';
 	import PorOutro from '../partes/PorOutro.svelte';
 	import { arrows } from '../partes/teclas';
 	import Vida from '../partes/Vida.svelte';
@@ -142,12 +142,12 @@
 		<div class="foes">
 			{#each stage as e (e.id)}<CartaoInimigo foe={e} aimed={mine && asks === 'inimigo' && foe?.id === e.id} open={mine && asks === 'inimigo' && !outOf(e)} out={mine && outOf(e)} onpick={() => onfoe(e)} />{/each}
 		</div>
+		<Palco heroes={fighters} foes={f.foes} shown={stage} acting={f.acting ?? ''} near={f.tower} foeAimed={mine && asks === 'inimigo' ? foe?.id : undefined} allyAimed={mine && asks === 'aliado' ? ally?.id : undefined} out={(e) => mine && outOf(e)} {onhero} {onfoe} />
 		<div class="heroes">
 			{#each fighters as h (h.id)}
 				{@const aimed = mine && asks === 'aliado' && ally?.id === h.id}
-				<div class="hero {jogo.fx[heroKey(h.id)] ?? ''}" class:now={f.acting === h.id} class:down={h.hp <= 0} class:fallen={h.hp <= 0 && !!pintada(`heroi/${h.id}/caido`)} class:aimed class:open={mine && asks === 'aliado' && allies.some((a) => a.id === h.id)}>
+				<div class="hero {jogo.fx[heroKey(h.id)] ?? ''}" class:now={f.acting === h.id} class:down={h.hp <= 0} class:aimed class:open={mine && asks === 'aliado' && allies.some((a) => a.id === h.id)}>
 					<button onclick={() => onhero(h)} aria-label={about(h)}>
-						<span class="fig"><Figura tipo="heroi" id={h.id} height="100%" pose={h.hp <= 0 ? 'caido' : ''} /></span>
 						<span class="plate">
 							<span class="name">{heroName(h.id)}{#if f.guard.includes(h.id)}<Glifo nome="defender" size={13} />{/if}{#if f.cover.for === h.id}<Retrato id={f.cover.by ?? ''} size={14} />{/if}</span>
 							<Vida hp={h.hp} max={h.max} small />
@@ -155,7 +155,6 @@
 							{#if h.status.length}<Estados list={h.status} size={12} />{/if}
 						</span>
 					</button>
-					{#each jogo.floats.filter((x) => x.key === heroKey(h.id)) as x (x.id)}<span class="nv-float {x.tone}">{x.text}</span>{/each}
 				</div>
 			{/each}
 		</div>
@@ -252,40 +251,32 @@
 	.heroes {
 		position: relative;
 		display: flex;
-		justify-content: center;
 		gap: 6px;
-		min-height: 0;
-		padding: 0 8px;
+		flex: none;
+		padding: 6px 8px;
 	}
+	/* Each side's cards over or under its own people. */
 	.foes {
-		flex: 1.35;
-		padding-top: 6px;
+		z-index: 1;
+		justify-content: flex-end;
 	}
 	.heroes {
-		flex: 1;
-		padding-top: 8px;
-		padding-bottom: 6px;
+		justify-content: flex-start;
 	}
 	.hero {
 		position: relative;
 		flex: 1 1 0;
 		min-width: 0;
-		max-width: 160px;
-		height: 100%;
+		max-width: 190px;
 	}
 	.hero button {
 		width: 100%;
-		height: 100%;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		padding: 0;
 		border: 0;
 		background: none;
-	}
-	.hero .fig {
-		flex: 1;
-		min-height: 0;
 	}
 	.plate {
 		width: 100%;
@@ -317,24 +308,8 @@
 		background: #e2efe4;
 		box-shadow: 0 0 0 1px #35634d;
 	}
-	.down .fig {
-		filter: grayscale(1);
-		opacity: 0.45;
-		transform: rotate(-9deg) scale(0.72);
-		transform-origin: bottom;
-		transition: transform 0.4s;
-	}
-	/* A hero painted fallen needs no tilting: only the color goes. */
-	.down.fallen .fig {
-		filter: grayscale(0.55);
-		opacity: 0.8;
-		transform: none;
-	}
-	.golpe .fig {
-		animation: lunge 0.36s ease-in-out;
-	}
-	.dano .fig {
-		animation: nv-shake 0.4s;
+	.down .plate {
+		opacity: 0.75;
 	}
 	.brilho .plate {
 		box-shadow: 0 0 0 4px rgba(242, 193, 78, 0.6);
@@ -453,11 +428,6 @@
 		font-size: 14.5px;
 		line-height: 1.4;
 	}
-	@keyframes lunge {
-		50% {
-			transform: translateY(-12px);
-		}
-	}
 	@media (max-height: 620px) {
 		.panel {
 			gap: 6px;
@@ -467,12 +437,16 @@
 		.picks button {
 			min-height: 44px;
 		}
-		/* No room for figures behind the plates: the heroes keep their plates. */
-		.heroes {
-			flex: 0 0 auto;
+		.back {
+			top: 36px;
 		}
-		.hero .fig {
-			display: none;
+		.foes,
+		.heroes {
+			padding-block: 3px;
+		}
+		.plate {
+			gap: 2px;
+			padding-block: 3px;
 		}
 	}
 	/* Side by side: a computer, or a phone on its side, too short for one over the other. */
@@ -549,12 +523,6 @@
 		}
 		.rest {
 			flex-wrap: nowrap;
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.fig {
-			animation: none !important;
-			transition: none !important;
 		}
 	}
 </style>

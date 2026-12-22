@@ -5,7 +5,9 @@
 	import Glifo from '../art/Glifo.svelte';
 	import Retrato from '../art/Retrato.svelte';
 	import { heroName, join } from '../dados';
+	import { pintada } from '../art/pintadas';
 	import { useJogo } from '../jogo.svelte';
+	import { sizeOf } from '../partes/palco';
 	import PorOutro from '../partes/PorOutro.svelte';
 	import Vida from '../partes/Vida.svelte';
 
@@ -14,6 +16,9 @@
 	const mine = $derived(jogo.can(m.hero));
 	const hero = $derived(jogo.hero(m.hero));
 	const away = $derived(jogo.v.heroes.filter((h) => !m.with.includes(h.id)));
+	// Everyone at their own size, as in the fight, filling the picture's height or its width.
+	const sizes = $derived(m.foes.map((f) => Math.min(1.35, sizeOf(f.def))));
+	const unit = $derived(`min(${100 / Math.max(...sizes)}cqh, ${100 / sizes.reduce((a, b) => a + b, 0)}cqw)`);
 	const engage = (how: string) => jogo.act({ type: 'engage', hero: m.hero, how });
 	const off = $derived(!mine || jogo.locked || !!hero?.roll);
 </script>
@@ -22,7 +27,7 @@
 	<div class="stage">
 		<Cena id={m.foes[0]?.def === 'invernia' ? 'combate/torre' : `combate/${m.region}`} />
 		<div class="foes">
-			{#each m.foes as f, i (i)}<div class="foe"><Figura tipo="inimigo" id={f.def} height="min(100cqh, {104 / m.foes.length}cqw)" label={f.name} /></div>{/each}
+			{#each m.foes as f, i (i)}<div class="foe" class:painted={!!pintada(`inimigo/${f.def}`)}><Figura tipo="inimigo" id={f.def} height="calc({sizes[i]} * {unit})" label={f.name} /></div>{/each}
 		</div>
 	</div>
 	<div class="info">
@@ -69,14 +74,27 @@
 	}
 	.foes {
 		position: absolute;
-		inset: 12% 8px 4%;
+		inset: 12% 8px 7%;
 		display: flex;
 		justify-content: center;
 		align-items: flex-end;
 		container-type: size;
 	}
 	.foe {
+		position: relative;
 		margin: 0 -4px;
+	}
+	/* What puts a painted creature on the ground; the drawn ones bring their own shadow. */
+	.painted::before {
+		content: '';
+		position: absolute;
+		left: 8%;
+		right: 8%;
+		bottom: 0;
+		aspect-ratio: 5 / 1;
+		border-radius: 50%;
+		transform: translateY(38%);
+		background: radial-gradient(closest-side, rgba(47, 42, 51, 0.5), rgba(47, 42, 51, 0.28) 55%, transparent);
 	}
 	.info {
 		padding: 12px 16px 4px;
