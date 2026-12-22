@@ -1,6 +1,7 @@
 package neve
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"encoding/json"
@@ -57,7 +58,7 @@ func parseOptions(raw json.RawMessage) (Options, error) {
 
 func newRng() *rand.Rand { return rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())) }
 
-func (*Game) Start(ctx context.Context, tx pgx.Tx, roomID string, players []string, options json.RawMessage, _ time.Time) error {
+func (*Game) Start(ctx context.Context, tx pgx.Tx, roomID string, players []string, options json.RawMessage, now time.Time) error {
 	o, err := parseOptions(options)
 	if err != nil {
 		return err
@@ -66,6 +67,7 @@ func (*Game) Start(ctx context.Context, tx pgx.Tx, roomID string, players []stri
 	if err != nil {
 		return err
 	}
+	s.Changed = now.UnixMilli()
 	state, err := json.Marshal(s)
 	if err != nil {
 		return err
@@ -78,8 +80,9 @@ func (*Game) Start(ctx context.Context, tx pgx.Tx, roomID string, players []stri
 }
 
 // Act applies one action. The row is locked, so two people moving at once are taken one
-// after the other, each against the state the first one left.
-func (*Game) Act(ctx context.Context, tx pgx.Tx, roomID, userID string, raw json.RawMessage, _ time.Time) error {
+// after the other, each against the state the first one left. One that changes nothing isn't
+// written: a new version would refuse the turn somebody else is about to send.
+func (*Game) Act(ctx context.Context, tx pgx.Tx, roomID, userID string, raw json.RawMessage, now time.Time) error {
 	var a Action
 	if err := json.Unmarshal(raw, &a); err != nil {
 		return ruleErr("Ação inválida.")
@@ -88,18 +91,43 @@ func (*Game) Act(ctx context.Context, tx pgx.Tx, roomID, userID string, raw json
 	if err != nil {
 		return err
 	}
-	if m.late(a) {
-		return ruleErr("Esse turno já passou.")
-	}
-	if err := Apply(&m.state, userID, games.IsHost(ctx, userID), a, newRng()); err != nil {
-		return err
-	}
-	next, err := json.Marshal(&m.state)
-	if err != nil {
+	next, err := m.step(userID, games.IsHost(ctx, userID), a, now, newRng())
+	if err != nil || next == nil {
 		return err
 	}
 	_, err = tx.Exec(ctx, `UPDATE neve.matches SET state = $2, version = version + 1, updated_at = now() WHERE id = $1`, m.id, next)
 	return err
+}
+
+// standIn is how long nothing happens before anybody may play for someone who stepped away.
+const standIn = 40 * time.Second
+
+// step takes an action and returns the state to save; nil when it changed nothing.
+func (m *match) step(user string, host bool, a Action, now time.Time, rng *rand.Rand) ([]byte, error) {
+	s := &m.state
+	if m.late(a) {
+		return nil, ruleErr("Esse turno já passou.")
+	}
+	was, err := json.Marshal(s)
+	if err != nil {
+		return nil, err
+	}
+	picking := s.Phase == PhasePick
+	s.idle = s.Changed > 0 && now.UnixMilli()-s.Changed >= standIn.Milliseconds()
+	err = Apply(s, user, host, a, rng)
+	s.idle = false
+	if err != nil {
+		return nil, err
+	}
+	next, err := json.Marshal(s)
+	if err != nil || bytes.Equal(was, next) {
+		return nil, err
+	}
+	if !picking {
+		s.stand(user, a)
+	}
+	s.Changed = now.UnixMilli()
+	return json.Marshal(s)
 }
 
 var errNoMatch = ruleErr("Não há jornada nessa sala.")

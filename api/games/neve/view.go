@@ -7,8 +7,9 @@ import (
 )
 
 // The journey as the phones get it. Everyone in the company sees the same things, besides
-// `mine`. What never leaves the server: hexes nobody has seen, what is inside a chest or an
-// event before someone opens it, and the names of omens still more than two days away.
+// `mine` and which of their own heroes could take a test (`tries`). What never leaves the
+// server: hexes nobody has seen, what is inside a chest or an event before someone opens it,
+// and the names of omens still more than two days away.
 
 type View struct {
 	// The match and how many actions it has taken: a phone may get an older snapshot after a
@@ -46,6 +47,11 @@ type View struct {
 	Events     []Event           `json:"events"`
 	Diary      []Note            `json:"diary"`
 	Ending     *Ending           `json:"ending,omitempty"`
+	// Who is playing for someone who stepped away: hero to user.
+	Stood map[string]string `json:"stood"`
+	// When something last happened, in Unix milliseconds: standIn after it, anybody may play
+	// for anybody. 0 when nobody knows.
+	Changed int64 `json:"changed,omitempty"`
 }
 
 // Mark is something written on the calendar.
@@ -103,6 +109,8 @@ type HeroView struct {
 
 // RollView is a roll waiting for its owner. ByHits says what each number of successes gets.
 type RollView struct {
+	Target int      `json:"target,omitempty"` // the creature it is aimed at
+	Ally   string   `json:"ally,omitempty"`   // or the hero it is for
 	Kind   string   `json:"kind"`
 	Label  string   `json:"label"`
 	Attr   Attr     `json:"attr"`
@@ -139,6 +147,15 @@ type ChoiceView struct {
 	Why    string `json:"why,omitempty"`    // why it can't be chosen now
 	Option string `json:"option,omitempty"` // what to send, when it isn't the id
 	Item   string `json:"item,omitempty"`   // what it takes from the bag
+	// The same test by each hero of the viewer's who is there and could take it.
+	Tries []Try `json:"tries,omitempty"`
+}
+
+// Try is a test in someone else's hands.
+type Try struct {
+	Hero   string `json:"hero"`
+	Chance int    `json:"chance"`         // of each slot
+	Pass   int    `json:"pass,omitempty"` // of it working, when it needs successes
 }
 
 type MapView struct {
@@ -176,6 +193,7 @@ type FoeCard struct {
 	Level int    `json:"level"`
 	HP    int    `json:"hp"`
 	Max   int    `json:"max"`
+	Flies bool   `json:"flies,omitempty"` // at times only ranged weapons reach it
 }
 
 type Step struct {
@@ -238,6 +256,7 @@ type FightView struct {
 	Guard  []string  `json:"guard"`
 	Cover  Cover     `json:"cover"`
 	Hush   bool      `json:"hush,omitempty"`
+	Tired  bool      `json:"tired,omitempty"` // it has gone on too long: the weapons' cures are worth half
 	Foes   []FoeView `json:"foes"`
 	Acts   *Acts     `json:"acts,omitempty"` // what the acting hero can do
 }
@@ -256,7 +275,9 @@ type FoeView struct {
 	Trait  string   `json:"trait,omitempty"`
 	Status []Status `json:"status"`
 	Fled   bool     `json:"fled,omitempty"`
-	Aloft  bool     `json:"aloft,omitempty"`
+	Aloft  bool     `json:"aloft,omitempty"`   // out of reach of close weapons now
+	Flies  bool     `json:"flies,omitempty"`   // at times it is
+	NoStun bool     `json:"no_stun,omitempty"` // a stun only rattles it
 	Intent *Intent  `json:"intent,omitempty"`
 	Moves  []Words  `json:"moves"`
 }
@@ -276,6 +297,7 @@ type Acts struct {
 	Flee      int           `json:"flee"`
 	Hourglass bool          `json:"hourglass,omitempty"`
 	Ready     bool          `json:"ready,omitempty"` // the next ability is a sure Perfeito
+	Spark     bool          `json:"spark,omitempty"` // defending now gives a Faísca
 }
 
 type AbilityView struct {
@@ -298,6 +320,8 @@ type AimView struct {
 	Chance int   `json:"chance"`
 	Damage []int `json:"damage"`        // by successes, from 0
 	Out    bool  `json:"out,omitempty"` // out of reach
+	// What the ability does besides damage, when it isn't the same against this creature.
+	Text string `json:"text,omitempty"`
 }
 
 type ClassView struct {
@@ -331,6 +355,10 @@ func ViewOf(s *State, user string) *View {
 		Picker: s.pickerNow(), Purse: s.Purse, Candles: s.Candles, MaxCandles: MaxCandles, Bag: s.Bag, BagSize: BagSize,
 		Marks: s.Marks, Events: s.Events, Diary: s.Diary, Loot: s.Loot, Reach: map[string][]Step{},
 		Mine: []string{}, Heroes: []HeroView{}, Omens: []Words{}, Effects: []Words{}, Quests: []QuestView{}, Towns: []TownView{}, Calendar: []Mark{},
+		Stood: s.Stood, Changed: s.Changed,
+	}
+	if v.Stood == nil {
+		v.Stood = map[string]string{}
 	}
 	for _, p := range []*[]string{&v.Bag, &v.Marks} {
 		if *p == nil {
@@ -347,7 +375,7 @@ func ViewOf(s *State, user string) *View {
 		if h.Owner == user {
 			v.Mine = append(v.Mine, h.ID)
 		}
-		v.Heroes = append(v.Heroes, s.heroView(h))
+		v.Heroes = append(v.Heroes, s.heroView(h, user))
 	}
 	if s.Phase == PhasePick {
 		return v
@@ -418,7 +446,7 @@ func (s *State) effects() []Words {
 	return out
 }
 
-func (s *State) heroView(h *Hero) HeroView {
+func (s *State) heroView(h *Hero, user string) HeroView {
 	arm, res := h.armor()
 	v := HeroView{
 		ID: h.ID, Owner: h.Owner, Level: h.Level, XP: h.XP, XPFrom: xpFor[h.Level], XPTo: xpFor[min(h.Level+1, MaxLevel)],
@@ -436,7 +464,7 @@ func (s *State) heroView(h *Hero) HeroView {
 		v.Night = s.night(h)
 	}
 	if h.Busy != nil {
-		v.Busy = s.busyView(h)
+		v.Busy = s.busyView(h, user)
 	}
 	if h.Roll != nil {
 		v.Roll = s.rollView(h, h.Roll)
@@ -456,9 +484,20 @@ func (s *State) night(h *Hero) string {
 			poison = ", menos " + itoa(st.N) + " do veneno"
 		}
 	}
+	// What it really gives: nobody goes past full.
+	life := func(pct int) string {
+		if h.HP >= h.maxHP() {
+			return "vida cheia"
+		}
+		return itoa(min(s.mended(h, h.maxHP()*pct/100), h.maxHP()-h.HP)) + " de vida"
+	}
+	room := h.maxBrasa() - h.Brasa
 	shelter, fire := s.shelter(h)
 	if fire {
-		return "junto ao fogo: " + itoa(s.mended(h, h.maxHP()*30/100)) + " de vida e todas as Brasas" + poison
+		if room <= 0 {
+			return "junto ao fogo: " + life(30) + " e Brasas cheias" + poison
+		}
+		return "junto ao fogo: " + life(30) + " e todas as Brasas" + poison
 	}
 	pct, brasa := 15, 0
 	if sea := s.season(s.Day); sea == SeasonFrost || sea == SeasonSnow {
@@ -470,8 +509,11 @@ func (s *State) night(h *Hero) string {
 	if h.wears("pederneira") {
 		brasa++
 	}
-	out := itoa(s.mended(h, h.maxHP()*pct/100)) + " de vida"
-	switch brasa {
+	out := life(pct)
+	if brasa > 0 && room <= 0 {
+		out += " e Brasas cheias"
+	}
+	switch min(brasa, room) {
 	case 1:
 		out += " e 1 Brasa"
 	case 2:
@@ -485,7 +527,7 @@ func (s *State) night(h *Hero) string {
 }
 
 func (s *State) rollView(h *Hero, r *Roll) *RollView {
-	v := &RollView{Kind: r.Kind, Label: r.Label, Attr: r.Attr, Chance: r.Chance, Need: r.Need, Slots: r.Slots}
+	v := &RollView{Kind: r.Kind, Label: r.Label, Attr: r.Attr, Chance: r.Chance, Need: r.Need, Slots: r.Slots, Target: r.Target, Ally: r.Ally}
 	for k := 0; k <= len(r.Slots); k++ {
 		if k == 0 && s.clover(h) {
 			v.ByHits = append(v.ByHits, s.outcomeOf(h, r, 1)+" (Trevo Prensado)")
@@ -516,7 +558,7 @@ func (s *State) outcomeOf(h *Hero, r *Roll, k int) string {
 			ab = &item(h.Weapon).Abilities[1]
 		}
 		if ab.helps() {
-			return "cura " + itoa(s.mended(s.hero(r.Ally), mend(ab, k)))
+			return "cura " + itoa(s.mended(s.hero(r.Ally), s.mend(ab, k)))
 		}
 		text := ""
 		if ab.Power > 0 {
@@ -532,7 +574,7 @@ func (s *State) outcomeOf(h *Hero, r *Roll, k int) string {
 			if text != "" {
 				text += " · "
 			}
-			text += effectText(ab.Perfect)
+			text += stunText(effectText(ab.Perfect), s.foe(r.Target))
 		}
 		if text == "" {
 			return "nada acontece"
@@ -551,7 +593,7 @@ func (s *State) outcomeOf(h *Hero, r *Roll, k int) string {
 	return "não dá certo"
 }
 
-func (s *State) busyView(h *Hero) *BusyView {
+func (s *State) busyView(h *Hero, user string) *BusyView {
 	b := h.Busy
 	p := s.Map.place(b.Place)
 	if p == nil {
@@ -567,6 +609,21 @@ func (s *State) busyView(h *Hero) *BusyView {
 			c.Odds = percent(atLeast(c.Need, c.Slots, chance))
 		}
 		return c
+	}
+	// tries is a test by each of the viewer's heroes who could take it from here.
+	tries := func(within, slots, need int, chance func(*Hero) int) []Try {
+		var out []Try
+		for _, o := range s.Heroes {
+			if o.Owner != user || o.Done || o.Roll != nil || dist(o.At, p.At) > within {
+				continue
+			}
+			t := Try{Hero: o.ID, Chance: chance(o)}
+			if need > 0 {
+				t.Pass = percent(atLeast(need, slots, t.Chance))
+			}
+			out = append(out, t)
+		}
+		return out
 	}
 	switch b.Kind {
 	case KindChest:
@@ -623,6 +680,7 @@ func (s *State) busyView(h *Hero) *BusyView {
 				if o.Done || o.Roll != nil {
 					c.Why = o.name() + " não pode agora."
 				}
+				c.Tries = tries(2, room.Slots, room.Need, func(o *Hero) int { return o.chance(s, room.Attr) })
 				v.Choices = append(v.Choices, choice(c, room.Attr, o.chance(s, room.Attr)))
 			}
 		default:
@@ -653,6 +711,9 @@ func (s *State) busyView(h *Hero) *BusyView {
 			if c.Slots > 0 {
 				a, chance := s.test(h, c)
 				cv = choice(cv, a, chance)
+				if c.Only == "" {
+					cv.Tries = tries(0, c.Slots, c.Need, func(o *Hero) int { _, n := s.test(o, c); return n })
+				}
 			}
 			if c.Item == "consumivel" || c.Item == "cura" {
 				// One for each thing that could go: nobody gives away what they wanted to keep.
@@ -684,7 +745,7 @@ func (s *State) foeCards(p *Place) []FoeCard {
 	}
 	for i, id := range list {
 		level, hp, _ := s.strength(id, p.Home)
-		c := FoeCard{Def: id, Name: foes[id].Name, Level: level, HP: hp, Max: hp}
+		c := FoeCard{Def: id, Name: foes[id].Name, Level: level, HP: hp, Max: hp, Flies: foes[id].Trait == TraitFlies}
 		if i < len(p.HP) {
 			c.HP = p.HP[i]
 			if c.HP <= 0 {
@@ -802,7 +863,7 @@ func (s *State) townViews() []TownView {
 		if def.Chapel {
 			v.Bless = s.price(p, blessPrice)
 			if !p.Candle {
-				v.Candle = s.price(p, candlePrice)
+				v.Candle = s.price(p, s.candlePrice())
 			}
 		}
 		if def.Forge > 0 {
@@ -836,8 +897,10 @@ func (s *State) meetView() *MeetView {
 	p, h := s.Map.place(m.Place), s.hero(m.Hero)
 	v := &MeetView{Hero: m.Hero, Foes: s.foeCards(p), Stuck: m.Stuck, Chance: s.ambushChance(h), Region: p.At.region(), With: []string{}}
 	v.Ambush = percent(atLeast(2, 3, v.Chance))
-	for _, o := range s.near(h.At) {
-		v.With = append(v.With, o.ID)
+	for _, o := range s.Heroes {
+		if o.joins(h.At) {
+			v.With = append(v.With, o.ID)
+		}
 	}
 	switch p.Kind {
 	case KindGate, KindTower:
@@ -894,7 +957,7 @@ func (s *State) intent(e *Foe) *Intent {
 	in := &Intent{Name: m.Name, Kind: "estado", Text: m.Text}
 	blowTo := func(h *Hero) int {
 		if m.Special == "nevasca_cai" {
-			return s.bite(e, h, &Move{Power: 16, Magic: true}, 1)
+			return s.bite(e, h, &Move{Power: stormPower, Magic: true}, 1)
 		}
 		return s.bite(e, h, m, m.Slots)
 	}
@@ -968,7 +1031,7 @@ func moveText(m *Move, bonus int) string {
 
 func (s *State) fightView() *FightView {
 	f := s.Fight
-	v := &FightView{Region: f.Region, Round: f.Round, Order: f.Order, At: f.At, Heroes: f.Heroes, Left: f.Left, Guard: []string{}, Cover: f.Cover, Hush: f.Hush, Foes: []FoeView{}}
+	v := &FightView{Region: f.Region, Round: f.Round, Order: f.Order, At: f.At, Heroes: f.Heroes, Left: f.Left, Guard: []string{}, Cover: f.Cover, Hush: f.Hush, Tired: s.tired(), Foes: []FoeView{}}
 	for _, h := range s.Heroes {
 		if f.Guard[h.ID] {
 			v.Guard = append(v.Guard, h.ID)
@@ -982,7 +1045,7 @@ func (s *State) fightView() *FightView {
 		}
 		d := guarded(e.Status)
 		fv := FoeView{ID: e.ID, Def: e.Def, Name: def.Name, Level: e.Level, HP: e.HP, Max: e.Max, Armor: def.Armor + d, Resist: def.Resist + d,
-			Speed: def.Speed, Aim: s.aim(e), Trait: def.TraitTxt, Status: e.Status, Fled: e.Fled, Aloft: e.Aloft, Moves: []Words{}}
+			Speed: def.Speed, Aim: s.aim(e), Trait: def.TraitTxt, Status: e.Status, Fled: e.Fled, Aloft: e.Aloft, Flies: def.Trait == TraitFlies, NoStun: !e.stuns(), Moves: []Words{}}
 		if fv.Status == nil {
 			fv.Status = []Status{}
 		}
@@ -1014,6 +1077,18 @@ func (s *State) pendingTurn(e *Foe) bool {
 	return false
 }
 
+// stunText is what an ability does, as it goes against a creature that can't be stunned.
+func stunText(text string, e *Foe) string {
+	if e == nil || e.stuns() {
+		return text
+	}
+	why := "já ficou Atordoado nesta luta"
+	if e.def().Elite {
+		why = "chefes não atordoam"
+	}
+	return strings.Replace(text, statusNames[StStunned], statusNames[StRattled]+" ("+why+")", 1)
+}
+
 // aims is an ability against each creature still up.
 func (s *State) aims(h *Hero, ab *Ability, passage bool) []AimView {
 	out := []AimView{}
@@ -1026,6 +1101,9 @@ func (s *State) aims(h *Hero, ab *Ability, passage bool) []AimView {
 		for k := 0; k <= ab.Slots; k++ {
 			a.Damage = append(a.Damage, s.blow(h, ab, e, k, false, passage))
 		}
+		if t := ab.text(); stunText(t, e) != t {
+			a.Text = stunText(t, e)
+		}
 		out = append(out, a)
 	}
 	return out
@@ -1034,7 +1112,7 @@ func (s *State) aims(h *Hero, ab *Ability, passage bool) []AimView {
 func (s *State) acts(h *Hero) *Acts {
 	f, w := s.Fight, item(h.Weapon)
 	out := &Acts{Flee: percent(atLeast(1, 2, h.chance(s, Pre))), Hourglass: h.wears("ampulheta_rachada") && !f.Used["ampulheta:"+h.ID],
-		Ready: h.ID == Anselmo && f.Ready}
+		Ready: h.ID == Anselmo && f.Ready, Spark: f.Aimed[h.ID]}
 	for i := range w.Abilities {
 		ab := &w.Abilities[i]
 		v := AbilityView{ID: []string{"basica", "especial"}[i], Name: ab.Name, Magic: ab.Magic, Slots: ab.Slots, Text: ab.text(), Chance: s.odds(h, ab, nil, false)}
@@ -1046,7 +1124,7 @@ func (s *State) acts(h *Hero) *Acts {
 			v.Heal = map[string][]int{}
 			for _, o := range s.standing() {
 				for k := 0; k <= ab.Slots; k++ {
-					v.Heal[o.ID] = append(v.Heal[o.ID], s.mended(o, mend(ab, k)))
+					v.Heal[o.ID] = append(v.Heal[o.ID], s.mended(o, s.mend(ab, k)))
 				}
 			}
 		} else {
@@ -1055,6 +1133,9 @@ func (s *State) acts(h *Hero) *Acts {
 				v.Side = "inimigos"
 			}
 			v.Aims = s.aims(h, ab, false)
+			if up := s.foesUp(); !slices.ContainsFunc(up, (*Foe).stuns) && len(up) > 0 {
+				v.Text = stunText(v.Text, up[0])
+			}
 		}
 		out.Abilities = append(out.Abilities, v)
 	}
@@ -1080,11 +1161,15 @@ func (s *State) acts(h *Hero) *Acts {
 
 func (s *State) ending() *Ending {
 	e := &Ending{Won: s.Won, Summary: s.summary(), Score: s.Score, Day: s.Day, Marks: len(s.Marks), Omens: s.Stats.Omens, Candles: s.Candles,
-		Fights: s.Stats.Fights, Perfect: s.Stats.Perfects, Lines: []Words{}, Last: "A neve fechou o passo. No ano que vem, alguém sobe de novo."}
-	if s.Won {
-		for _, h := range s.Heroes {
-			e.Lines = append(e.Lines, Words{h.ID, h.def().Ending})
+		Fights: s.Stats.Fights, Perfect: s.Stats.Perfects, Lines: []Words{}, Last: "O Sino não tocou, e o inverno vai ser comprido. O badalo voltou para a gaveta da Vó Alda, que já não tranca a gaveta."}
+	for _, h := range s.Heroes {
+		line := h.def().Lost
+		if s.Won {
+			line = h.def().Ending
 		}
+		e.Lines = append(e.Lines, Words{h.ID, line})
+	}
+	if s.Won {
 		e.Last = "Daqui a sessenta anos, alguém sobe de novo. O banco do mirante vai estar lá."
 	}
 	return e

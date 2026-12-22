@@ -200,7 +200,7 @@ func TestLevels(t *testing.T) {
 	life, force := b.Life, b.Attr[For]
 	s.gainXP(b, 20)
 	s.gainXP(a, 16)
-	if b.Level != 2 || b.Life != life+5 || b.Attr[For] != force+3 {
+	if b.Level != 2 || b.Life != life+5 || b.Attr[For] != force+2 {
 		t.Errorf("Bento at level 2: %+v", b)
 	}
 	if a.Level != 2 || a.XP != 20 {
@@ -266,6 +266,13 @@ func TestConsumables(t *testing.T) {
 			s.Candles = 1
 			for _, o := range s.Heroes {
 				o.HP, o.Brasa = 5, 0
+			}
+			if !fight {
+				h.Status = put(h.Status, StPoison, 1, false)
+				h.At = h.At.around()[0]
+			}
+			if id == "giz_de_runas" {
+				h.Weapon = "ticao_de_baltazar" // chalk is for magic
 			}
 			if fight {
 				brawl(t, s, "javali_ruivo", "javali_ruivo")
@@ -537,8 +544,8 @@ func TestClasses(t *testing.T) {
 	hp := s.hero(Bento).HP
 	s.Events = nil
 	must(t, s, Action{Type: "class"}, unlucky())
-	if !has(s, EvHeal, func(e Event) bool { return e.Hero == Bento && e.HP == hp+7 }) {
-		t.Error("Dália's bell didn't cure 7")
+	if !has(s, EvHeal, func(e Event) bool { return e.Hero == Bento && e.HP == hp+5 }) {
+		t.Error("Dália's bell didn't cure 5")
 	}
 	h = until(t, s, Quim)
 	s.Bag = []string{"pao_de_viagem"}
@@ -999,14 +1006,14 @@ func TestEveryChoice(t *testing.T) {
 				s.Map.Tiles[h.At.index()] = Road
 				p := visit(s, h, KindEvent, id)
 				pid := p.ID
-				shown := s.busyView(h).Choices
+				shown := s.busyView(h, h.Owner).Choices
 				if !slices.ContainsFunc(shown, func(v ChoiceView) bool { return (v.ID == c.ID || v.Option == c.ID) && v.Why == "" }) {
 					t.Fatalf("%s: %s isn't offered", id, c.ID)
 				}
 				if c.Only != "" {
 					o := s.hero(other)
 					o.Busy = h.Busy
-					if slices.ContainsFunc(s.busyView(o).Choices, func(v ChoiceView) bool { return v.ID == c.ID }) {
+					if slices.ContainsFunc(s.busyView(o, solo).Choices, func(v ChoiceView) bool { return v.ID == c.ID }) {
 						t.Errorf("%s: %s is offered to %s", id, c.ID, other)
 					}
 					refuse(t, s, Action{Type: "choose", Hero: other, Option: c.ID}, "não existe")
@@ -1182,9 +1189,9 @@ func TestToll(t *testing.T) {
 	i := slices.IndexFunc(s.Map.Places, func(p Place) bool { return p.Def == gateIDs[2] })
 	gate := &s.Map.Places[i]
 	s.meet(s.hero(Bento), gate, s.hero(Bento).At, false)
-	s.Purse = 59
-	refuse(t, s, Action{Type: "engage", Hero: Bento, How: "pay"}, "60")
-	s.Purse = 60
+	s.Purse = 119
+	refuse(t, s, Action{Type: "engage", Hero: Bento, How: "pay"}, "120")
+	s.Purse = 120
 	must(t, s, Action{Type: "engage", Hero: Bento, How: "pay"})
 	if !gate.Gone || s.Purse != 0 || !s.Stats.Paid || s.Phase != PhaseRoad {
 		t.Fatalf("%+v", gate)
@@ -1418,7 +1425,7 @@ func TestTradingAsksWhichThing(t *testing.T) {
 	p := visit(s, h, KindEvent, "cabana_do_carvoeiro")
 	s.Bag = []string{"rojao_de_feira", "pao_de_viagem", "pao_de_viagem"}
 	var offered []string
-	for _, c := range s.busyView(h).Choices {
+	for _, c := range s.busyView(h, h.Owner).Choices {
 		if c.Option == "trocar" {
 			offered = append(offered, c.Item)
 		}
@@ -1745,7 +1752,7 @@ func TestNoBlessingWasted(t *testing.T) {
 		}
 		p := s.Map.add(Place{Kind: KindMark, At: h.At, Def: id})
 		h.Busy = &Busy{Kind: KindMark, Place: p.ID}
-		if s.busyView(h).Choices[0].Why == "" {
+		if s.busyView(h, h.Owner).Choices[0].Why == "" {
 			t.Errorf("%s offers a candle there is no room for", id)
 		}
 		refuse(t, s, Action{Type: "choose", Hero: h.ID, Option: "a"}, "mais de 5 Velas")

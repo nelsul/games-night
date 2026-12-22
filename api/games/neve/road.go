@@ -309,7 +309,7 @@ func (s *State) meet(h *Hero, p *Place, from Hex, stuck bool) {
 	s.Phase = PhaseMeet
 }
 
-const ferryToll = 60
+const ferryToll = 120
 
 func (s *State) applyMeet(h *Hero, a Action, rng *rand.Rand) error {
 	m := s.Meeting
@@ -732,6 +732,83 @@ func (s *State) dress(h *Hero, a Action) error {
 	return s.wear(h, a.Item, a.Index)
 }
 
+// nearestTown is the closest village the company has been to; nil when there is none.
+func (s *State) nearestTown(at Hex) *Place {
+	var best *Place
+	for i := range s.Map.Places {
+		if p := &s.Map.Places[i]; p.Kind == KindTown && p.Visited && (best == nil || dist(p.At, at) < dist(best.At, at)) {
+			best = p
+		}
+	}
+	return best
+}
+
+// wasted says why h using a consumable on who would change nothing; "" when it does something.
+func (s *State) wasted(h, who *Hero, id string) string {
+	heal := func() string {
+		switch {
+		case who.HP >= who.maxHP():
+			return who.name() + " já está com a vida cheia."
+		case s.mended(who, 1) == 0:
+			return "Ninguém consegue curar até a próxima rodada."
+		}
+		return ""
+	}
+	has := func(ids ...string) bool {
+		return slices.ContainsFunc(ids, func(id string) bool { return hasStatus(who.Status, id) })
+	}
+	strikes := func(magic bool) bool {
+		return slices.ContainsFunc(item(who.Weapon).Abilities[:], func(ab Ability) bool { return ab.Power > 0 && ab.Magic == magic })
+	}
+	switch id {
+	case "pao_de_viagem", "mel_de_urze":
+		return heal()
+	case "caldo_quente":
+		if !has(StSlow) {
+			return heal()
+		}
+	case "unguento_de_arnica":
+		if !has(StBleed, StPoison) {
+			return heal()
+		}
+	case "sal_bento":
+		if !slices.ContainsFunc(who.Status, func(st Status) bool { return bad(st.ID) }) {
+			return who.name() + " não tem nenhum estado ruim."
+		}
+	case "cha_de_casca":
+		if who.Brasa >= who.maxBrasa() {
+			return who.name() + " já está com as Brasas cheias."
+		}
+	case "pedra_de_amolar":
+		if !strikes(false) {
+			return "A arma de " + who.name() + " só faz magia: a pedra não ajuda."
+		}
+	case "giz_de_runas":
+		if !strikes(true) {
+			return "A arma de " + who.name() + " não faz magia: o giz não ajuda."
+		}
+	case "lenha_seca":
+		if p := s.Map.at(h.At); p != nil && p.Kind == KindFire {
+			return "Aqui já tem uma Fogueira."
+		}
+	case "pergaminho_do_vento_sul":
+		for i, seen := range s.Map.Seen {
+			if !seen && dist(h.At, hexAt(i)) <= southWind {
+				return ""
+			}
+		}
+		return "Não há névoa por perto para abrir."
+	case "pergaminho_do_atalho":
+		if p := s.nearestTown(h.At); p != nil && p.At == h.At {
+			return h.name() + " já está numa vila."
+		}
+	}
+	return ""
+}
+
+// southWind is how far the scroll of the same name opens the mist.
+const southWind = 4
+
 // useItem uses a consumable, on the road or in a fight. The caller ends the turn.
 func (s *State) useItem(h *Hero, a Action, rng *rand.Rand) error {
 	it := item(a.Item)
@@ -754,6 +831,9 @@ func (s *State) useItem(h *Hero, a Action, rng *rand.Rand) error {
 	if !s.takeItem(it.ID) {
 		return ruleErr("Não há %s no alforje.", it.Name)
 	}
+	if why := s.wasted(h, who, it.ID); why != "" {
+		return ruleErr("%s", why)
+	}
 	s.emit(Event{Type: EvUse, Hero: who.ID, FromHero: h.ID, Item: it.ID})
 	switch it.ID {
 	case "pao_de_viagem":
@@ -768,9 +848,6 @@ func (s *State) useItem(h *Hero, a Action, rng *rand.Rand) error {
 	case "mel_de_urze":
 		s.heal(who, 25, h.ID)
 	case "cha_de_casca":
-		if who.Brasa >= who.maxBrasa() {
-			return ruleErr("%s já está com as Brasas cheias.", who.name())
-		}
 		s.addBrasa(who, 1)
 	case "unguento_de_arnica":
 		who.Status = drop(who.Status, StBleed, StPoison)
@@ -793,6 +870,9 @@ func (s *State) useItem(h *Hero, a Action, rng *rand.Rand) error {
 		if e.def().Elite {
 			return ruleErr("%s não dorme com isso.", e.def().Name)
 		}
+		if !e.stuns() {
+			return ruleErr("%s já ficou Atordoado nesta luta.", e.def().Name)
+		}
 		s.afflictFoe(e, StStunned, 0)
 	case "bomba_de_fumaca":
 		for _, o := range s.standing() {
@@ -804,14 +884,9 @@ func (s *State) useItem(h *Hero, a Action, rng *rand.Rand) error {
 			return ruleErr("Já tem um fogo aceso aí esta noite.")
 		}
 	case "pergaminho_do_vento_sul":
-		s.revealAround(h.At, 4)
+		s.revealAround(h.At, southWind)
 	case "pergaminho_do_atalho":
-		var best *Place
-		for i := range s.Map.Places {
-			if p := &s.Map.Places[i]; p.Kind == KindTown && p.Visited && (best == nil || dist(p.At, h.At) < dist(best.At, h.At)) {
-				best = p
-			}
-		}
+		best := s.nearestTown(h.At)
 		if best == nil {
 			return ruleErr("Nenhuma vila conhecida ainda.")
 		}
@@ -853,8 +928,8 @@ func (s *State) applyLoot(user string, host bool, a Action) error {
 		if h == nil {
 			return ruleErr("Esse herói não está na comitiva.")
 		}
-		if h.Owner != user && !host {
-			return ruleErr("Quem joga com %s é outra pessoa.", h.name())
+		if !s.may(h, user, host) {
+			return notYours(h)
 		}
 		slot, held := 0, len(s.Bag)
 		if a.Option == "1" {

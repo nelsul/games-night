@@ -159,7 +159,7 @@ func (s *State) takeBrasa(h *Hero) bool {
 // mend or nothing to mend it with; otherwise it waits for its owner (reignite). It
 // reports whether the roll is waiting.
 func (s *State) begin(h *Hero, r *Roll) (waiting bool) {
-	s.emit(Event{Type: EvRoll, Hero: h.ID, Text: r.Label, Slots: slices.Clone(r.Slots), Amount: r.Chance, Perfect: r.perfect()})
+	s.emit(Event{Type: EvRoll, Hero: h.ID, Foe: r.Target, Ally: r.Ally, Text: r.Label, Slots: slices.Clone(r.Slots), Amount: r.Chance, Perfect: r.perfect()})
 	return !r.perfect() && h.Brasa > 0
 }
 
