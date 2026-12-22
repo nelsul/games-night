@@ -14,7 +14,7 @@
 	import Tempo from './Tempo.svelte';
 	import Terrenos from './Terrenos.svelte';
 
-	let { target, onpick, ongo, colors }: { target: { x: number; y: number } | null; onpick: (x: number, y: number) => void; ongo: () => void; colors: Record<string, string> } = $props();
+	let { target, onpick, ongo, colors, storm = false }: { storm?: boolean; target: { x: number; y: number } | null; onpick: (x: number, y: number) => void; ongo: () => void; colors: Record<string, string> } = $props();
 
 	const jogo = useJogo();
 	const map = $derived(jogo.v.map!);
@@ -96,6 +96,13 @@
 		if (!box || !sheet) return false;
 		return (center(x, y, map.rows).cy / h) * sheet.clientHeight - box.scrollTop > box.clientHeight / 2;
 	}
+	// A phone turned on its side, a keyboard, another window: the hero stays in sight.
+	$effect(() => {
+		if (!box) return;
+		const watch = new ResizeObserver(() => current && show(current.x, current.y, false));
+		watch.observe(box);
+		return () => watch.disconnect();
+	});
 	let seen = '';
 	$effect(() => {
 		if (!box || !current) return;
@@ -188,10 +195,6 @@
 				{#if way}
 					<polyline points={way.map((p) => `${p.cx},${p.cy}`).join(' ')} class="way" />
 				{/if}
-				{#each reach.values() as s (key(s.x, s.y))}
-					{@const c = center(s.x, s.y, map.rows)}
-					<g class="cost" transform="translate({(c.cx + W * 0.3).toFixed(1)} {(c.cy + R * 0.42).toFixed(1)})"><circle r="6.5" /><text y="3">{s.cost}</text></g>
-				{/each}
 				{#if target}
 					{@const c = center(target.x, target.y, map.rows)}
 					<polygon points={hex} transform="translate({c.cx} {c.cy})" class="aim" />
@@ -204,10 +207,17 @@
 			{#each crowds as p (p.id)}
 				<span class="crowd" class:omen={p.kind === 'pressagio'} style={pc(p.x, p.y)} role="img" aria-label={label(p)}>
 					<Retrato tipo="inimigo" id={p.foes![0].def} size={34} ring={p.kind === 'pressagio' ? '#5a4d7a' : '#b5524a'} />
-					{#if p.foes!.length > 1}<i>{p.foes!.length}</i>{/if}
+					{#if p.foes!.length > 1}<i>×{p.foes!.length}</i>{/if}
 					{#if p.quest}<i class="quest">!</i>{/if}
 				</span>
 			{/each}
+			<!-- what each step costs, over whoever stands there -->
+			<svg class="costs" viewBox="0 0 {w} {h}" aria-hidden="true">
+				{#each reach.values() as s (key(s.x, s.y))}
+					{@const c = center(s.x, s.y, map.rows)}
+					<g class="cost" transform="translate({(c.cx + W * 0.3).toFixed(1)} {(c.cy + R * 0.42).toFixed(1)})"><circle r="7.6" /><text y="3.9">{s.cost}</text></g>
+				{/each}
+			</svg>
 			{#each jogo.v.heroes as o (o.id)}
 				<button class="token" class:mine={jogo.can(o.id)} class:sel={current?.id === o.id} class:done={o.done} style="{inside(o)}; {shift(o)}" tabindex="-1" onclick={() => tap(o)} aria-label="{heroName(o.id)}{o.done ? ', acampou' : ''}">
 					<Retrato id={o.id} size={32} ring={jogo.can(o.id) ? '#a8501f' : '#3b5a7a'} twice={current?.id === o.id} />
@@ -215,7 +225,7 @@
 			{/each}
 		</div>
 	</div>
-	<Tempo season={jogo.v.season} />
+	<Tempo season={jogo.v.season} {storm} />
 </div>
 
 <style>
@@ -248,7 +258,7 @@
 	.sheet {
 		position: relative;
 		width: 100%;
-		max-width: 480px;
+		max-width: 640px;
 		/* Room on top for the tower, which is taller than the last row. */
 		margin: 26px auto 20px;
 		background: repeating-linear-gradient(115deg, #e6ddcb 0 16px, #e9e1d1 16px 34px);
@@ -261,10 +271,14 @@
 		display: block;
 		overflow: visible;
 	}
+	.costs {
+		pointer-events: none;
+		z-index: 1;
+	}
 	.land {
 		font: 600 22px var(--nv-serif);
 		letter-spacing: 0.12em;
-		fill: #a89c86;
+		fill: #6f6452;
 		text-anchor: middle;
 	}
 	.ground {
@@ -324,7 +338,7 @@
 		stroke-width: 0.8;
 	}
 	.cost text {
-		font: 700 9px var(--sans);
+		font: 700 11px var(--sans);
 		fill: #3b3a45;
 		text-anchor: middle;
 	}
@@ -359,20 +373,21 @@
 	}
 	.crowd i {
 		position: absolute;
-		right: -5px;
-		bottom: -4px;
-		min-width: 16px;
-		height: 16px;
+		right: -9px;
+		top: -6px;
+		padding: 0 4px;
+		height: 17px;
 		display: grid;
 		place-items: center;
 		border-radius: 8px;
 		background: #8a3d35;
 		color: #fff;
-		font: 700 10.5px/1 var(--sans);
+		font: 700 11.5px/1 var(--sans);
 	}
 	.crowd i.quest {
 		right: auto;
-		left: -5px;
+		left: -7px;
+		min-width: 17px;
 		background: #35634d;
 	}
 	.crowd.omen {

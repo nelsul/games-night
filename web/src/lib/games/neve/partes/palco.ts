@@ -54,11 +54,12 @@ export interface Spot {
 	depth: number;
 }
 
-/** Where the i-th of n stands. Both sides open toward whoever is looking, like a V. */
-export function spot(side: 'heroi' | 'inimigo', i: number, n: number): Spot {
+/** Where the i-th of n stands, against how many. Both sides open toward whoever is looking, like a V. */
+export function spot(side: 'heroi' | 'inimigo', i: number, n: number, against = n): Spot {
 	if (n < 2) return { x: side === 'heroi' ? 25 : 73, y: 11, depth: 0.95 };
 	const t = i / (n - 1);
 	const back = side === 'heroi' ? t : 1 - t;
-	const x = side === 'heroi' ? 12 + 27 * t : n > 2 ? 57 + 32 * t : 61 + 25 * t;
+	// The ones at the back, closest to the other side, still leave a gap in the middle.
+	const x = side === 'heroi' ? 11 + (against < 2 ? 27 : n > 2 ? 21 : 19) * t : 65 + 25 * t;
 	return { x, y: 2 + (n > 2 ? 30 : 22) * back, depth: 1 - 0.14 * back };
 }

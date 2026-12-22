@@ -1,12 +1,15 @@
 <script lang="ts">
 	// Face to face with a group: who they are, who would fight, and three ways to go.
+	import { feel, reducedMotion } from '$lib/feel.svelte';
 	import Cena from '../art/Cena.svelte';
 	import Figura from '../art/Figura.svelte';
 	import Glifo from '../art/Glifo.svelte';
 	import Retrato from '../art/Retrato.svelte';
-	import { heroName, join } from '../dados';
+	import { heroName, item, join } from '../dados';
 	import { pintada } from '../art/pintadas';
+	import { folha } from '../art/poses';
 	import { useJogo } from '../jogo.svelte';
+	import Tempo from '../mapa/Tempo.svelte';
 	import { sizeOf } from '../partes/palco';
 	import PorOutro from '../partes/PorOutro.svelte';
 	import Vida from '../partes/Vida.svelte';
@@ -18,14 +21,30 @@
 	const away = $derived(jogo.v.heroes.filter((h) => !m.with.includes(h.id)));
 	// Everyone at their own size, as in the fight, filling the picture's height or its width.
 	const sizes = $derived(m.foes.map((f) => Math.min(1.35, sizeOf(f.def))));
-	const unit = $derived(`min(${100 / Math.max(...sizes)}cqh, ${100 / sizes.reduce((a, b) => a + b, 0)}cqw)`);
+	const wide = $derived(
+		m.foes.reduce((sum, f, i) => {
+			const p = pintada(`inimigo/${f.def}`);
+			return sum + sizes[i] * (p ? p.w / p.h : 1);
+		}, 0)
+	);
+	const unit = $derived(`min(${100 / Math.max(...sizes)}cqh, ${100 / wide}cqw)`);
+	/** Something that takes to the air, and nobody with a weapon that reaches it. */
+	const above = $derived(m.foes.some((f) => f.flies) && !m.with.some((id) => item(jogo.hero(id)?.weapon ?? '').far));
+	// If it comes to a fight, everybody's poses are already here.
+	$effect(() => {
+		if (reducedMotion || feel.graphics === 'leve') return;
+		for (const key of [...m.with.map((id) => `heroi/${id}`), ...m.foes.map((o) => `inimigo/${o.def}`)]) {
+			const f = folha(key);
+			if (f) new Image().src = f.src;
+		}
+	});
 	const engage = (how: string) => jogo.act({ type: 'engage', hero: m.hero, how });
 	const off = $derived(!mine || jogo.locked || !!hero?.roll);
 </script>
 
 <div class="meet">
 	<div class="stage">
-		<Cena id={m.foes[0]?.def === 'invernia' ? 'combate/torre' : `combate/${m.region}`} />
+		<Cena id={m.foes[0]?.def === 'invernia' ? 'combate/torre' : `combate/${m.region}`} winter={jogo.v.season === 'neve'} />{#if jogo.v.season === 'neve' || jogo.v.season === 'geada'}<Tempo season={jogo.v.season} />{/if}
 		<div class="foes">
 			{#each m.foes as f, i (i)}<div class="foe" class:painted={!!pintada(`inimigo/${f.def}`)}><Figura tipo="inimigo" id={f.def} height="calc({sizes[i]} * {unit})" label={f.name} /></div>{/each}
 		</div>
@@ -33,13 +52,14 @@
 	<div class="info">
 		<h2>{m.name}</h2>
 		<ul>
-			{#each m.foes as f, i (i)}<li><b>{f.name}</b><small>nível {f.level}</small><span class="bar"><Vida hp={f.hp} max={f.max} foe small label="Vida de {f.name}" /></span></li>{/each}
+			{#each m.foes as f, i (i)}<li><b>{f.name}</b><small>nível {f.level}{f.flies ? ' · voa' : ''}</small><span class="bar"><Vida hp={f.hp} max={f.max} foe small label="Vida de {f.name}" /></span></li>{/each}
 		</ul>
 		<p class="with">
 			<span class="faces">{#each m.with as id (id)}<Retrato {id} size={28} />{/each}</span>
 			{m.with.length === 1 ? `${heroName(m.with[0])} luta só.` : `${join(m.with.map(heroName))} lutam.`}
 			{#if away.length}<span class="nv-muted">{join(away.map((h) => heroName(h.id)))} {away.length === 1 ? 'está longe demais' : 'estão longe demais'}.</span>{/if}
 		</p>
+		{#if above}<p class="warn">No ar, só armas de longe alcançam. Ninguém aqui tem uma: ataquem quando descer.</p>{/if}
 		{#if !mine}<p class="nv-muted">{jogo.waited(hero?.owner ?? '')} decide por {heroName(m.hero)}, que chegou primeiro.</p><PorOutro {hero} />{/if}
 	</div>
 	<div class="acts">
@@ -49,7 +69,7 @@
 		{/if}
 		{#if !m.stuck}
 			<div class="two">
-				<button class="nv-btn" disabled={off} onclick={() => engage('ambush')}><span>Emboscar<small>{m.ambush}% de dar certo</small></span></button>
+				<button class="nv-btn" disabled={off} onclick={() => engage('ambush')}><span>Emboscar<small>{m.ambush}%: vocês começam, +20% no 1º golpe. Se falhar, eles começam.</small></span></button>
 				<button class="nv-btn" disabled={off} onclick={() => engage('retreat')}><span>Recuar<small>perde os passos de hoje</small></span></button>
 			</div>
 		{:else}<p class="nv-muted">Foram eles que encontraram vocês: não dá para recuar.</p>{/if}
@@ -102,6 +122,14 @@
 		flex-direction: column;
 		gap: 8px;
 		overflow-y: auto;
+	}
+	.warn {
+		margin: 0;
+		padding: 7px 12px;
+		border-left: 3px solid #8a3d35;
+		background: #f7e1d8;
+		font-size: 14px;
+		line-height: 1.35;
 	}
 	h2 {
 		margin: 0;
@@ -162,6 +190,25 @@
 	@media (min-width: 900px) {
 		.stage {
 			border-radius: 16px;
+		}
+	}
+	/* Side by side, as in the fight: a computer, or a phone on its side. */
+	@media (min-width: 900px), (min-width: 560px) and (max-height: 500px) {
+		.meet {
+			display: grid;
+			grid-template: 1fr auto / 1.4fr 1fr;
+			column-gap: 20px;
+			max-width: 1160px;
+			padding: 0 16px 12px;
+		}
+		.stage {
+			grid-row: 1 / 3;
+			border: 1px solid var(--nv-line);
+			border-radius: 16px;
+		}
+		.info {
+			align-self: end;
+			max-height: 100%;
 		}
 	}
 </style>

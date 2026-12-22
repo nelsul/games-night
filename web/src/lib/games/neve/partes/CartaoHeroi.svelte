@@ -32,10 +32,12 @@
 		<span class="head">
 			<Retrato id={hero.id} size={30} ring={mine ? '#a8501f' : '#3b5a7a'} />
 			<span class="name"><b>{heroName(hero.id)}</b>
-				<small>{#if hero.done}<Glifo nome="lua" size={12} />{slept}{:else if doing}{doing}{:else}<Glifo nome="passo" size={12} />{hero.steps} de {hero.max_steps}{/if}</small></span>
+				<small>{#if hero.done}<Glifo nome="lua" size={12} />{slept}{:else if doing}{doing}{:else}<Glifo nome="passo" size={12} />{hero.steps} de {hero.max_steps}{/if}</small>
+				{#if !mine}<small class="of">{jogo.person(hero.owner)}</small>{/if}</span>
 		</span>
 		<Vida hp={hero.hp} max={hero.max} small />
-		<span class="low"><Brasas n={hero.brasa} max={hero.max_brasa} sparks={hero.sparks} size={12} /><Estados list={hero.status} size={12} /></span>
+		<span class="low"><Brasas n={hero.brasa} max={hero.max_brasa} sparks={hero.sparks} size={12} /></span>
+		{#if hero.status.length}<span class="st"><Estados list={hero.status} size={12} max={3} /></span>{/if}
 	</button>
 	{#each jogo.floats.filter((f) => f.key === heroKey(hero.id)) as f (f.id)}<span class="nv-float {f.tone}">{f.text}</span>{/each}
 </div>
@@ -45,7 +47,18 @@
 		position: relative;
 		min-width: 0;
 	}
+	/* On the card's edge: a new state never makes it taller. */
+	.st {
+		position: absolute;
+		top: -7px;
+		right: 4px;
+	}
+	.of {
+		display: block;
+		text-overflow: ellipsis;
+	}
 	.card {
+		position: relative;
 		width: 100%;
 		height: 100%;
 		min-height: 74px;
@@ -83,7 +96,7 @@
 		display: flex;
 		align-items: center;
 		gap: 2px;
-		font-size: 11.5px;
+		font-size: 12px;
 		color: var(--nv-ink-2);
 		white-space: nowrap;
 		overflow: hidden;
@@ -103,7 +116,7 @@
 			font-size: 14.5px;
 		}
 		small {
-			font-size: 11px;
+			font-size: 11.5px;
 		}
 	}
 	.low {

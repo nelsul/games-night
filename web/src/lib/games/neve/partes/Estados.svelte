@@ -3,7 +3,7 @@
 	import Glifo from '../art/Glifo.svelte';
 	import { statusDef } from '../dados';
 	import type { Status } from '../types';
-	let { list, size = 15, words = false }: { list: Status[]; size?: number; words?: boolean } = $props();
+	let { list, size = 15, words = false, max = 99 }: { list: Status[]; size?: number; words?: boolean; /** The rest is only counted. */ max?: number } = $props();
 </script>
 
 {#if words}
@@ -18,10 +18,11 @@
 	</ul>
 {:else if list.length}
 	<span class="row">
-		{#each list as s (s.id)}
+		{#each list.slice(0, max) as s (s.id)}
 			{@const d = statusDef(s.id)}
 			<span class="st" class:good={!d.bad} role="img" aria-label="{d.name}{s.n ? ` ${s.n}` : ''}"><Glifo nome={s.id} {size} />{#if s.n}<i>{s.n}</i>{/if}</span>
 		{/each}
+		{#if list.length > max}<span class="st"><i>+{list.length - max}</i></span>{/if}
 	</span>
 {/if}
 

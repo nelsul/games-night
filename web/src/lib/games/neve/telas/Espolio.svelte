@@ -6,6 +6,7 @@
 	import { heroName, item } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import CartaoItem from '../partes/CartaoItem.svelte';
+	import Vestir from '../partes/Vestir.svelte';
 	import Vida from '../partes/Vida.svelte';
 	import Retrato from '../art/Retrato.svelte';
 
@@ -17,7 +18,7 @@
 	const room = $derived(Math.max(0, v.bag_size - v.bag.length));
 	const over = $derived(!l.one && left > room);
 	// Each one dresses their own heroes; the host, anyone's.
-	const dressed = $derived(v.heroes.filter((h) => jogo.host || h.owner === jogo.me));
+	const dressed = $derived(v.heroes.filter((h) => jogo.host || jogo.can(h.id)));
 	const wearable = (id: string) => ['arma', 'traje', 'acessorio'].includes(item(id).kind);
 	let dress = $state(-1);
 	let bag = $state(false);
@@ -30,7 +31,7 @@
 <div class="loot">
 	<div class="scroll">
 		<h2>{l.title}</h2>
-		<p class="sum"><span><Glifo nome="ouro" size={18} />+{l.gold} de ouro</span><span>+{l.xp} de experiência para cada um</span></p>
+		<p class="sum"><span><Glifo nome="ouro" size={18} />+{l.gold} de ouro</span>{#if l.xp}<span>+{l.xp} de experiência para cada um</span>{/if}</p>
 		<div class="company">{#each v.heroes as h (h.id)}<span><Retrato id={h.id} size={30} /><Vida hp={h.hp} max={h.max} small label="Vida de {heroName(h.id)}" /></span>{/each}</div>
 		{#each l.notes ?? [] as n, i (i)}<p class="note">{n}</p>{/each}
 		{#if l.one && !taken}<p><b>Escolham um para levar.</b></p>{/if}
@@ -41,16 +42,7 @@
 				{#if it.by}<p class="nv-muted">{it.by === 'alforje' ? 'No alforje.' : `Com ${heroName(it.by)}.`}</p>
 				{:else if !(l.one && taken)}
 					{#if dress === i}
-						<div class="acts">
-							{#each dressed as h (h.id)}
-								{#if item(it.item).kind === 'acessorio'}
-									{#each [0, 1] as n (n)}<button class="nv-btn small" disabled={jogo.locked} onclick={() => take(i, h.id, n ? '1' : undefined)}>{heroName(h.id)}<small>{h.trinkets[n] ? `troca ${item(h.trinkets[n]).name}` : 'lugar vazio'}</small></button>{/each}
-								{:else}
-									{@const old = item(it.item).kind === 'arma' ? h.weapon : h.outfit}
-									<button class="nv-btn small" disabled={jogo.locked} onclick={() => take(i, h.id)}>{heroName(h.id)}<small>{old ? `troca ${item(old).name}` : 'lugar vazio'}</small></button>
-								{/if}
-							{/each}
-						</div>
+						<Vestir id={it.item} heroes={dressed} off={() => jogo.locked} onwear={(h, n) => take(i, h.id, n ? '1' : undefined)} />
 						<button class="nv-link" onclick={() => (dress = -1)}>Cancelar</button>
 					{:else}
 						<div class="two">
@@ -73,7 +65,8 @@
 		{/if}
 	</div>
 	<footer>
-		{#if over}<p class="nv-muted">Não cabe tudo: {left - room === 1 ? '1 item fica' : `${left - room} itens ficam`} para trás.</p>{/if}
+		{#if over}<p class="nv-muted">Não cabe tudo: {left - room === 1 ? '1 item fica' : `${left - room} itens ficam`} para trás.</p>
+		{:else if left && !l.one}<p class="nv-muted">O que ficar aqui vai para o alforje.</p>{/if}
 		<button class="nv-btn main" disabled={jogo.locked || (l.one && !taken && l.items.length > 0)} onclick={() => jogo.act({ type: 'move_on' })}>{over ? 'Seguir viagem assim mesmo' : 'Seguir viagem'}</button>
 	</footer>
 </div>
@@ -143,11 +136,6 @@
 	}
 	.two > * {
 		flex: 1;
-	}
-	.acts {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-		gap: 8px;
 	}
 	footer {
 		padding: 10px 16px calc(12px + var(--safe-bottom));

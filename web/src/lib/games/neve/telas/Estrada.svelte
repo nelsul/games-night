@@ -6,15 +6,18 @@
 	import { ms } from '$lib/feel.svelte';
 	import Glifo from '../art/Glifo.svelte';
 	import Retrato from '../art/Retrato.svelte';
-	import { heroName, join, seasonName } from '../dados';
+	import { heroName, join, seasonName, stepsLeft } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import Calendario from '../mapa/Calendario.svelte';
 	import Mapa from '../mapa/Mapa.svelte';
 	import Alforje from '../partes/Alforje.svelte';
 	import CartaoHeroi from '../partes/CartaoHeroi.svelte';
 	import Diario from '../partes/Diario.svelte';
+	import Dica from '../partes/Dica.svelte';
 	import Folha from '../partes/Folha.svelte';
 	import PorOutro from '../partes/PorOutro.svelte';
+	import Termo from '../partes/Termo.svelte';
+	import type { Hero } from '../types';
 	import Lugar from './Lugar.svelte';
 	import Vila from './Vila.svelte';
 
@@ -49,7 +52,8 @@
 
 	// Someone standing at a place that needs an answer: this person's own, or one they chose to
 	// watch. A roll left waiting comes first.
-	const busy = $derived(jogo.held || jogo.controlled.some((h) => h.roll) ? undefined : (jogo.controlled.find((h) => h.busy && !h.roll) ?? v.heroes.find((h) => h.id === watching && h.busy)));
+	// Its sheet stays where it is while a roll settles over it.
+	const busy = $derived(jogo.controlled.find((h) => h.busy) ?? v.heroes.find((h) => h.id === watching && h.busy));
 
 	$effect(() => {
 		if (watching && !v.heroes.some((h) => h.id === watching && h.busy)) watching = '';
@@ -62,9 +66,13 @@
 	$effect(() => {
 		void spot;
 		target = null;
-		// For screen readers: where a walk ended.
+	});
+	// For screen readers: where a walk ended, once it has.
+	$effect(() => {
+		void spot;
+		if (jogo.playing) return;
 		untrack(() => {
-			if (me && was && was !== spot && was.split(':')[0] === me.id) jogo.said = `${heroName(me.id)} chegou: ${at?.name ?? ground[v.map?.tiles.find((t) => t.x === me.x && t.y === me.y)?.t ?? ''] ?? ''}. ${steps(me.steps)}.`;
+			if (me && was && was !== spot && was.split(':')[0] === me.id) jogo.said = `${heroName(me.id)} chegou: ${at?.name ?? ground[v.map?.tiles.find((t) => t.x === me.x && t.y === me.y)?.t ?? ''] ?? ''}. ${me.steps === 1 ? 'Resta' : 'Restam'} ${steps(me.steps)}.`;
 			was = spot;
 		});
 	});
@@ -88,7 +96,7 @@
 		await jogo.act({ type: 'move', hero: me.id, x, y, with: together && others.length > 0 });
 	}
 	function end() {
-		if ((jogo.controlled.length > 1 ? late.length : me && me.steps > 0) || march) jogo.open({ kind: 'encerrar' });
+		if ((jogo.controlled.length > 1 ? late.length : me && me.steps > 0) || (march && (town || enterable))) jogo.open({ kind: 'encerrar' });
 		else camp(true);
 	}
 	async function camp(all: boolean) {
@@ -111,9 +119,24 @@
 		else jogo.open({ kind: 'ficha', hero: id });
 		map?.show(h.x, h.y);
 	}
+	function turnTo(h: Hero) {
+		const { id, x, y } = h;
+		jogo.sel = id;
+		map?.show(x, y);
+	}
 	const ground: Record<string, string> = { estrada: 'Estrada', campo: 'Campo', floresta: 'Floresta', charco: 'Charco', encosta: 'Encosta', neve_funda: 'Neve funda', agua: 'Água', penhasco: 'Penhasco' };
 	/** Out of steps at a place with something else to do: the forced march is asked at the end. */
-	const march = $derived(!!me && !me.done && me.steps === 0 && !me.marched && !!(town || enterable));
+	const march = $derived(!!me && !me.done && me.steps === 0 && !me.marched);
+	/** Somebody of this person's who can still walk, once this one can't. */
+	const next = $derived(me && !me.done && me.steps === 0 && !town && !enterable ? late.find((h) => h.id !== me.id && !h.roll && !h.busy) : undefined);
+	const who = $derived(me ? (others.length + 1 === v.heroes.length ? 'Os três' : join([me, ...others].map((h) => heroName(h.id)))) : '');
+	/** The one hint for now, if any. */
+	const hint = $derived.by((): 'mover' | 'outros' | 'noite' | '' => {
+		if (!me || me.done || me.busy || jogo.held || jogo.sheet) return '';
+		if (me.steps === me.max_steps && v.day === 1) return target ? '' : 'mover';
+		if (me.steps > 0) return '';
+		return next ? 'outros' : v.day <= 2 && !late.length ? 'noite' : '';
+	});
 	const camping = $derived((jogo.controlled.length > 1 ? jogo.controlled : me ? [me] : []).filter((h) => !h.done));
 	const steps = (n: number) => (n === 1 ? '1 passo' : `${n} passos`);
 </script>
@@ -125,18 +148,15 @@
 		<div class="sky">
 			<Calendario />
 			<div class="purse">
-				<span class="res" role="img" aria-label={v.candles === 1 ? '1 Vela' : `${v.candles} Velas`}><Glifo nome="vela" size={17} />{v.candles}</span>
-				<span class="res" role="img" aria-label="{v.purse} de ouro"><Glifo nome="ouro" size={16} />{v.purse}</span>
+				<button class="res" onclick={() => (jogo.term = 'vela')} aria-label="{v.candles === 1 ? '1 Vela' : `${v.candles} Velas`}. O que é?"><Glifo nome="vela" size={17} />{v.candles}</button>
+				<button class="res" onclick={() => (jogo.term = 'ouro')} aria-label="{v.purse} de ouro. Para que serve?"><Glifo nome="ouro" size={16} />{v.purse}</button>
 				<span class="season">{seasonName[v.season]}</span>
 				{#each v.omens as o (o.name)}<button class="omen" onclick={() => jogo.open({ kind: 'calendario' })}><Glifo nome="sineta" size={13} />{o.name}</button>{/each}
 			</div>
 		</div>
 
 		<div class="map">
-			<Mapa bind:this={map} {target} onpick={pick} ongo={() => step && go()} colors={palettes[v.season] ?? palettes.dourado} />
-			{#if !target && v.day === 1 && me && !me.done && !me.busy && me.steps > 0 && town && v.heroes.every((h) => h.x === me.x && h.y === me.y)}
-				<p class="goal above hint">Toque num hexágono claro do mapa para escolher aonde {heroName(me.id)} vai.</p>
-			{/if}
+			<Mapa bind:this={map} storm={jogo.snowing} {target} onpick={pick} ongo={() => step && go()} colors={palettes[v.season] ?? palettes.dourado} />
 			{#if target && (goal || tile)}
 				<div class="goal" class:above in:fly={{ y: 10, duration: ms(150) }}>
 					{#if foes.length}<Retrato tipo="inimigo" id={foes[0].def} size={40} ring="#b5524a" />{/if}
@@ -151,12 +171,13 @@
 			{/if}
 		</div>
 
+		{#if hint}{#key hint}<Dica id={hint} hero={me?.id} />{/key}{/if}
 		<div class="bar">
 			<div class="party">{#each v.heroes as h (h.id)}<CartaoHeroi hero={h} onpick={() => card(h.id)} />{/each}</div>
 			{#if target && step && me}
 				<div class="acts">
 					{#if others.length}
-						<button class="nv-btn side" class:on={together} aria-pressed={together} onclick={() => (together = !together)}><span><small>Quem vai: trocar</small>{together ? 'Todos juntos' : `Só ${heroName(me.id)}`}</span></button>
+						<button class="nv-btn side" class:on={together} aria-pressed={together} onclick={() => (together = !together)}><span><small>Quem vai: trocar</small>{together ? who : `Só ${heroName(me.id)}`}</span></button>
 					{:else}<button class="nv-btn side" onclick={() => (target = null)}>Cancelar</button>{/if}
 					<button class="nv-btn main" disabled={jogo.locked} onclick={go}><Glifo nome={foes.length ? 'lutar' : 'passo'} size={18} />{foes.length ? 'Encarar' : 'Ir'} ({steps(step.cost)})</button>
 				</div>
@@ -179,9 +200,10 @@
 							<button class="nv-btn main" disabled={jogo.locked} onclick={() => jogo.act({ type: 'enter', hero: me.id })}>Entrar</button>
 						{/if}
 						{#if !town && !enterable && me.steps === 0 && !me.marched}
-							<button class="nv-btn side" disabled={jogo.locked} onclick={() => jogo.act({ type: 'march', hero: me.id })}><span>Marchar mais<small>Vigor {me.march}%, 2 slots</small></span></button>
+							{#if !next}<button class="nv-btn side" disabled={jogo.locked} onclick={() => jogo.open({ kind: 'marchar' })}>Marchar mais</button>{/if}
 						{/if}
-						<button class="nv-btn" class:main={!town && !enterable} class:side={town || enterable} disabled={jogo.locked} onclick={end}><Glifo nome="lua" size={18} />{town || enterable ? 'Acampar' : 'Encerrar o dia'}</button>
+						{#if next}<button class="nv-btn main" onclick={() => turnTo(next)}><Retrato id={next.id} size={26} />Ir para {heroName(next.id)}</button>{/if}
+						<button class="nv-btn" class:main={!town && !enterable && !next} class:side={town || enterable || next} disabled={jogo.locked} onclick={end}><Glifo nome="lua" size={18} />{town || enterable || next ? 'Acampar' : 'Encerrar o dia'}</button>
 					{/if}
 				</div>
 			{/if}
@@ -194,17 +216,26 @@
 	</aside>
 </div>
 
-{#if busy}
+{#if jogo.sheet?.kind === 'marchar' && me && march}
+	<Folha title="Marcha forçada" onclose={jogo.close}>
+		<p class="ask">{heroName(me.id)} tenta andar mais um pouco: 2 slots de <Termo id="vigor">Vigor</Termo>, a {me.march}% cada. Cada acerto dá 1 passo. Sem nenhum acerto, perde 3 de vida ({me.hp} de {me.max} agora).</p>
+		<p class="ask nv-muted">Só uma vez por dia.</p>
+		{#snippet foot()}
+			<button class="nv-btn main" disabled={jogo.locked} onclick={() => (jogo.close(), jogo.act({ type: 'march', hero: me.id }))}>Marchar</button>
+			<button class="nv-btn" onclick={jogo.close}>Agora não</button>
+		{/snippet}
+	</Folha>
+{:else if busy}
 	<Lugar hero={busy} onclose={() => (watching = '')} />
 {:else if jogo.sheet?.kind === 'vila'}
 	<Vila heroId={jogo.sheet.hero} />
 {:else if jogo.sheet?.kind === 'encerrar' && me}
 	<Folha title="Encerrar o dia?" onclose={jogo.close}>
 		{@const left = camping.filter((h) => h.steps > 0)}
-		{#if left.length}<p class="ask">{join(left.map((h) => `${heroName(h.id)} ainda tem ${steps(h.steps)}`))}. Passo que sobra não fica para amanhã.</p>{/if}
+		{#if left.length}<p class="ask">{stepsLeft(left)}. Passo que sobra não fica para amanhã.</p>{/if}
 		<ul class="ask">{#each camping as h (h.id)}<li><Retrato id={h.id} size={28} /><span><b>{heroName(h.id)}</b> {h.night}</span></li>{/each}</ul>
 		<p class="ask nv-muted">Isso é o que cada um ganha dormindo onde está. Perto de um aliado (até 1 hexágono), 1 Brasa; junto a um fogo, todas.</p>
-		{#if march}<button class="nv-btn" disabled={jogo.locked} onclick={() => (jogo.close(), jogo.act({ type: 'march', hero: me.id }))}><span>Marcha forçada de {heroName(me.id)}<small>Vigor {me.march}%, 2 slots: 1 passo por sucesso, ou −3 de vida</small></span></button>{/if}
+		{#if march}<button class="nv-btn" disabled={jogo.locked} onclick={() => (jogo.close(), jogo.act({ type: 'march', hero: me.id }))}><span>Marcha forçada de {heroName(me.id)}<small>{me.march}% por slot, 2 slots: +1 passo por acerto. Sem acerto, −3 de vida.</small></span></button>{/if}
 		{#snippet foot()}
 			<button class="nv-btn main" disabled={jogo.locked} onclick={() => camp(true)}>{jogo.controlled.length > 1 ? 'Todos acampam' : 'Acampar'}</button>
 			{#if jogo.controlled.length > 1 && !me.done}<button class="nv-btn" disabled={jogo.locked} onclick={() => camp(false)}>Só {heroName(me.id)} acampa</button>{/if}
@@ -238,11 +269,21 @@
 		font-size: 13px;
 	}
 	.res {
+		position: relative;
+		padding: 0;
+		border: 0;
+		background: none;
+		font-size: inherit;
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
+	}
+	.res::after {
+		content: '';
+		position: absolute;
+		inset: -10px -6px;
 	}
 	.season {
 		color: var(--nv-ink-2);
@@ -288,12 +329,6 @@
 		border-radius: 12px;
 		background: var(--nv-paper);
 		box-shadow: 0 4px 16px rgba(40, 38, 48, 0.22);
-	}
-	.goal.hint {
-		margin: 0;
-		font-size: 14px;
-		line-height: 1.35;
-		pointer-events: none;
 	}
 	.goal.above {
 		top: 8px;
@@ -355,7 +390,7 @@
 		border-radius: 8px;
 		background: var(--nv-ink);
 		color: var(--nv-paper);
-		font: 700 10.5px/16px var(--sans);
+		font: 700 11px/16px var(--sans);
 	}
 	.side small {
 		display: block;
@@ -413,7 +448,7 @@
 			padding: 0 24px 16px;
 		}
 		.board {
-			flex: 0 1 480px;
+			flex: 0 1 640px;
 			border: 1px solid var(--nv-line);
 			border-radius: 16px;
 			overflow: hidden;

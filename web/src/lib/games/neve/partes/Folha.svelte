@@ -49,6 +49,7 @@
 		outline: none;
 	}
 	.art {
+		position: relative;
 		flex: none;
 		height: min(24dvh, 190px);
 		border-bottom: 1.5px solid var(--nv-line);
@@ -87,6 +88,11 @@
 	.body > :global(*) {
 		flex-shrink: 0;
 	}
+	@media (max-height: 620px) {
+		.art {
+			height: 80px;
+		}
+	}
 	@media (max-height: 460px) {
 		.art {
 			display: none;
@@ -115,7 +121,7 @@
 			max-width: 760px;
 		}
 		.wide .art {
-			height: min(38dvh, 340px);
+			height: min(26dvh, 220px);
 		}
 	}
 </style>

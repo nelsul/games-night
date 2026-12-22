@@ -4,6 +4,7 @@
 	import { heroName, item } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import CartaoItem from './CartaoItem.svelte';
+	import Vestir from './Vestir.svelte';
 
 	const jogo = useJogo();
 	const v = $derived(jogo.v);
@@ -56,23 +57,13 @@
 		<CartaoItem id={open} />
 		{#if road && actor}
 			{#if wearable}
-				<div class="acts">
-					{#each jogo.controlled as h (h.id)}
-						{#if it.kind === 'acessorio'}
-							{#each [0, 1] as i (i)}
-								<button class="nv-btn small" disabled={jogo.locked || !!h.roll} onclick={() => wear(h.id, i)}>{heroName(h.id)}<small>{h.trinkets[i] ? `troca ${item(h.trinkets[i]).name}` : 'lugar vazio'}</small></button>
-							{/each}
-						{:else}
-							{@const old = it.kind === 'arma' ? h.weapon : h.outfit}
-							<button class="nv-btn small" disabled={jogo.locked || !!h.roll} onclick={() => wear(h.id, 0)}>{heroName(h.id)}<small>{old ? `troca ${item(old).name}` : 'lugar vazio'}</small></button>
-						{/if}
-					{/each}
-				</div>
+				<Vestir id={open} heroes={jogo.controlled} off={(h) => jogo.locked || !!h.roll} onwear={(h, i) => wear(h.id, i)} />
 			{:else if it.kind === 'consumivel' && it.where !== 'combate'}
 				<div class="acts">
 					{#if it.aim === 'aliado'}
 						{#each v.heroes as h (h.id)}
-							<button class="nv-btn small" disabled={jogo.locked || !!actor.roll} onclick={() => use(h.id)}>Em {heroName(h.id)}<small>{h.hp}/{h.max} de vida · {h.brasa}/{h.max_brasa} Brasas</small></button>
+							{@const full = !!it.heals && h.hp >= h.max}
+							<button class="nv-btn small" disabled={jogo.locked || !!actor.roll || full} onclick={() => use(h.id)}>Em {heroName(h.id)}<small>{full ? 'está com a vida cheia' : `${h.hp}/${h.max} de vida · ${h.brasa}/${h.max_brasa} Brasas`}</small></button>
 						{/each}
 					{:else}
 						<button class="nv-btn small" disabled={jogo.locked || !!actor.roll} onclick={() => use()}>Usar<small>onde {heroName(actor.id)} está</small></button>

@@ -6,12 +6,14 @@
 	import { ms, reducedMotion } from '$lib/feel.svelte';
 	import Cena from '../art/Cena.svelte';
 	import Glifo from '../art/Glifo.svelte';
+	import Retrato from '../art/Retrato.svelte';
 	import { pintada } from '../art/pintadas';
 	import { sfx } from '../audio/sfx';
 	import { attrIcons, attrs, heroName } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import Folha from '../partes/Folha.svelte';
 	import PorOutro from '../partes/PorOutro.svelte';
+	import { arrows } from '../partes/teclas';
 	import type { Choice, Hero } from '../types';
 
 	let { hero, onclose }: { hero: Hero; onclose: () => void } = $props();
@@ -33,11 +35,19 @@
 
 	const leave = () => (mine ? jogo.act({ type: 'leave', hero: hero.id }) : onclose());
 	const choose = (c: Choice) => jogo.act({ type: 'choose', hero: hero.id, option: c.option ?? c.id, ally: c.ally, item: c.item, room: b.rooms ? (b.room ?? 0) : undefined });
+	/** Whoever is here can be the one to try: this one steps back and the other steps in. */
+	const tries = $derived((b.choices.find((c) => !c.ally && (c.tries?.length ?? 0) > 1)?.tries ?? []).filter((t) => jogo.can(t.hero)));
+	const single = $derived(b.choices.filter((c) => c.slots).length === 1);
+	async function swap(id: string) {
+		if (id === hero.id || !(await jogo.act({ type: 'leave', hero: hero.id }))) return;
+		jogo.sel = id;
+		await jogo.act({ type: 'enter', hero: id });
+	}
 	const attrIcon = (name?: string) => attrIcons[attrs.indexOf(name ?? '')] ?? 'vigor';
 </script>
 
 <Folha title={b.name} onclose={leave} wide={mark || b.kind === 'sitio'}>
-	{#snippet art()}<Cena id={scene} />{/snippet}
+	{#snippet art()}<Cena id={scene} winter={jogo.v.season === 'neve'} />{/snippet}
 	{#if b.rooms && b.rooms > 1}
 		<p class="rooms nv-muted">Sala {(b.room ?? 0) + 1} de {b.rooms}<span aria-hidden="true">{#each Array(b.rooms) as _, i (i)}<i class:on={i <= (b.room ?? 0)}></i>{/each}</span></p>
 	{/if}
@@ -48,7 +58,11 @@
 	</div>
 	{#if b.result}<p class="result" role="status">{b.result}</p>{/if}
 	{#if !b.over}
-		{#if b.choices.some((c) => c.slots) && !b.choices.some((c) => c.ally)}<p class="nv-muted">Quem tenta é {heroName(hero.id)}.</p>{/if}
+		{#if mine && tries.length > 1}
+			<div class="tries" role="radiogroup" aria-label="Quem tenta" use:arrows>
+				{#each tries as t (t.hero)}<button role="radio" aria-checked={t.hero === hero.id} class:on={t.hero === hero.id} disabled={jogo.locked} onclick={() => swap(t.hero)}><Retrato id={t.hero} size={28} /><span>{heroName(t.hero)}{#if single}<small>{t.pass ?? t.chance}%{t.pass === undefined ? ' por slot' : ''}</small>{/if}</span></button>{/each}
+			</div>
+		{:else if b.choices.some((c) => c.slots) && !b.choices.some((c) => c.ally)}<p class="nv-muted">Quem tenta é {heroName(hero.id)}.</p>{/if}
 		<div class="choices" class:pair={mark && b.choices.length === 2}>
 			{#each b.choices as c (c.id)}
 				<button class="choice" disabled={!mine || jogo.locked || !!c.why} onclick={() => choose(c)}>
@@ -106,6 +120,36 @@
 		background: #fbf4e4;
 		font-size: 15.5px;
 	}
+	.tries {
+		display: flex;
+		gap: 8px;
+	}
+	.tries button {
+		flex: 1;
+		min-width: 0;
+		min-height: 48px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		padding: 2px 6px;
+		border: 1px solid var(--nv-line);
+		border-radius: 12px;
+		background: #fffaf0;
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 1.15;
+		text-align: left;
+	}
+	.tries .on {
+		border-color: var(--nv-ember);
+		box-shadow: 0 0 0 1px var(--nv-ember);
+	}
+	.tries small {
+		display: block;
+		font-size: 12.5px;
+		font-weight: 500;
+	}
 	.choices {
 		display: grid;
 		gap: 8px;
@@ -127,7 +171,8 @@
 	}
 	.choice:disabled {
 		border-color: var(--nv-line);
-		color: var(--nv-ink-2);
+		background: var(--nv-off-bg);
+		color: var(--nv-off);
 	}
 	.test {
 		display: flex;

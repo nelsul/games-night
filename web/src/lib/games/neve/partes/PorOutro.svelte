@@ -1,5 +1,6 @@
 <script lang="ts">
-	// Someone's phone is off and the company is waiting for them: the host can play their hero.
+	// Somebody's phone is off, or they have been still for a while, and the company is waiting:
+	// anybody here can play their heroes until they are back.
 	import { useJogo } from '../jogo.svelte';
 	import type { Hero } from '../types';
 
@@ -7,6 +8,6 @@
 	const jogo = useJogo();
 </script>
 
-{#if hero && jogo.host && !jogo.can(hero.id)}
-	<button class="nv-btn small" onclick={() => jogo.standIn(hero.id)}><span>Jogar por {jogo.person(hero.owner)}{#if jogo.away(hero.owner)}<small>sem conexão agora</small>{/if}</span></button>
+{#if hero && jogo.canStandIn(hero)}
+	<button class="nv-btn small" onclick={() => jogo.standIn(hero.id)}><span>Jogar por {jogo.person(hero.owner)}<small>{jogo.away(hero.owner) ? 'sem conexão agora' : 'parado há um tempo'}</small></span></button>
 {/if}

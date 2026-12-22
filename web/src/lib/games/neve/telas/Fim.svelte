@@ -7,6 +7,7 @@
 	import { levelName } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import Diario from '../partes/Diario.svelte';
+	import Torre from '../partes/Torre.svelte';
 
 	let { onagain, onlobby, busy }: { onagain: () => void; onlobby: () => void; busy: boolean } = $props();
 	const jogo = useJogo();
@@ -25,7 +26,7 @@
 
 <div class="end">
 	<div class="scroll">
-		<div class="scene"><Cena id={e.won ? 'fim/sino' : 'fim/estrada'} /></div>
+		<div class="scene">{#if e.won}<Torre calm />{:else}<Cena id="fim/estrada" />{/if}</div>
 		<div class="text">
 			<h2>{e.won ? 'O Sino tocou' : 'A neve fechou o caminho'}</h2>
 			<p class="nv-muted">{levelName[jogo.v.difficulty]} · {e.summary}</p>
@@ -60,7 +61,7 @@
 		overflow-y: auto;
 	}
 	.scene {
-		height: 34dvh;
+		height: 38dvh;
 	}
 	@media (max-height: 460px) {
 		.scene {
