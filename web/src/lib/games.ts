@@ -43,6 +43,9 @@ export interface GameInfo {
 	creators: [string, ...string[]];
 }
 
+/** How long a game may hold the hub's notices: past this they show anyway. */
+export const MOMENT_MAX = 15_000;
+
 /** Props the hub passes to a game's match screen. `match` is the game's own view. */
 export interface MatchProps {
 	room: Room;
@@ -56,6 +59,12 @@ export interface MatchProps {
 	unread?: number;
 	/** Opens the hub's player card (profile and friend request) for someone in the room. */
 	onplayer?: (userId: string) => void;
+	/**
+	 * The game is showing something nothing should cover (its last scene, say): `true` when it
+	 * starts and `false` when it's over. The hub holds the achievements toast meanwhile, for
+	 * MOMENT_MAX at most. Say `true` as soon as the match that ended arrives.
+	 */
+	onmoment?: (on: boolean) => void;
 }
 
 export interface LobbyOptionsProps {
