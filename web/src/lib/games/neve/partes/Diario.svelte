@@ -15,10 +15,10 @@
 
 {#if !days.length}<p class="nv-muted">A história começa quando vocês saírem.</p>{/if}
 <ol>
-	{#each days as d (d.day)}
+	{#each days as d, i (i)}
 		<li>
 			<b>Dia {d.day}</b>
-			{#each d.lines as l, i (i)}<p>{l}</p>{/each}
+			{#each d.lines as l, j (j)}<p>{l}</p>{/each}
 		</li>
 	{/each}
 </ol>
