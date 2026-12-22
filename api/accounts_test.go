@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -185,5 +186,70 @@ func TestAccountsFriendsDecideInvites(t *testing.T) {
 	}
 	if ok, err := a.areFriends(ctx, ana, caio); err != nil || ok {
 		t.Fatalf("Ana and Caio: %v %v", ok, err)
+	}
+}
+
+// A person's first requests come together. While one of them links the account, another one
+// waits for it and then uses the same local user, instead of failing on the email it just took.
+func TestAccountsFirstRequestsAtOnce(t *testing.T) {
+	for name, had := range map[string]bool{"new person": false, "here before the account service": true} {
+		t.Run(name, func(t *testing.T) {
+			f := newFakeAccounts("ana")
+			a, call := accountsApp(t, f)
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			link := `INSERT INTO users (email, account_id) VALUES ($1, $2) RETURNING id`
+			if had {
+				if _, err := a.db.Exec(ctx, `INSERT INTO users (email, name) VALUES ('ana@example.test', 'Ana')`); err != nil {
+					t.Fatal(err)
+				}
+				link = `UPDATE users SET account_id = $2 WHERE email = $1 RETURNING id`
+			}
+			// The first request, stopped just before its commit.
+			tx, err := a.db.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tx.Rollback(ctx)
+			var id string
+			if err := tx.QueryRow(ctx, link, "ana@example.test", f.people["ana"].ID).Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			type answer struct {
+				code int
+				body string
+			}
+			second := make(chan answer, 1)
+			go func() {
+				code, body := call("GET", "/api/me", "tok-ana")
+				second <- answer{code, body}
+			}()
+			waitForLock(t, ctx, a)
+			if err := tx.Commit(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if got := <-second; got.code != 200 || !strings.Contains(got.body, id) {
+				t.Fatalf("the second request: %d %s, want 200 for %s", got.code, got.body, id)
+			}
+			var n int
+			if err := a.db.QueryRow(ctx, `SELECT count(*) FROM users WHERE NOT is_bot`).Scan(&n); err != nil || n != 1 {
+				t.Fatalf("%d people, want 1 (%v)", n, err)
+			}
+		})
+	}
+}
+
+// waitForLock returns once some query on the test's database waits for another transaction.
+func waitForLock(t *testing.T, ctx context.Context, a *App) {
+	t.Helper()
+	for {
+		var waiting bool
+		if err := a.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
