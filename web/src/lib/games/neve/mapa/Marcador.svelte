@@ -1,9 +1,21 @@
 <script lang="ts">
 	// What stands on a hex, each kind with a silhouette of its own. Drawn around 0,0.
+	// A painted piece listed in figuras.json ("mapa/<kind>") takes a silhouette's place.
+	import { pintada } from '../art/pintadas';
 	import type { Place } from '../types';
 	let { place }: { place: Place } = $props();
+
+	const kind = $derived(place.kind === 'lenha' ? 'fogueira' : place.kind === 'passagem' && place.done ? 'passagem_aberta' : place.kind);
+	const img = $derived(pintada(`mapa/${kind}`));
+	const ticked = $derived(place.done && place.kind !== 'vila' && place.kind !== 'passagem' && place.kind !== 'fogueira');
 </script>
 
+{#if img}
+	<g class="marcador" class:done={place.done && place.kind !== 'vila' && place.kind !== 'passagem'}>
+		<image href={img.src} x="-25" y="-28" width="50" height="50" />
+		{#if ticked}<g stroke="#3b3a45" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><circle cx="13" cy="12" r="7" fill="#f4ede0" stroke-width="1.4" /><path d="M10 12l2.5 2.5L16.5 9.5" /></g>{/if}
+	</g>
+{:else}
 <g class="marcador" class:done={place.done && place.kind !== 'vila'} stroke="#3b3a45" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" fill="none">
 	{#if place.kind === 'vila'}
 		<path d="M-20 13V-1h16v14zM2 13V-4h18v17z" fill="#f6ecd6" />
@@ -32,10 +44,11 @@
 		<path d="M-10 15-8-14H8l2 29z" fill="#d9d0c1" /><path d="M-13-14H13L0-33z" fill="#6f7f92" /><path d="M-5-3c0-9 10-9 10 0v6H-5z" fill="#4e5a6b" /><path d="M0-4c3 0 3 3 3.5 5h-7C-3-1-3-4 0-4z" fill="#f2c14e" />
 		<path d="M-3 15v-6h6v6z" fill="#5e4a3a" />
 	{/if}
-	{#if place.done && place.kind !== 'vila' && place.kind !== 'passagem' && place.kind !== 'fogueira'}
+	{#if ticked}
 		<circle cx="13" cy="12" r="7" fill="#f4ede0" /><path d="M10 12l2.5 2.5L16.5 9.5" stroke-width="1.8" />
 	{/if}
 </g>
+{/if}
 
 <style>
 	.done {

@@ -2,7 +2,8 @@
 	// What a fight left. Each piece can go straight on somebody, or into the bag; whatever is
 	// left on the ground goes into the bag when the company moves on.
 	import Glifo from '../art/Glifo.svelte';
-	import { glyphOf, heroName, item } from '../dados';
+	import Item from '../art/Item.svelte';
+	import { heroName, item } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import CartaoItem from '../partes/CartaoItem.svelte';
 	import Vida from '../partes/Vida.svelte';
@@ -65,7 +66,7 @@
 			{#if bag}
 				{#each v.bag as id, i (id + i)}
 					{#if item(id).rarity !== 'reliquia' && item(id).kind !== 'carga'}
-						<div class="nv-row"><Glifo nome={glyphOf(id)} size={24} /><span class="grow"><b>{item(id).name}</b></span><button class="nv-btn small" disabled={jogo.locked} onclick={() => jogo.act({ type: 'drop', item: id })}>Largar</button></div>
+						<div class="nv-row"><Item id={id} size={24} /><span class="grow"><b>{item(id).name}</b></span><button class="nv-btn small" disabled={jogo.locked} onclick={() => jogo.act({ type: 'drop', item: id })}>Largar</button></div>
 					{/if}
 				{/each}
 			{/if}

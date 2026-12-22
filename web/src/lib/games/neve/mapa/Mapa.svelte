@@ -5,6 +5,7 @@
 	import { untrack } from 'svelte';
 	import { reducedMotion } from '$lib/feel.svelte';
 	import Retrato from '../art/Retrato.svelte';
+	import { pintada } from '../art/pintadas';
 	import { heroName, regions } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import type { Hero, Place, Step } from '../types';
@@ -52,6 +53,10 @@
 		return d;
 	});
 	const symbol = (t: string, y: number) => (t === 'floresta' && y >= 24 ? 'pinhal' : t);
+	// A painted patch of ground listed in figuras.json ("mapa/terreno/<name>") takes a symbol's
+	// place; once the frost comes, its winter version ("<name>_inverno") if there is one.
+	const cold = $derived(jogo.v.season === 'geada' || jogo.v.season === 'neve');
+	const patch = (name: string) => (cold && pintada(`mapa/terreno/${name}_inverno`)) || pintada(`mapa/terreno/${name}`);
 
 	// Creatures stand on the map as portraits, not as drawings in it.
 	const crowds = $derived(map.places.filter((p) => (p.kind === 'grupo' || p.kind === 'pressagio') && !p.done && p.foes?.length));
@@ -159,7 +164,14 @@
 					<g transform="translate({c.cx.toFixed(2)} {c.cy.toFixed(2)})" class="tile" class:far={!t.near}>
 						<polygon points={full} class="ground {t.t}" />
 						<polygon points={hex} fill="#fff" opacity={k * 0.16} />
-						{#if t.t !== 'estrada'}<use href="#nv-{symbol(t.t, t.y)}" transform={k > 0.5 ? 'scale(-1 1)' : undefined} />{/if}
+						{#if t.t !== 'estrada'}
+							{@const painted = patch(symbol(t.t, t.y))}
+							{#if painted}
+								<image href={painted.src} x="-25" y="-26" width="50" height="50" transform={k > 0.5 ? 'scale(-1 1)' : undefined} />
+							{:else}
+								<use href="#nv-{symbol(t.t, t.y)}" transform={k > 0.5 ? 'scale(-1 1)' : undefined} />
+							{/if}
+						{/if}
 					</g>
 				{/each}
 				<path d={roads} class="road edge" /><path d={roads} class="road" />
