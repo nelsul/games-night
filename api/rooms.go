@@ -7,6 +7,7 @@ import (
 	"errors"
 	"math/big"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -62,7 +63,7 @@ type RoomView struct {
 	CreatedAt time.Time       `json:"created_at"`
 	Options   json.RawMessage `json:"options"`
 	Players   []RoomPlayer    `json:"players"`
-	Match     any             `json:"match"` // the game's view for the person asking, or null
+	Match     any             `json:"match"` // the game's view for the person asking; null without a match, or for someone not in the room
 }
 
 type roomRow struct {
@@ -150,13 +151,22 @@ func (a *App) matchView(ctx context.Context, roomID, gameID, userID string) any 
 	return m
 }
 
+// matchFor is the match as userID sees it, or nil for someone who isn't in the room: anyone with
+// the code may see the room itself (they need it to join), never what is on the table.
+func (a *App) matchFor(ctx context.Context, roomID string, v RoomView, userID string) any {
+	if !slices.ContainsFunc(v.Players, func(p RoomPlayer) bool { return p.ID == userID }) {
+		return nil
+	}
+	return a.matchView(ctx, roomID, v.Game.ID, userID)
+}
+
 // roomViewFor is the room plus the match as userID sees it.
 func (a *App) roomViewFor(ctx context.Context, roomID, userID string) (RoomView, error) {
 	v, err := a.roomView(ctx, roomID)
 	if err != nil {
 		return v, err
 	}
-	v.Match = a.matchView(ctx, roomID, v.Game.ID, userID)
+	v.Match = a.matchFor(ctx, roomID, v, userID)
 	return v, nil
 }
 
@@ -173,7 +183,7 @@ func (a *App) broadcastRoom(roomID string) {
 	}
 	a.hub.SendEach(roomID, func(userID string) any {
 		mine := v
-		mine.Match = a.matchView(ctx, roomID, v.Game.ID, userID)
+		mine.Match = a.matchFor(ctx, roomID, v, userID)
 		return map[string]any{"type": "room", "room": mine}
 	})
 }
