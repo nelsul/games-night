@@ -10,6 +10,8 @@ export interface Pintura {
 	mid: number;
 	/** A few of its own colors, for the chips that fly off it. */
 	colors: [number, number, number][];
+	/** How thick it is at each point, for the scene that gives bodies volume. */
+	relevo?: WebGLTexture;
 }
 /** A piece of a picture to draw instead of the whole: where it is in it, and where the figure is in the piece. */
 export interface Recorte {
@@ -18,6 +20,12 @@ export interface Recorte {
 	base: number;
 	top: number;
 	mid: number;
+}
+
+/** Where something touches the ground, or would, in pixels of the canvas. */
+export interface Pe {
+	x: number;
+	y: number;
 }
 
 /** How a figure is bent right now. Lengths are in heights of the figure; forward is where it faces. */
@@ -46,18 +54,16 @@ export interface Dobra {
 
 export const RETO: Dobra = { dir: 1, flip: false, sx: 1, sy: 1, lean: 0, breath: 0, wind: 0, tail: 0, nod: 0, wings: 0, flame: 0, ghost: 0, rot: 0, flash: 0, alpha: 1, gray: 0, tint: [1, 1, 1] };
 
-const VERT = `#version 300 es
-in vec2 q;
-out vec2 uv;
-uniform vec4 cut;               // which part of the picture
+/** How a figure's grid is bent: from its place in the picture (q) to p, in pixels of the canvas. Shared with the scene in 3D. */
+export const DOBRA = `uniform vec4 cut;               // which part of the picture
 uniform vec4 box;               // left, top, width, height of the picture on the canvas
 uniform vec3 fig;               // feet, head's top, middle, as parts of the picture
-uniform vec2 res, sq;
+uniform vec2 sq;
 uniform vec4 body;              // lean, breath, wind, tail
 uniform vec4 more;              // nod, wings, flame, ghost
 uniform vec3 way;               // direction, flip, rotation
 uniform float t;
-void main() {
+vec2 dobra(vec2 q, out vec2 uv) {
 	uv = cut.xy + vec2(way.y > .5 ? 1. - q.x : q.x, q.y) * cut.zw;
 	float mid = way.y > .5 ? 1. - fig.z : fig.z;
 	float h = (fig.x - fig.y) * box.w;
@@ -77,6 +83,15 @@ void main() {
 	vec2 p = vec2(f * way.x * sq.x, -v * sq.y) * h;
 	float c = cos(way.z), s = sin(way.z);
 	p = vec2(p.x * c - p.y * s, p.x * s + p.y * c) + box.xy + vec2(mid * box.z, fig.x * box.w);
+	return p;
+}`;
+const VERT = `#version 300 es
+in vec2 q;
+out vec2 uv;
+uniform vec2 res;
+${DOBRA}
+void main() {
+	vec2 p = dobra(q, uv);
 	gl_Position = vec4(p.x / res.x * 2. - 1., 1. - p.y / res.y * 2., 0., 1.);
 }`;
 const FRAG = `#version 300 es
@@ -95,10 +110,10 @@ void main() {
 const WHOLE: Recorte['uv'] = [0, 0, 1, 1];
 const COLS = 10;
 const ROWS = 18;
-const NAMES = ['cut', 'box', 'fig', 'res', 'sq', 'body', 'more', 'way', 't', 'look', 'tint'] as const;
+export const NAMES = ['cut', 'box', 'fig', 'res', 'sq', 'body', 'more', 'way', 't', 'look', 'tint'];
 
 /** What is in a picture: read from a small copy of it. */
-function read(img: HTMLImageElement): Omit<Pintura, 'tex'> {
+export function read(img: HTMLImageElement): Omit<Pintura, 'tex'> {
 	const w = 48;
 	const h = 72;
 	const c = document.createElement('canvas');
@@ -126,20 +141,27 @@ function read(img: HTMLImageElement): Omit<Pintura, 'tex'> {
 }
 
 export class Malha {
-	private gl: WebGL2RenderingContext;
-	private at: Record<(typeof NAMES)[number], WebGLUniformLocation | null>;
-	private w = 1;
-	private h = 1;
+	protected gl: WebGL2RenderingContext;
+	protected at: Record<string, WebGLUniformLocation | null>;
+	protected w = 1;
+	protected h = 1;
+	/** The sharpest it draws, in pixels of the screen for each of the page's. */
+	protected sharp = 3;
+	/** Each grid's first point and how many it has. */
+	protected grids: [number, number][] = [];
 
 	/** Throws when this device can't: whoever calls falls back to the still pictures. */
-	constructor(private canvas: HTMLCanvasElement) {
+	constructor(
+		protected canvas: HTMLCanvasElement,
+		{ vert = VERT, frag = FRAG, names = NAMES, grids = [[COLS, ROWS]] } = {}
+	) {
 		const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: true, powerPreference: 'low-power' });
 		if (!gl) throw new Error('no WebGL2');
 		this.gl = gl;
 		const p = gl.createProgram();
 		for (const [kind, src] of [
-			[gl.VERTEX_SHADER, VERT],
-			[gl.FRAGMENT_SHADER, FRAG]
+			[gl.VERTEX_SHADER, vert],
+			[gl.FRAGMENT_SHADER, frag]
 		] as const) {
 			const s = gl.createShader(kind)!;
 			gl.shaderSource(s, src);
@@ -151,13 +173,16 @@ export class Malha {
 		gl.linkProgram(p);
 		if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? 'program');
 		gl.useProgram(p);
-		this.at = Object.fromEntries(NAMES.map((n) => [n, gl.getUniformLocation(p, n)])) as typeof this.at;
+		this.at = Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)]));
 		const pts: number[] = [];
-		for (let y = 0; y < ROWS; y++)
-			for (let x = 0; x < COLS; x++) {
-				const [a, b, c, d] = [x / COLS, (x + 1) / COLS, y / ROWS, (y + 1) / ROWS];
-				pts.push(a, c, b, c, a, d, b, c, b, d, a, d);
-			}
+		for (const [cols, rows] of grids) {
+			this.grids.push([pts.length / 2, cols * rows * 6]);
+			for (let y = 0; y < rows; y++)
+				for (let x = 0; x < cols; x++) {
+					const [a, b, c, d] = [x / cols, (x + 1) / cols, y / rows, (y + 1) / rows];
+					pts.push(a, c, b, c, a, d, b, c, b, d, a, d);
+				}
+		}
 		gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
 		gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.STATIC_DRAW);
 		gl.enableVertexAttribArray(0);
@@ -168,13 +193,14 @@ export class Malha {
 		gl.clearColor(0, 0, 0, 0);
 	}
 
-	private texture(source: TexImageSource): WebGLTexture {
+	/** `exact`: it is drawn about as large as it is, and needs no smaller copies of itself. */
+	protected texture(source: TexImageSource, exact = false): WebGLTexture {
 		const gl = this.gl;
 		const tex = gl.createTexture();
 		gl.bindTexture(gl.TEXTURE_2D, tex);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
-		gl.generateMipmap(gl.TEXTURE_2D);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+		if (!exact) gl.generateMipmap(gl.TEXTURE_2D);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, exact ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 		return tex!;
@@ -184,8 +210,13 @@ export class Malha {
 		const img = new Image();
 		img.src = src;
 		await img.decode();
-		return { tex: this.texture(img), ...read(img) };
+		const p: Pintura = { tex: this.texture(img), ...read(img) };
+		this.extra(img, p);
+		return p;
 	}
+
+	/** For whoever needs more from a picture that arrived. */
+	protected extra(_img: HTMLImageElement, _p: Pintura) {}
 
 	/** A small picture made here (an arrow, a chip): its middle is what it is placed by. */
 	make(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): Pintura {
@@ -199,7 +230,7 @@ export class Malha {
 	/** Ready for a new frame of a canvas this large, in CSS pixels. */
 	begin(w: number, h: number) {
 		// Three times is as sharp as a phone shows; a big window needs no more than it has.
-		const d = Math.min(window.devicePixelRatio || 1, 3, 2400 / Math.max(w, 1));
+		const d = Math.min(window.devicePixelRatio || 1, this.sharp, 2400 / Math.max(w, 1));
 		const [cw, ch] = [Math.round(w * d), Math.round(h * d)];
 		if (this.canvas.width !== cw || this.canvas.height !== ch) {
 			this.canvas.width = cw;
@@ -211,7 +242,18 @@ export class Malha {
 		this.gl.clear(this.gl.COLOR_BUFFER_BIT);
 	}
 
-	draw(p: Pintura, x: number, y: number, w: number, h: number, b: Dobra, t: number, piece?: Recorte) {
+	/** `_foot`, where it touches the ground, only matters to the scene in 3D. */
+	draw(p: Pintura, x: number, y: number, w: number, h: number, b: Dobra, t: number, piece?: Recorte, _foot?: Pe) {
+		this.bend(p, x, y, w, h, b, t, piece);
+		this.grid();
+	}
+
+	/** Draws one of the grids with what is set now. */
+	protected grid(i = 0) {
+		this.gl.drawArrays(this.gl.TRIANGLES, ...this.grids[i]);
+	}
+
+	protected bend(p: Pintura, x: number, y: number, w: number, h: number, b: Dobra, t: number, piece?: Recorte) {
 		const { gl, at } = this;
 		gl.bindTexture(gl.TEXTURE_2D, p.tex);
 		const f = piece ?? p;
@@ -226,7 +268,6 @@ export class Malha {
 		gl.uniform1f(at.t, t);
 		gl.uniform3f(at.look, b.flash, b.alpha, b.gray);
 		gl.uniform3f(at.tint, ...b.tint);
-		gl.drawArrays(gl.TRIANGLES, 0, COLS * ROWS * 6);
 	}
 
 	/** Phones keep few of these at once: it is given back when the fight leaves the screen. */

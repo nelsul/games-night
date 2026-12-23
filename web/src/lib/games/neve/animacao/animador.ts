@@ -2,7 +2,7 @@
 // server's events: this one strikes that one); the stage (Palco.svelte) asks, each frame, how
 // everybody is. Nothing here is state of the match: dropping it all leaves everyone standing.
 import type { Quadro } from '../art/poses';
-import { RETO, type Dobra, type Malha, type Pintura } from './malha';
+import { RETO, type Dobra, type Malha, type Pe, type Pintura } from './malha';
 import { MOVIMENTOS, valor, type Movimento, type Nome } from './movimentos';
 
 /** Where somebody stands on the canvas, in CSS pixels: the middle of their feet, and their size. */
@@ -70,6 +70,8 @@ interface Lasca {
 	ms: number;
 	color: [number, number, number];
 	soft: boolean;
+	/** The ground under it. */
+	foot: Pe;
 }
 interface Marca {
 	key: string;
@@ -133,14 +135,14 @@ export class Animador {
 		if (how === 'corte' || light) this.marks.push({ key, tipo: light ? 'clarao' : 'corte', at: this.clock, color: light ?? [1, 0.99, 0.94], dir: p.dir });
 		for (let i = 0, n = perfect ? 20 : 11; i < n; i++) {
 			const color = light && i % 2 ? light : p.colors[i % p.colors.length];
-			this.chips.push({ x: p.x + p.dir * p.w * 0.1, y: p.y - p.h * 0.58, vx: -p.dir * p.h * (0.2 + Math.random() * 0.95), vy: -p.h * (0.15 + Math.random() * 0.95), fall: p.h * 3.4, rot: Math.random() * 6, size: 3 + p.h * (0.025 + Math.random() * 0.04), at: this.clock, ms: 420 + Math.random() * 420, color, soft: false });
+			this.chips.push({ x: p.x + p.dir * p.w * 0.1, y: p.y - p.h * 0.58, vx: -p.dir * p.h * (0.2 + Math.random() * 0.95), vy: -p.h * (0.15 + Math.random() * 0.95), fall: p.h * 3.4, rot: Math.random() * 6, size: 3 + p.h * (0.025 + Math.random() * 0.04), at: this.clock, ms: 420 + Math.random() * 420, color, soft: false, foot: p });
 		}
 	}
 	/** Motes that rise around somebody. */
 	rise(key: string) {
 		const p = this.places.get(key);
 		if (!this.on || !p) return;
-		for (let i = 0; i < 10; i++) this.chips.push({ x: p.x + (Math.random() - 0.5) * p.w * 0.9, y: p.y - p.h * Math.random() * 0.5, vx: 0, vy: -p.h * (0.35 + Math.random() * 0.35), fall: 0, rot: 0, size: p.h * (0.035 + Math.random() * 0.03), at: this.clock + i * 35, ms: 620 + Math.random() * 300, color: CURA[i % 3], soft: true });
+		for (let i = 0; i < 10; i++) this.chips.push({ x: p.x + (Math.random() - 0.5) * p.w * 0.9, y: p.y - p.h * Math.random() * 0.5, vx: 0, vy: -p.h * (0.35 + Math.random() * 0.35), fall: 0, rot: 0, size: p.h * (0.035 + Math.random() * 0.03), at: this.clock + i * 35, ms: 620 + Math.random() * 300, color: CURA[i % 3], soft: true, foot: p });
 	}
 
 	/** Everybody back in place, at once: it was skipped, or another fight begins. */
@@ -223,14 +225,28 @@ export class Animador {
 		return j;
 	}
 
+	/** The brightest light in the air or just landed, for a scene that is lit by it. */
+	glow(): { x: number; y: number; foot: Pe; color: [number, number, number]; k: number } | null {
+		for (const f of this.flying) {
+			const [a, b] = [this.places.get(f.from), this.places.get(f.to)];
+			if (!(f.tipo in LUZ) || !a || !b || this.clock < f.at) continue;
+			const k = Math.min(1, (this.clock - f.at) / f.ms);
+			const y = a.y + (b.y - a.y) * k;
+			return { x: a.x + (b.x - a.x) * k, y: y - a.h * 0.7, foot: { x: a.x + (b.x - a.x) * k, y }, color: LUZ[f.tipo], k: 0.8 };
+		}
+		const c = this.marks.find((m) => m.tipo === 'clarao');
+		const p = c && this.places.get(c.key);
+		return c && p ? { x: p.x, y: p.y - p.h * 0.55, foot: p, color: c.color, k: 1.5 * (1 - (this.clock - c.at) / 210) } : null;
+	}
+
 	// ---- What isn't a body: arrows, lights, chips ----
 
 	/** `kit` are the small pictures these are drawn with (see `utensilios`). */
 	drawRest(m: Malha, kit: Utensilios) {
 		const now = this.clock;
-		const small = (p: Pintura, x: number, y: number, w: number, h: number, rot: number, alpha: number, tint: [number, number, number] = [1, 1, 1]) => {
+		const small = (p: Pintura, x: number, y: number, w: number, h: number, rot: number, alpha: number, foot: Pe, tint: [number, number, number] = [1, 1, 1]) => {
 			const b: Dobra = { ...RETO, rot, alpha, tint };
-			m.draw(p, x - w / 2, y - h / 2, w, h, b, 0);
+			m.draw(p, x - w / 2, y - h / 2, w, h, b, 0, undefined, foot);
 		};
 		// An arrow stays in for a moment.
 		this.flying = this.flying.filter((f) => now < f.at + f.ms + (f.tipo === 'flecha' ? 240 : 0));
@@ -246,12 +262,13 @@ export class Animador {
 			const x = x0 + (x1 - x0) * k;
 			const y = y0 + (y1 - y0) * k - Math.sin(Math.PI * k) * arc;
 			const slope = Math.atan2(y1 - y0 - Math.cos(Math.PI * k) * Math.PI * arc, x1 - x0);
-			if (f.tipo === 'flecha') small(kit.flecha, x - Math.cos(slope) * a.h * 0.3, y - Math.sin(slope) * a.h * 0.3, a.h * 1.05, a.h * 0.075, slope, k < 1 ? 1 : Math.max(0, 1 - (now - f.at - f.ms) / 240));
-			else if (f.tipo === 'pedra') small(kit.lasca, x, y, a.h * 0.075, a.h * 0.075, now / 40, 1, [0.42, 0.4, 0.42]);
+			const foot = { x, y: a.y + (b.y - a.y) * k };
+			if (f.tipo === 'flecha') small(kit.flecha, x - Math.cos(slope) * a.h * 0.3, y - Math.sin(slope) * a.h * 0.3, a.h * 1.05, a.h * 0.075, slope, k < 1 ? 1 : Math.max(0, 1 - (now - f.at - f.ms) / 240), foot);
+			else if (f.tipo === 'pedra') small(kit.lasca, x, y, a.h * 0.075, a.h * 0.075, now / 40, 1, foot, [0.42, 0.4, 0.42]);
 			else {
-				small(kit.luz, x, y, a.h * 0.42, a.h * 0.42, 0, 0.85, LUZ[f.tipo]);
-				small(kit.luz, x - (x1 - x0) * 0.05, y, a.h * 0.6, a.h * 0.2, slope, 0.5, LUZ[f.tipo]);
-				small(kit.luz, x, y, a.h * 0.16, a.h * 0.16, 0, 1);
+				small(kit.luz, x, y, a.h * 0.42, a.h * 0.42, 0, 0.85, foot, LUZ[f.tipo]);
+				small(kit.luz, x - (x1 - x0) * 0.05, y, a.h * 0.6, a.h * 0.2, slope, 0.5, foot, LUZ[f.tipo]);
+				small(kit.luz, x, y, a.h * 0.16, a.h * 0.16, 0, 1, foot);
 			}
 		}
 		this.marks = this.marks.filter((c) => now < c.at + 210);
@@ -260,8 +277,8 @@ export class Animador {
 			if (!p) continue;
 			const k = (now - c.at) / 210;
 			const s = Math.min(p.h, p.w * 1.6) * (0.85 + k * 0.35);
-			if (c.tipo === 'corte') small(kit.corte, p.x, p.y - p.h * 0.55, s, s, c.dir * -0.5, (1 - k) * 0.85, c.color);
-			else small(kit.luz, p.x, p.y - p.h * 0.55, s * 1.3, s * 1.3, 0, 1 - k, c.color);
+			if (c.tipo === 'corte') small(kit.corte, p.x, p.y - p.h * 0.55, s, s, c.dir * -0.5, (1 - k) * 0.85, p, c.color);
+			else small(kit.luz, p.x, p.y - p.h * 0.55, s * 1.3, s * 1.3, 0, 1 - k, p, c.color);
 		}
 		this.chips = this.chips.filter((c) => now < c.at + c.ms);
 		for (const c of this.chips) {
@@ -269,8 +286,8 @@ export class Animador {
 			if (t < 0) continue;
 			const k = (t * 1000) / c.ms;
 			const [x, y] = [c.x + c.vx * t, c.y + c.vy * t + (c.fall * t * t) / 2];
-			if (c.soft) small(kit.luz, x + Math.sin(t * 5 + c.x) * 3, y, c.size * 1.6, c.size * 1.6, 0, Math.sin(Math.PI * k), c.color);
-			else small(kit.lasca, x, y, c.size, c.size * 0.5, c.rot + t * 9, 1 - k * k, c.color);
+			if (c.soft) small(kit.luz, x + Math.sin(t * 5 + c.x) * 3, y, c.size * 1.6, c.size * 1.6, 0, Math.sin(Math.PI * k), c.foot, c.color);
+			else small(kit.lasca, x, y, c.size, c.size * 0.5, c.rot + t * 9, 1 - k * k, c.foot, c.color);
 		}
 	}
 }
