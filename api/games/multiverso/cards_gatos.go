@@ -82,14 +82,14 @@ func addGatos() {
 
 	add(&CardDef{ID: "biscoita", Name: "Biscoita, Gata dos Cometas Recheados", Collection: "gatos", Kind: KindCreature, Cost: 4, Atk: 3, Hp: 3,
 		Flavor: "Dois cometas, um recheio. Ela sempre escolhe o lado do creme.",
-		Text:   "Ao entrar em campo, todos os seus gatos curam 2 de Vida.",
+		Text:   "Ao entrar em campo, todos os seus gatos ganham +2 de Vida.",
 		OnPlay: func(g *game, p int, c *Creature) {
 			for _, t := range g.s.Players[p].Field {
 				if Cards[t.Card].Collection == "gatos" {
 					t.Hp += 2
 				}
 			}
-			g.log("text", p, 0, "Os gatos de "+g.name(p)+" curaram 2 de Vida"+g.because()+".")
+			g.log("text", p, 0, "Os gatos de "+g.name(p)+" ganharam +2 de Vida"+g.because()+".")
 		}})
 
 	add(&CardDef{ID: "comandante", Name: "Comandante Garras Estelares", Collection: "gatos", Kind: KindCreature, Cost: 5, Atk: 4, Hp: 4, AuraAtk: 1, AuraColl: "gatos",

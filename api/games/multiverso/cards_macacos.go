@@ -33,7 +33,7 @@ func addMacacos() {
 
 	add(&CardDef{ID: "orangotango", Name: "Orangotango Mecânico de Sucata", Collection: "macacos", Kind: KindCreature, Cost: 3, Atk: 2, Hp: 3,
 		Flavor: "Quatro braços extras e nenhum deles sabe ficar parado.",
-		Text:   "No fim do seu turno, conserta 2 de vida da criatura sua que estiver com menos vida.",
+		Text:   "No fim do seu turno, conserta a sua criatura com menos vida: ela ganha +2 de vida.",
 		OnEnd: func(g *game, p int, c *Creature) {
 			var low *Creature
 			for _, t := range g.s.Players[p].Field {
@@ -97,12 +97,10 @@ func addMacacos() {
 		Text:   "Não ataca. Uma vez por turno, se um dado seu sair 1, 2 ou 3, ele rola de novo e vale o novo resultado. Dá para desligar."})
 
 	add(&CardDef{ID: "kong", Name: "Kong.EXE, o Vírus Supremo", Collection: "macacos", Kind: KindCreature, Cost: 7, Atk: 6, Hp: 6, Keywords: []string{KwProtector, KwDraw}, Legendary: true,
-		Flavor: "Ninguém sabe quem o instalou. Ninguém consegue desinstalar.",
-		Text:   "Escudo. Sorteio: ao entrar e no começo de cada turno seu, hackeia a mesa: role 1D6 e cause metade do valor (arredondado para cima) de dano a todos os oponentes e às criaturas inimigas.",
-		OnPlay: func(g *game, p int, c *Creature) { g.hackTable(p) },
-		OnTurnStart: func(g *game, p int, c *Creature) {
-			g.hackTable(p)
-		}})
+		Flavor:      "Ninguém sabe quem o instalou. Ninguém consegue desinstalar.",
+		Text:        "Escudo. Sorteio: ao entrar e no começo de cada turno seu, hackeia a mesa: role 1D6 e cause metade do valor (arredondado para cima) de dano a todos os oponentes e às criaturas inimigas.",
+		OnPlay:      func(g *game, p int, c *Creature) { g.hackTable(p, c) },
+		OnTurnStart: func(g *game, p int, c *Creature) { g.hackTable(p, nil) }})
 
 	add(&CardDef{ID: "banana", Name: "Banana Empanada em Curto-Circuito", Collection: "macacos", Kind: KindAction, Cost: 1,
 		Flavor: "O robô gigante só queria um lanche. A casca tinha outros planos.",
@@ -191,9 +189,14 @@ func cloneable(c *Creature) bool {
 }
 
 // hackTable is the virus: a die, and half of it (rounded up) in damage to every opponent
-// and every creature of theirs.
-func (g *game) hackTable(p int) {
-	n := (g.roll(p) + 1) / 2
+// and every creature of theirs. entering is the virus itself when it is coming in: a 6 then
+// is a legendary six, like the ones of Billy and Meowpatine.
+func (g *game) hackTable(p int, entering *Creature) {
+	v := g.roll(p)
+	if v == 6 && entering != nil {
+		g.special(p, entering, entering.Card)
+	}
+	n := (v + 1) / 2
 	for _, e := range g.enemies(p) {
 		g.hurt(e, n, p)
 		for _, t := range slices.Clone(g.s.Players[e].Field) {

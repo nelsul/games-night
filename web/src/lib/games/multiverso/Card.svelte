@@ -17,6 +17,7 @@
 		hp = null,
 		dim = false,
 		faceDown = false,
+		hand = false,
 		shine = false
 	}: {
 		card: CardInfo;
@@ -26,6 +27,8 @@
 		hp?: number | null;
 		dim?: boolean;
 		faceDown?: boolean;
+		/** In the hand, the next card covers the right side: the numbers go to the left. */
+		hand?: boolean;
 		/** A moving glint over the card, for the one that is picked. */
 		shine?: boolean;
 	} = $props();
@@ -36,6 +39,8 @@
 	const quick = $derived(quickCtx?.() ?? false);
 	const shownKeywords = $derived(quick ? card.keywords.filter((k) => k === 'sorteio') : card.keywords);
 	const scale = $derived(width / 280);
+	// On the table the numbers decide a fight: they never get smaller than 15 px.
+	const ptScale = $derived(atk === null && !hand ? 1 : Math.max(1, (hand ? 12 : 15) / (21 * scale)));
 	const shownAtk = $derived(atk ?? card.atk);
 	const shownHp = $derived(hp ?? card.hp);
 	const buffAtk = $derived(atk !== null && atk > card.atk);
@@ -55,7 +60,7 @@
 	{#if faceDown}
 		<div class="back" style="transform:scale({scale})"><div class="back-in"><span>?</span></div></div>
 	{:else}
-		<article class="card {card.kind}" class:shine class:lite={width < 150} class:legendary={card.legendary} style="transform:scale({scale});--neon:{neon}" aria-label="{card.name}, custo {card.cost}">
+		<article class="card {card.kind}" class:shine class:lite={width < 150} class:hand class:legendary={card.legendary} style="transform:scale({scale});--neon:{neon}" aria-label="{card.name}, custo {card.cost}">
 			<div class="art">
 				{#if !artFailed}
 					<img src="/games/multiverso/cards/{card.id}.webp" alt="" onerror={() => (artFailed = true)} draggable="false" />
@@ -87,7 +92,7 @@
 			</div>
 
 			{#if card.kind === 'creature'}
-				<span class="pt" aria-label="Ataque {shownAtk}, vida {shownHp}">
+				<span class="pt" style="transform:scale({ptScale})" aria-label="Ataque {shownAtk}, vida {shownHp}">
 					<b class:up={buffAtk}>{shownAtk}</b><span>/</span><b class:down={hurt}>{shownHp}</b>
 				</span>
 			{/if}
@@ -275,6 +280,7 @@
 		position: absolute;
 		right: 8px;
 		bottom: 8px;
+		transform-origin: 100% 100%;
 		min-width: 58px;
 		height: 30px;
 		padding: 0 10px;
@@ -289,6 +295,14 @@
 		font-weight: 900;
 		font-size: 21px;
 		color: #12101c;
+	}
+	.hand .pt {
+		right: auto;
+		left: 8px;
+		transform-origin: 0 100%;
+	}
+	.creature.hand .text {
+		padding: 8px 11px 12px 76px;
 	}
 	.pt span {
 		color: #4a4560;

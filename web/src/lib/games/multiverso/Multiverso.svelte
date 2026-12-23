@@ -5,17 +5,22 @@
 	//
 	// Playing: tap a card in your hand and press "Jogar". To attack, tap one of your creatures,
 	// then a creature of theirs (or the button to hit the player). Hold any card to read it.
-	import { onDestroy, setContext } from 'svelte';
+	//
+	// The server sends how the table ended up plus the events that led there. The screen shows
+	// them in order (the card, the die, the blow, what it did), moving its own copy of the table
+	// one event at a time, and then takes the server's.
+	import { onDestroy, setContext, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { fade, fly, scale } from 'svelte/transition';
 	import { cubicOut, backOut } from 'svelte/easing';
 	import Title from './Title.svelte';
 	import Card from './Card.svelte';
+	import TableCard from './TableCard.svelte';
 	import Dice6 from './Dice6.svelte';
 	import SpaceArt from './SpaceArt.svelte';
 	import { feel, haptic, ms, reducedMotion, saveFeel, sound } from '$lib/feel.svelte';
 	import { dialog } from '$lib/dialog';
-	import { burst, centerOf, confetti, ring, streak } from './fx';
+	import { burst, centerOf, confetti, floatUp, ring, streak } from './fx';
 	import { cardSfx, sfx } from './sfx';
 	import { api, ApiError, type Room } from '$lib/api';
 	import Avatar from '$lib/components/Avatar.svelte';
@@ -24,18 +29,19 @@
 	import Seals from './Seals.svelte';
 	import DeckViewer from './DeckViewer.svelte';
 	import { Announcer } from '$lib/announcer.svelte';
-	import { palette, sealHelp, sealNames, type CardInfo, type MatchView, type PlayerView } from './types';
+	import { abilityNames, palette, sealHelp, sealNames, type CardInfo, type CreatureView, type GameEvent, type MatchView, type PlayerView } from './types';
 
 	let {
 		room,
-		match,
+		match: live,
 		me,
 		isHost,
 		onroom,
 		onchat,
 		onleave,
 		unread = 0,
-		onplayer
+		onplayer,
+		onmoment
 	}: {
 		room: Room;
 		match: MatchView;
@@ -46,7 +52,11 @@
 		onleave: () => void;
 		unread?: number;
 		onplayer?: (userId: string) => void;
+		onmoment?: (on: boolean) => void;
 	} = $props();
+
+	// The table on the screen: the server's (live) once everything that happened was shown.
+	let match = $state.raw<MatchView>(untrack(() => live));
 
 	const motion = (n: number) => ms(n);
 	const quick = $derived(!!match.quick);
@@ -56,9 +66,24 @@
 	let vw = $state(390);
 	let boxH = $state(0);
 	let boxW = $state(0);
-	const wide = $derived(vw >= 820);
-	const slotW = $derived(Math.max(46, Math.min(Math.floor((boxH - 20) / 1.4), Math.floor((boxW - 6 * (match.slots - 1)) / match.slots) - 2, wide ? 150 : 124)));
-	const handW = $derived(wide ? Math.max(64, Math.min(Math.floor(vh * 0.15), 120)) : Math.max(54, Math.min(Math.floor(vh * 0.095), 110)));
+	// The table on the left and what you touch on the right: computers, big tablets and phones
+	// on their side. The same query as in the styles.
+	const wideScreen = new MediaQuery('(min-width: 820px), (min-width: 560px) and (max-height: 480px)');
+	const wide = $derived(wideScreen.current);
+	// A short screen (an iPhone SE in Safari has 549 px) keeps the turn in the header.
+	const short = $derived(vh <= 640);
+	// The seals under a creature only when there is room for them.
+	const sealRoom = $derived(boxH >= 118 ? 18 : 0);
+	// How big a creature is on the table: like a card when there is height, wider when there isn't.
+	const tile = $derived.by(() => {
+		if (match.phase === 'over') return { w: 76, h: 88 };
+		const maxW = Math.max(46, Math.min(Math.floor((boxW - 6 * (match.slots - 1)) / match.slots) - 2, wide ? 150 : 124));
+		const h = Math.max(56, Math.min(boxH - 6 - sealRoom, maxW * 1.4));
+		const w = Math.min(maxW, Math.max(h / 1.4, Math.min(h, 84)));
+		return { w: Math.floor(w), h: Math.floor(Math.min(h, w * 1.4)) };
+	});
+	const compact = $derived(tile.w < 120);
+	const handW = $derived(wide ? Math.max(54, Math.min(Math.floor(vh * 0.15), 120)) : Math.max(54, Math.min(Math.floor(vh * 0.095), 110)));
 	let viewDeck = $state<string | null>(null);
 	// A mouse or trackpad, not a finger: it can't swipe the row of decks, so it gets arrows,
 	// and the hints say "clique" instead of "toque".
@@ -72,18 +97,21 @@
 		const el = carousel?.children[Math.max(0, Math.min(carousel.children.length - 1, i))];
 		if (carousel && el instanceof HTMLElement) carousel.scrollTo({ left: el.offsetLeft, behavior: reducedMotion ? 'auto' : 'smooth' });
 	}
-	const deckCards = $derived(
-		Object.values(match.cards)
-			.filter((c) => c.collection === viewDeck)
-			.sort((a, b) => a.number - b.number)
-	);
+	// Only what is really in the deck: the quick game leaves some cards of a collection out.
+	const deckCards = $derived.by(() => {
+		const preset = match.collections?.find((c) => c.id === viewDeck)?.preset;
+		return Object.values(match.cards)
+			.filter((c) => c.collection === viewDeck && (!preset || preset.includes(c.id)))
+			.sort((a, b) => a.number - b.number);
+	});
 	setContext('mv-quick', () => !!match.quick);
 
 	// ---- How to play, shown once on this phone in the quick game ----
 	const tutorialSteps = $derived([
 		{ title: 'Jogue até 2 cartas', text: 'Todo turno você compra 1 carta e pode jogar até 2. Criaturas ficam na mesa (até 3), ações funcionam na hora e a reação fica virada até a hora certa.' },
-		{ title: 'Ataque!', text: `As criaturas atacam no mesmo turno em que entram. ${tapWord} numa criatura sua e depois no alvo, ou arraste a criatura até ele.` },
-		{ title: 'Zere a vida do outro', text: 'Todo mundo começa com 20 de vida. Quem joga primeiro joga só 1 carta no primeiro turno. Quem chegar a zero perde. Cartas com dado rolam 1D6 e o resultado decide o efeito.' }
+		{ title: 'Segure para ler', text: `${mouse.current ? 'Clique e segure' : 'Segure o dedo em'} qualquer carta, da mão ou da mesa, para ler o texto inteiro. Na mão, também dá para escolher a carta e usar o botão Ler.` },
+		{ title: 'Ataque!', text: `As criaturas atacam no mesmo turno em que entram. ${tapWord} numa criatura sua e depois no alvo, ou arraste a criatura até ele. Quem tem Escudo precisa ser atacado antes.` },
+		{ title: 'Zere a vida do outro', text: 'Todo mundo começa com 20 de vida. No primeiro turno, quem começa joga só 1 carta e não compra. Quem chegar a zero perde. Cartas com dado rolam 1D6 e o resultado decide o efeito.' }
 	]);
 	let tutorial = $state(false);
 	let tutorialStep = $state(0);
@@ -125,11 +153,13 @@
 	let error = $state('');
 	let busy = $state(false);
 	let confirmStop = $state(false);
+	let menu = $state(false);
+	let leaving = $state<number | null>(null); // the card of the hand being played right now
 	let selected = $state<number | null>(null); // a card in the hand
-	let attacker = $state<number | null>(null); // one of my creatures
+	let attackUid = $state<number | null>(null); // one of my creatures, about to attack
 	let focus = $state<number | null>(null); // the opponent being looked at
 	let bet = $state(false);
-	let zoom = $state<string | null>(null);
+	let zoom = $state<{ card: string; c?: CreatureView } | null>(null);
 	// only the back of this one is ever drawn
 	const blank = { id: '', name: '', collection: '', kind: 'creature', cost: 0, atk: 0, hp: 0, keywords: [], text: '', number: 0, total: 0, copies: 0, seals: [] } as CardInfo;
 	let graveOf = $state<number | null>(null); // whose graveyard is open
@@ -138,6 +168,8 @@
 	let builder = $state<{ collection: string; counts: Record<string, number> } | null>(null);
 	let banner = $state<string | null>(null); // a legendary coming in
 	let quake = $state(false);
+	let playing = $state(false); // events are being shown: nothing can be played until they end
+	const locked = $derived(busy || playing);
 	const isAlly = (p: PlayerView) => !!match.teams && p.index !== match.me && p.team === mine.team;
 	const matList = $derived(
 		match.mats ?? [
@@ -148,30 +180,82 @@
 		]
 	);
 
-	const focusIndex = $derived(focus ?? (count === 2 ? (foes[0]?.index ?? null) : null));
-	const foe = $derived(focusIndex === null ? null : match.players[focusIndex]);
-	const selectedCard = $derived(selected !== null ? match.cards[match.hand[selected]] : null);
-	const hasTarget = $derived(!!selectedCard?.aim && foes.some((f) => f.alive && !isAlly(f) && (selectedCard.aim === 'player' ? f.field.length > 0 : f.field.some((c) => fits(c, selectedCard.aim)))));
-	const canPlay = $derived(
-		!!selectedCard &&
-			myTurn &&
-			(match.quick ? mine.plays > 0 : selectedCard.cost <= mine.energy) &&
-			(selectedCard.kind !== 'creature' || mine.field.length < match.slots) &&
-			(selectedCard.kind !== 'reaction' || mine.traps < match.support) &&
-			(!selectedCard.aim_own || mine.field.length > 0) &&
-			(!selectedCard.aim || hasTarget)
-	);
+	const firstFoe = $derived(foes.find((f) => f.alive && !isAlly(f)) ?? foes[0]);
+	const focusIndex = $derived(count === 2 ? foes[0].index : (focus ?? firstFoe.index));
+	const foe = $derived(match.players[focusIndex]);
+	const partner = $derived(foes.find(isAlly));
+	const selectedCard = $derived(selected !== null ? (match.cards[match.hand[selected]] ?? null) : null);
 
-	// A new turn starts with nothing picked.
+	/** Whether a creature of theirs can be the target of a card. */
+	function fits(c: CreatureView, aim?: string) {
+		const card = match.cards[c.card];
+		return aim === 'any' || (aim === 'small' && c.hp <= 3) || (aim === 'common' && !card.legendary && card.cost < 6);
+	}
+	/** Whether a card aimed at an opponent can go for this one: an action needs creatures there. */
+	const canAim = (f: PlayerView, card: CardInfo) => f.alive && !isAlly(f) && (card.kind === 'creature' || f.field.length > 0);
+
+	/** Why a card can't be played right now; empty when it can. */
+	function whyNot(card: CardInfo): string {
+		if (!myTurn) return 'Espere a sua vez';
+		if (match.quick ? mine.plays <= 0 : card.cost > mine.energy) return match.quick ? 'Sem jogadas neste turno' : `Falta energia (${card.cost})`;
+		if (card.kind === 'creature' && mine.field.length >= match.slots) return 'O seu campo está cheio';
+		if (card.kind === 'reaction' && mine.traps >= match.support) return 'Você já tem uma reação virada';
+		if (card.aim_own && !mine.field.length) return 'Precisa de uma criatura sua';
+		const aim = card.aim;
+		if (aim && !foes.some((f) => (aim === 'player' ? canAim(f, card) : f.alive && !isAlly(f) && f.field.some((c) => fits(c, aim))))) return 'Nenhum alvo agora';
+		return '';
+	}
+	const cantPlay = $derived(selectedCard ? whyNot(selectedCard) : '');
+
+	// ---- Attacking ----
+	const attacker = $derived.by(() => {
+		const i = attackUid === null ? -1 : mine.field.findIndex((c) => c.uid === attackUid && c.can_attack);
+		return i < 0 ? null : i;
+	});
+	// The creature with a shield that stands in the way of the one attacking.
+	const wall = $derived(attacker !== null && !mine.field[attacker].pierces ? foe.field.find((c) => c.shield) : undefined);
+	const canHit = (c: CreatureView) => attacker !== null && !isAlly(foe) && !c.hidden && (!wall || !!c.shield);
+	const canHitFace = $derived(attacker !== null && foe.alive && !isAlly(foe) && !wall);
+
+	// What is left to do this turn: ending it with a tap too many would waste it.
+	const canStillAttack = $derived(myTurn && mine.field.some((c) => c.can_attack));
+	const canStillPlay = $derived(myTurn && match.hand.some((id) => !whyNot(match.cards[id])));
+	let endAsk = $state(false);
+	let endTimer: ReturnType<typeof setTimeout> | undefined;
+	onDestroy(() => clearTimeout(endTimer));
+	function endTurn() {
+		if (locked) return;
+		if (!endAsk && (canStillAttack || canStillPlay)) {
+			endAsk = true;
+			clearTimeout(endTimer);
+			endTimer = setTimeout(() => (endAsk = false), 4000);
+			sound('tap');
+			return;
+		}
+		endAsk = false;
+		void send({ type: 'end' });
+	}
+
+	// A new turn starts with nothing picked, and shows the table of whoever is playing. On my
+	// turn it stays on the last one seen.
+	const turnKey = $derived(`${match.phase} ${match.turn} ${match.round}`);
 	$effect(() => {
-		void match.turn;
-		void match.phase;
+		void turnKey;
+		untrack(() => {
+			dropPick();
+			attackUid = null;
+			bet = false;
+			endAsk = false;
+			if (match.phase !== 'play') return;
+			if (match.turn !== match.me) focus = match.turn;
+			else if (focus === null || !match.players[focus].alive || isAlly(match.players[focus])) focus = firstFoe.index;
+		});
+	});
+	function dropPick() {
 		selected = null;
-		attacker = null;
 		aiming = false;
 		ownPick = null;
-		bet = false;
-	});
+	}
 
 	function pretty(text: string): string {
 		return text.replace(/\bJ([1-4])\b/g, (_, d) => {
@@ -180,6 +264,8 @@
 		});
 	}
 
+	let errorTimer: ReturnType<typeof setTimeout> | undefined;
+	onDestroy(() => clearTimeout(errorTimer));
 	async function send(action: Record<string, unknown>, quiet = false) {
 		if (!quiet) error = '';
 		busy = true;
@@ -190,6 +276,8 @@
 			if (!quiet) {
 				error = err instanceof ApiError ? err.message : 'Algo deu errado.';
 				haptic('warning');
+				clearTimeout(errorTimer);
+				errorTimer = setTimeout(() => (error = ''), 6000);
 			}
 			return false;
 		} finally {
@@ -199,6 +287,7 @@
 
 	async function stop() {
 		confirmStop = false;
+		menu = false;
 		try {
 			onroom(await api.post<Room>(`/rooms/${room.code}/stop`));
 		} catch (err) {
@@ -212,66 +301,67 @@
 		if (feel.sound) sound('select');
 	}
 
-	/** Whether a creature of theirs can be the target of the card in hand. */
-	function fits(c: { hp: number }, aim?: string) {
-		return aim === 'any' || (aim === 'small' && c.hp <= 3);
+	/** Plays the card picked in the hand, aimed at someone when it needs to. */
+	async function play(at?: { player: number; creature: number }) {
+		if (selected === null || locked) return;
+		leaving = selected; // it is out of the hand from here on, not only when the server answers
+		if (await send({ type: 'play', hand: selected, own: ownPick ?? undefined, at })) {
+			sound('select');
+			haptic('select');
+			dropPick();
+		}
+		leaving = null;
 	}
 
+	/** Plays the picked card, or asks for the targets it still needs. */
 	async function playSelected() {
-		if (selected === null || !canPlay || !selectedCard) return;
+		if (!selectedCard || cantPlay || locked) return;
+		const aim = selectedCard.aim;
 		if (selectedCard.aim_own && ownPick === null) {
 			aiming = 'own';
 			sound('tap');
-			return;
-		}
-		if (selectedCard.aim === 'player') {
-			const targets = foes.filter((f) => f.alive && !isAlly(f) && f.field.length > 0);
-			if (aiming !== 'player' && targets.length === 1) {
-				if (await send({ type: 'play', hand: selected, own: ownPick ?? undefined, at: { player: targets[0].index, creature: -1 } })) {
-					sound('select');
-					haptic('select');
-					selected = null;
-					aiming = false;
-					ownPick = null;
-				}
-				return;
-			}
-			if (aiming !== 'player') {
-				aiming = 'player';
-				sound('tap');
-				return;
-			}
-		} else if (selectedCard.aim && aiming !== 'foe') {
+		} else if (aim === 'player') {
+			const card = selectedCard;
+			const targets = foes.filter((f) => canAim(f, card));
+			if (targets.length === 1) return play({ player: targets[0].index, creature: -1 });
+			aiming = 'player';
+			sound('tap');
+		} else if (aim) {
 			aiming = 'foe';
 			sound('tap');
-			return;
-		}
-		const idx = selected;
-		if (await send({ type: 'play', hand: idx, own: ownPick ?? undefined })) {
-			sound('select');
-			haptic('select');
-			selected = null;
-			aiming = false;
-			ownPick = null;
+			// open a table that has something to aim at
+			const good = (f: PlayerView) => f.alive && !isAlly(f) && f.field.some((c) => fits(c, aim));
+			if (!good(foe)) focus = foes.find(good)?.index ?? focus;
+		} else {
+			return play();
 		}
 	}
 
 	async function pickOwn(ci: number) {
+		if (locked) return;
 		ownPick = ci;
 		aiming = false;
 		sound('tap');
 		await playSelected();
 	}
 
-	async function aimAt(player: number, creature: number) {
-		if (selected === null || (aiming !== 'foe' && aiming !== 'player')) return;
-		if (await send({ type: 'play', hand: selected, at: { player, creature }, own: ownPick ?? undefined })) {
-			sound('select');
-			haptic('select');
-			selected = null;
-			aiming = false;
-			ownPick = null;
+	/** A tap on an opponent: aims at them, hits them (in a duel), or looks at their table. */
+	function tapFoe(o: PlayerView) {
+		if (aiming === 'player') {
+			if (selectedCard && canAim(o, selectedCard)) void play({ player: o.index, creature: -1 });
+		} else if (count === 2 && attacker !== null) {
+			void attackWith(o.index, -1);
+		} else {
+			focus = o.index;
+			sound('tap');
 		}
+	}
+
+	/** A tap on one of their creatures: aims, attacks, or opens it to be read. */
+	function tapCreature(c: CreatureView, ci: number) {
+		if (aiming === 'foe' && !isAlly(foe) && fits(c, selectedCard?.aim)) void play({ player: foe.index, creature: ci });
+		else if (attacker !== null && !isAlly(foe)) void attackWith(foe.index, ci);
+		else read(c.card, c);
 	}
 
 	// ---- Building a deck ----
@@ -307,95 +397,126 @@
 	}
 
 	// ---- Dragging ----
-	// A card from the hand dropped on the table is played; one of my ready creatures dropped
-	// on a creature of theirs (or on their side) attacks.
-	let drag = $state<{ card: string; x: number; y: number; kind: 'hand' | 'creature' } | null>(null);
-	let noTapUntil = 0;
+	// A card from the hand dropped on the table is played, right on its target when it lands on
+	// one; one of my ready creatures dropped on a creature of theirs (or on them) attacks.
+	let drag = $state<{ card: string; idx: number; x: number; y: number; kind: 'hand' | 'creature' } | null>(null);
+	// The card about to be aimed: its targets light up while it waits for one or is dragged.
+	const aimCard = $derived(drag?.kind === 'hand' ? match.cards[drag.card] : aiming === 'foe' || aiming === 'own' ? selectedCard : null);
+	let endDrag: (() => void) | undefined;
+	onDestroy(() => endDrag?.());
 	function startDrag(e: PointerEvent, kind: 'hand' | 'creature', idx: number, card: string) {
-		if (kind === 'hand' ? !myTurn : !(myTurn && mine.field[idx]?.can_attack)) return;
+		if (locked || (kind === 'hand' ? !myTurn : !mine.field[idx]?.can_attack)) return;
 		const sx = e.clientX;
 		const sy = e.clientY;
+		const uid = kind === 'creature' ? mine.field[idx].uid : 0;
 		let moved = false;
 		const move = (ev: PointerEvent) => {
+			if (held) return; // the card is open to be read
 			if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 12) {
 				moved = true;
 				clearTimeout(holdTimer);
+				dropPick();
+				// a creature on its way to attack shows what it can hit, as if it had been tapped
+				attackUid = kind === 'creature' ? uid : null;
 			}
-			if (moved) drag = { card, x: ev.clientX, y: ev.clientY, kind };
+			if (moved) drag = { card, idx, x: ev.clientX, y: ev.clientY, kind };
 		};
-		const up = (ev: PointerEvent) => {
+		const cancel = () => {
+			stop();
+			if (moved) attackUid = null;
+		};
+		const stop = () => {
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', up);
-			window.removeEventListener('pointercancel', up);
-			if (!moved) return;
-			noTapUntil = performance.now() + 300;
+			window.removeEventListener('pointercancel', cancel);
+			endDrag = undefined;
 			drag = null;
+		};
+		const up = (ev: PointerEvent) => {
+			stop();
+			if (!moved) return;
+			settledAt = performance.now(); // no click for this
 			const el = document.elementFromPoint(ev.clientX, ev.clientY);
-			if (!el) return;
-			if (kind === 'hand') {
-				if (el.closest('[data-drop="table"]')) {
-					selected = idx;
-					attacker = null;
-					aiming = false;
-					void playSelected();
-				}
-			} else if (foe && !isAlly(foe)) {
-				const slot = el.closest('[data-foe-slot]') as HTMLElement | null;
-				if (slot) {
-					attacker = idx;
-					void attackWith(foe.index, Number(slot.dataset.foeSlot));
-				} else if (el.closest('[data-foeside]')) {
-					attacker = idx;
-					void attackWith(foe.index, -1);
-				}
+			const at = (name: string) => {
+				const v = el?.closest(`[data-${name}]`)?.getAttribute(`data-${name}`);
+				return v == null ? null : Number(v);
+			};
+			if (el && kind === 'hand') dropCard(idx, el, at);
+			else if (el) {
+				const player = at('foebar') ?? at('foeside');
+				if (player === null || isAlly(match.players[player])) attackUid = null;
+				else void attackWith(player, at('foe-slot') ?? -1);
 			}
 		};
+		endDrag = stop;
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', up);
-		window.addEventListener('pointercancel', up);
+		window.addEventListener('pointercancel', cancel);
+	}
+
+	function dropCard(idx: number, el: Element, at: (name: string) => number | null) {
+		const player = at('foebar') ?? at('foeside');
+		if (player === null && !el.closest('[data-drop]')) return;
+		dropPick();
+		selected = idx;
+		attackUid = null;
+		if (!selectedCard || cantPlay) return; // the button says why
+		const card = selectedCard;
+		const own = at('own-slot');
+		const ci = at('foe-slot');
+		if (card.aim_own && own !== null) ownPick = own;
+		if (card.aim === 'player' && player !== null && canAim(match.players[player], card)) void play({ player, creature: -1 });
+		else if (card.aim && !card.aim_own && ci !== null && !isAlly(foe) && fits(foe.field[ci], card.aim)) void play({ player: foe.index, creature: ci });
+		else void playSelected();
 	}
 
 	async function attackWith(player: number, target: number) {
-		if (attacker === null) return;
+		if (attacker === null || locked) return;
 		const ok = await send({ type: 'attack', from: attacker, player, target, bet });
 		if (ok) {
 			sound('push');
 			haptic('tap');
-			attacker = null;
+			attackUid = null;
 			bet = false;
 		}
 	}
 
 	function chooseAttacker(i: number) {
-		if (!myTurn || !mine.field[i].can_attack) return;
-		attacker = attacker === i ? null : i;
-		selected = null;
+		const c = mine.field[i];
+		if (!c.can_attack) {
+			read(c.card, c);
+			return;
+		}
+		attackUid = attackUid === c.uid ? null : c.uid;
+		dropPick();
 		sound('tap');
 	}
 
 	// ---- Holding a card to read it ----
 	let holdTimer: ReturnType<typeof setTimeout> | undefined;
 	let held = false;
-	function hold(id: string) {
+	function read(card: string, c?: CreatureView) {
+		zoom = { card, c };
+	}
+	function hold(card: string, c?: CreatureView) {
 		held = false;
 		clearTimeout(holdTimer);
 		holdTimer = setTimeout(() => {
 			held = true;
-			zoom = id;
+			// letting go ends in a click on the card that is now over everything: it must not close it
+			const letGo = () => {
+				window.removeEventListener('pointerup', letGo);
+				window.removeEventListener('pointercancel', letGo);
+				settledAt = performance.now();
+			};
+			window.addEventListener('pointerup', letGo);
+			window.addEventListener('pointercancel', letGo);
+			read(card, c);
 			haptic('tap');
 		}, 380);
 	}
 	function release() {
 		clearTimeout(holdTimer);
-	}
-	/** Runs a tap, unless it was really a long press that opened the zoom. */
-	function tap(fn: () => void) {
-		if (performance.now() < noTapUntil) return;
-		if (held) {
-			held = false;
-			return;
-		}
-		fn();
 	}
 	onDestroy(() => clearTimeout(holdTimer));
 
@@ -403,17 +524,19 @@
 	let deadline = 0;
 	let now = $state(performance.now());
 	$effect(() => {
-		deadline = performance.now() + match.remaining_ms;
+		// the end is still being shown when the server is done with the match: the clock stays put
+		if (live.phase !== 'over') deadline = performance.now() + live.remaining_ms;
 		now = performance.now();
 	});
-	const tick = setInterval(() => (now = performance.now()), 250);
-	onDestroy(() => clearInterval(tick));
+	const clockTick = setInterval(() => (now = performance.now()), 250);
+	onDestroy(() => clearInterval(clockTick));
 	const left = $derived(match.phase === 'play' ? Math.max(deadline - now, 0) : 0);
-	const secondsLeft = $derived(Math.ceil(left / 1000));
+	// a new turn comes with a little extra, for the end of the last one to be shown
+	const secondsLeft = $derived(Math.min(Math.ceil(left / 1000), match.turn_seconds || 40));
 	const clockShare = $derived(Math.min(1, left / ((match.turn_seconds || 35) * 1000)));
 	let askedAt = 0;
 	$effect(() => {
-		if (match.phase !== 'play' || left > 0) return;
+		if (live.phase !== 'play' || left > 0) return;
 		const t = performance.now();
 		if (t - askedAt < 2500) return;
 		askedAt = t;
@@ -421,110 +544,264 @@
 	});
 
 	// ---- What just happened ----
-	let lastSeq = -1;
-	let dice = $state<{ value: number; who: number; tense: boolean } | null>(null);
-	let special = $state<{ card: string; text: string } | null>(null);
-	let histOpen = $state(false);
-	let diceTimer: ReturnType<typeof setTimeout> | undefined;
-	$effect(() => {
-		const events = match.events;
-		const top = events.length ? events[events.length - 1].seq : 0;
-		if (lastSeq < 0) {
-			lastSeq = top;
-			return;
-		}
-		const fresh = events.filter((e) => e.seq > lastSeq);
-		lastSeq = top;
-		// What happens to the target waits for the streak of the attack to get there.
-		let delay = 0;
-		const later = (fn: () => void) => (delay ? setTimeout(fn, delay) : fn());
-		const orbOf = (player: number) => document.querySelector(`[data-orb="${player}"]`);
-		for (const e of fresh) {
-			if (e.kind === 'roll' && e.value) {
-				const tense = match.players.some((p) => p.alive && p.hp <= Math.max(6, match.start_hp * 0.3));
-				dice = { value: e.value, who: e.player, tense };
-				clearTimeout(diceTimer);
-				diceTimer = setTimeout(() => (dice = null), tense ? 2800 : 1500);
-				sound('reveal');
-				if (e.value === 6 && tense) setTimeout(() => burst(centerOf(document.querySelector('.bigdice')), '#ffd24a', 18, 90), 1560);
-			} else if (e.kind === 'attack' && e.uid) {
-				lunge(e.uid, e.player === match.me ? -1 : 1);
-				const target = e.uid2 ? slotOf(e.uid2) : orbOf((e.value ?? 1) - 1);
-				streak(centerOf(slotOf(e.uid)), centerOf(target), e.player === match.me ? '#ffd24a' : '#ff6b6b');
-				delay = 230;
-				sfx('whoosh');
-			} else if (e.kind === 'damage') {
-				const hit = e;
-				later(() => {
-					sfx((hit.value ?? 0) >= 5 ? 'bighit' : 'hit');
-					if (hit.uid) {
-						shake(hit.uid);
-						floatOn(hit.uid, '-' + hit.value);
-						burst(centerOf(slotOf(hit.uid)), '#ff5a5a', 10, 46);
-					} else {
-						burst(centerOf(orbOf(hit.player)), '#ff5a5a', 12, 40);
-					}
-					if (hit.player === match.me) haptic('warning');
-					if ((hit.value ?? 0) >= 5) {
-						quake = true;
-						setTimeout(() => (quake = false), 420);
-					}
-				});
-			} else if (e.kind === 'special' && e.card) {
-				special = { card: e.card, text: e.text };
-				sfx(cardSfx[e.card] ?? 'lightning');
-				haptic('success');
-				setTimeout(() => {
-					quake = true;
-					setTimeout(() => (quake = false), 420);
-				}, 500);
-				clearTimeout(specialTimer);
-				specialTimer = setTimeout(() => (special = null), 1500);
-			} else if (e.kind === 'heal') {
-				const healed = e;
-				later(() => {
-					sfx('heal');
-					burst(centerOf(orbOf(healed.player)), '#7be8a0', 10, 36);
-				});
-			} else if (e.kind === 'play') {
-				const played = e;
-				const own = played.card ? cardSfx[played.card] : undefined;
-				if (own) sfx(own);
-				if (played.uid) setTimeout(() => slam(played.uid!), 30);
-				if (played.card && match.cards[played.card]?.legendary) {
-					banner = played.card;
-					if (!own) sound('deploy');
-					setTimeout(() => (banner = null), 1000);
-				} else if (played.card && match.cards[played.card]?.kind === 'action') {
-					showFlash(played.card, `${played.player === match.me ? 'Você usou' : first(match.players[played.player].id) + ' usou'}`);
-					if (!own) sound('select');
-				} else if (played.uid) {
-					if (!own) sound('deploy');
-				}
-			} else if (e.kind === 'die' || e.kind === 'out') {
-				sfx('shatter');
-			} else if (e.kind === 'trap') {
-				if (e.card) showFlash(e.card, 'Reação ativada!');
-				sfx((e.card && cardSfx[e.card]) || 'shield');
-			}
-		}
-	});
-	onDestroy(() => clearTimeout(diceTimer));
-
+	// Two dice against each other (a duel): the second one shows next to what the first gave.
+	let dice = $state<{ seq: number; value: number; who: number; tense: boolean; against?: { who: number; value: number } } | null>(null);
+	let lastRoll: { who: number; value: number } | null = null;
+	let special = $state<{ card: string } | null>(null);
 	// A card shown big in the middle for a moment: a spell used, a reaction going off.
 	let flash = $state<{ card: string; label: string } | null>(null);
-	let flashTimer: ReturnType<typeof setTimeout> | undefined;
-	function showFlash(card: string, label: string) {
-		flash = { card, label };
-		clearTimeout(flashTimer);
-		flashTimer = setTimeout(() => (flash = null), 1300);
+	let histOpen = $state(false);
+	const orbOf = (player: number) => document.querySelector(`[data-orb="${player}"]`);
+	const topOf = (m: MatchView) => m.events[m.events.length - 1]?.seq ?? 0;
+
+	let queue: GameEvent[] = [];
+	let lastSeq = untrack(() => topOf(live));
+	let run = 0; // the show going on; another number stops it
+	let wake: (() => void) | undefined;
+	/** Waits, or less when somebody taps to move on. */
+	const pause = (n: number) =>
+		new Promise<void>((done) => {
+			const end = () => {
+				clearTimeout(timer);
+				wake = undefined;
+				done();
+			};
+			const timer = setTimeout(end, Math.max(0, n));
+			wake = end;
+		});
+
+	$effect(() => {
+		const next = live;
+		untrack(() => take(next));
+	});
+	function take(next: MatchView) {
+		const fresh = next.events.filter((e) => e.seq > lastSeq);
+		const missed = topOf(next) < lastSeq || (fresh.length > 0 && fresh[0].seq > lastSeq + 1);
+		lastSeq = topOf(next);
+		if (next.phase !== 'over') wasOut = !next.players[next.me].alive;
+		// back from the background, a new match, the decks: nothing to tell, or too much
+		if (missed || document.hidden || next.phase === 'pick' || match.phase !== 'play') return catchUp();
+		if (!fresh.length) {
+			if (!playing) arrive();
+			return;
+		}
+		if (next.phase === 'over') onmoment?.(true);
+		match = { ...match, cards: { ...match.cards, ...next.cards } };
+		// what I played leaves my hand at once (and what was picked doesn't slide to the next
+		// card); what I got or lost by it shows in its turn, and so does falling
+		if (next.players[next.me].alive && fresh.some((e) => e.kind === 'play' && e.player === next.me)) {
+			const kept = [...next.hand];
+			const stays = (id: string) => {
+				const i = kept.indexOf(id);
+				if (i >= 0) kept.splice(i, 1);
+				return i >= 0;
+			};
+			dropPick();
+			match = { ...match, hand: match.hand.filter(stays) };
+			change(match.me, () => ({ plays: next.players[next.me].plays, energy: next.players[next.me].energy }));
+		}
+		queue.push(...fresh);
+		if (!playing) void tell();
 	}
-	onDestroy(() => clearTimeout(flashTimer));
-	let specialTimer: ReturnType<typeof setTimeout> | undefined;
-	onDestroy(() => clearTimeout(specialTimer));
-	let turnBanner = $state<{ text: string; mine: boolean } | null>(null);
+	/** Takes the server's table. */
+	function arrive() {
+		if (live.hand.length < match.hand.length) dropPick();
+		match = live;
+	}
+	/** Goes straight to the server's table, without the show. */
+	function catchUp() {
+		run++;
+		wake?.();
+		queue = [];
+		clearShow();
+		playing = false;
+		arrive();
+		onmoment?.(false);
+	}
+	onDestroy(() => {
+		run++;
+		wake?.();
+	});
+	function clearShow() {
+		dice = null;
+		special = null;
+		flash = null;
+		banner = null;
+	}
+	async function tell() {
+		const id = ++run;
+		playing = true;
+		lastRoll = null;
+		for (let e = queue.shift(); e; e = queue.shift()) {
+			// a die is only in the log once it stopped
+			if (e.kind !== 'roll') write(e);
+			tellOne(e);
+			if (e.show) {
+				await pause(e.show - 160);
+				if (id !== run) return;
+				clearShow();
+				if (e.kind === 'roll') write(e);
+				await pause(160);
+				if (id !== run) return;
+			}
+		}
+		playing = false;
+		arrive();
+		onmoment?.(false);
+	}
+	const write = (e: GameEvent) => (match = { ...match, events: [...match.events, e] });
+	/** Changes one player of the table on the screen. */
+	function change(player: number, to: (p: PlayerView) => Partial<PlayerView>) {
+		match = { ...match, players: match.players.map((p) => (p.index === player ? { ...p, ...to(p) } : p)) };
+	}
+	const changeCreature = (player: number, uid: number, to: (c: CreatureView) => Partial<CreatureView>) =>
+		change(player, (p) => ({ field: p.field.map((c) => (c.uid === uid ? { ...c, ...to(c) } : c)) }));
+
+	const dying = new Set<number>(); // creatures that break apart as they leave
+	function tellOne(e: GameEvent) {
+		const mineEvent = e.player === match.me;
+		const who = first(match.players[e.player].id);
+		const own = e.card ? cardSfx[e.card] : undefined;
+		if (e.kind !== 'roll' && e.kind !== 'text' && e.kind !== 'trap') lastRoll = null;
+		if (e.kind === 'turn') {
+			// a new turn starts clean: what attacked last time is ready, and the plays are back
+			const { plays, energy, max_energy } = live.players[e.player];
+			match = { ...match, turn: e.player, round: live.round };
+			change(e.player, (p) => ({ plays, energy, max_energy, field: p.field.map((c) => ({ ...c, attacked: false, sick: false })) }));
+		} else if (e.kind === 'timeup') {
+			showBanner(mineEvent ? 'Seu tempo acabou' : `O tempo de ${who} acabou`, '', false);
+			if (mineEvent) haptic('warning');
+		} else if (e.kind === 'draw' && mineEvent && live.players[live.me].alive) {
+			match = { ...match, hand: live.hand };
+		} else if (e.kind === 'roll' && e.value) {
+			const { seq, value, tense } = e;
+			dice = { seq, value, who: e.player, tense: !!tense, against: lastRoll && lastRoll.who !== e.player ? lastRoll : undefined };
+			lastRoll = { who: e.player, value };
+			sound('reveal');
+			if (value === 6 && tense) setTimeout(() => dice?.seq === seq && burst(centerOf(document.querySelector('.bigdice')), '#ffd24a', 18, 90), 1560);
+		} else if (e.kind === 'special' && e.card) {
+			special = { card: e.card };
+			sfx(own ?? 'lightning');
+			haptic('success');
+			setTimeout(shakeTable, 500);
+		} else if (e.kind === 'attack' && e.uid) {
+			const target = (e.uid2 && (slotOf(e.uid2) ?? miniOf(e.uid2))) || orbOf((e.value ?? 1) - 1);
+			lunge(e.uid, mineEvent ? -1 : 1);
+			streak(centerOf(slotOf(e.uid)), centerOf(target), mineEvent ? '#ffd24a' : '#ff6b6b');
+			changeCreature(e.player, e.uid, () => ({ attacked: true, can_attack: false }));
+			sfx('whoosh');
+		} else if (e.kind === 'damage') {
+			const value = e.value ?? 0;
+			// a creature on a table that isn't open is hit in the bar of its owner, by its numbers:
+			// over the face it would look like the player lost life
+			const seen = e.uid ? slotOf(e.uid) : null;
+			const at = centerOf(e.uid ? (seen ?? miniOf(e.uid)) : orbOf(e.player));
+			sfx(value >= 5 ? 'bighit' : 'hit');
+			burst(at, '#ff5a5a', e.uid ? (seen ? 10 : 6) : 12, e.uid ? (seen ? 46 : 18) : 40);
+			if (e.uid) {
+				shake(e.uid);
+				floatUp(at, `-${value}`, seen ? 30 : 17);
+				changeCreature(e.player, e.uid, (c) => ({ hp: c.hp - value }));
+			} else {
+				change(e.player, (p) => ({ hp: Math.max(0, p.hp - value) }));
+			}
+			if (mineEvent) haptic('warning');
+			if (value >= 5) shakeTable();
+		} else if (e.kind === 'heal') {
+			sfx('heal');
+			burst(centerOf(orbOf(e.player)), '#7be8a0', 10, 36);
+			change(e.player, (p) => ({ hp: p.hp + (e.value ?? 0) }));
+		} else if (e.kind === 'play') {
+			const card = e.card ? match.cards[e.card] : undefined;
+			if (own) sfx(own);
+			else if (card) sound(card.kind === 'action' ? 'select' : 'deploy');
+			if (card && e.uid) {
+				enter(e.player, e.uid, card);
+				if (card.legendary) banner = card.id;
+			} else if (card) {
+				const aimed = e.uid2 ? nameOnTable(e.uid2) : e.value ? (e.value - 1 === match.me ? 'você' : first(match.players[e.value - 1].id)) : '';
+				flash = { card: card.id, label: `${mineEvent ? 'Você' : who} usou${aimed ? ` em ${aimed}` : ''}` };
+			}
+		} else if (e.kind === 'trap' && e.card) {
+			const used = e.card;
+			flash = { card: used, label: mineEvent ? 'A sua reação!' : `Reação de ${who}!` };
+			sfx(own ?? 'shield');
+			change(e.player, (p) => ({ traps: Math.max(0, p.traps - 1) }));
+			if (mineEvent) {
+				const i = match.my_traps.indexOf(used);
+				match = { ...match, my_traps: match.my_traps.filter((_, j) => j !== i) };
+			}
+		} else if (e.kind === 'die') {
+			sfx('shatter');
+			if (e.uid) dying.add(e.uid);
+			change(e.player, (p) => ({ field: p.field.filter((c) => c.uid !== e.uid) }));
+		} else if (e.kind === 'out') {
+			sfx('shatter');
+			for (const c of match.players[e.player].field) dying.add(c.uid);
+			change(e.player, () => ({ alive: false, hp: 0, field: [], traps: 0 }));
+		}
+	}
+	/** A creature comes in with the numbers of its card; what a die or a blow changes comes later. */
+	function enter(player: number, uid: number, card: CardInfo) {
+		const now = live.players[player].field.find((c) => c.uid === uid);
+		const c: CreatureView = {
+			...(now ?? { uid, card: card.id, atk: card.atk, hp: card.hp, sick: false, attacked: false, can_attack: false }),
+			can_attack: false
+		};
+		if (queue.some((e) => e.kind === 'roll')) c.atk = card.atk;
+		if (queue.some((e) => e.kind === 'damage' && e.uid === uid)) c.hp = card.hp;
+		change(player, (p) => (p.field.length < match.slots ? { field: [...p.field, c] } : {}));
+		void tick().then(() => slam(uid));
+	}
+	function nameOnTable(uid: number) {
+		const c = match.players.flatMap((p) => p.field).find((x) => x.uid === uid);
+		return c ? match.cards[c.card].name.split(' ')[0].replace(/,$/, '') : '';
+	}
+	function shakeTable() {
+		quake = true;
+		setTimeout(() => (quake = false), 420);
+	}
+
+	let turnBanner = $state<{ text: string; sub: string; mine: boolean } | null>(null);
 	let turnTimer: ReturnType<typeof setTimeout> | undefined;
 	onDestroy(() => clearTimeout(turnTimer));
+	function showBanner(text: string, sub: string, mine: boolean) {
+		turnBanner = { text, sub, mine };
+		clearTimeout(turnTimer);
+		turnTimer = setTimeout(() => (turnBanner = null), sub ? 2400 : 1100);
+	}
+
+	// ---- Where each creature stands ----
+	// A side has fixed places, and a creature keeps its own while others come and go.
+	const places: Record<number, (number | null)[]> = {};
+	function seatsOf(p: PlayerView): (number | null)[] {
+		const uids = p.field.map((c) => c.uid);
+		const row = Array.from({ length: match.slots }, (_, i) => {
+			const uid = places[p.index]?.[i] ?? null;
+			return uid !== null && uids.includes(uid) ? uid : null;
+		});
+		for (const uid of uids) {
+			const free = row.indexOf(null);
+			if (!row.includes(uid) && free >= 0) row[free] = uid;
+		}
+		places[p.index] = row;
+		return row;
+	}
+	/** The creatures of a side by place, each with its index in the field (null: nobody there). */
+	const standing = (p: PlayerView) => seatsOf(p).map((uid) => p.field.flatMap((c, ci) => (c.uid === uid ? [{ c, ci }] : [])));
+	const foeSeats = $derived(standing(foe));
+	const mySeats = $derived(standing(mine));
+
+	/** What is going on with a creature, in a word. */
+	function status(c: CreatureView, own: boolean): string {
+		if (c.hidden) return 'Fingindo';
+		if (c.held) return 'Laçado';
+		if (c.silenced) return 'Silenciado';
+		if (c.wanted) return 'Procurado';
+		if (own && myTurn && c.sick) return 'Chegou';
+		if (own && myTurn && c.attacked) return 'Atacou';
+		return '';
+	}
 
 	/** A creature that just came in drops onto the table and shakes it a little. */
 	function slam(uid: number) {
@@ -544,8 +821,9 @@
 		}, 260);
 	}
 
-	/** A creature leaving the table breaks apart. */
-	function shatter(_node: Element) {
+	/** A creature leaving the table breaks apart when it was destroyed, and just goes otherwise. */
+	function leave(_node: Element, uid: number) {
+		if (!dying.delete(uid)) return { duration: motion(260), css: (t: number) => `opacity:${t};transform:translateY(${(1 - t) * -24}px) scale(${0.8 + 0.2 * t})` };
 		return {
 			duration: motion(420),
 			css: (t: number) => `opacity:${t};transform:scale(${0.7 + 0.3 * t}) rotate(${(1 - t) * 14}deg);filter:brightness(${1 + (1 - t) * 2.2}) blur(${(1 - t) * 2}px)`
@@ -553,6 +831,7 @@
 	}
 
 	// ---- Moving things when something happens ----
+	const miniOf = (uid: number) => document.querySelector(`[data-mini="${uid}"]`);
 	const slotOf = (uid: number) => document.querySelector(`[data-uid="${uid}"]`) as HTMLElement | null;
 	function lunge(uid: number, dir: number) {
 		const el = slotOf(uid);
@@ -573,26 +852,17 @@
 			{ duration: 420, easing: 'ease-out' }
 		);
 	}
-	function floatOn(uid: number, text: string) {
-		const el = slotOf(uid);
-		if (!el || reducedMotion) return;
-		const n = document.createElement('span');
-		n.className = 'cpop';
-		n.textContent = text;
-		el.appendChild(n);
-		setTimeout(() => n.remove(), 1000);
-	}
-
 	// Numbers that float up when somebody's life changes.
-	let lastHp: number[] = [];
+	let lastHp: number[] = []; // empty until the match starts: being dealt 20 is not a heal
 	let pops = $state<{ id: number; player: number; delta: number }[]>([]);
 	let popId = 0;
 	$effect(() => {
+		if (match.phase === 'pick') return;
 		const hps = match.players.map((p) => p.hp);
 		if (lastHp.length === hps.length) {
 			hps.forEach((hp, i) => {
 				const d = hp - lastHp[i];
-				if (d !== 0 && match.phase !== 'pick') {
+				if (d !== 0) {
 					const id = ++popId;
 					pops = [...pops, { id, player: i, delta: d }];
 					setTimeout(() => (pops = pops.filter((p) => p.id !== id)), 1500);
@@ -614,34 +884,118 @@
 		// a short banner for every turn: a full-screen announcement would cover the table while
 		// the others play, and that is when you want to see their creatures come in and attack
 		if (t >= 0 && t !== prevTurn) {
-			turnBanner = { text: t === match.me ? 'Sua vez!' : `Vez de ${first(match.players[t].id)}`, mine: t === match.me };
-			clearTimeout(turnTimer);
-			turnTimer = setTimeout(() => (turnBanner = null), 1100);
+			// the first one also says who the partner is
+			const sub = prevTurn < 0 && match.round === 1 && partner ? `A sua dupla é ${first(partner.id)}` : '';
+			showBanner(t === match.me ? 'Sua vez!' : `Vez de ${first(match.players[t].id)}`, sub, t === match.me);
 		}
 		prevTurn = t;
 	});
+	let announced = false;
 	$effect(() => {
-		if (match.phase === 'over') {
+		if (match.phase !== 'over' || announced) return;
+		announced = true;
+		untrack(() => {
+			turnBanner = null;
 			sound(won ? 'win' : 'lose');
 			if (won) confetti();
+			announcer.clear();
 			announcer.push({
 				phase: 'over',
 				kicker: won ? 'Vitória!' : 'Fim de jogo',
-				title: won ? (match.teams ? 'A sua dupla venceu' : 'Você venceu') : match.teams ? 'A outra dupla venceu' : match.winner ? `${first(match.winner)} venceu` : 'Empate',
+				title: result,
 				faces: match.winners?.length ? match.winners : match.winner ? [match.winner] : [],
-				tone: '#ffd36e'
+				tone: '#ffd36e',
+				hold: 2800
 			});
-		}
+		});
 	});
-	const recent = $derived(match.events.slice(-3));
+	// Falling before the end: say so, and stay to watch.
+	let wasOut = $state(untrack(() => !live.players[live.me].alive)); // already out before the last play
+	// The strip stays through the last blow of the others. When it is my own fall that ends the
+	// match there is nothing left to watch: the hand stays until the end is announced.
+	const watching = $derived(match.phase === 'play' && !mine.alive && (live.phase === 'play' || wasOut));
+	let wasIn = false;
+	$effect(() => {
+		const out = watching;
+		if (out && wasIn && untrack(() => live.phase) === 'play') {
+			announcer.push({ phase: 'play', kicker: 'Fim da linha', title: 'Você caiu', text: match.teams ? 'A sua dupla ainda pode vencer por vocês.' : 'Fique para ver quem vence.', tone: '#ff6b6b', hold: 2500 });
+		}
+		wasIn = !out;
+	});
+	const recent = $derived(match.events.slice(-2));
 	const share = (p: PlayerView) => Math.max(0, Math.min(1, p.hp / Math.max(match.start_hp, p.hp, 1)));
 	const handCount = $derived(match.hand.length);
-	// How much the cards of the hand overlap so that all of them fit on the screen.
+	// A card keeps its key while others leave the hand; copies of it count up.
+	const handKeys = $derived(match.hand.map((id, i) => `${id} ${match.hand.slice(0, i).filter((x) => x === id).length}`));
 	const won = $derived(match.winners?.length ? match.winners.includes(me) : match.winner === me);
-	const overlap = $derived(handCount > 1 ? Math.max(6, (handCount * handW - (wide ? 360 : Math.min(vw - 28, 520))) / (handCount - 1)) : 0);
+	const result = $derived(match.winner ? (won ? (match.teams ? 'A sua dupla venceu' : 'Você venceu') : match.teams ? 'A outra dupla venceu' : `${first(match.winner)} venceu`) : 'Empate');
+	// The fan of the hand: at most 16 degrees from end to end, and as much overlap as it takes
+	// for the leaning cards at the ends to stay on the screen.
+	let handBox = $state(0);
+	const fan = $derived.by(() => {
+		const half = (handCount - 1) / 2;
+		const turn = half ? Math.min(4, 8 / half) : 0;
+		const lean = 1.7 * handW * Math.sin((half * turn * Math.PI) / 180);
+		const room = (handBox || vw - 20) + (wide ? 0 : 8) - 2 * lean;
+		const overlap = handCount > 1 ? Math.max(6, (handCount * handW - room) / (handCount - 1)) : 0;
+		return { half, turn, overlap, sink: half ? Math.min(1.6, 10 / half ** 2) : 0 };
+	});
+
+	// ---- Taps that land on something that was just born ----
+	// The second tap of a double tap was for what was there before: it must not end the turn,
+	// cancel an aim or open a card over the play. When what the buttons do has just changed, a
+	// tap on the same spot (or the same row of buttons) as the one before does nothing. When the
+	// whole screen changed by itself (the match began or ended, I fell, an announcement closed)
+	// or a finger let go of a card it held or dragged, no tap counts, wherever it lands.
+	const NEWBORN = 600;
+	let settledAt = performance.now();
+	let stepAt = 0;
+	let lastTap: { x: number; y: number; row: Element } | null = null;
+	const screen = $derived(`${match.phase} ${watching} ${!!announcer.current}`);
+	const step = $derived(
+		[myTurn, aiming, ownPick, selected, attackUid, endAsk, menu, confirmStop, histOpen, graveOf, viewDeck, tutorial && tutorialStep, !!builder, !!zoom].join()
+	);
+	$effect.pre(() => {
+		void screen;
+		settledAt = performance.now();
+	});
+	$effect.pre(() => {
+		void step;
+		stepAt = performance.now();
+	});
+	function guard(e: MouseEvent) {
+		const on = e.target instanceof Element && e.target.closest('.mv') ? e.target : null;
+		if (!on) return;
+		const row = on.closest('.controls, .tut-actions, .menu-body, button') ?? on;
+		const box = row.getBoundingClientRect();
+		// a click from the keyboard has no place of its own
+		const at = e.detail ? { x: e.clientX, y: e.clientY, row } : { x: box.x + box.width / 2, y: box.y + box.height / 2, row };
+		const now = performance.now();
+		const again = !!lastTap && (lastTap.row === row || Math.hypot(at.x - lastTap.x, at.y - lastTap.y) < 24);
+		if (now - settledAt < NEWBORN || (again && now - stepAt < NEWBORN)) {
+			e.preventDefault();
+			e.stopImmediatePropagation();
+		} else {
+			lastTap = at;
+		}
+	}
+
+	// The middle of the table: what to do next, or else the last things that happened.
+	const hint = $derived.by(() => {
+		if (match.phase !== 'play' || !myTurn) return '';
+		if (aiming === 'own') return `${tapWord} numa criatura sua para ser o alvo.`;
+		if (aiming === 'player') return `${tapWord} no adversário que vai levar.`;
+		if (aiming === 'foe') return `${tapWord} na criatura que será o alvo.${count > 2 ? ' Para ver outra mesa, escolha o adversário lá em cima.' : ''}`;
+		if (attacker !== null && isAlly(foe)) return 'Escolha lá em cima quem você quer atacar.';
+		if (attacker !== null && wall) return `Ataque primeiro quem tem Escudo: ${match.cards[wall.card].name}.`;
+		if (attacker !== null) return `${tapWord} numa criatura de ${first(foe.id)} ou ataque direto.${bet ? ' A aposta rola 1D6: 4 ou mais dá +2 de ataque; senão -1.' : count > 2 ? ' Para trocar de alvo, escolha lá em cima.' : ''}`;
+		if (endAsk) return canStillAttack ? 'Você ainda tem uma criatura que pode atacar.' : 'Você ainda pode jogar uma carta.';
+		return '';
+	});
 </script>
 
-<svelte:window bind:innerHeight={vh} bind:innerWidth={vw} />
+<svelte:document onvisibilitychange={() => !document.hidden && playing && catchUp()} />
+<svelte:window bind:innerHeight={vh} bind:innerWidth={vw} onclickcapture={guard} />
 
 {#snippet supportRow(p: PlayerView, mineSide: boolean)}
 	<div class="support">
@@ -655,8 +1009,8 @@
 			{#each Array(match.support) as _, i (i)}
 				{#if i < p.traps}
 					{#if mineSide && match.my_traps[i]}
-						<button class="rslot set" onpointerdown={() => hold(match.my_traps[i])} onpointerup={release} onpointerleave={release} onpointercancel={release} onclick={() => tap(() => (zoom = match.my_traps[i]))} aria-label="Sua reação virada: {match.cards[match.my_traps[i]].name}">
-							<Card card={match.cards[match.my_traps[i]]} width={26} />
+						<button class="rslot set" onpointerdown={() => hold(match.my_traps[i])} onpointerup={release} onpointerleave={release} onpointercancel={release} onclick={() => read(match.my_traps[i])} aria-label="Sua reação virada: {match.cards[match.my_traps[i]].name}">
+							<Card card={match.cards[match.my_traps[i]]} width={30} />
 						</button>
 					{:else}
 						<span class="rslot set" aria-label="Reação virada"><Card card={blank} width={26} faceDown /></span>
@@ -669,26 +1023,64 @@
 	</div>
 {/snippet}
 
-<div class="mv" class:quake class:isquick={quick} class:picking={match.phase === 'pick'} class:playing={match.phase === 'play'}>
+{#snippet creature(c: CreatureView, own: boolean)}
+	{@const card = match.cards[c.card]}
+	{@const word = status(c, own)}
+	{@const dim = own && myTurn && (c.attacked || c.sick)}
+	{@const shine = own && (attackUid === c.uid || (ownPick !== null && mine.field[ownPick]?.uid === c.uid))}
+	{#if compact}
+		<TableCard {card} {c} width={tile.w} height={tile.h} status={word} {dim} {shine} />
+	{:else}
+		<Card {card} width={tile.w} atk={c.atk} hp={c.hp} {dim} {shine} />
+		{#if word}<span class="tag">{word}</span>{/if}
+	{/if}
+	{#if sealRoom}<span class="slotseals"><Seals ids={card.seals} max={tile.w >= 110 ? 2 : 1} /></span>{/if}
+{/snippet}
+
+<!-- in a duel, what the other one rolled, next to the die still tumbling -->
+{#snippet rival()}
+	{#if dice?.against}<span class="rival">{dice.against.who === match.me ? 'Você' : first(match.players[dice.against.who].id)}: <b>{dice.against.value}</b></span>{/if}
+{/snippet}
+
+{#snippet matPicker()}
+	<div class="mats" role="radiogroup" aria-label="Tapete">
+		{#each matList as m (m.id)}
+			<button class="mat" class:on={mine.mat === m.id} role="radio" aria-checked={mine.mat === m.id} disabled={busy} onclick={() => pickMat(m.id)} style="--mat:url(/games/multiverso/mats/{m.id}.svg)">
+				<span>{m.name}</span>
+			</button>
+		{/each}
+	</div>
+{/snippet}
+
+{#snippet turnChips()}
+	<span class="chip turn" class:mine={myTurn}>{myTurn ? 'Sua vez' : `Vez de ${first(turnPlayer.id)}`}</span>
+	{#if short && !wide}
+		<span class="chip" aria-label="Rodada {match.round}" title="Rodada {match.round}">R{match.round}</span>
+	{:else}
+		<span class="chip">{match.teams ? '2 contra 2' : match.arena ? 'Arena do Caos' : count === 2 ? 'Duelo' : 'Todos contra todos'} · rodada {match.round}</span>
+	{/if}
+{/snippet}
+
+<div class="mv" class:quake class:isquick={quick} class:picking={match.phase === 'pick'} class:playing={match.phase === 'play'} class:ended={match.phase === 'over'} class:short>
 	<header class="bar">
 		<a href="/" aria-label="Voltar ao início"><Icon name="back" /></a>
-		<Title size={vw < 380 ? 18 : 22} />
+		{#if match.phase === 'play' && short}<span class="chips">{@render turnChips()}</span>{:else}<Title size={vw < 380 ? 18 : 22} />{/if}
 		<span class="bar-actions">
-			{#if match.quick}
-				<button class="pill" onclick={openTutorial} aria-label="Como jogar"><b aria-hidden="true">?</b></button>
-			{/if}
 			<button class="pill" onclick={toggleSound} aria-label={feel.sound ? 'Desligar sons' : 'Ligar sons'} aria-pressed={feel.sound}>
 				<Icon name={feel.sound ? 'sound' : 'mute'} size={18} />
 			</button>
 			<button class="pill" onclick={onchat} aria-label={unread ? `Chat, ${unread} novas` : 'Chat'}>
 				<Icon name="chat" size={18} />{#if unread}<span class="badge" aria-hidden="true">{unread}</span>{/if}
 			</button>
+			<button class="pill" onclick={() => { confirmStop = false; menu = true; }} aria-label="Mais opções" aria-haspopup="dialog">
+				<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
+			</button>
 		</span>
 	</header>
 
 	{#if match.phase === 'pick'}
 		<h1 class="title">Escolha o seu deck</h1>
-		<p class="small center">{roomy.current ? '' : mouse.current ? 'Use as setas para ver as coleções. ' : 'Deslize para ver as coleções. '}Qualquer deck enfrenta qualquer outro.</p>
+		<p class="small center">{roomy.current ? '' : mouse.current ? 'Use as setas para ver as coleções. ' : 'Deslize para ver as coleções. '}O tapete da mesa fica abaixo, e dá para trocar na partida.</p>
 		<div class="carousel" bind:this={carousel} onscroll={() => carousel && (carouselIdx = Math.round(carousel.scrollLeft / carousel.clientWidth))}>
 			{#each match.collections ?? [] as c (c.id)}
 				{@const chosen = mine.collection === c.id}
@@ -728,13 +1120,7 @@
 			</div>
 		{/if}
 		<h2 class="subtitle">Tapete da sua mesa</h2>
-		<div class="mats" role="radiogroup" aria-label="Tapete">
-			{#each matList as m (m.id)}
-				<button class="mat" class:on={mine.mat === m.id} role="radio" aria-checked={mine.mat === m.id} disabled={busy} onclick={() => pickMat(m.id)} style="--mat:url(/games/multiverso/mats/{m.id}.svg)">
-					<span>{m.name}</span>
-				</button>
-			{/each}
-		</div>
+		{@render matPicker()}
 		<ul class="who" aria-label="Quem já escolheu">
 			{#each match.players as p (p.index)}
 				<li class:ready={!!p.collection}>
@@ -745,11 +1131,25 @@
 			{/each}
 		</ul>
 	{:else}
-		<!-- Whose turn it is, and the clock -->
-		<div class="hud">
-			<span class="chip turn" class:mine={myTurn}>{myTurn ? 'Sua vez' : `Vez de ${first(turnPlayer.id)}`}</span>
-			<span class="chip">{match.quick ? 'Modo rápido' : match.teams ? '2 contra 2' : match.arena ? 'Arena do Caos' : 'Duelo'} · rodada {match.round}</span>
-		</div>
+		{#if match.phase === 'over'}
+			<section class="over" in:fly={{ y: 16, duration: motion(260) }}>
+				<span class="kicker">{won ? 'Vitória!' : 'Fim de jogo'}</span>
+				<h1>{result}</h1>
+				{#if !won && !match.teams && count > 2 && match.winner && mine.place}<p class="place">Você ficou em {mine.place}º lugar.</p>{/if}
+				{#if isHost}
+					<button class="btn primary block" onclick={stop}>Jogar de novo</button>
+				{:else}
+					<p class="small center">Esperando o host começar outra partida.</p>
+				{/if}
+				<div class="two">
+					<button class="btn ghost" onclick={() => (histOpen = true)}>O que aconteceu</button>
+					<button class="btn ghost" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
+				</div>
+			</section>
+		{:else if !short}
+			<!-- Whose turn it is; a short screen has it in the header -->
+			<div class="hud">{@render turnChips()}</div>
+		{/if}
 
 		<!-- The others, as medallions -->
 		<section class="foes" class:many={foes.length > 2}>
@@ -758,10 +1158,13 @@
 					class="foe"
 					class:turn={match.turn === o.index && match.phase === 'play'}
 					class:out={!o.alive}
-					class:focus={focusIndex === o.index}
-					class:aim={(attacker !== null || aiming === 'player') && o.alive && !isAlly(o)}
-					onclick={() => (aiming === 'player' && !isAlly(o) && o.alive ? aimAt(o.index, -1) : (focus = focus === o.index ? null : o.index))}
-					aria-label="{first(o.id)}, {o.hp} pontos de vida"
+					class:ally={isAlly(o)}
+					class:focus={count > 2 && focusIndex === o.index}
+					class:aim={aiming === 'player' ? !!selectedCard && canAim(o, selectedCard) : count === 2 && canHitFace}
+					data-foebar={o.index}
+					onclick={() => tapFoe(o)}
+					aria-pressed={count > 2 ? focusIndex === o.index : undefined}
+					aria-label="{first(o.id)}{isAlly(o) ? ', a sua dupla' : ''}, {o.hp} pontos de vida, {o.field.length} criaturas"
 				>
 					<span class="orb" data-orb={o.index} style="--p:{share(o) * 100}">
 						<span class="face"><Avatar user={people[o.id]} size={22} /></span>
@@ -771,105 +1174,127 @@
 							<span class="pop" class:heal={q.delta > 0}>{q.delta > 0 ? '+' : ''}{q.delta}</span>
 						{/each}
 					</span>
-					<span class="who2"><strong>{first(o.id)}{#if isAlly(o)} <em class="ally">dupla</em>{/if}</strong>
+					<span class="who2"><strong>{first(o.id)}</strong>
 					<span class="stats">
+						{#if isAlly(o)}<em class="ally">Dupla</em>{/if}
 						{#if !match.quick}<span class="gemcount" title="Energia"><i></i>{o.energy}/{o.max_energy}</span>{/if}
 						<span class="cardcount" title="Cartas na mão"><i></i>{o.hand}</span>
 						{#if o.traps}<span class="trapcount" title="Reações viradas"><i></i>{o.traps}</span>{/if}
 					</span></span>
+					{#if count > 2}
+						<span class="minis" aria-hidden="true">{#each o.field as c (c.uid)}<i class="mini" class:guard={c.shield} data-mini={c.uid}>{c.atk}/{c.hp}</i>{/each}</span>
+					{/if}
 				</button>
 			{/each}
 		</section>
 
 		<!-- The table -->
 		<section class="table" class:dropping={drag?.kind === 'hand'} data-drop="table">
-			{#if foe && foe.alive}
-				<div class="side foeside" data-foeside style="--mat:url(/games/multiverso/mats/{foe.mat}.svg)" aria-label="Mesa de {first(foe.id)}">
-					<div class="sidemain"><div class="rowbox"><div class="row">
-						{#each foe.field as c, ci (c.uid)}
-							<button
-								class="slot"
-								style="width:{slotW}px;height:{Math.round(slotW * 1.4)}px"
-								class:aim={(attacker !== null || aiming === 'foe') && !isAlly(foe)}
-								class:target={aiming === 'foe' && !isAlly(foe) && fits(c, selectedCard?.aim)}
-								data-foe-slot={ci}
-								data-uid={c.uid}
-								disabled={busy}
-								onpointerdown={() => hold(c.card)}
-								onpointerup={release}
-								onpointerleave={release}
-								onpointercancel={release}
-								onclick={() => tap(() => (isAlly(foe) ? (zoom = c.card) : aiming === 'foe' ? (fits(c, selectedCard?.aim) ? aimAt(foe.index, ci) : (zoom = c.card)) : attacker !== null ? attackWith(foe.index, ci) : (zoom = c.card)))}
-								aria-label={aiming === 'foe' ? `Escolher ${match.cards[c.card].name}` : attacker !== null ? `Atacar ${match.cards[c.card].name}` : `Ler ${match.cards[c.card].name}`}
-								out:shatter
-							>
-								<Card card={match.cards[c.card]} width={slotW} atk={c.atk} hp={c.hp} />
-								<span class="slotseals"><Seals ids={match.cards[c.card].seals} max={slotW >= 110 ? 2 : 1} /></span>
-								{#if c.hidden}<span class="tag">Fingindo</span>{:else if c.silenced}<span class="tag">Silenciado</span>{:else if c.held}<span class="tag">Laçado</span>{:else if c.wanted}<span class="tag wanted">Procurado</span>{/if}
-							</button>
-						{/each}
-						{#each Array(Math.max(0, match.slots - foe.field.length)) as _, i (i)}<span class="slot empty" style="width:{slotW}px;height:{Math.round(slotW * 1.4)}px" aria-hidden="true"></span>{/each}
-					</div>
+			<div class="side foeside" data-foeside={foe.index} style="--mat:url(/games/multiverso/mats/{foe.mat}.svg)" aria-label="Mesa de {first(foe.id)}">
+				<div class="sidemain">
+					<div class="rowbox">
+						{#key foe.index}
+							<div class="row">
+								{#each foeSeats as seat, i (i)}
+									<span class="seat" style="width:{tile.w}px;height:{tile.h}px">
+										{#each seat as { c, ci } (c.uid)}
+											<button
+												class="slot"
+												class:aim={canHit(c)}
+												class:off={attacker !== null && !isAlly(foe) && !canHit(c)}
+												class:target={!!aimCard && aiming !== 'own' && !isAlly(foe) && fits(c, aimCard.aim)}
+												data-foe-slot={ci}
+												data-uid={c.uid}
+												onpointerdown={() => hold(c.card, c)}
+												onpointerup={release}
+												onpointerleave={release}
+												onpointercancel={release}
+												onclick={() => tapCreature(c, ci)}
+												aria-label="{aiming === 'foe' ? 'Escolher' : attacker !== null && !isAlly(foe) ? 'Atacar' : 'Ler'} {match.cards[c.card].name}, ataque {c.atk}, vida {c.hp}{c.shield ? ', com Escudo' : ''}"
+												out:leave={c.uid}
+											>
+												{@render creature(c, false)}
+											</button>
+										{/each}
+									</span>
+								{/each}
+							</div>
+						{/key}
 					</div>
 					{@render supportRow(foe, false)}
-					</div>
-					{#if attacker !== null && !isAlly(foe)}
-						<button class="btn hit block" disabled={busy} onclick={() => attackWith(foe.index, -1)} in:scale={{ start: 0.9, duration: motion(180) }}>Atacar {first(foe.id)} direto</button>
-					{/if}
 				</div>
-			{:else if count > 2}
-				<p class="small center hintline">{tapWord} num adversário para ver a mesa dele.</p>
-			{/if}
+			</div>
 
 			<div class="midline" aria-live="polite" role="button" tabindex="0" onclick={() => (histOpen = true)} onkeydown={(e) => e.key === 'Enter' && (histOpen = true)} title="Ver o histórico">
+				{#if error && match.phase === 'play'}
+					<p class="hint bad" role="alert" in:fly={{ y: 6, duration: motion(180) }}>{error}</p>
+				{:else if hint}
+					<p class="hint" in:fly={{ y: 6, duration: motion(180) }}>{hint}</p>
+				{:else}
+					<ul class="log">
+						{#each recent as e (e.seq)}<li class="ev-{e.kind}" in:fly={{ y: 6, duration: motion(180) }}>{pretty(e.text)}</li>{/each}
+					</ul>
+				{/if}
 				{#if dice && !dice.tense}
-				<div class="dice" in:scale={{ start: 0.5, duration: motion(220), easing: backOut }} out:fade={{ duration: motion(180) }}>
-					<Dice6 value={dice.value} size={40} spin={500} />
-					<span>{dice.who === match.me ? 'Você rolou' : `${first(match.players[dice.who].id)} rolou`}</span>
-				</div>
-			{:else}
-			<ul class="log">
-					{#each recent as e (e.seq)}<li class={e.kind} in:fly={{ y: 6, duration: motion(180) }}>{pretty(e.text)}</li>{/each}
-				</ul>
-			{/if}
+					{#key dice.seq}
+						<div class="dice" class:versus={dice.against} in:scale={{ start: 0.5, duration: motion(220), easing: backOut }} out:fade={{ duration: motion(140) }}>
+							{@render rival()}
+							<Dice6 value={dice.value} size={48} spin={500} />
+							<span>{dice.who === match.me ? 'Você rolou' : `${first(match.players[dice.who].id)} rolou`}</span>
+						</div>
+					{/key}
+				{/if}
 			</div>
 
 			<div class="side myside" style="--mat:url(/games/multiverso/mats/{mine.mat}.svg)">
-				<div class="sidemain"><div class="rowbox" bind:clientHeight={boxH} bind:clientWidth={boxW}><div class="row">
-					{#each mine.field as c, ci (c.uid)}
-						<button
-							class="slot mine"
-							style="width:{slotW}px;height:{Math.round(slotW * 1.4)}px"
-							class:ready={c.can_attack}
-							class:picked={attacker === ci}
-							class:target={aiming === 'own'}
-							data-uid={c.uid}
-							onpointerdown={(e) => {
-								hold(c.card);
-								startDrag(e, 'creature', ci, c.card);
-							}}
-							onpointerup={release}
-							onpointerleave={release}
-							onpointercancel={release}
-							onclick={() => tap(() => (aiming === 'own' ? pickOwn(ci) : chooseAttacker(ci)))}
-							aria-pressed={attacker === ci}
-							aria-label={match.cards[c.card].name}
-							out:shatter
-						>
-							<span class="slotseals"><Seals ids={match.cards[c.card].seals} max={slotW >= 110 ? 2 : 1} /></span>
-							<Card card={match.cards[c.card]} width={slotW} atk={c.atk} hp={c.hp} dim={c.attacked || (c.sick && myTurn)} shine={attacker === ci} />
-							{#if c.hidden}<span class="tag">Fingindo</span>{:else if c.silenced}<span class="tag">Silenciado</span>{:else if c.held}<span class="tag">Laçado</span>{:else if c.sick}<span class="tag">Chegou</span>{:else if c.attacked}<span class="tag">Atacou</span>{/if}{#if c.wanted}<span class="tag wanted">Procurado</span>{/if}
-						</button>
-					{/each}
-					{#each Array(Math.max(0, match.slots - mine.field.length)) as _, i (i)}<span class="slot empty" style="width:{slotW}px;height:{Math.round(slotW * 1.4)}px" aria-hidden="true"></span>{/each}
-				</div>
-				</div>
-				{@render supportRow(mine, true)}
+				<div class="sidemain">
+					<div class="rowbox" bind:clientHeight={boxH} bind:clientWidth={boxW}>
+						<div class="row">
+							{#each mySeats as seat, i (i)}
+								<span class="seat" style="width:{tile.w}px;height:{tile.h}px">
+									{#each seat as { c, ci } (c.uid)}
+										<button
+											class="slot mine"
+											class:ready={c.can_attack}
+											class:picked={attacker === ci || ownPick === ci}
+											class:target={aiming === 'own' || (drag?.kind === 'hand' && !!aimCard?.aim_own)}
+											data-own-slot={ci}
+											data-uid={c.uid}
+											onpointerdown={(e) => {
+												hold(c.card, c);
+												startDrag(e, 'creature', ci, c.card);
+											}}
+											onpointerup={release}
+											onpointerleave={release}
+											onpointercancel={release}
+											onclick={() => (aiming === 'own' ? pickOwn(ci) : chooseAttacker(ci))}
+											aria-pressed={attacker === ci}
+											aria-label="{match.cards[c.card].name}, ataque {c.atk}, vida {c.hp}{c.shield ? ', com Escudo' : ''}"
+											out:leave={c.uid}
+										>
+											{@render creature(c, true)}
+										</button>
+									{/each}
+								</span>
+							{/each}
+						</div>
+					</div>
+					{@render supportRow(mine, true)}
 				</div>
 			</div>
 		</section>
 
+		{#if match.phase === 'play'}
 		<div class="dock">
+		{#if watching}
+			<section class="watching" in:fade={{ duration: motion(260) }}>
+				<Icon name="eye" size={22} />
+				<div>
+					<strong>Você caiu</strong>
+					<p class="small">{match.teams ? (live.phase === 'play' ? 'Assistindo. A sua dupla ainda pode vencer por vocês.' : 'Assistindo.') : `Assistindo. ${tapWord} num jogador para ver a mesa dele.`}</p>
+				</div>
+			</section>
+		{:else}
 		<!-- My life, my energy -->
 		<section class="mybar">
 			<span class="orb me" data-orb={match.me} style="--p:{share(mine) * 100}" aria-label="{mine.hp} pontos de vida">
@@ -879,9 +1304,9 @@
 				{/each}
 			</span>
 			{#if match.quick}
-				<span class="plays" aria-label="Você ainda pode jogar {mine.plays} cartas neste turno">
-					{#each Array(2) as _, i (i)}<i class:on={i < mine.plays}></i>{/each}
-					<b>{mine.plays === 1 ? '1 jogada' : `${mine.plays} jogadas`}</b>
+				<span class="plays" aria-label={myTurn ? `Você ainda pode jogar ${mine.plays} cartas neste turno` : 'Espere a sua vez para jogar cartas'}>
+					{#each Array(2) as _, i (i)}<i class:on={myTurn && i < mine.plays}></i>{/each}
+					{#if myTurn}<b>{mine.plays === 1 ? '1 jogada' : `${mine.plays} jogadas`}</b>{/if}
 				</span>
 			{:else}
 				<span class="energy" aria-label="Energia {mine.energy} de {mine.max_energy}">
@@ -890,18 +1315,28 @@
 				</span>
 			{/if}
 			<span class="piles"><span title="Cartas no baralho"><i class="deckicon"></i>{mine.deck}</span></span>
+			<span class="switches">
+				{#each mine.field as c, ci (c.uid)}
+					{#if c.ability}
+						<button class="switch" class:used={c.used} role="switch" aria-checked={!c.off} disabled={locked} onclick={() => send({ type: 'ability', from: ci })} aria-label="{abilityNames[c.card] ?? 'Habilidade'}, de {match.cards[c.card].name}{c.used ? ', já usado neste turno' : ''}">
+							<b>{abilityNames[c.card] ?? 'Habilidade'}</b><span>{c.off ? 'desligado' : c.used ? 'já usado' : 'ligado'}</span>
+						</button>
+					{/if}
+				{/each}
+			</span>
 		</section>
 
 		<!-- The hand, in a fan -->
-		<section class="hand" aria-label="Sua mão" style="height:{Math.round(handW * 1.4) + 22}px">
-			{#each match.hand as id, i (i + id)}
+		<section class="hand" aria-label="Sua mão" bind:clientWidth={handBox} style="height:{Math.round(handW * 1.4) + (short ? 14 : 22)}px">
+			{#each match.hand as id, i (handKeys[i])}
 				{@const c = match.cards[id]}
-				{@const mid = (handCount - 1) / 2}
 				<button
 					class="hcard"
 					class:picked={selected === i}
-					class:poor={match.quick ? mine.plays <= 0 : c.cost > mine.energy}
-					style="margin-left:{i === 0 ? 0 : -overlap}px;--rot:{(i - mid) * 4}deg;--drop:{Math.abs(i - mid) ** 2 * 1.6}px;z-index:{selected === i ? 50 : i}"
+					class:poor={match.quick ? myTurn && mine.plays <= 0 : c.cost > mine.energy}
+					class:lifted={drag?.kind === 'hand' && drag.idx === i}
+					class:gone={leaving === i}
+					style="margin-left:{i === 0 ? 0 : -fan.overlap}px;--rot:{(i - fan.half) * fan.turn}deg;--drop:{(i - fan.half) ** 2 * fan.sink}px;--round:{(handW * 18) / 280}px;z-index:{selected === i ? 50 : i}"
 					onpointerdown={(e) => {
 						hold(id);
 						startDrag(e, 'hand', i, id);
@@ -909,95 +1344,81 @@
 					onpointerup={release}
 					onpointerleave={release}
 					onpointercancel={release}
-					onclick={() => tap(() => { aiming = false; selected = selected === i ? null : i; attacker = null; sound('tap'); })}
+					onclick={() => {
+						const next = selected === i ? null : i;
+						dropPick();
+						selected = next;
+						attackUid = null;
+						sound('tap');
+					}}
 					aria-pressed={selected === i}
 					in:fly={{ y: 40, duration: motion(300), delay: motion(50 * i), easing: cubicOut }}
 				>
-					<Card card={c} width={handW} shine={selected === i} />
+					<Card card={c} width={handW} shine={selected === i} hand />
 				</button>
 			{/each}
 			{#if handCount === 0}<p class="small">Sua mão está vazia.</p>{/if}
 		</section>
 
-		{#if match.phase === 'play'}
-			<div class="controls">
-				<span class="clock" class:low={secondsLeft <= 8} style="--p:{clockShare * 100}" aria-label="{secondsLeft} segundos para jogar"><b>{secondsLeft}</b></span>
-				{#if selectedCard && aiming}
-					<button class="btn ghost" onclick={() => { aiming = false; ownPick = null; }}>Cancelar</button>
-				{:else if selectedCard}
-					<button class="btn primary" disabled={!canPlay || busy} onclick={playSelected}>
-						{#if !myTurn}Espere a sua vez{:else if match.quick && mine.plays <= 0}Sem jogadas neste turno{:else if !match.quick && selectedCard.cost > mine.energy}Falta energia ({selectedCard.cost}){:else}Jogar {selectedCard.name}{match.quick ? '' : ` (${selectedCard.cost})`}{/if}
-					</button>
-				{:else if attacker !== null}
-					{#if !match.quick}
-						<button class="btn ghost" class:on={bet} disabled={mine.bet_used} onclick={() => (bet = !bet)} aria-pressed={bet}>
-							{mine.bet_used ? 'Já apostou' : bet ? 'Apostando no dado' : 'Apostar no dado'}
-						</button>
-					{/if}
-					<button class="btn ghost" onclick={() => (attacker = null)}>Cancelar</button>
-				{:else}
-					{#each mine.field as c, ci (c.uid)}
-						{#if c.ability}
-							<button class="btn ghost small" disabled={busy} onclick={() => send({ type: 'ability', from: ci })} aria-pressed={!c.off}>
-								{match.cards[c.card].name.split(' ')[0]}: {c.off ? 'desligado' : 'ligado'}
-							</button>
-						{/if}
-					{/each}
-					<button class="btn primary" disabled={!myTurn || busy} onclick={() => send({ type: 'end' })}>Encerrar turno</button>
-				{/if}
-			</div>
-			{#if aiming === 'own'}
-				<p class="small center">{tapWord} numa criatura sua para ser o alvo.</p>
-			{:else if aiming === 'player'}
-				<p class="small center">{tapWord} no adversário que vai levar.</p>
-			{:else if aiming === 'foe'}
-				<p class="small center">{tapWord} na criatura inimiga que será o alvo. Em arena, {tapWord.toLowerCase()} antes no adversário para ver a mesa dele.</p>
+		<div class="controls">
+			<span class="clock" class:low={secondsLeft <= 8} style="--p:{clockShare * 100}" aria-label="{secondsLeft} segundos para jogar"><b>{secondsLeft}</b></span>
+			{#if selectedCard && aiming}
+				<button class="btn ghost" onclick={() => { aiming = false; ownPick = null; }}>Cancelar</button>
+			{:else if selectedCard}
+				<button class="btn ghost narrow" onclick={() => read(selectedCard.id)} aria-label="Ler {selectedCard.name}">Ler</button>
+				<button class="btn primary" disabled={!!cantPlay || locked} onclick={playSelected}>
+					<span class="two-lines">{cantPlay || `Jogar ${selectedCard.name}${match.quick ? '' : ` (${selectedCard.cost})`}`}</span>
+				</button>
 			{:else if attacker !== null}
-				<p class="small center">{tapWord} numa criatura do adversário, ou no botão para atacar o jogador.{bet ? ' A aposta rola 1D6: 4 ou mais dá +2 de ataque; senão -1.' : ''}</p>
+				{#if !match.quick}
+					<button class="btn ghost" class:on={bet} disabled={mine.bet_used} onclick={() => (bet = !bet)} aria-pressed={bet}>
+						{mine.bet_used ? 'Já apostou' : bet ? 'Apostando no dado' : 'Apostar no dado'}
+					</button>
+				{/if}
+				<button class="btn ghost" class:narrow={!isAlly(foe)} onclick={() => (attackUid = null)}>Cancelar</button>
+				{#if !isAlly(foe)}
+					<button class="btn hit" disabled={!canHitFace || locked} onclick={() => attackWith(foe.index, -1)}>
+						<span class="two-lines">{wall ? `${first(foe.id)} tem Escudo na mesa` : `Atacar ${first(foe.id)} direto`}</span>
+					</button>
+				{/if}
+			{:else}
+				<!-- quiet while there is something left to do, so it doesn't look like the next step -->
+				<button class="btn" class:primary={myTurn && !canStillAttack && !canStillPlay} class:ghost={!myTurn || canStillAttack || canStillPlay} class:on={endAsk} disabled={!myTurn || locked} onclick={endTurn}>
+					{!myTurn ? `Vez de ${first(turnPlayer.id)}` : endAsk ? 'Encerrar mesmo assim' : 'Encerrar turno'}
+				</button>
 			{/if}
+		</div>
 		{/if}
 		</div>
+		{/if}
 	{/if}
 
-	{#if match.phase === 'over'}
-		<section class="over" in:fly={{ y: 16, duration: motion(260) }}>
-			<span class="kicker">{won ? 'Vitória!' : 'Fim de jogo'}</span>
-			<h1>{match.winner ? (won ? (match.teams ? 'A sua dupla venceu' : 'Você venceu') : match.teams ? 'A outra dupla venceu' : `${first(match.winner)} venceu`) : 'Empate'}</h1>
-			{#if isHost}
-				<button class="btn primary block" onclick={stop}>Jogar de novo</button>
-			{:else}
-				<p class="small center">Esperando o host começar outra partida.</p>
-			{/if}
-			<button class="btn ghost block" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
-		</section>
-	{/if}
-
-	{#if error}<p class="error" role="alert" in:fly={{ y: 8, duration: motion(200) }}>{error}</p>{/if}
-
-	{#if match.phase !== 'over'}
-		<div class="footer">
-			{#if isHost}
-				{#if confirmStop}
-					<span class="small">Encerrar para todo mundo?</span>
-					<button class="btn ghost small" onclick={() => (confirmStop = false)}>Cancelar</button>
-					<button class="btn primary small" onclick={stop}>Encerrar</button>
-				{:else}
-					<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
-				{/if}
-			{/if}
-		</div>
-	{/if}
+	{#if error && match.phase !== 'play'}<p class="error" role="alert" in:fly={{ y: 8, duration: motion(200) }}>{error}</p>{/if}
 
 	{#if dice?.tense}
+		{#key dice.seq}
 		<div class="bigdice tense" class:six={dice.value === 6} class:one={dice.value === 1} aria-hidden="true" in:scale={{ start: 0.4, duration: motion(260), easing: backOut }} out:fade={{ duration: motion(260) }}>
+			{@render rival()}
 			<Dice6 value={dice.value} size={112} spin={1500} />
-			<span>{dice.who === match.me ? 'Você rolou' : `${first(match.players[dice.who].id)} rolou`}{dice.value === 6 ? ' — seis!' : dice.value === 1 ? ' — um...' : ''}</span>
+			<span>{dice.who === match.me ? 'Você rolou' : `${first(match.players[dice.who].id)} rolou`}</span>
 		</div>
+		{/key}
 	{/if}
 
 	{#if special && match.cards[special.card]}
-		<div class="special" role="presentation" onclick={() => (special = null)} transition:fade={{ duration: motion(200) }}>
-			<img src="/games/multiverso/special/{special.card}.webp" alt="" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = 'none')} />
+		{@const art = special.card}
+		<!-- a tap moves on -->
+		<div class="special" role="presentation" onclick={() => wake?.()} transition:fade={{ duration: motion(160) }}>
+			<img
+				src="/games/multiverso/special/{art}.webp"
+				alt=""
+				onerror={(e) => {
+					// a legendary without art of its own for the six uses the picture of its card
+					const img = e.currentTarget as HTMLImageElement;
+					if (img.src.includes('/special/')) img.src = `/games/multiverso/cards/${art}.webp`;
+					else img.style.display = 'none';
+				}}
+			/>
 			<span class="six">6!</span>
 			<strong>{match.cards[special.card].name}</strong>
 		</div>
@@ -1010,17 +1431,18 @@
 				<button class="pill" onclick={() => (histOpen = false)} aria-label="Fechar"><Icon name="close" size={18} /></button>
 			</header>
 			<ul class="history">
-				{#each [...match.events].reverse() as e (e.seq)}<li class={e.kind}>{pretty(e.text)}</li>{/each}
+				{#each [...match.events].reverse() as e (e.seq)}<li class="ev-{e.kind}">{pretty(e.text)}</li>{/each}
 			</ul>
+			<footer><button class="btn ghost" onclick={() => (histOpen = false)}>Fechar</button></footer>
 		</div>
 	{/if}
 
 	{#if turnBanner}
-		<div class="turnbanner" class:mine={turnBanner.mine} aria-hidden="true" in:fly={{ x: -240, duration: motion(260), easing: cubicOut }} out:fly={{ x: 240, duration: motion(260) }}>{turnBanner.text}</div>
+		<div class="turnbanner" class:mine={turnBanner.mine} aria-hidden="true" in:fly={{ x: -240, duration: motion(260), easing: cubicOut }} out:fly={{ x: 240, duration: motion(260) }}>{turnBanner.text}{#if turnBanner.sub}<small>{turnBanner.sub}</small>{/if}</div>
 	{/if}
 
 	{#if flash && match.cards[flash.card]}
-		<div class="flash" aria-hidden="true" in:scale={{ start: 0.5, duration: motion(260), easing: backOut }} out:fade={{ duration: motion(240) }}>
+		<div class="flash" aria-hidden="true" in:scale={{ start: 0.5, duration: motion(260), easing: backOut }} out:fade={{ duration: motion(160) }}>
 			<Card card={match.cards[flash.card]} width={168} shine />
 			<span>{flash.label}</span>
 		</div>
@@ -1035,13 +1457,14 @@
 			</header>
 			<div class="bgrid">
 				{#each [...gp.graveyard].reverse() as id, i (i)}
-					<button class="gcard" onclick={() => (zoom = id)} aria-label={match.cards[id].name}>
+					<button class="gcard" onclick={() => read(id)} aria-label={match.cards[id].name}>
 						<Card card={match.cards[id]} width={166} />
 					</button>
 				{:else}
 					<p class="small center">Nenhuma carta aqui ainda.</p>
 				{/each}
 			</div>
+			<footer><button class="btn ghost" onclick={() => (graveOf = null)}>Fechar</button></footer>
 		</div>
 	{/if}
 
@@ -1086,7 +1509,7 @@
 	{/if}
 
 	{#if banner && match.cards[banner]}
-		<div class="legend" aria-hidden="true" in:scale={{ start: 0.6, duration: motion(260), easing: backOut }} out:fade={{ duration: motion(300) }}>
+		<div class="legend" aria-hidden="true" in:scale={{ start: 0.6, duration: motion(260), easing: backOut }} out:fade={{ duration: motion(160) }}>
 			<span>Lendária</span>
 			<strong>{match.cards[banner].name}</strong>
 		</div>
@@ -1125,14 +1548,44 @@
 		<div class="dragghost" style="left:{drag.x}px;top:{drag.y}px" aria-hidden="true"><Card card={match.cards[drag.card]} width={96} shine /></div>
 	{/if}
 
-	{#if zoom && match.cards[zoom]}
-		{@const z = match.cards[zoom]}
+	{#if menu}
+		<!-- svelte-ignore a11y_click_events_have_key_events -->
+		<div class="tutorial" role="dialog" aria-modal="true" aria-label="Opções da partida" tabindex="-1" onclick={(e) => e.target === e.currentTarget && (menu = false)} use:dialog={() => (menu = false)} transition:fade={{ duration: motion(160) }}>
+			<div class="menu-body" in:scale={{ start: 0.94, duration: motion(180), easing: cubicOut }}>
+				{#if confirmStop}
+					<strong>Encerrar a partida para todo mundo?</strong>
+					<div class="two">
+						<button class="btn ghost" onclick={() => (confirmStop = false)}>Voltar</button>
+						<button class="btn hit" onclick={stop}>Encerrar</button>
+					</div>
+				{:else}
+					{#if match.quick}<button class="btn ghost" onclick={() => { menu = false; openTutorial(); }}>Como jogar</button>{/if}
+					{#if match.phase !== 'pick'}
+						<button class="btn ghost" onclick={() => { menu = false; histOpen = true; }}>O que aconteceu</button>
+						<span class="small center">Tapete da sua mesa</span>
+						{@render matPicker()}
+					{/if}
+					{#if isHost && match.phase !== 'over'}<button class="btn ghost danger" onclick={() => (confirmStop = true)}>Encerrar partida</button>{/if}
+					<button class="btn primary" onclick={() => (menu = false)}>Fechar</button>
+				{/if}
+			</div>
+		</div>
+	{/if}
+
+	{#if zoom && match.cards[zoom.card]}
+		{@const z = match.cards[zoom.card]}
+		{@const now = zoom.c}
 		<!-- a click anywhere closes it; the keyboard's Escape (and Android's back) come through the dialog action -->
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
 		<div class="zoom" role="dialog" aria-modal="true" aria-label={z.name} tabindex="-1" onclick={() => (zoom = null)} use:dialog={() => (zoom = null)} transition:fade={{ duration: motion(160) }}>
 			<div class="zoom-body" in:scale={{ start: 0.85, duration: motion(220), easing: cubicOut }}>
-				<Card card={z} width={300} shine />
+				<Card card={z} width={Math.round(Math.max(220, Math.min(300, (vh - 150) / 1.4)))} atk={now?.atk ?? null} hp={now?.hp ?? null} shine />
 				<ul class="kw">
+					{#if now && (now.atk !== z.atk || now.hp !== z.hp)}<li><strong>Agora {now.atk}/{now.hp}</strong> Na carta, é {z.atk}/{z.hp}.</li>{/if}
+					{#if now?.silenced}<li><strong>Silenciado</strong> Perdeu o Escudo e todos os efeitos.</li>{/if}
+					{#if now?.held}<li><strong>Laçado</strong> Não pode atacar no próximo turno do dono.</li>{/if}
+					{#if now?.hidden}<li><strong>Fingindo</strong> Não pode ser atacado agora.</li>{/if}
+					{#if now?.wanted}<li><strong>Procurado</strong> Quem destruir esta criatura compra 2 cartas.</li>{/if}
 					{#each z.seals ?? [] as k (k)}<li><strong>{sealNames[k]}</strong> {sealHelp[k]}</li>{/each}
 				</ul>
 				<p class="small center">{mouse.current ? 'Clique ou aperte Esc para fechar' : 'Toque para fechar'}</p>
@@ -1374,7 +1827,7 @@
 		display: flex;
 		flex-direction: row;
 		align-items: center;
-		gap: 7px;
+		gap: 10px;
 		padding: 4px 8px 4px 5px;
 		border-radius: 12px;
 		border: 2px solid transparent;
@@ -1528,21 +1981,37 @@
 		background: #5ad7c8;
 		border: 1px solid #1f6a6a;
 	}
+	/* the creatures of each opponent, when there is more than one table to look at */
 	.minis {
 		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
 		gap: 3px;
-		min-height: 14px;
+		min-height: 15px;
+		margin-left: auto;
+	}
+	.many .foe {
+		flex-wrap: wrap;
+		row-gap: 4px;
+	}
+	.many .who2 {
+		flex: 1;
+	}
+	.many .minis {
+		flex: 0 0 100%;
+		margin-left: 0;
 	}
 	.mini {
 		font-style: normal;
-		font-size: 10px;
+		font-size: 11px;
+		line-height: 15px;
 		font-weight: 900;
 		padding: 0 5px;
 		border-radius: 4px;
 		background: #243456;
 		color: #ffe9b0;
+	}
+	.mini.guard {
+		background: #6ad7ff;
+		color: #06253a;
 	}
 
 	/* ---- the table: the felt where the creatures stand ---- */
@@ -1575,35 +2044,35 @@
 		display: flex;
 		gap: 6px;
 		justify-content: center;
-		padding-bottom: 8px;
 	}
-	.foeside .row {
-		gap: 5px;
-		padding-bottom: 2px;
-	}
-	.foeside .slot,
-	.foeside .slot.empty {
-		width: 66px;
-		height: 93px;
-	}
+
+
 	.foeside {
 		padding-top: 6px;
 	}
-	.isquick .foeside .slot,
-	.isquick .foeside .slot.empty {
-		width: 76px;
-		height: 107px;
+
+	/* a fixed place on a side; a creature keeps its own while others come and go */
+	.seat {
+		position: relative;
+		flex: none;
+		display: block;
+		border-radius: 12px;
+		box-shadow: inset 0 0 0 1.5px #ffffff1f;
+		background: #0a122855;
 	}
 	.slot {
-		position: relative;
-		width: 82px;
-		height: 115px;
+		position: absolute;
+		inset: 0;
 		padding: 0;
-		border: 2px solid transparent;
+		border: 0;
 		border-radius: 12px;
 		background: none;
-		flex: none;
-		transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+		font: inherit;
+		transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+	}
+	/* can't be attacked now: a shield is in the way */
+	.slot.off {
+		opacity: 0.5;
 	}
 	.support {
 		display: flex;
@@ -1791,16 +2260,16 @@
 		font-size: 14px;
 		line-height: 1.3;
 	}
-	.history li.damage,
-	.history li.die,
-	.history li.out {
+	.history li.ev-damage,
+	.history li.ev-die,
+	.history li.ev-out {
 		color: #ff9a9a;
 	}
-	.history li.heal {
+	.history li.ev-heal {
 		color: #7be8a0;
 	}
-	.history li.roll,
-	.history li.special {
+	.history li.ev-roll,
+	.history li.ev-special {
 		color: #ffd24a;
 	}
 	.bigdice.six {
@@ -1835,6 +2304,14 @@
 		background: linear-gradient(90deg, transparent, #ffd24af0 20%, #ffd24af0 80%, transparent);
 		text-shadow: none;
 	}
+	.turnbanner small {
+		display: block;
+		font-family: system-ui, sans-serif;
+		font-size: 15px;
+		font-weight: 700;
+		letter-spacing: 0;
+		text-transform: none;
+	}
 	.flash {
 		position: fixed;
 		left: 50%;
@@ -1846,7 +2323,6 @@
 		align-items: center;
 		gap: 10px;
 		pointer-events: none;
-		filter: drop-shadow(0 16px 26px #000c);
 	}
 	.flash span {
 		padding: 4px 16px;
@@ -1871,7 +2347,7 @@
 	}
 	@keyframes ready {
 		50% {
-			box-shadow: 0 0 20px #7be8a0aa;
+			box-shadow: 0 0 0 2.5px #7be8a0, 0 0 20px #7be8a0aa;
 		}
 	}
 	.offer {
@@ -2011,18 +2487,36 @@
 	}
 	.rowbox {
 		flex: 1 1 0;
+		min-width: 0;
 		min-height: 0;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 	}
-	.rowbox .row,
-	.foeside .rowbox .row {
-		padding-bottom: 18px;
+	/* the seals hang under the creatures: keep the row a little up for them */
+	.rowbox:has(.slotseals) {
+		padding-bottom: 14px;
+		box-sizing: border-box;
 	}
-	.mv.playing .midline {
-		min-height: 36px;
+	.mv.ended .rslot.empty,
+	.mv.ended .pile {
+		display: none;
 	}
+	.mv.ended .gtext em {
+		display: block;
+		letter-spacing: 0;
+	}
+	.place {
+		margin: 0;
+		font-size: 17px;
+		font-weight: 700;
+		color: #c8d6f0;
+	}
+	.mv.ended .sidemain {
+		flex: none;
+		height: 96px;
+	}
+
 	.mv.playing .hand {
 		min-height: 0;
 		padding: 4px 8px 0;
@@ -2032,57 +2526,52 @@
 		position: absolute;
 		left: -6px;
 		right: -6px;
-		bottom: -17px;
+		bottom: -16px;
 		display: flex;
 		justify-content: center;
 		pointer-events: none;
 	}
-	.footer {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 10px;
-		min-height: 44px;
-	}
-	.footer .link {
-		min-height: 40px;
-	}
-	.footer .btn.small {
-		min-height: 40px;
-		padding: 0 12px;
-	}
-	.mv .special,
-	.mv .legend {
-		pointer-events: auto;
-		cursor: pointer;
-	}
 
-	/* the log is two short lines and never covers the cards */
+
+
+
+
+	/* the log is two short lines and never covers the cards; the die is over it all */
 	.mv.playing .midline {
 		flex: none;
-		height: 40px;
+		height: 36px;
 		min-height: 0;
+		z-index: 3;
+	}
+	/* the last line is always whole: when it takes both, the one before goes */
+	.mv.playing .log {
+		height: 32px;
+		line-height: 16px;
+		gap: 0;
+		justify-content: flex-end;
 		overflow: hidden;
 	}
 	.mv.playing .log li {
+		flex: none;
+		text-wrap: balance;
+	}
+	.mv.playing .log li:not(:last-child) {
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	.mv.playing .log li:nth-last-child(n + 3) {
-		display: none;
-	}
+
 	.dock {
 		display: contents;
 	}
 	/* wide screens and phones on their side: the table on the left, and on the right
 	   everything you touch (life, plays, hand, buttons) */
-	@media (min-width: 820px) {
+	@media (min-width: 820px), (min-width: 560px) and (max-height: 480px) {
 		.mv.playing {
 			max-width: 1120px;
 			display: grid;
-			grid-template-columns: minmax(0, 1fr) minmax(300px, 390px);
-			grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+			grid-template-columns: minmax(0, 1fr) minmax(280px, 390px);
+			grid-template-rows: auto auto auto minmax(0, 1fr);
 			gap: 8px 18px;
 		}
 		.mv.playing > .bar {
@@ -2099,7 +2588,7 @@
 		}
 		.mv.playing > .table {
 			grid-column: 1;
-			grid-row: 4 / 6;
+			grid-row: 4;
 		}
 		.mv.playing > .dock {
 			grid-column: 2;
@@ -2109,13 +2598,6 @@
 			justify-content: flex-end;
 			gap: 10px;
 			min-height: 0;
-		}
-		.mv.playing > .footer {
-			grid-column: 2;
-			grid-row: 5;
-		}
-		.mv.playing > .error {
-			grid-column: 1 / -1;
 		}
 	}
 	/* ---- the deck carousel ---- */
@@ -2227,7 +2709,7 @@
 	.sidemain .support {
 		align-self: center;
 	}
-	.mv.playing .support {
+	.mv .support {
 		flex: none;
 		flex-direction: column;
 		justify-content: center;
@@ -2235,7 +2717,7 @@
 		gap: 5px;
 		padding: 0;
 	}
-	.mv.playing .grave {
+	.mv .grave {
 		flex-direction: column;
 		gap: 1px;
 		min-height: 0;
@@ -2243,44 +2725,64 @@
 		width: 100%;
 		justify-content: center;
 	}
-	.mv.playing .gtext em {
+	.mv .gtext em {
 		display: none;
 	}
-	.mv.playing .gtext {
+	.mv .gtext {
 		align-items: center;
 	}
-	.mv.playing .rslots {
+	.mv .rslots {
 		justify-content: center;
 		flex-wrap: wrap;
 		gap: 4px;
 	}
-	.mv.playing .rslot {
+	.mv .rslot {
 		width: 26px;
 		height: 36px;
 	}
-	.mv.playing button.rslot.set {
+	.mv button.rslot.set {
 		width: 34px;
 		height: 38px;
 	}
+	/* an iPhone SE in Safari: every line is as low as a finger allows, the rest is the table */
+	.mv.playing.short {
+		padding-bottom: calc(6px + var(--safe-bottom));
+	}
+	.mv.playing.short .bar {
+		height: 44px;
+	}
+	.short .orb.me {
+		width: 44px;
+		height: 44px;
+	}
+	.short .plays i {
+		width: 17px;
+		height: 24px;
+	}
+	.short .controls .btn {
+		min-height: 46px;
+	}
+	.mv.playing.short .table {
+		padding: 4px;
+		gap: 2px;
+	}
 	/* short phones: the side column keeps only the counts */
 	@media (max-height: 760px) {
-		.mv.playing .support {
-			width: 40px;
+		.mv .support {
+			width: 48px;
 			gap: 3px;
 		}
-		.mv.playing .pile,
-		.mv.playing .rslot.empty {
+		.mv .pile,
+		.mv .rslot.empty {
 			display: none;
 		}
-		.mv.playing .gtext em {
+		.mv .gtext em {
 			display: block;
-			font-size: 8px;
+			font-size: 9px;
+			letter-spacing: 0;
 		}
-		.mv.playing .grave {
-			min-height: 36px;
-		}
-		.mv.playing .hud {
-			gap: 6px;
+		.mv .grave {
+			min-height: 40px;
 		}
 		.mv.playing {
 			gap: 5px;
@@ -2316,7 +2818,6 @@
 		z-index: 300;
 		transform: translate(-50%, -60%) rotate(4deg);
 		pointer-events: none;
-		filter: drop-shadow(0 12px 18px #000c);
 	}
 	.subtitle {
 		margin: 10px 0 0;
@@ -2354,25 +2855,14 @@
 		border-color: #3fe6ff;
 		box-shadow: 0 0 12px #3fe6ff88;
 	}
-	.ally {
-		margin-left: 4px;
+	.foe.ally {
+		background: linear-gradient(180deg, #0f3a4a, #0c2438);
+	}
+	em.ally {
 		font-style: normal;
-		font-size: 10px;
 		color: #3fe6ff;
 	}
-	.cpop {
-		position: absolute;
-		left: 50%;
-		top: 30%;
-		translate: -50% 0;
-		font-size: 30px;
-		font-weight: 900;
-		color: #ff5a5a;
-		text-shadow: 0 3px 0 #000, 0 0 12px #000;
-		pointer-events: none;
-		z-index: 9;
-		animation: rise 1s ease-out forwards;
-	}
+
 	.mv.quake {
 		animation: quake 0.42s ease-out;
 	}
@@ -2390,12 +2880,7 @@
 			transform: translate(2px, -1px);
 		}
 	}
-	.tag.wanted {
-		top: auto;
-		bottom: 18px;
-		background: #7a1f12;
-		color: #ffd9a0;
-	}
+
 	.legend {
 		position: fixed;
 		inset: 0;
@@ -2405,7 +2890,9 @@
 		justify-items: center;
 		gap: 6px;
 		pointer-events: none;
-		background: radial-gradient(70% 40% at 50% 50%, #ffd24a55, transparent 70%);
+		background:
+			radial-gradient(60% 22% at 50% 50%, #ffd24a44, transparent 75%),
+			linear-gradient(180deg, transparent 32%, #070b1ae0 42%, #070b1ae0 58%, transparent 68%);
 		text-align: center;
 	}
 	.legend span {
@@ -2429,6 +2916,8 @@
 		z-index: 200;
 		display: flex;
 		flex-direction: column;
+		/* under the notch the close button can't be touched */
+		padding: var(--safe-top) 0 var(--safe-bottom);
 		background: #070b1aee;
 		backdrop-filter: blur(6px);
 	}
@@ -2495,38 +2984,19 @@
 	.builder footer .btn {
 		flex: 1;
 	}
-	.slot.empty {
-		border: 2px dashed #28406e;
-		background: radial-gradient(circle at 50% 40%, #16264c, #0a1228);
-		box-shadow: inset 0 2px 8px #000a;
-	}
-	.slot.aim:not(:disabled) {
-		border-color: var(--ruby);
+
+	.slot.aim {
+		box-shadow: 0 0 0 3px var(--ruby);
 		animation: pulse 1s ease-in-out infinite;
 	}
 	.slot.mine.ready {
-		border-color: #7be8a0;
-		box-shadow: 0 0 12px #7be8a066;
+		box-shadow: 0 0 0 2.5px #7be8a0, 0 0 12px #7be8a066;
 	}
 	.slot.mine.picked {
-		border-color: var(--gold);
-		transform: translateY(-8px);
-		box-shadow: 0 0 18px #ffd36e99;
+		transform: translateY(-5px);
+		box-shadow: 0 0 0 3px var(--gold), 0 0 18px #ffd36e99;
 	}
-	.kws {
-		position: absolute;
-		left: 50%;
-		bottom: -9px;
-		translate: -50% 0;
-		padding: 1px 7px;
-		border-radius: 999px;
-		font-size: 9px;
-		font-weight: 800;
-		background: #000d;
-		color: #ffe9b0;
-		white-space: nowrap;
-		z-index: 2;
-	}
+
 	.tag {
 		position: absolute;
 		left: 50%;
@@ -2542,12 +3012,10 @@
 	}
 	@keyframes pulse {
 		50% {
-			box-shadow: 0 0 14px #ff6b6bcc;
+			box-shadow: 0 0 0 3px var(--ruby), 0 0 16px #ff6b6bcc;
 		}
 	}
-	.hintline {
-		padding: 22px 0;
-	}
+
 	.midline {
 		position: relative;
 		min-height: 44px;
@@ -2557,12 +3025,48 @@
 		border-block: 1px solid #ffffff14;
 		background: linear-gradient(90deg, transparent, #ffffff0a, transparent);
 	}
+	/* the die rolls over the middle of the table, never behind a card */
 	.dice {
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		translate: -50% -50%;
+		z-index: 5;
 		display: flex;
 		align-items: center;
 		gap: 12px;
-		font-size: 13px;
+		padding: 8px 18px 8px 10px;
+		border-radius: 16px;
+		background: #070b1af2;
+		box-shadow: 0 0 0 2px #ffffff22, 0 10px 24px #000a;
+		font-size: 15px;
 		font-weight: 800;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+	.rival {
+		padding-right: 12px;
+		border-right: 2px solid #ffffff33;
+	}
+	.rival b {
+		font-size: 1.5em;
+		vertical-align: -0.08em;
+	}
+	.bigdice .rival {
+		padding: 0 0 4px;
+		border: 0;
+		font-size: 17px;
+	}
+	.hint {
+		margin: 0;
+		font-size: 13px;
+		font-weight: 600;
+		line-height: 1.25;
+		text-align: center;
+		color: #ffe9b0;
+	}
+	.hint.bad {
+		color: #ff9b9b;
 	}
 	.log {
 		list-style: none;
@@ -2580,15 +3084,16 @@
 		color: #eaf0ff;
 		font-weight: 700;
 	}
-	.log li.roll {
+	.log li.ev-roll,
+	.log li.ev-special {
 		color: var(--gold);
 	}
-	.log li.damage,
-	.log li.die,
-	.log li.out {
+	.log li.ev-damage,
+	.log li.ev-die,
+	.log li.ev-out {
 		color: #ff9b9b;
 	}
-	.log li.heal {
+	.log li.ev-heal {
 		color: #9be8b3;
 	}
 	.traps {
@@ -2686,14 +3191,24 @@
 		padding: 0;
 		border: 0;
 		background: none;
-		border-radius: 12px;
+		border-radius: var(--round);
 		transform: translateY(var(--drop)) rotate(var(--rot));
 		transform-origin: 50% 120%;
-		transition: transform 0.2s, filter 0.2s;
+		transition: transform 0.2s, box-shadow 0.2s;
 	}
+	/* a box shadow: Safari cuts a drop-shadow filter into a rectangle */
 	.hcard.picked {
 		transform: translateY(-26px) scale(1.14);
-		filter: drop-shadow(0 0 12px var(--gold));
+		box-shadow: 0 0 14px 2px var(--gold);
+	}
+	.hcard.lifted {
+		opacity: 0.3;
+	}
+	.hcard.gone {
+		opacity: 0;
+	}
+	.short .hcard.picked {
+		transform: translateY(-13px) scale(1.12);
 	}
 	.hcard.poor {
 		filter: saturate(0.5) brightness(0.8);
@@ -2704,6 +3219,99 @@
 	}
 	.controls .btn {
 		flex: 1;
+		min-width: 0;
+		padding: 0 10px;
+		line-height: 1.15;
+	}
+	.controls .btn.narrow {
+		flex: 0 0 auto;
+		padding: 0 16px;
+	}
+	.two-lines {
+		min-width: 0;
+		white-space: normal;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+	}
+	.switches {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		justify-content: flex-end;
+		gap: 6px;
+	}
+	.switch {
+		min-width: 0;
+		min-height: 44px;
+		padding: 2px 9px;
+		border-radius: 12px;
+		border: 1.5px solid #2a4064;
+		background: #0e1730aa;
+		color: #9fb3d6;
+		font: inherit;
+		font-size: 11px;
+		line-height: 1.2;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+	}
+	.switch[aria-checked='true'] {
+		border-color: #7be8a0;
+		color: #c9ffdc;
+	}
+	.switch.used {
+		border-style: dashed;
+		opacity: 0.7;
+	}
+	.watching {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 12px;
+		padding: 14px;
+		border-radius: 14px;
+		background: #121c34;
+		box-shadow: inset 0 0 0 1px #2a4064;
+	}
+	.menu-body {
+		width: min(100%, 340px);
+		box-sizing: border-box;
+		max-height: 100%;
+		overflow-y: auto;
+		padding: 16px;
+		border-radius: 20px;
+		background: linear-gradient(180deg, #16223e, #0d1530);
+		box-shadow: 0 0 0 2px #2a4064, 0 24px 60px #000c;
+		display: grid;
+		gap: 10px;
+	}
+	.menu-body .mats {
+		margin: 0;
+	}
+	.menu-body .mat {
+		height: 48px;
+	}
+	.btn.danger {
+		color: #ff9b9b;
+	}
+	.chips {
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.chips .chip {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		padding: 5px 10px;
+	}
+	.chips .chip:last-child {
+		flex: none;
 	}
 	.btn {
 		min-height: 50px;
@@ -2752,6 +3360,8 @@
 	}
 	.two .btn {
 		flex: 1;
+		min-width: 0;
+		padding: 0 8px;
 	}
 	.link {
 		align-self: center;

@@ -19,7 +19,8 @@ type CardInfo struct {
 	Flavor     string   `json:"flavor,omitempty"`
 	CantAttack bool     `json:"cant_attack,omitempty"`
 	Legendary  bool     `json:"legendary,omitempty"`
-	// Aim is "any" or "small" when the action is aimed at an enemy creature.
+	// Aim is "any", "small" (3 PV or less) or "common" (not a legendary, cost under 6) when the
+	// card is aimed at an enemy creature, and "player" when it is aimed at an opponent.
 	Aim string `json:"aim,omitempty"`
 	// AimOwn is "any" when the action is aimed at one of your own creatures.
 	AimOwn string `json:"aim_own,omitempty"`
@@ -40,8 +41,10 @@ func aimKind(d *CardDef) string {
 		return "player"
 	case d.Aim == nil:
 		return ""
-	case d.Aim(&Creature{Hp: 99}):
+	case d.Aim(&Creature{Card: "meowpatine", Hp: 99}):
 		return "any"
+	case d.Aim(&Creature{Card: "recruta_novelo", Hp: 99}):
+		return "common"
 	}
 	return "small"
 }
@@ -140,7 +143,10 @@ type CreatureView struct {
 	Wanted    bool   `json:"wanted,omitempty"`  // has a price on its head
 	Ability   bool   `json:"ability,omitempty"` // has an ability the owner can turn off
 	Off       bool   `json:"off,omitempty"`
+	Used      bool   `json:"used,omitempty"`     // its once-a-turn ability already worked this turn
 	Silenced  bool   `json:"silenced,omitempty"` // lost its shield and its effects
+	Shield    bool   `json:"shield,omitempty"`   // has to be attacked first
+	Pierces   bool   `json:"pierces,omitempty"`  // attacks whatever it wants, shields or not
 	Burn      int    `json:"burn,omitempty"`
 }
 
@@ -168,6 +174,8 @@ type PlayerView struct {
 	Team       int            `json:"team"`
 	// Graveyard is the discard pile, which everybody can see.
 	Graveyard []string `json:"graveyard"`
+	// Place is the final place, once the match is over.
+	Place int `json:"place,omitempty"`
 }
 
 // MatchView is what one player may see of a match.
@@ -233,6 +241,9 @@ func ViewFor(s *State, user string, now time.Time) *MatchView {
 	if s.Phase == PhasePick {
 		for _, c := range Collections {
 			c.Preset = Decks[c.ID]
+			if q := QuickDecks[c.ID]; s.Quick && q != nil {
+				c.Preset = q
+			}
 			v.Collections = append(v.Collections, c)
 		}
 		// the deck builder needs every card of every collection
@@ -250,8 +261,11 @@ func ViewFor(s *State, user string, now time.Time) *MatchView {
 		}
 		for _, c := range p.Field {
 			pv.Field = append(pv.Field, CreatureView{UID: c.UID, Card: c.Card, Atk: c.power(), Hp: c.Hp, Sick: c.Sick, Attacked: c.Attacked, CanAttack: canAttack(s, i, c),
-				Held: c.Lassoed, Hidden: c.Hidden, Wanted: c.Wanted > 0, Ability: eff(c).BoostsRolls || eff(c).SwapsRolls || eff(c).PlusOne || eff(c).Rerolls, Off: c.Off, Silenced: c.Silenced, Burn: c.Burn})
+				Held: c.Lassoed, Hidden: c.Hidden, Wanted: c.Wanted > 0, Ability: eff(c).BoostsRolls || eff(c).SwapsRolls || eff(c).PlusOne || eff(c).Rerolls, Off: c.Off, Used: c.Used, Silenced: c.Silenced, Shield: c.shields(), Pierces: eff(c).IgnoresShield, Burn: c.Burn})
 			v.Cards[c.Card] = inf(c.Card)
+		}
+		if s.Phase == PhaseOver {
+			pv.Place = placeOf(s, i, s.Winners)
 		}
 		for _, id := range p.Discard {
 			v.Cards[id] = inf(id)
@@ -276,8 +290,7 @@ func ViewFor(s *State, user string, now time.Time) *MatchView {
 			v.Cards[t.Card] = inf(t.Card)
 		}
 	}
-	from := max(0, len(s.Events)-16)
-	v.Events = append(v.Events, s.Events[from:]...)
+	v.Events = append(v.Events, s.Events...)
 	// phones draw the cards that were played or went off, even an opponent's
 	for _, e := range v.Events {
 		if e.Card != "" {

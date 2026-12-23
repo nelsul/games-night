@@ -37,18 +37,20 @@
 		track?.scrollTo({ left: Math.max(0, Math.min(total - 1, i)) * (track?.clientWidth ?? 0), behavior: 'smooth' });
 	}
 
+	// numbered in the order they are listed: without the cost there is no gap
 	const parts = $derived([
-		{ n: 1, name: 'Nome', text: 'O nome da criatura, da ação ou da reação.' },
-		...(quick ? [] : [{ n: 2, name: 'Custo', text: 'A energia que se gasta para jogar a carta.' }]),
+		{ name: 'Nome', text: 'O nome da criatura, da ação ou da reação.' },
+		...(quick ? [] : [{ name: 'Custo', text: 'A energia que se gasta para jogar a carta.' }]),
 		{
-			n: 3,
 			name: 'Tipo e selos',
 			text: 'Criatura fica na mesa e ataca. Ação funciona na hora e vai para o cemitério. Reação fica virada e dispara sozinha. Os selos coloridos dizem as palavras-chave e quando o efeito acontece.'
 		},
-		{ n: 4, name: 'Efeito', text: 'O que a carta faz, sempre escrito por inteiro.' },
-		{ n: 5, name: 'Frase', text: 'A piada da carta: não muda o jogo.' },
-		{ n: 6, name: 'ATQ / PV', text: 'O ataque é o dano que a criatura causa ao atacar. PV é a vida dela. Um 3/2 ataca com 3 e tem 2 de vida.' }
+		{ name: 'Efeito', text: 'O que a carta faz, sempre escrito por inteiro.' },
+		{ name: 'Frase', text: 'A piada da carta: não muda o jogo.' },
+		{ name: 'ATQ / PV', text: 'O ataque é o dano que a criatura causa ao atacar. PV é a vida dela. Um 3/2 ataca com 3 e tem 2 de vida.' }
 	]);
+	// the number of a part after the cost
+	const num = (n: number) => (quick ? n - 1 : n);
 </script>
 
 <div class="dv" role="dialog" aria-modal="true" aria-label="Deck {title}" use:dialog={onclose} transition:fade={{ duration: 160 }}>
@@ -74,15 +76,15 @@
 				<g class="n">
 					<circle cx="40" cy="25" r="10" /><text x="40" y="29" text-anchor="middle">1</text>
 					{#if !quick}<circle cx="186" cy="25" r="10" /><text x="186" y="29" text-anchor="middle">2</text>{/if}
-					<circle cx="40" cy="180" r="10" /><text x="40" y="184" text-anchor="middle">3</text>
-					<circle cx="190" cy="212" r="10" /><text x="190" y="216" text-anchor="middle">4</text>
-					<circle cx="40" cy="252" r="10" /><text x="40" y="256" text-anchor="middle">5</text>
-					<circle cx="179" cy="275" r="10" /><text x="179" y="279" text-anchor="middle">6</text>
+					<circle cx="40" cy="180" r="10" /><text x="40" y="184" text-anchor="middle">{num(3)}</text>
+					<circle cx="190" cy="212" r="10" /><text x="190" y="216" text-anchor="middle">{num(4)}</text>
+					<circle cx="40" cy="252" r="10" /><text x="40" y="256" text-anchor="middle">{num(5)}</text>
+					<circle cx="179" cy="275" r="10" /><text x="179" y="279" text-anchor="middle">{num(6)}</text>
 				</g>
 			</svg>
 			<ol class="parts">
-				{#each parts as p (p.n)}
-					<li><b>{p.n}</b><span><strong>{p.name}</strong> {p.text}</span></li>
+				{#each parts as p, i (p.name)}
+					<li><b>{i + 1}</b><span><strong>{p.name}</strong> {p.text}</span></li>
 				{/each}
 			</ol>
 			<p class="swipe">{mouse.current ? 'Clique em Próxima para ver as cartas do deck' : 'Deslize para ver as cartas do deck →'}</p>

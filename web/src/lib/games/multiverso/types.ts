@@ -12,7 +12,8 @@ export interface CardInfo {
 	flavor?: string;
 	cant_attack?: boolean;
 	legendary?: boolean;
-	/** "any" or "small" when the action is aimed at an enemy creature. */
+	/** "any", "small" (3 PV or less) or "common" (not a legendary, cost under 6) when it is aimed
+	 * at an enemy creature, and "player" when it is aimed at an opponent. */
 	aim?: string;
 	/** "any" when the action is aimed at one of your own creatures. */
 	aim_own?: string;
@@ -35,11 +36,17 @@ export interface CreatureView {
 	can_attack: boolean;
 	held?: boolean;
 	silenced?: boolean;
+	/** Has to be attacked before anything else of its owner. */
+	shield?: boolean;
+	/** Attacks whatever it wants, shields or not. */
+	pierces?: boolean;
 	burn?: number;
 	hidden?: boolean;
 	wanted?: boolean;
 	ability?: boolean;
 	off?: boolean;
+	/** Its once-a-turn ability already worked this turn. */
+	used?: boolean;
 }
 
 export interface PlayerView {
@@ -63,6 +70,8 @@ export interface PlayerView {
 	drafting?: boolean;
 	mat: string;
 	team: number;
+	/** The final place, once the match is over. */
+	place?: number;
 }
 
 export interface GameEvent {
@@ -70,10 +79,14 @@ export interface GameEvent {
 	uid?: number;
 	uid2?: number;
 	card?: string;
-	kind: 'roll' | 'damage' | 'heal' | 'draw' | 'play' | 'attack' | 'trap' | 'die' | 'crown' | 'out' | 'text' | 'special';
+	kind: 'roll' | 'damage' | 'heal' | 'draw' | 'play' | 'attack' | 'trap' | 'die' | 'crown' | 'out' | 'turn' | 'timeup' | 'text' | 'special';
 	player: number;
 	value?: number;
 	text: string;
+	/** A die rolled when somebody is about to fall: shown bigger and slower. */
+	tense?: boolean;
+	/** How long to stay on it before the next event, in ms (api/games/multiverso/pace.go). */
+	show?: number;
 }
 
 export interface Collection {
@@ -161,6 +174,13 @@ export const sealHelp: Record<string, string> = {
 	acao: 'Funciona na hora e depois a carta vai para o cemitério.',
 	reacao: 'Fica virada na mesa e dispara sozinha quando a condição acontece.',
 	lendaria: 'Uma carta única: só pode ter uma cópia no deck.'
+};
+
+/** The switch of the creatures with an ability that can be turned off, by card. */
+export const abilityNames: Record<string, string> = {
+	engenheiro: 'Dado +1',
+	servidor: 'Rolar de novo',
+	poodle: 'Trocar o dado'
 };
 
 /** The color of each seal. */

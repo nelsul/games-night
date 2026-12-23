@@ -41,7 +41,7 @@ func addCaes() {
 
 	add(&CardDef{ID: "pitbull", Name: "Pitbull Capanga do Saloon", Collection: "caes", Kind: KindCreature, Cost: 3, Atk: 3, Hp: 3, Keywords: []string{KwProtector}, GrowsOnSurvive: true,
 		Flavor: "Cobra as dívidas com o sorriso. O sorriso é o problema.",
-		Text:   "Escudo: os inimigos precisam atacá-lo primeiro. Ganha +1 ATQ para sempre sempre que sobrevive a um ataque."})
+		Text:   "Escudo: os inimigos precisam atacá-lo primeiro. Toda vez que sobrevive a um ataque, ganha +1 ATQ para sempre."})
 
 	add(&CardDef{ID: "rottweiler", Name: "Rottweiler Banqueiro", Collection: "caes", Kind: KindCreature, Cost: 4, Atk: 3, Hp: 5, Keywords: []string{KwProtector},
 		Flavor:    "Não empresta osso nem pra parente. Cobra juros do latido.",

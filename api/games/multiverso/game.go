@@ -99,13 +99,21 @@ func (*Game) Act(ctx context.Context, tx pgx.Tx, roomID, userID string, raw json
 	return m.save(ctx, tx, userID, a)
 }
 
+var _ games.BotPacer = (*Game)(nil)
+
 // BotStep lets one bot that has something to do act, in random order.
-func (*Game) BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (bool, error) {
+func (gm *Game) BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (bool, error) {
+	acted, _, err := gm.BotStepPaced(ctx, tx, roomID, bots, now)
+	return acted, err
+}
+
+// BotStepPaced is BotStep that also says how long phones need to show the move.
+func (*Game) BotStepPaced(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (bool, time.Duration, error) {
 	m, err := load(ctx, tx, roomID)
 	if errors.Is(err, errNoMatch) {
-		return false, nil
+		return false, 0, nil
 	} else if err != nil {
-		return false, err
+		return false, 0, err
 	}
 	env := Env{Rng: newRng(), Now: now}
 	order := slices.Clone(bots)
@@ -118,12 +126,13 @@ func (*Game) BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []strin
 		if a == nil {
 			continue
 		}
+		seq := m.state.Seq
 		if err := Apply(&m.state, bot, *a, env); err != nil {
-			return false, fmt.Errorf("bot %s %s: %w", bot, a.Type, err)
+			return false, 0, fmt.Errorf("bot %s %s: %w", bot, a.Type, err)
 		}
-		return true, m.save(ctx, tx, bot, *a)
+		return true, ShowTime(m.state.Events, seq), m.save(ctx, tx, bot, *a)
 	}
-	return false, nil
+	return false, 0, nil
 }
 
 var errNoMatch = ruleErr("Não há partida nessa sala.")

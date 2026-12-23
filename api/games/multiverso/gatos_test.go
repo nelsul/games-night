@@ -436,7 +436,7 @@ func TestLogsNameTheCard(t *testing.T) {
 	g.play(0, 0)
 	found := false
 	for _, e := range s.Events {
-		if strings.Contains(e.Text, "Biscoita") && strings.Contains(e.Text, "curaram") {
+		if strings.Contains(e.Text, "Biscoita") && strings.Contains(e.Text, "ganharam +2") {
 			found = true
 		}
 	}

@@ -43,7 +43,7 @@
 	});
 </script>
 
-<div class="die" class:rolling style="width:{size}px;height:{size}px" role="img" aria-label="Dado: {shown}">
+<div class="die" class:rolling style="width:{size}px;height:{size}px;padding:{size * 0.11}px" role="img" aria-label="Dado: {shown}">
 	{#each Array(9) as _, i (i)}
 		<span class="cell">{#if faces[shown].includes(i)}<i></i>{/if}</span>
 	{/each}
@@ -54,7 +54,7 @@
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
 		grid-template-rows: repeat(3, 1fr);
-		padding: 11%;
+		flex: none;
 		box-sizing: border-box;
 		border-radius: 20%;
 		background: linear-gradient(160deg, #fff8ea, #d9c9a8);
