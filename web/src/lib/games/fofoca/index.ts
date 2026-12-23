@@ -21,8 +21,8 @@ export const info: GameInfo = {
 		'Duas turmas de vizinhos disputam quem descobre primeiro onde mora cada um dos seus. Na fachada do prédio há 25 janelas, cada uma com uma palavra. Só a Fonte de cada turma sabe quem mora atrás de cada janela, e ela só pode soltar uma fofoca de uma palavra e um número. Mas cuidado: atrás de uma das janelas está o síndico.',
 	howTo: [
 		'As pessoas são sorteadas em duas turmas, a do 301 e a do 302, e cada turma tem uma Fonte. A turma que começa tem 9 vizinhos escondidos na fachada; a outra, 8. Há 7 janelas sem ninguém e 1 com o síndico.',
-		'Na vez da sua turma, a Fonte escreve a fofoca: uma palavra só e um número, que diz quantas janelas têm a ver com ela. A fofoca não pode ser nem conter uma palavra de janela fechada.',
-		'Os vizinhos conversam e abrem janelas, uma por vez, até o número mais uma. Achou um vizinho seu? Continua. Ninguém em casa ou vizinho da outra turma? A vez passa (e o vizinho da outra turma conta para ela). Depois da primeira janela, dá para passar a vez.',
+		'Na vez da sua turma, a Fonte escreve a fofoca: uma palavra só e um número, que diz quantas janelas têm a ver com ela. Não vale usar uma palavra de janela fechada, nem um pedaço dela, nem começar a fofoca com ela.',
+		'Os vizinhos conversam e abrem janelas, uma por vez, até o número mais uma. Achou um vizinho seu? Continua. Ninguém em casa ou vizinho da outra turma? A vez passa (e o vizinho da outra turma conta para ela). Depois da primeira janela, dá para passar a vez. Se alguém sumir e a mesa ficar 60 segundos sem ninguém jogar, o host pode pular a vez.',
 		'Ganha a turma que achar todos os seus vizinhos primeiro. Quem abrir a janela do síndico perde na hora.'
 	],
 	roles: [

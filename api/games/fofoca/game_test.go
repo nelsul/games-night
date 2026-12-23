@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -69,6 +70,65 @@ func testDB(t *testing.T) *pgxpool.Pool {
 		}
 	}
 	return db
+}
+
+func TestOnlyTheHostSkipsAStalledTurn(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	g := New()
+	var room string
+	if err := db.QueryRow(ctx, `INSERT INTO public.rooms DEFAULT VALUES RETURNING id::text`).Scan(&room); err != nil {
+		t.Fatal(err)
+	}
+	var people []string
+	for range 4 {
+		var id string
+		if err := db.QueryRow(ctx, `INSERT INTO public.users DEFAULT VALUES RETURNING id::text`).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		people = append(people, id)
+	}
+	if err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error { return g.Start(ctx, tx, room, people, nil, t0) }); err != nil {
+		t.Fatal(err)
+	}
+	host := people[0]
+	skip := func(p string) error {
+		ctx := games.WithHost(ctx, host)
+		return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+			return g.Act(ctx, tx, room, p, json.RawMessage(`{"type":"skip_turn"}`), time.Now())
+		})
+	}
+	view := func() View {
+		t.Helper()
+		v, err := g.View(ctx, db, room, host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.(View)
+	}
+	turn := view().Turn
+	if err := skip(host); err == nil || view().Turn != turn {
+		t.Fatalf("too early: %v", err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE fofoca.matches SET updated_at = now() - interval '2 minutes'`); err != nil {
+		t.Fatal(err)
+	}
+	if idle := view().Idle; idle < 119 || idle > 180 {
+		t.Fatalf("idle %d", idle)
+	}
+	if err := skip(people[1]); err == nil || view().Turn != turn {
+		t.Fatalf("not the host: %v", err)
+	}
+	if err := skip(host); err != nil {
+		t.Fatal(err)
+	}
+	if v := view(); v.Turn != 1-turn || v.Idle > 5 {
+		t.Fatalf("turn %d idle %d", v.Turn, v.Idle)
+	}
+	// The wait starts over: a second tap doesn't skip the other group too.
+	if err := skip(host); err == nil || view().Turn != 1-turn {
+		t.Fatalf("twice: %v", err)
+	}
 }
 
 func TestOutcomeFromTheDatabase(t *testing.T) {

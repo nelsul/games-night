@@ -11,6 +11,7 @@
 package fofoca
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -29,6 +30,9 @@ const (
 	Sindicos         = 1
 	MaxNumber        = 9
 	keepEvents       = 60
+	// SkipAfter is how long the table waits for a move before the host may skip the turn
+	// (skipAfter in web/src/lib/games/fofoca/types.ts).
+	SkipAfter = 60 * time.Second
 )
 
 // Who lives behind a window.
@@ -84,7 +88,7 @@ type Clue struct {
 // Event is one line of the building's story.
 type Event struct {
 	Seq    int    `json:"seq"`
-	Type   string `json:"type"` // start | clue | open | pass | win
+	Type   string `json:"type"` // start | clue | open | pass | skip | win
 	Team   int    `json:"team"`
 	Player string `json:"player,omitempty"`
 	Word   string `json:"word,omitempty"`
@@ -111,10 +115,13 @@ type State struct {
 
 // Action is what a player sends.
 type Action struct {
-	Type   string `json:"type"` // clue | open | pass
+	Type   string `json:"type"` // clue | open | pass | skip_turn (the host's: SkipTurn)
 	Word   string `json:"word,omitempty"`
 	Number int    `json:"number,omitempty"`
 	Window int    `json:"window,omitempty"`
+	// Seq is the newest event the player had seen when they opened a window or passed, so a
+	// move meant for the moment before doesn't count for this one. 0 when not said.
+	Seq int `json:"seq,omitempty"`
 }
 
 func (s *State) log(e Event) {
@@ -202,6 +209,21 @@ func pickWords(rng *rand.Rand, n int) []string {
 	return out
 }
 
+// SkipTurn hands the turn over when nobody has moved for a while: the Fonte may be gone, or
+// the group's only vizinho. idle is how long ago the last move was. Only the room's host may
+// ask for it, which game.go checks (the engine doesn't know who the host is).
+func SkipTurn(s *State, host string, idle time.Duration) error {
+	if s.Phase == PhaseOver {
+		return ruleErr("A partida acabou.")
+	}
+	if idle < SkipAfter {
+		return ruleErr("Só dá para pular a vez depois de 60 segundos sem ninguém jogar.")
+	}
+	s.log(Event{Type: "skip", Team: s.Turn, Player: host})
+	s.nextTurn()
+	return nil
+}
+
 // Apply validates and applies one action by player p.
 func Apply(s *State, p string, a Action) error {
 	if s.Phase == PhaseOver {
@@ -215,9 +237,9 @@ func Apply(s *State, p string, a Action) error {
 	case "clue":
 		return s.giveClue(p, team, a.Word, a.Number)
 	case "open":
-		return s.open(p, team, a.Window)
+		return s.open(p, team, a.Window, a.Seq)
 	case "pass":
-		return s.pass(p, team)
+		return s.pass(p, team, a.Seq)
 	}
 	return ruleErr("Ação desconhecida.")
 }
@@ -251,10 +273,19 @@ func (s *State) checkClue(raw string) (string, error) {
 	if n < 2 || n > 24 {
 		return "", ruleErr("A fofoca é uma palavra só, de 2 a 24 letras.")
 	}
+	letters := 0
 	for _, r := range word {
-		if !unicode.IsLetter(r) && r != '-' {
+		if unicode.IsLetter(r) {
+			letters++
+		} else if r != '-' {
 			return "", ruleErr("A fofoca é uma palavra só: sem espaços, números ou símbolos.")
 		}
+	}
+	if letters < 2 {
+		return "", ruleErr("A fofoca é uma palavra só, de 2 a 24 letras.")
+	}
+	if strings.HasPrefix(word, "-") || strings.HasSuffix(word, "-") || strings.Contains(word, "--") {
+		return "", ruleErr("O hífen só vale no meio da palavra, como em guarda-chuva.")
 	}
 	plain := fold(word)
 	for _, w := range s.Windows {
@@ -262,8 +293,14 @@ func (s *State) checkClue(raw string) (string, error) {
 			continue
 		}
 		other := fold(w.Word)
+		name := strings.ToUpper(w.Word)
 		if plain == other || (len(plain) >= 4 && len(other) >= 4 && (strings.Contains(plain, other) || strings.Contains(other, plain))) {
-			return "", ruleErr("Não vale usar uma palavra da fachada (nem um pedaço dela) enquanto a janela está fechada.")
+			return "", ruleErr(fmt.Sprintf("%s está na fachada: com a janela fechada, não vale a palavra nem um pedaço dela.", name))
+		}
+		// A short word turns up inside many others (mar in amargo), so it only counts at the
+		// start, where it gives the window away (solar for sol).
+		if len(other) < 4 && strings.HasPrefix(plain, other) {
+			return "", ruleErr(fmt.Sprintf("A fofoca começa com %s, que está na fachada: não vale com a janela fechada.", name))
 		}
 	}
 	return word, nil
@@ -282,7 +319,15 @@ var plainLetters = strings.NewReplacer(
 // fold lowercases and drops accents and hyphens, so "Café" and "cafe" are the same word.
 func fold(w string) string { return plainLetters.Replace(strings.ToLower(w)) }
 
-func (s *State) open(p string, team, i int) error {
+// stale refuses a move made before seeing what happened last.
+func (s *State) stale(seen int) error {
+	if seen != 0 && seen != s.Seq {
+		return ruleErr("Alguém jogou antes de você. Olhe a fachada e tente de novo.")
+	}
+	return nil
+}
+
+func (s *State) open(p string, team, i, seen int) error {
 	if s.Phase != PhaseGuess || team != s.Turn {
 		return ruleErr("Não é a vez do seu grupo abrir janelas.")
 	}
@@ -295,6 +340,9 @@ func (s *State) open(p string, team, i int) error {
 	w := &s.Windows[i]
 	if w.Open {
 		return ruleErr("Essa janela já está aberta.")
+	}
+	if err := s.stale(seen); err != nil {
+		return err
 	}
 	w.Open = true
 	w.OpenBy = p
@@ -325,7 +373,7 @@ func (s *State) open(p string, team, i int) error {
 	return nil
 }
 
-func (s *State) pass(p string, team int) error {
+func (s *State) pass(p string, team, seen int) error {
 	if s.Phase != PhaseGuess || team != s.Turn {
 		return ruleErr("Não é a vez do seu grupo.")
 	}
@@ -334,6 +382,9 @@ func (s *State) pass(p string, team int) error {
 	}
 	if s.Clue.Opened == 0 {
 		return ruleErr("Abra pelo menos uma janela antes de passar a vez.")
+	}
+	if err := s.stale(seen); err != nil {
+		return err
 	}
 	s.log(Event{Type: "pass", Team: team, Player: p})
 	s.nextTurn()

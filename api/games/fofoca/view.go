@@ -1,5 +1,7 @@
 package fofoca
 
+import "time"
+
 // WindowView is a window as one player sees it. Owner is only set when the window is
 // open, for the Fontes (they know the whole building), and for everyone once it's over.
 type WindowView struct {
@@ -30,9 +32,13 @@ type View struct {
 	// MyTeam is -1 for someone watching who isn't playing.
 	MyTeam  int  `json:"my_team"`
 	IsFonte bool `json:"is_fonte"`
+	// Idle is how many seconds ago the last move was when this was sent: from SkipAfter on,
+	// the host may skip the turn. A length, not a time of day, so phones with a wrong clock
+	// count right.
+	Idle int `json:"idle"`
 }
 
-func ViewFor(s *State, p string) View {
+func ViewFor(s *State, p string, idle time.Duration) View {
 	knows := s.IsFonte(p) || s.Phase == PhaseOver
 	v := View{
 		Phase:   s.Phase,
@@ -44,6 +50,7 @@ func ViewFor(s *State, p string) View {
 		Reason:  s.Reason,
 		MyTeam:  s.TeamOf(p),
 		IsFonte: s.IsFonte(p),
+		Idle:    max(0, int(idle.Seconds())),
 	}
 	for t, team := range s.Teams {
 		total := 0

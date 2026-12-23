@@ -3,6 +3,8 @@
 // it, so each word is measured in its own window and shrunk until it fits. A long word that
 // would come out too small on one line goes on two instead, broken at a syllable.
 
+import { tick } from 'svelte';
+
 /** A word cut in two: the first line takes the head and a dash, the second the tail. */
 export interface Split {
 	head: string;
@@ -71,6 +73,15 @@ const SHARE = 0.75;
 export function fit(node: HTMLElement, _key: unknown) {
 	const tile = node.parentElement as HTMLElement;
 
+	const text = document.createRange();
+	// How wide the letters themselves are, in the tile's own px (a tile being animated is
+	// scaled). Not scrollWidth: it leaves out the padding on the right, so a word over its
+	// label's edge would look like it fits.
+	function width(): number {
+		text.selectNodeContents(node);
+		return text.getBoundingClientRect().width / (tile.getBoundingClientRect().width / tile.offsetWidth || 1);
+	}
+
 	// Shrinks the word from its biggest size until nothing overflows; gives the factor.
 	function shrink(): number {
 		let f = 1;
@@ -79,10 +90,17 @@ export function fit(node: HTMLElement, _key: unknown) {
 		// An open window shows who lives there above the word (the element before it): the
 		// word keeps under it.
 		const art = node.previousElementSibling as HTMLElement | null;
-		const above = art ? art.offsetTop + art.offsetHeight : parseFloat(pad.paddingTop);
+		const above = Math.max(parseFloat(pad.paddingTop), art ? art.offsetTop + art.offsetHeight : 0);
 		const room = tile.clientHeight - above - parseFloat(pad.paddingBottom);
+		const own = getComputedStyle(node);
+		const line =
+			tile.clientWidth -
+			parseFloat(pad.paddingLeft) -
+			parseFloat(pad.paddingRight) -
+			parseFloat(own.paddingLeft) -
+			parseFloat(own.paddingRight);
 		for (let i = 0; i < 8; i++) {
-			const wide = node.scrollWidth / Math.max(1, node.clientWidth);
+			const wide = width() / Math.max(1, line);
 			const tall = node.offsetHeight / Math.max(1, room);
 			const over = Math.max(wide, tall);
 			if (over <= 1.001) break;
@@ -109,6 +127,31 @@ export function fit(node: HTMLElement, _key: unknown) {
 
 	const watch = new ResizeObserver(measure);
 	watch.observe(tile);
+	document.fonts?.ready.then(measure);
+	return {
+		// Once the change is all in: an opened window's word gets its label (and its padding)
+		// in the same update.
+		update: () => void tick().then(measure),
+		destroy: () => watch.disconnect()
+	};
+}
+
+/**
+ * Sizes one line of text to the room it has: like fit, sets --fit to the most that shows the
+ * whole of it. The CSS gives the biggest size and keeps the element from growing past its room.
+ */
+export function fitLine(node: HTMLElement, _key: unknown) {
+	function measure() {
+		if (!node.clientWidth) return;
+		let f = 1;
+		node.style.setProperty('--fit', '1');
+		for (let i = 0; i < 4 && node.scrollWidth > node.clientWidth; i++) {
+			f *= (node.clientWidth / node.scrollWidth) * 0.98;
+			node.style.setProperty('--fit', f.toFixed(3));
+		}
+	}
+	const watch = new ResizeObserver(measure);
+	watch.observe(node.parentElement as HTMLElement);
 	document.fonts?.ready.then(measure);
 	return {
 		update: measure,
