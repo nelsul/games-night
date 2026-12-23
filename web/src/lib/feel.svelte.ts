@@ -65,7 +65,12 @@ function iosTick() {
 		iosSwitch.appendChild(input);
 		document.body.appendChild(iosSwitch);
 	}
+	// The click takes the focus: someone typing gets it back at once, or the keyboard would close.
+	const typing = document.activeElement;
 	iosSwitch.click();
+	if (typing instanceof HTMLElement && typing !== document.activeElement && typing.matches('input, textarea, [contenteditable="true"]')) {
+		typing.focus({ preventScroll: true });
+	}
 }
 
 /**
