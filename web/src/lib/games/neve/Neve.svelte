@@ -19,6 +19,7 @@
 	import Diario from './partes/Diario.svelte';
 	import Ficha from './partes/Ficha.svelte';
 	import Folha from './partes/Folha.svelte';
+	import Graficos from './partes/Graficos.svelte';
 	import Rolagem from './partes/Rolagem.svelte';
 	import { rules } from './rules';
 	import Abertura from './telas/Abertura.svelte';
@@ -255,12 +256,14 @@
 			<h3>As palavras do jogo</h3>
 			<dl class="words">{#each Object.entries(glossario) as [k, [name, text]] (k)}<div><dt>{name}</dt><dd>{text}</dd></div>{/each}</dl>
 		</Folha>
+	{:else if sheet?.kind === 'graficos'}<Folha title="Gráficos" onclose={jogo.close}><Graficos /></Folha>
 	{:else if sheet?.kind === 'menu'}
 		<Folha title="Antes da Neve" onclose={jogo.close}>
 			<p class="nv-muted">Sala {room.code} · {levelName[v.difficulty]}</p>
 			<button class="nv-row" onclick={() => jogo.open({ kind: 'regras' })}><Icon name="book" size={20} /><span class="grow"><b>Como jogar</b></span></button>
 			<button class="nv-row" role="switch" aria-checked={musicOn} onclick={flipMusic}><Glifo nome="musica" size={22} /><span class="grow"><b>Música</b></span><span>{musicOn ? 'Ligada' : 'Desligada'}</span></button>
 			<button class="nv-row" role="switch" aria-checked={feel.sound} onclick={flipSound}><Icon name={feel.sound ? 'sound' : 'mute'} size={20} /><span class="grow"><b>Efeitos</b></span><span>{feel.sound ? 'Ligados' : 'Desligados'}</span></button>
+			<button class="nv-row" onclick={() => jogo.open({ kind: 'graficos' })}><Glifo nome="ajustes" size={22} /><span class="grow"><b>Gráficos</b><small>A luta e o mapa, do seu jeito</small></span></button>
 			{#if isHost && v.phase === 'fim'}
 				<button class="nv-btn" disabled={ending} onclick={toLobby}>Voltar ao lobby</button>
 			{:else if isHost}
