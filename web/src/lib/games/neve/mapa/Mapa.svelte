@@ -1,17 +1,27 @@
+<script lang="ts" module>
+	import type RelevoType from './Relevo.svelte';
+	/** Once loaded, the model is there at once every time the map comes back. */
+	let loaded: typeof RelevoType | null = null;
+</script>
+
 <script lang="ts">
 	// The road north: a tall board of hexes, south at the bottom, scrolled with a thumb. Only
 	// what somebody has seen is drawn; the rest is blank paper. Tapping a hex picks it as the
 	// destination; with a keyboard, the arrows walk a cursor and Enter picks.
-	import { untrack } from 'svelte';
+	// Who chose the map in relief sees a model of the same land over it (Relevo.svelte), and this
+	// board stays as what scrolls, and for when the model can't be shown.
+	import { tick, untrack } from 'svelte';
 	import { reducedMotion } from '$lib/feel.svelte';
 	import Retrato from '../art/Retrato.svelte';
 	import { pintada } from '../art/pintadas';
 	import { heroName, regions } from '../dados';
+	import { mapa, pedido } from '../graficos.svelte';
 	import { useJogo } from '../jogo.svelte';
 	import type { Hero, Place, Step } from '../types';
 	import { center, height, key, next, outline, R, width, W } from './hex';
 	import Marcador from './Marcador.svelte';
 	import Tempo from './Tempo.svelte';
+	import type Relevo from './Relevo.svelte';
 	import Terrenos from './Terrenos.svelte';
 
 	let { target, onpick, ongo, colors, storm = false }: { storm?: boolean; target: { x: number; y: number } | null; onpick: (x: number, y: number) => void; ongo: () => void; colors: Record<string, string> } = $props();
@@ -24,13 +34,14 @@
 	const places = $derived(new Map(map.places.map((p) => [key(p.x, p.y), p])));
 	const current = $derived(jogo.current);
 	const reach = $derived<Map<string, Step>>(new Map((current && !jogo.playing ? (jogo.v.reach[current.id] ?? []) : []).map((s) => [key(s.x, s.y), s])));
-	const way = $derived.by(() => {
+	const path = $derived.by((): [number, number][] => {
 		const s = target && reach.get(key(target.x, target.y));
-		if (!s || !current) return null;
+		if (!s || !current) return [];
 		const pts: [number, number][] = [[current.x, current.y]];
 		for (let i = 0; i < s.way.length; i += 2) pts.push([s.way[i], s.way[i + 1]]);
-		return pts.map(([x, y]) => center(x, y, map.rows));
+		return pts;
 	});
+	const way = $derived(path.length ? path.map(([x, y]) => center(x, y, map.rows)) : null);
 
 	const hex = outline(R - 0.6);
 	const full = outline(R + 0.4);
@@ -82,19 +93,54 @@
 		return `margin: ${(n === 3 && i === 1 ? -9 : 7) + crowd}px 0 0 ${(i - (n - 1) / 2) * 21}px`;
 	}
 
+	// ---- The model ----
+	let Model = $state.raw<typeof Relevo | null>(loaded);
+	/** It couldn't be shown: the drawn board stays for the rest of this visit. */
+	let failed = $state(false);
+	const relief = $derived(!failed && mapa() === 'relevo');
+	/** How tall the scroll is under the model; 0 while the drawn board shows. */
+	let tall = $state(0);
+	let slack = $state({ north: 0, south: 0 });
+	/** The model takes a moment the first time: past it, the drawn board shows meanwhile. */
+	let late = $state(false);
+	$effect(() => {
+		const t = setTimeout(() => (late = true), 700);
+		return () => clearTimeout(t);
+	});
+	$effect(() => {
+		// Asked for by hand, it is tried again.
+		if (pedido.mapa) failed = false;
+	});
+	$effect(() => {
+		if (!relief) {
+			tall = 0;
+			return;
+		}
+		import('./Relevo.svelte').then(
+			(m) => (Model = loaded = m.default),
+			() => (failed = true)
+		);
+	});
+	const deep = $derived(relief && tall > 0);
+	$effect(() => {
+		// From one to the other, and in a window of another size, the hero stays in sight.
+		void [deep, tall, slack];
+		untrack(() => tick().then(() => current && show(current.x, current.y, false)));
+	});
+
 	// ---- Scrolling to the hero ----
 	let box = $state<HTMLDivElement>();
 	let sheet = $state<HTMLDivElement>();
 	export function show(x: number, y: number, smooth = true) {
 		if (!box || !sheet) return;
 		const c = center(x, y, map.rows);
-		const top = (c.cy / h) * sheet.clientHeight - box.clientHeight * 0.58;
+		const top = (deep ? slack.north : 0) + (c.cy / h) * sheet.clientHeight - box.clientHeight * 0.58;
 		box.scrollTo({ top, behavior: smooth && !reducedMotion ? 'smooth' : 'instant' });
 	}
 	/** Whether a hex is in the lower half of what is showing. */
 	export function low(x: number, y: number): boolean {
 		if (!box || !sheet) return false;
-		return (center(x, y, map.rows).cy / h) * sheet.clientHeight - box.scrollTop > box.clientHeight / 2;
+		return (deep ? slack.north : 0) + (center(x, y, map.rows).cy / h) * sheet.clientHeight - box.scrollTop > box.clientHeight / 2;
 	}
 	// A phone turned on its side, a keyboard, another window: the hero stays in sight.
 	$effect(() => {
@@ -155,10 +201,25 @@
 	const label = (p: Place) => `${p.name}${p.foes?.length ? `: ${p.foes.map((f) => f.name).join(', ')}` : ''}`;
 </script>
 
-<div class="frame">
+{#snippet token(o: Hero)}
+	<button class="token" class:mine={jogo.can(o.id)} class:sel={current?.id === o.id} class:done={o.done} style={deep ? undefined : `${inside(o)}; ${shift(o)}`} tabindex="-1" onclick={() => tap(o)} aria-label="{heroName(o.id)}{o.done ? ', acampou' : ''}">
+		<Retrato id={o.id} size={32} ring={jogo.can(o.id) ? '#a8501f' : '#3b5a7a'} twice={current?.id === o.id} />
+	</button>
+{/snippet}
+{#snippet foes(p: Place)}
+	<span class="crowd" class:omen={p.kind === 'pressagio'} style={deep ? undefined : pc(p.x, p.y)} role="img" aria-label={label(p)}>
+		<Retrato tipo="inimigo" id={p.foes![0].def} size={34} ring={p.kind === 'pressagio' ? '#5a4d7a' : '#b5524a'} />
+		{#if p.foes!.length > 1}<i>×{p.foes!.length}</i>{/if}
+		{#if p.quest}<i class="quest">!</i>{/if}
+	</span>
+{/snippet}
+
+<div class="frame" class:deep>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 	<div class="box" bind:this={box} tabindex="0" role="application" aria-label="Mapa. Use as setas para andar com o cursor e Enter para escolher." onkeydown={onkey} onblur={() => (cursor = null)}>
-		<div class="sheet" bind:this={sheet} style="aspect-ratio: {w} / {h}; {Object.entries(colors).map(([k, c]) => `--${k}: ${c}`).join(';')}">
+		{#if relief && Model && box}<Model {box} {map} {reach} way={path} {target} {cursor} {crowds} {marks} {onpick} onhero={tap} onready={(n, north, south) => ((tall = n), (slack = { north, south }))} onfail={() => (failed = true)} face={token} crowd={foes} />{/if}
+		<div class="sheet" bind:this={sheet} style="{deep ? `height: ${tall}px; margin: ${slack.north}px 0 ${slack.south}px` : `aspect-ratio: ${w} / ${h}`}; {Object.entries(colors).map(([k, c]) => `--${k}: ${c}`).join(';')}">
+			{#if !deep && (!relief || late)}
 			<svg viewBox="0 0 {w} {h}" aria-hidden="true">
 				<Terrenos />
 				<!-- the names of the four lands, on the paper -->
@@ -204,13 +265,7 @@
 					<polygon points={hex} transform="translate({c.cx} {c.cy})" class="cursor" />
 				{/if}
 			</svg>
-			{#each crowds as p (p.id)}
-				<span class="crowd" class:omen={p.kind === 'pressagio'} style={pc(p.x, p.y)} role="img" aria-label={label(p)}>
-					<Retrato tipo="inimigo" id={p.foes![0].def} size={34} ring={p.kind === 'pressagio' ? '#5a4d7a' : '#b5524a'} />
-					{#if p.foes!.length > 1}<i>×{p.foes!.length}</i>{/if}
-					{#if p.quest}<i class="quest">!</i>{/if}
-				</span>
-			{/each}
+			{#each crowds as p (p.id)}{@render foes(p)}{/each}
 			<!-- what each step costs, over whoever stands there -->
 			<svg class="costs" viewBox="0 0 {w} {h}" aria-hidden="true">
 				{#each reach.values() as s (key(s.x, s.y))}
@@ -218,11 +273,8 @@
 					<g class="cost" transform="translate({(c.cx + W * 0.3).toFixed(1)} {(c.cy + R * 0.42).toFixed(1)})"><circle r="7.6" /><text y="3.9">{s.cost}</text></g>
 				{/each}
 			</svg>
-			{#each jogo.v.heroes as o (o.id)}
-				<button class="token" class:mine={jogo.can(o.id)} class:sel={current?.id === o.id} class:done={o.done} style="{inside(o)}; {shift(o)}" tabindex="-1" onclick={() => tap(o)} aria-label="{heroName(o.id)}{o.done ? ', acampou' : ''}">
-					<Retrato id={o.id} size={32} ring={jogo.can(o.id) ? '#a8501f' : '#3b5a7a'} twice={current?.id === o.id} />
-				</button>
-			{/each}
+			{#each jogo.v.heroes as o (o.id)}{@render token(o)}{/each}
+			{/if}
 		</div>
 	</div>
 	<Tempo season={jogo.v.season} {storm} />
@@ -367,6 +419,23 @@
 	.token {
 		position: absolute;
 		transform: translate(-50%, -50%);
+	}
+	/* On the model, each one is where its pin is. */
+	.deep .crowd,
+	.deep .token,
+	.deep .token:not(:disabled):active {
+		position: relative;
+		display: block;
+		transform: none;
+		transition: none;
+	}
+	.deep .box {
+		isolation: isolate;
+	}
+	.deep .sheet {
+		max-width: none;
+		background: none;
+		pointer-events: none;
 	}
 	.crowd {
 		pointer-events: none;
