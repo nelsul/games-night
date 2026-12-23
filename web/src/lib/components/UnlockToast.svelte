@@ -3,7 +3,8 @@
 	// (GET /api/me/achievements?new=1), shows them for a few seconds, and marks them as told.
 	// It looks each time `when` turns true, and once on mount when it starts true: the room page
 	// passes "the match just finished", the home page leaves it on to catch unlocks missed.
-	// While `hold` is true what it found waits: the game is showing something of its own.
+	// While `hold` is true what it found waits: the game is showing something of its own. `after`
+	// is how long to wait once it's free, in ms: the result is seen before the toast covers it.
 	import { untrack } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
@@ -11,7 +12,7 @@
 	import { gameName, markAchievementsSeen, unseenAchievements, type Achievement } from '$lib/history';
 	import Icon from './Icon.svelte';
 
-	let { when = true, hold = false }: { when?: boolean; hold?: boolean } = $props();
+	let { when = true, hold = false, after = 0 }: { when?: boolean; hold?: boolean; after?: number } = $props();
 
 	const HOLD_MS = 8000;
 	const NAMES = 3;
@@ -54,6 +55,7 @@
 			const fresh = await unseenAchievements();
 			if (!fresh.length) return;
 			await free();
+			if (after) await new Promise((resolve) => setTimeout(resolve, after));
 			await visible();
 			if (!alive) return;
 			const shown = new Set(items.map((a) => a.key));
