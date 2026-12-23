@@ -72,7 +72,7 @@ export interface Float {
 }
 
 export type Sheet =
-	| { kind: 'alforje' | 'diario' | 'calendario' | 'menu' | 'regras' | 'encerrar' | 'marchar' }
+	| { kind: 'alforje' | 'diario' | 'calendario' | 'menu' | 'graficos' | 'regras' | 'encerrar' | 'marchar' }
 	| { kind: 'ficha'; hero: string }
 	| { kind: 'inimigo'; foe: number }
 	| { kind: 'vila'; hero: string }
@@ -113,7 +113,7 @@ const SAME_BLOW = ['hit', 'down', 'status', 'gold', 'item', 'burn', 'spark', 'br
 /** How long the company waits for someone before anybody may play for them (the server counts 40 s). */
 const PATIENCE = 45_000;
 /** Sheets with something to read, which somebody else's news doesn't close. */
-const READING = ['alforje', 'diario', 'calendario', 'menu', 'regras'];
+const READING = ['alforje', 'diario', 'calendario', 'menu', 'graficos', 'regras'];
 
 export class Jogo {
 	room = $state.raw<Room>()!;
