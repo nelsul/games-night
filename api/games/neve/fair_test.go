@@ -571,6 +571,156 @@ func TestARollSaysWhoItIsFor(t *testing.T) {
 	}
 }
 
+// A roll only stops to ask when a Brasa would change something.
+func TestOnlyAsksWhenItMatters(t *testing.T) {
+	slots := func(n, hits int) []Slot {
+		out := make([]Slot, n)
+		for i := range hits {
+			out[i].OK = true
+		}
+		return out
+	}
+	s := onRoad(t, Bento, Isolda, Coruja)
+	h := s.hero(Bento)
+	h.Brasa = 2
+	for _, r := range []Roll{{Kind: RollAmbush, Need: 2, Slots: slots(3, 2)}, {Kind: RollFlee, Need: 1, Slots: slots(2, 1)}} {
+		if s.begin(h, &r) {
+			t.Errorf("%s had already worked, and it asks", r.Kind)
+		}
+		r.Slots = slots(len(r.Slots), 0)
+		if !s.begin(h, &r) {
+			t.Errorf("%s failed, and nobody is asked", r.Kind)
+		}
+	}
+	if r := (Roll{Kind: RollMarch, Slots: slots(2, 1)}); !s.begin(h, &r) {
+		t.Error("each success of a march is a step")
+	}
+	// The fountain gives more for a Perfeito, and says so.
+	well := s.Map.add(Place{Kind: KindEvent, At: h.At, Def: "poco_dos_desejos"})
+	r := &Roll{Kind: RollChoice, Need: 1, Option: "moeda", Place: well.ID, Slots: slots(2, 1)}
+	if !s.begin(h, r) || s.rollView(h, r).ByHits[2] != "Perfeito: 1 Brasa para cada herói" {
+		t.Errorf("the fountain: %q", s.rollView(h, r).ByHits)
+	}
+
+	brawl(t, s, "javali_ruivo")
+	h = until(t, s, Bento)
+	h.Brasa, h.Weapon = 2, "besta_de_manivela" // Virote: damage, and nothing else for a Perfeito
+	e := s.Fight.Foes[0]
+	blow := &Roll{Kind: RollAbility, Ability: "basica", Target: e.ID, Slots: slots(item(h.Weapon).Abilities[0].Slots, 1)}
+	if e.HP = 40; !s.begin(h, blow) {
+		t.Error("more damage is worth a Brasa")
+	}
+	if e.HP = 1; s.begin(h, blow) {
+		t.Error("the creature falls either way, and it asks")
+	}
+}
+
+// When it stops with the work done, it is for something else, and it says what.
+func TestSaysWhatABrasaIsStillWorth(t *testing.T) {
+	two := []Slot{{OK: true}, {OK: true}, {}}
+	s := onRoad(t, Dalia, Bento, Isolda)
+	brawl(t, s, "raposa_gatuna")
+	h, e := until(t, s, Bento), s.Fight.Foes[0]
+	h.Brasa, e.HP = 2, 1
+	r := &Roll{Kind: RollAbility, Ability: "basica", Target: e.ID, Slots: slices.Clone(two)}
+	if got := s.rollView(h, r).Enough; !s.begin(h, r) || got != "Já derruba. Perfeito: 1 Faísca para a Dália." {
+		t.Errorf("with Dália around: %q", got)
+	}
+	e.HP = 60
+	if got := s.rollView(h, r).Enough; got != "" {
+		t.Errorf("it isn't enough yet: %q", got)
+	}
+
+	// Without her, what a Perfeito does to a creature that falls anyway is no reason to ask.
+	s = onRoad(t, Bento, Isolda, Coruja)
+	brawl(t, s, "raposa_gatuna")
+	h, e = until(t, s, Bento), s.Fight.Foes[0]
+	h.Brasa, e.HP = 2, 1
+	r.Target = e.ID
+	if item(h.Weapon).Abilities[0].Perfect == nil || s.begin(h, r) {
+		t.Error("the fox falls, bleeding or not, and it asks")
+	}
+
+	// The last ember on a guardian's last blow is an achievement: only when it can be the last.
+	s = onRoad(t, Bento, Isolda, Coruja)
+	brawl(t, s, guardians[0])
+	h, e = until(t, s, Bento), s.Fight.Foes[0]
+	h.Brasa, e.HP = 1, 1
+	r.Target = e.ID
+	if !s.begin(h, r) || !strings.Contains(s.rollView(h, r).Enough, "conquista") {
+		t.Error("the achievement is lost without a word")
+	}
+	if h.Brasa = 3; s.begin(h, r) {
+		t.Error("one of three embers isn't the last")
+	}
+}
+
+// Three creatures side by side leave little room for what each one means to do.
+func TestIntentsAreBrief(t *testing.T) {
+	for id, def := range foes {
+		room := 20
+		if def.Elite || def.Guardian > 0 {
+			room = 44
+		}
+		s := onRoad(t)
+		brawl(t, s, id)
+		e := s.Fight.Foes[0]
+		for i := range def.Moves {
+			e.Move, e.Target = i, ""
+			if m := &def.Moves[i]; !m.All && (m.Power > 0 || m.Need > 0) {
+				continue // it says who it is for
+			}
+			if in := s.intent(e); len([]rune(in.Text)) > room {
+				t.Errorf("%s, %s: %q", id, in.Name, in.Text)
+			}
+		}
+	}
+}
+
+// Whatever an event gives for enough successes, it gives for all of them, unless it says so:
+// that is what lets a roll settle without asking.
+func TestEnoughIsEnough(t *testing.T) {
+	for id, def := range eventDefs {
+		for i := range def.Choices {
+			c := &def.Choices[i]
+			if c.Need == 0 || c.Need == c.Slots {
+				continue
+			}
+			var after []string
+			for _, hits := range []int{c.Need, c.Slots} {
+				s := onRoad(t)
+				h := s.hero(Bento)
+				h.HP, h.Brasa = 5, 0
+				for _, o := range s.Heroes {
+					o.Brasa = 0
+				}
+				p := visit(s, h, KindEvent, id)
+				s.eventResult(h, p, c, hits, hits == c.Slots, seeded(3))
+				b, _ := json.Marshal(s)
+				after = append(after, string(b))
+			}
+			if (after[0] == after[1]) != (c.Best == "") {
+				t.Errorf("%s/%s: a Perfeito changes the result: %v; it says %q", id, c.ID, after[0] != after[1], c.Best)
+			}
+		}
+	}
+}
+
+func TestAChanceSaysWhatMovedIt(t *testing.T) {
+	s := onRoad(t, Coruja, Bento, Isolda)
+	brawl(t, s, "corvo_do_restolho")
+	h := until(t, s, Coruja)
+	e := s.Fight.Foes[0]
+	e.Met, e.Mark, s.Fight.Boost, h.Status = false, false, false, nil
+	a := s.acts(h).Abilities[0].Aims[0]
+	if !strings.Contains(a.Why, "Arisco −15%") {
+		t.Errorf("%d%% because of %q", a.Chance, a.Why)
+	}
+	if e.Met = true; strings.Contains(s.acts(h).Abilities[0].Aims[0].Why, "Arisco") {
+		t.Error("it is only shy once")
+	}
+}
+
 func TestNumbersThatMakeAChoice(t *testing.T) {
 	for _, id := range []string{"malho_de_ferrador", "machado_dentado", "montante_do_passo", "besta_de_manivela", "cajado_de_ambar"} {
 		if m := item(id).Abilities[0].Mod; m > -10 {

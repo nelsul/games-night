@@ -1,3 +1,8 @@
+<script lang="ts" module>
+	/** How tall the actions were in the last fight, in a window this large. */
+	let last = { w: 0, h: 0, tall: 0 };
+</script>
+
 <script lang="ts">
 	// A fight: the round's order on top, what the creatures mean to do, both sides face to face
 	// on the same ground, the heroes' cards, and what the hero whose turn it is can do, odds and
@@ -73,11 +78,14 @@
 		const [left, all] = [fighters.reduce((n, h) => n + (h.done ? 0 : h.steps), 0), fighters.reduce((n, h) => n + h.max_steps, 0)];
 		return src ? { src, end: f.tower ? 0.79 : ENDS[f.region], region: f.tower ? 3 : f.region, winter, late: f.tower || !all ? 0.3 : 1 - Math.min(1, left / all) } : undefined;
 	});
-	/** The panel stays as tall as the actions were while something plays, so the stage never jumps. */
+	/** The panel is as tall as the tallest actions so far, whoever acts and whatever plays, so the
+	 *  stage never jumps: from the first moment, by its own CSS, and from one fight to the next. */
 	let height = $state(0);
-	let tall = $state(0);
+	let tall = $state(last.w === innerWidth && last.h === innerHeight ? last.tall : 0);
 	$effect(() => {
-		if (mine && tall !== height) tall = height;
+		if (!mine || height <= tall) return;
+		tall = height;
+		last = { w: innerWidth, h: innerHeight, tall };
 	});
 
 	// Each turn starts from the basic attack, on the creature aimed at last if it still stands.
@@ -88,19 +96,6 @@
 		pick = { kind: 'basica' };
 		allyAim = '';
 	});
-
-	// The buttons come up where people were tapping to hurry things along: for half a second
-	// after they show, a tap does nothing.
-	const asked = $derived(mine ? turn : actor?.roll && !jogo.held ? `roll:${turn}` : '');
-	let since = 0;
-	$effect(() => {
-		if (asked) since = performance.now();
-	});
-	function early(e: MouseEvent) {
-		if (performance.now() - since > 500) return;
-		e.stopPropagation();
-		e.preventDefault();
-	}
 
 	const ability = $derived(pick.kind === 'basica' ? acts?.abilities[0] : pick.kind === 'especial' ? acts?.abilities[1] : undefined);
 	const basic = $derived(acts?.abilities[0]);
@@ -142,6 +137,8 @@
 	const aim = $derived(aims?.find((a) => a.foe === foe?.id));
 	const shown = $derived(ability ?? (pick.kind === 'classe' && acts?.class.side === 'inimigo' ? basic : undefined));
 	const chance = $derived(aim?.chance ?? shown?.chance ?? 0);
+	/** Why it isn't the hero's own number. */
+	const moved = $derived(acts?.ready ? '' : aim ? (aim.why ?? '') : (shown?.why ?? ''));
 	const numbers = $derived((shown?.heal ? shown.heal[(asks === 'aliado' ? ally?.id : actor?.id) ?? ''] : aim?.damage) ?? []);
 	const strong = $derived(numbers.some((n) => n > 0));
 	/** By successes. A blow on everyone may be worth more on one than on another: "6 a 8". */
@@ -155,6 +152,9 @@
 		});
 	});
 	const words = $derived(pick.kind === 'classe' ? acts?.class.text : (aim?.text ?? shown?.text));
+
+	/** Everybody the choice could be for is in the air. */
+	const above = $derived((asks === 'inimigo' || everyone === 'inimigos') && !foes.length);
 
 	const label = $derived.by(() => {
 		if (!acts) return '';
@@ -209,17 +209,17 @@
 			.join(', ');
 </script>
 
-<svelte:window onresize={() => (tall = 0)} />
+<!-- In another window it is measured again. -->
+<svelte:window onresize={() => (tall = height = 0)} />
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="fight" onclickcapture={early}>
+<div class="fight">
 	<div class="field">
 		<div class="back"><div class="scene" bind:this={scene}><div class="flat"><Cena id={f.tower ? 'combate/torre' : `combate/${f.region}`} winter={v.season === 'neve'} /></div>{#if deep && where}{#key mode}<canvas bind:this={telao} aria-hidden="true"></canvas>{/key}{/if}{#if v.season === 'neve' || v.season === 'geada'}<Tempo season={v.season} />{/if}</div></div>
 		<Fila />
 		<div class="foes">
-			{#each stage as e (e.id)}<CartaoInimigo foe={e} aimed={aimed.includes(foeKey(e.id))} open={mine && asks === 'inimigo' && !outOf(e)} out={mine && outOf(e)} onpick={() => onfoe(e)} />{/each}
+			{#each stage as e (e.id)}<CartaoInimigo foe={e} aimed={aimed.includes(foeKey(e.id))} open={mine && asks === 'inimigo' && !outOf(e)} out={mine && outOf(e)} alone={stage.length === 1} onpick={() => onfoe(e)} />{/each}
 		</div>
-		<Palco heroes={fighters} foes={f.foes} shown={stage} acting={f.acting ?? ''} near={f.tower} behind={scene} telao={deep && where ? telao : undefined} place={where} {onlost} {aimed} threat={jogo.act_?.on} out={(e) => mine && outOf(e)} {onhero} {onfoe} />
+		<Palco heroes={fighters} foes={f.foes} shown={stage} acting={f.acting ?? ''} near={f.tower} behind={scene} telao={deep && where ? (telao ?? null) : undefined} place={where} {onlost} {aimed} threat={jogo.act_?.on} out={(e) => mine && outOf(e)} {onhero} {onfoe} />
 		<div class="heroes">
 			{#each fighters as h (h.id)}
 				{@const down = h.hp <= 0 && !jogo.falling.includes(h.id)}
@@ -238,13 +238,14 @@
 	</div>
 
 	{#if mine && acts}<Dica id="luta" />{/if}
-	<div class="panel" bind:offsetHeight={height} style:min-height={!mine && tall ? `${tall}px` : undefined}>
+	<div class="panel" bind:offsetHeight={height} style:min-height={tall ? `${tall}px` : undefined}>
 		{#if !inside && jogo.controlled.length}<p class="far">{ran ? 'Quem fugiu espera a luta acabar.' : 'Você está longe demais para ajudar.'}</p>{/if}
 		{#if mine && acts && actor}
 			<div class="what">
-				{#if shown}
+				{#if above}<p><b>No ar: só armas de longe alcançam.</b></p><p class="nv-muted">Defenda ou use um item até o inimigo descer.</p>
+				{:else if shown}
 					<p>{#if strong}<b>{acts.ready ? spread.at(-1) : spread.slice(1).join(' / ')}</b> <Termo id="dano">de {shown.heal ? 'cura' : 'dano'}{shown.magic ? ' mágico' : ''}</Termo> ·{' '}{/if}{acts.ready ? 'Perfeito, sem rolar' : `${shown.slots} ${shown.slots > 1 ? 'slots' : 'slot'} a ${chance}%`}</p>
-					<p class="nv-muted">{acts.ready ? '' : `Perfeito ${atLeast(shown.slots, shown.slots, chance)}%${shown.slots > 1 ? ` · pelo menos ${shown.slots - 1}: ${atLeast(shown.slots - 1, shown.slots, chance)}%` : ''}`}{words ? `${acts.ready ? '' : ' · '}${words}` : ''}</p>
+					<p class="nv-muted">{#if moved}<b>{moved}</b>{' · '}{/if}{acts.ready ? '' : `Perfeito ${atLeast(shown.slots, shown.slots, chance)}%${shown.slots > 1 ? ` · pelo menos ${shown.slots - 1}: ${atLeast(shown.slots - 1, shown.slots, chance)}%` : ''}`}{words ? `${acts.ready ? '' : ' · '}${words}` : ''}</p>
 				{:else if pick.kind === 'classe'}<p>{acts.class.text}</p>
 				{:else if pick.kind === 'item'}<p>{item(pick.item).text}</p>
 				{:else if pick.kind === 'defender'}<p><b>Metade do dano</b> até a próxima vez de {heroName(actor.id)}.</p><p class="nv-muted">{#if acts.spark}Atacaram {heroName(actor.id)} há pouco: ganha também 1 <Termo id="faisca">Faísca</Termo>.{:else}Sem <Termo id="faisca">Faísca</Termo>: ninguém atacou {heroName(actor.id)} desde a última vez.{/if}</p>
@@ -269,7 +270,7 @@
 				{/each}
 			</div>
 		{:else}
-			{#if jogo.playing && jogo.tale}
+			{#if jogo.playing && jogo.tale && !jogo.roll}
 				<div class="tale">
 					{#if jogo.tale.was}<small>{jogo.tale.was}</small>{/if}
 					<b>{jogo.tale.title}</b>
@@ -283,7 +284,7 @@
 					{:else}&nbsp;{/if}
 				</p>
 			{/if}
-			{#if jogo.playing}<p class="nv-muted skip">Toque para adiantar.</p>
+			{#if jogo.playing}<p class="nv-muted skip" class:under={jogo.roll}>Toque para adiantar.</p>
 			{:else}<div class="stand"><PorOutro hero={actor} /></div>{/if}
 		{/if}
 		<Rolagem docked />
@@ -352,6 +353,9 @@
 		inset: 0;
 		width: 100%;
 		height: 100%;
+		/* The stage (Palco.svelte) shows it once everybody is in it. */
+		opacity: 0;
+		transition: opacity 0.15s;
 	}
 	.foes,
 	.heroes {
@@ -435,7 +439,8 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-		min-height: 208px;
+		/* What the actions take, below, when nothing in them needs another line. */
+		min-height: calc(236px + var(--safe-bottom));
 		padding: 8px 12px calc(8px + var(--safe-bottom));
 		border-top: 1px solid var(--nv-line);
 		background: var(--nv-paper);
@@ -445,7 +450,7 @@
 	}
 	/* Always as tall as its longest words: choosing never moves the field. */
 	.what {
-		height: 52px;
+		height: 55px;
 		overflow: hidden;
 		line-height: 1.3;
 		font-size: 14px;
@@ -539,6 +544,10 @@
 		text-align: center;
 		padding-bottom: 12px;
 	}
+	/* The roll comes up over it. */
+	.under {
+		visibility: hidden;
+	}
 	.stand {
 		align-self: center;
 	}
@@ -571,7 +580,7 @@
 	@media (max-height: 620px) {
 		.panel {
 			gap: 6px;
-			min-height: 190px;
+			min-height: calc(216px + var(--safe-bottom));
 			padding-top: 6px;
 		}
 		.picks button {

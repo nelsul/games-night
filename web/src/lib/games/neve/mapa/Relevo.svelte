@@ -111,7 +111,10 @@
 	/** Puts what is the page's where the land shows it. */
 	function place() {
 		const same = new Map<string, number>();
-		for (const el of layer.children as HTMLCollectionOf<HTMLElement>) {
+		// The faces first: a cost goes to the other side of its hex when one is over it.
+		const faces: { x: number; y: number }[] = [];
+		const all = [...(layer.children as HTMLCollectionOf<HTMLElement>)];
+		for (const el of [...all.filter((o) => o.dataset.hero), ...all.filter((o) => !o.dataset.hero)]) {
 			const { hero, at, up = '0', dx = '0', dz = '0' } = el.dataset;
 			let p;
 			if (hero) p = walkers.get(hero);
@@ -120,10 +123,16 @@
 				p = model!.spot(x, y);
 			}
 			if (!p) continue;
-			const s = model!.seen(p.x + Number(dx), p.y + Number(up), p.z + Number(dz));
+			const cost = el.className.includes('cost');
+			let s = model!.seen(p.x + Number(dx), p.y + Number(up), p.z + Number(dz));
 			const off = s.y < -60 || s.y > size.h + 60;
 			el.style.visibility = off ? 'hidden' : '';
 			if (off) continue;
+			if (cost) {
+				const clear = (o: { x: number; y: number }) => faces.every((f) => Math.hypot(f.x - o.x, f.y - o.y) > 27);
+				const other = [[-Number(dx), Number(dz)], [Number(dx), 0.55], [-Number(dx), 0.55]].map(([x, z]) => model!.seen(p.x + x, p.y + Number(up), p.z + z));
+				if (!clear(s)) s = other.find(clear) ?? s;
+			}
 			let x = s.x;
 			if (hero) {
 				// Heroes on the same hex stand side by side.
@@ -134,9 +143,10 @@
 				const gap = 23;
 				const half = ((all.length - 1) / 2) * gap + 20;
 				x = Math.max(half, Math.min(size.w - half, x)) + (i - (all.length - 1) / 2) * gap;
-			} else if (el.className.includes('cost')) x = Math.max(12, Math.min(size.w - 12, x));
+				faces.push({ x, y: s.y });
+			} else if (cost) x = Math.max(12, Math.min(size.w - 12, x));
 			el.style.transform = `translate(${x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -50%)`;
-			el.style.zIndex = `${Math.max(0, Math.round(s.y)) + (hero ? 2000 : el.className.includes('cost') ? 4000 : 0)}`;
+			el.style.zIndex = `${Math.max(0, Math.round(s.y)) + (hero ? 2000 : cost ? 4000 : 0)}`;
 		}
 	}
 

@@ -2,6 +2,7 @@
 	// The journey's calendar, one small square a day: today, the omens to come, the First
 	// Snow and the day the pass closes. Folded it is a strip; `full` spells it all out.
 	import Glifo from '../art/Glifo.svelte';
+	import { CACADA } from '../glossario';
 	import { useJogo } from '../jogo.svelte';
 	import Termo from '../partes/Termo.svelte';
 
@@ -34,7 +35,7 @@
 						{#if m.kind === 'neve'}Dormir ao relento apaga 1 Brasa e a neve funda custa mais. As criaturas acertam 10% mais e andam em grupos maiores.
 						{:else if m.kind === 'fecha'}No fim deste dia a jornada acaba, se o Sino não tiver tocado.
 						{:else if m.down}Vencido.
-						{:else if m.day <= v.day}Acordado. {v.omens.find((o) => o.name === m.name)?.text ?? ''}
+						{:else if m.day <= v.day}Acordado. {v.omens.find((o) => o.name === m.name)?.text ?? ''} {CACADA}
 						{:else}{m.name ? 'Está chegando.' : 'O nome dele aparece dois dias antes.'}{/if}
 					</small>
 				</span>

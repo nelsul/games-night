@@ -9,7 +9,7 @@
 	import Slots from './Slots.svelte';
 	import Vida from './Vida.svelte';
 
-	let { foe, aimed, open, out, onpick }: { foe: Foe; aimed: boolean; open: boolean; out: boolean; onpick: () => void } = $props();
+	let { foe, aimed, open, out, alone, onpick }: { foe: Foe; aimed: boolean; open: boolean; out: boolean; /** The only one there: its words have the whole width. */ alone: boolean; onpick: () => void } = $props();
 	const jogo = useJogo();
 	const gone = $derived(foe.hp <= 0 || !!foe.fled);
 	const acting = $derived(jogo.act_?.foe === foe.id ? jogo.act_ : null);
@@ -23,7 +23,7 @@
 	const who = $derived(!intent ? '' : intent.kind === 'todos' ? 'em todos' : intent.target ? `em ${heroName(intent.target)}` : '');
 </script>
 
-<button class="foe" class:gone class:open class:aimed class:out onclick={onpick} disabled={gone} aria-label="{foe.name}, {foe.hp} de {foe.max} de vida{foe.status.map((s) => `, ${statusDef(s.id).name}`).join('')}{intent ? `. Vai usar ${intent.name} ${who}${intent.max ? `, até ${intent.max} de dano` : ''}` : ''}{aimed ? '. Escolhido; tocar de novo abre a ficha' : open ? '. Escolher como alvo' : '. Abrir a ficha'}">
+<button class="foe" class:alone class:gone class:open class:aimed class:out onclick={onpick} disabled={gone} aria-label="{foe.name}, {foe.hp} de {foe.max} de vida{foe.status.map((s) => `, ${statusDef(s.id).name}`).join('')}{intent ? `. Vai usar ${intent.name} ${who}${intent.max ? `, até ${intent.max} de dano` : ''}` : ''}{aimed ? '. Escolhido; tocar de novo abre a ficha' : open ? '. Escolher como alvo' : '. Abrir a ficha'}">
 	<span class="intent" class:hot={!!acting}>
 		{#if acting}
 			<b>{acting.text}</b>
@@ -34,7 +34,7 @@
 		{:else if acted}<small>já agiu</small>{/if}
 	</span>
 	<span class="plate">
-		<span class="name">{foe.name}{#if foe.aloft}{' '}<small>(voa)</small>{/if}</span>
+		<span class="name" class:long={foe.name.length > 14}><span>{foe.name}</span>{#if foe.aloft}<small>voa</small>{/if}</span>
 		<Vida hp={foe.hp} max={foe.max} foe small />
 		<span class="st"><Estados list={foe.status} size={13} /></span>
 	</span>
@@ -56,13 +56,24 @@
 		border-radius: 12px;
 		transition: opacity 0.4s;
 	}
+	.alone {
+		flex: 0 1 auto;
+		max-width: 100%;
+		align-items: flex-end;
+	}
+	.alone .plate {
+		width: 190px;
+	}
 	.gone {
 		opacity: 0;
 		pointer-events: none;
+		/* The life is seen to end before the card goes. */
+		transition-delay: 0.38s;
 	}
 	.intent {
 		z-index: 1;
-		min-height: 34px;
+		/* As tall as any of the things it says: what is under it never moves. */
+		min-height: 36px;
 		max-width: 100%;
 		display: flex;
 		flex-direction: column;
@@ -96,6 +107,9 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+		/* The feet of its letters aren't cut. */
+		padding-bottom: 2px;
+		margin-bottom: -2px;
 	}
 	.plate {
 		position: relative;
@@ -109,12 +123,17 @@
 		border: 1.5px solid transparent;
 	}
 	.name {
+		display: flex;
+		align-items: baseline;
+		justify-content: center;
+		gap: 4px;
 		font-size: 12px;
 		font-weight: 600;
 		line-height: 1.1;
 		text-wrap: balance;
 	}
 	.name small {
+		flex: none;
 		font-weight: 500;
 		color: #5a5966;
 	}
@@ -146,13 +165,20 @@
 			background: rgba(244, 237, 224, 0.93);
 			box-shadow: 0 0 0 1px rgba(59, 58, 69, 0.3);
 		}
+		.alone {
+			width: 268px;
+			align-items: center;
+		}
+		.alone .plate {
+			width: 100%;
+		}
 		.foe.aimed {
 			background: #fff3df;
 			box-shadow: 0 0 0 1.5px #a8501f;
 		}
 		.intent {
-			min-height: 30px;
-			padding: 2px 4px 0;
+			min-height: 33px;
+			padding: 2px 2px 0;
 		}
 		.foe .intent,
 		.foe .plate {
@@ -171,12 +197,24 @@
 			width: 100%;
 			line-height: 1.3;
 			white-space: nowrap;
+		}
+		.name.long {
+			font-size: 11px;
+			line-height: 1.42;
+			letter-spacing: -0.015em;
+		}
+		.name.long small {
+			font-size: 10px;
+			margin-left: -2px;
+		}
+		.name span {
+			min-width: 0;
 			overflow: hidden;
 			text-overflow: ellipsis;
 		}
 	}
 	@media (min-width: 900px) {
-		.foe {
+		.foe:not(.alone) {
 			max-width: 240px;
 		}
 		.intent,

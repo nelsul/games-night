@@ -89,6 +89,12 @@ export const sfx = {
 		tone(a, t, 170, 52, 0.16, v, 'sine');
 		hiss(a, t, { dur: 0.1, vol: v * 0.6, f: 1100, to: 300 });
 	}),
+	/** A firework goes off: a crack, a thud and what falls after it. */
+	burst: fx(({ a, t }) => {
+		tone(a, t, 150, 40, 0.3, 0.4, 'sine');
+		hiss(a, t, { dur: 0.22, vol: 0.32, f: 1800, to: 240 });
+		for (let i = 0; i < 4; i++) hiss(a, t + 0.12 + i * 0.07, { dur: 0.05, vol: 0.1, f: 3400 + i * 500, kind: 'highpass' });
+	}),
 	/** A blade through the air, and where it lands. */
 	swing: fx(({ a, t }) => hiss(a, t, { dur: 0.16, vol: 0.12, f: 900, to: 3200, attack: 0.07, q: 0.7 })),
 	blade: fx(({ a, t }, n: number) => {

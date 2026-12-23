@@ -1,7 +1,8 @@
 <script lang="ts">
 	// The roll, big in the middle of the screen. The slots settle one by one; if some failed
 	// and the hero has Brasa, it stops there: tap the ones to light again, or let it be. What
-	// the result would be worth changes with each tap.
+	// the result would be worth changes with each tap. With only one to light, there is nothing
+	// to choose: the button does it, and says what it gets.
 	import { fade, fly } from 'svelte/transition';
 	import { dialog } from '$lib/dialog';
 	import { haptic, ms } from '$lib/feel.svelte';
@@ -52,8 +53,11 @@
 	const worth = $derived(roll?.by_hits[hits] ?? '');
 	const failed = $derived(roll ? roll.slots.filter((s) => !s.ok).length : 0);
 
-	/** Lighting the rest again would change nothing. */
-	const enough = $derived(!!roll && roll.by_hits[hits - picked.length] === roll.by_hits[roll.slots.length]);
+	/** The one to light, when there is nothing to choose: a single one failed, or there is a single Brasa. */
+	const only = $derived(waiting?.brasa && (failed === 1 || waiting.brasa === 1) ? roll!.slots.findIndex((s) => !s.ok) : -1);
+	const lit = $derived(roll ? roll.slots.filter((s) => s.ok).length : 0);
+	/** Lighting the rest again would change nothing, or nothing of what it is for. */
+	const enough = $derived(roll?.enough ?? (roll && roll.by_hits[lit] === roll.by_hits[roll.slots.length] ? 'Já deu tudo certo. Não precisa gastar Brasa.' : ''));
 
 	function pick(i: number) {
 		if (!waiting || jogo.locked) return;
@@ -93,11 +97,11 @@
 					<strong class:good={!roll.need || hits >= roll.need}>{hits === roll.slots.length && roll.kind === 'habilidade' ? 'Perfeito: ' : ''}{worth}</strong>
 				</p>
 				{#if mine}
-					<p class="hint">{enough ? 'Já deu tudo certo. Não precisa gastar Brasa.' : waiting.brasa ? 'Cada slot reaceso gasta 1 Brasa e dá certo.' : 'Sem Brasa para reacender.'}</p>
-					<div class="two">
-						<button class="nv-btn" class:main={enough} disabled={jogo.locked} onclick={() => answer([])}>Ficar assim</button>
-						<button class="nv-btn" class:main={!enough} disabled={jogo.locked || !picked.length} onclick={() => answer(picked)}>
-							<Glifo nome="brasa" size={18} />{picked.length ? `Reacender (${picked.length})` : enough || !waiting.brasa ? 'Reacender' : failed === 1 ? 'Toque no slot que falhou' : 'Toque nos que falharam'}
+					<p class="hint" class:why={enough}>{enough ? enough : waiting.brasa ? 'Cada slot reaceso gasta 1 Brasa e dá certo.' : 'Sem Brasa para reacender.'}</p>
+					<div class="two" class:only={only >= 0}>
+						<button class="nv-btn" class:main={!!enough} disabled={jogo.locked} onclick={() => answer([])}>Ficar assim</button>
+						<button class="nv-btn" class:main={!enough} disabled={jogo.locked || (!picked.length && only < 0)} onclick={() => answer(only < 0 || picked.length ? picked : [only])}>
+							<Glifo nome="brasa" size={18} />{#if only >= 0}<span>Reacender<small>1 Brasa: {roll.by_hits[lit + 1]}</small></span>{:else}{picked.length ? `Reacender (${picked.length})` : enough || !waiting.brasa ? 'Reacender' : failed === 1 ? 'Toque no slot que falhou' : 'Toque nos que falharam'}{/if}
 						</button>
 					</div>
 				{:else}
@@ -122,6 +126,8 @@
 	}
 	.docked {
 		inset: auto 0 0;
+		/* A part of the panel: the menu and the sheets open over it. */
+		z-index: 2;
 		min-height: 100%;
 		place-items: stretch;
 		padding: 0;
@@ -146,8 +152,17 @@
 	}
 	/* The panel is as tall as the actions were: the heroes' lives stay in sight above it. */
 	@media (max-height: 620px) {
-		.docked .hint {
+		.docked .hint:not(.why) {
 			display: none;
+		}
+	}
+	/* A long name keeps to its line: another one would cover the heroes' lives. */
+	@media (max-height: 620px) {
+		.docked .who b {
+			font-size: 17px;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
 		}
 	}
 	.docked .perfect .note strong {
@@ -216,5 +231,9 @@
 		display: grid;
 		grid-template-columns: 1fr 1.25fr;
 		gap: 8px;
+	}
+	/* It says what it gets: that takes room. */
+	.two.only {
+		grid-template-columns: auto 1fr;
 	}
 </style>

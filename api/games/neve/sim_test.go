@@ -1300,7 +1300,8 @@ func TestBalance(t *testing.T) {
 		n        int
 		from, to float64
 	}{
-		{"atento, jornada", careful, Normal, 240, 60, 76},
+		// The one with the narrowest limits: with fewer journeys, chance alone moves it by more than that.
+		{"atento, jornada", careful, Normal, 480, 60, 76},
 		{"atento, passeio", careful, Easy, 80, 84, 97},
 		{"atento, invernada", careful, Hard, 120, 24, 44},
 		{"apressado, jornada", hurried, Normal, 80, 0, 15},

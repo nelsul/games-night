@@ -15,6 +15,7 @@
 	import { glossario } from './glossario';
 	import { Jogo, provide } from './jogo.svelte';
 	import Calendario from './mapa/Calendario.svelte';
+	import Tempo from './mapa/Tempo.svelte';
 	import Alforje from './partes/Alforje.svelte';
 	import Diario from './partes/Diario.svelte';
 	import Ficha from './partes/Ficha.svelte';
@@ -104,8 +105,42 @@
 		e.preventDefault();
 		if (!e.repeat) jogo.skip();
 	}
+	// One guard for every screen, against the tap nobody meant. A second one in the same place soon
+	// after the first (or after its answer, on a slow network) lands on whatever has just come up
+	// there, and so does the one that was hurrying something that ended by itself. Going to another
+	// button is never held back, nor is walking on the map.
+	const HOLD = 500;
+	const NEAR = 48;
+	let tapped = { t: -HOLD, x: -999, y: -999 };
+	let fresh = 0;
+	$effect(() => {
+		void v.phase;
+		if (!jogo.held) fresh = performance.now();
+	});
+	$effect(() => {
+		if (!jogo.busy) tapped.t = performance.now();
+	});
+	function early(e: MouseEvent): boolean {
+		const on = e.target as Element;
+		const button = on.closest('button');
+		// From a keyboard there is no place: it is the button's.
+		const r = !e.detail && button?.getBoundingClientRect();
+		const [x, y] = r ? [r.x + r.width / 2, r.y + r.height / 2] : [e.clientX, e.clientY];
+		const now = performance.now();
+		if (now - tapped.t < HOLD && Math.hypot(x - tapped.x, y - tapped.y) < NEAR) return true;
+		if (!jogo.held && now - fresh < HOLD && button && !on.closest('header, .map, .party')) return true;
+		tapped = { t: now, x, y };
+		return false;
+	}
 	/** A tap while something plays only skips it: it never lands on what was underneath. */
 	function ontap(e: MouseEvent) {
+		if (early(e)) {
+			e.stopPropagation();
+			e.preventDefault();
+			// The echo of the tap that did something doesn't hurry what it did, either.
+			if (performance.now() - tapped.t > 300) jogo.skip();
+			return;
+		}
 		if (!jogo.playing || (e.target as Element).closest('header, [role="presentation"]')) return;
 		if (jogo.held) {
 			e.stopPropagation();
@@ -269,9 +304,11 @@
 			{:else if isHost}
 				{#if leaving}
 					<p class="sure">Acabar agora encerra a jornada de todo mundo, sem volta.</p>
-					<button class="nv-btn danger" disabled={ending} onclick={toLobby}>Acabar a jornada</button>
-					<!-- The sheet grows upwards: this one is where the finger already is. -->
-					<button class="nv-btn main" onclick={() => (leaving = false)}>Continuar jogando</button>
+					<!-- On a short phone the sheet has no more room to grow: both come into sight. -->
+					<div class="leaving" {@attach (node) => node.scrollIntoView({ block: 'end' })}>
+						<button class="nv-btn main" onclick={() => (leaving = false)}>Continuar jogando</button>
+						<button class="nv-btn danger" disabled={ending} onclick={toLobby}>Acabar a jornada</button>
+					</div>
 				{:else}<button class="nv-btn" onclick={() => (leaving = true)}>Acabar a jornada…</button>{/if}
 			{:else}<button class="nv-btn" onclick={onleave}>Sair</button>{/if}
 		</Folha>
@@ -284,15 +321,14 @@
 
 	{#if jogo.opening}<Abertura />{/if}
 
-	{#if jogo.banner}
-		{#key jogo.banner.id}
-			<div class="banner {jogo.banner.tone}" class:clear={jogo.banner.clear} in:fade={{ duration: ms(220) }}>
-				<Glifo nome={jogo.banner.glyph} size={46} />
-				<h2>{jogo.banner.title}</h2>
-				<p>{jogo.banner.text}</p>
-			</div>
-		{/key}
-	{/if}
+	{#each jogo.banner ? [jogo.banner] : [] as b (b.id)}
+		<div class="banner {b.tone}" class:clear={b.clear} class:storm={b.storm} in:fade={{ duration: ms(b.storm ? 700 : 220) }} out:fade={{ duration: ms(b.storm ? 700 : 180) }}>
+			{#if b.storm}<Tempo season="neve" storm="cheia" />{/if}
+			<Glifo nome={b.glyph} size={46} />
+			<h2>{b.title}</h2>
+			<p>{b.text}</p>
+		</div>
+	{/each}
 
 	<div class="toasts" aria-hidden="true">
 		{#each jogo.toasts as t (t.id)}<p class={t.tone} in:fly={{ y: -10, duration: ms(180) }} out:fade={{ duration: ms(180) }}>{t.text}</p>{/each}
@@ -340,7 +376,8 @@
 	:global(:where(.neve) button:disabled) {
 		cursor: default;
 	}
-	.neve :global(:focus-visible:not([role='dialog'])) {
+	/* Not on what only holds the focus: a sheet, or the roll once it is answered. */
+	.neve :global(:focus-visible:not([role='dialog'], [role='status'])) {
 		outline: 3px solid #3b5a7a;
 		outline-offset: 2px;
 	}
@@ -537,15 +574,14 @@
 			transform: translate(-50%, 6px);
 			opacity: 0;
 		}
-		15% {
-			opacity: 1;
-		}
-		70% {
+		/* It stands still while it is read: what comes a line over it never lands on it. */
+		15%,
+		72% {
+			transform: translate(-50%, 0);
 			opacity: 1;
 		}
 		to {
-			/* Less than a line: what comes after it never lands on it. */
-			transform: translate(-50%, -10px);
+			transform: translate(-50%, -6px);
 			opacity: 0;
 		}
 	}
@@ -588,6 +624,18 @@
 	.banner.mau {
 		background: rgba(52, 48, 66, 0.95);
 		color: #f4ede0;
+	}
+	/* The snow over everything, and behind the words: what comes next is found under it. */
+	.banner.storm > :global(:not(.tempo)) {
+		position: relative;
+		transition: opacity 0.2s;
+	}
+	/* On its way out: the next screen has a title of its own. */
+	:global(.neve .banner.storm[inert] > :not(.tempo)) {
+		opacity: 0;
+	}
+	.banner.storm {
+		background: linear-gradient(#cfdbe4, #e9eff3 55%, #f4f7f9);
 	}
 	/* Over what it talks about, which goes on behind it. */
 	.banner.clear {
@@ -655,6 +703,15 @@
 	}
 	.sure {
 		margin: 0;
+	}
+	.leaving {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+		scroll-margin-bottom: 16px;
+	}
+	.leaving .nv-btn {
+		padding-inline: 8px;
 	}
 	:global(:where(.neve) .nv-btn.danger) {
 		border-color: #8a3d35;

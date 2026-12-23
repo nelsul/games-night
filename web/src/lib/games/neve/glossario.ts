@@ -20,5 +20,7 @@ export const glossario = {
 	presteza: ['Presteza', 'Quem tem mais age primeiro na rodada. Também ajuda a fugir e a emboscar.'],
 	armadura: ['Armadura e Resistência', 'Quanto se tira de cada golpe. A Armadura vale contra armas, a Resistência contra magia.']
 } as const satisfies Record<string, readonly [string, string]>;
+/** What every Presságio brings, said where one wakes. */
+export const CACADA = 'Uma criatura forte vem atrás de vocês. Vencê-la desfaz isso.';
 export type Termo = keyof typeof glossario;
 export const attrTerms: Termo[] = ['forca', 'destreza', 'arcano', 'devocao', 'vigor', 'presteza'];

@@ -1,13 +1,13 @@
 <script lang="ts">
 	// Face to face with a group: who they are, who would fight, and three ways to go.
-	import { feel, reducedMotion } from '$lib/feel.svelte';
-	import Cena from '../art/Cena.svelte';
+		import Cena from '../art/Cena.svelte';
 	import Figura from '../art/Figura.svelte';
 	import Glifo from '../art/Glifo.svelte';
 	import Retrato from '../art/Retrato.svelte';
 	import { heroName, item, join } from '../dados';
 	import { pintada } from '../art/pintadas';
 	import { folha } from '../art/poses';
+	import { luta } from '../graficos.svelte';
 	import { useJogo } from '../jogo.svelte';
 	import Tempo from '../mapa/Tempo.svelte';
 	import { sizeOf } from '../partes/palco';
@@ -30,14 +30,18 @@
 	const unit = $derived(`min(${100 / Math.max(...sizes)}cqh, ${100 / wide}cqw)`);
 	/** Something that takes to the air, and nobody with a weapon that reaches it. */
 	const above = $derived(m.foes.some((f) => f.flies) && !m.with.some((id) => item(jogo.hero(id)?.weapon ?? '').far));
-	// If it comes to a fight, everybody's poses are already here.
+	// If it comes to a fight, everybody is already here: their pictures and, if they move, their poses.
 	$effect(() => {
-		if (reducedMotion || feel.graphics === 'leve') return;
-		for (const key of [...m.with.map((id) => `heroi/${id}`), ...m.foes.map((o) => `inimigo/${o.def}`)]) {
-			const f = folha(key);
-			if (f) new Image().src = f.src;
+		const moves = luta() !== 'parada';
+		for (const id of m.with) {
+			const h = jogo.hero(id);
+			for (const key of [`heroi/${id}`, ...(h && !jogo.own(h) ? [`heroi/${id}/outras`] : [])]) fetchAhead(pintada(key)?.src, moves ? folha(key)?.src : undefined);
 		}
+		for (const o of m.foes) fetchAhead(pintada(`inimigo/${o.def}`)?.src, moves ? folha(`inimigo/${o.def}`)?.src : undefined);
 	});
+	function fetchAhead(...srcs: (string | undefined)[]) {
+		for (const src of srcs) if (src) new Image().src = src;
+	}
 	const engage = (how: string) => jogo.act({ type: 'engage', hero: m.hero, how });
 	const off = $derived(!mine || jogo.locked || !!hero?.roll);
 </script>

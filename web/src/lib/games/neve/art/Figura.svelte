@@ -16,7 +16,7 @@
 
 <span class="figura" style="height: {h}; aspect-ratio: {ratio}" role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : 'true'}>
 	{#if img}
-		<img src={img.src} alt="" draggable="false" />
+		<img src={img.src} alt="" draggable="false" decoding="sync" />
 	{:else if tipo === 'heroi'}
 		<Heroi {id} />
 	{:else}

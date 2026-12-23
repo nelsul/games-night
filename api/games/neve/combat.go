@@ -516,29 +516,53 @@ func (s *State) play(h *Hero, r *Roll, rng *rand.Rand) error {
 // odds is the chance of each slot of one of h's abilities against a creature (nil when it
 // is for the company or for all).
 func (s *State) odds(h *Hero, ab *Ability, e *Foe, passage bool) int {
-	f := s.Fight
-	c := h.attr(s, item(h.Weapon).Uses) + ab.Mod + shaken(h.Status)
-	if passage {
-		c += 15
-	}
-	if !ab.helps() && f.Boost {
-		c += 20
-	}
-	if s.Flags[flagCord] > 0 && !f.Used["cordao:"+h.ID] {
-		c += 10
-	}
-	if e != nil {
-		if e.def().Trait == TraitShy && !e.Met {
-			c -= 15
-		}
-		if e.def().Trait == TraitWisp && ab.Slots >= 4 {
-			c -= 10
-		}
-		if e.Mark {
-			c += 20
-		}
+	c := h.attr(s, item(h.Weapon).Uses)
+	for _, t := range s.tweaks(h, ab, e, passage) {
+		c += t.n
 	}
 	return clampChance(c)
+}
+
+// tweak is something that moves a chance away from the attribute, and what it is called.
+type tweak struct {
+	name string
+	n    int
+}
+
+func (s *State) tweaks(h *Hero, ab *Ability, e *Foe, passage bool) []tweak {
+	f := s.Fight
+	var out []tweak
+	add := func(when bool, name string, n int) {
+		if when && n != 0 {
+			out = append(out, tweak{name, n})
+		}
+	}
+	if e != nil {
+		add(e.def().Trait == TraitShy && !e.Met, "Arisco", -15)
+		add(e.def().Trait == TraitWisp && ab.Slots >= 4, "Tremeluz", -10)
+		add(e.Mark, "Marcado", 20)
+	}
+	add(passage, h.def().Skill.Name, 15)
+	add(!ab.helps() && f.Boost, "Emboscada", 20)
+	add(s.Flags[flagCord] > 0 && !f.Used["cordao:"+h.ID], "Cordão", 10)
+	for _, st := range h.Status {
+		add(true, statusNames[st.ID], shaken([]Status{st}))
+	}
+	add(true, ab.Name, ab.Mod)
+	return out
+}
+
+// why says what moves the chance of an ability, for whoever is choosing it.
+func (s *State) why(h *Hero, ab *Ability, e *Foe, passage bool) string {
+	var out []string
+	for _, t := range s.tweaks(h, ab, e, passage) {
+		sign := "+"
+		if t.n < 0 {
+			sign, t.n = "−", -t.n
+		}
+		out = append(out, t.name+" "+sign+itoa(t.n)+"%")
+	}
+	return strings.Join(out, ", ")
 }
 
 // reachable says the hero's weapon gets to the creature now.
@@ -790,10 +814,7 @@ func (s *State) resolve(h *Hero, r *Roll, rng *rand.Rand) {
 		s.after(h, rng)
 		return
 	}
-	ab := &item(h.Weapon).Abilities[0]
-	if r.Ability == "especial" {
-		ab = &item(h.Weapon).Abilities[1]
-	}
+	ab := h.rolled(r)
 	if perfect {
 		for _, o := range s.standing() {
 			if o != h && (h.ID == Dalia || o.ID == Dalia) {

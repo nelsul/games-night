@@ -2,11 +2,11 @@
 	// The weather over the map: leaves in autumn, a few flakes in the frost, snow after the
 	// First Snow. Only CSS, and nothing at all for people who asked for less motion.
 	import { reducedMotion } from '$lib/feel.svelte';
-	/** `storm`: it is just coming down for the first time. */
-	let { season, storm = false }: { season: string; storm?: boolean } = $props();
+	/** `storm`: it is just coming down for the first time, or has been for a while ('cheia'). */
+	let { season, storm = false }: { season: string; storm?: boolean | 'cheia' } = $props();
 	const snow = $derived(season === 'neve' || season === 'geada');
 	const n = $derived(storm ? 150 : season === 'neve' ? 26 : season === 'folhas' ? 14 : season === 'dourado' ? 5 : 8);
-	const bits = $derived(Array.from({ length: n }, (_, i) => ({ x: (i * 37 + 11) % 100, d: (storm ? 2.4 : 7) + ((i * 53) % 60) / (storm ? 25 : 10), w: storm ? ((i * 29) % 24) / 10 : -((i * 29) % 130) / 10, s: 0.6 + ((i * 17) % 10) / 14, c: i % 3 })));
+	const bits = $derived(Array.from({ length: n }, (_, i) => ({ x: (i * 37 + 11) % 100, d: (storm ? 2.4 : 7) + ((i * 53) % 60) / (storm ? 25 : 10), w: storm === 'cheia' ? -((i * 29) % 48) / 10 : storm ? ((i * 29) % 24) / 10 : -((i * 29) % 130) / 10, s: 0.6 + ((i * 17) % 10) / 14, c: i % 3 })));
 </script>
 
 {#if !reducedMotion}
