@@ -100,8 +100,42 @@ func suspicion(s *State) map[string]float64 {
 	return out
 }
 
+// suspicionBy is suspicion as bot sees it. The Product Owner also reads the votes of whoever
+// may be the Analyst: the Analyst sees hackers, so a "request changes" of theirs casts doubt on
+// that squad, and an approve clears it a little. With two names (one is the Deepfake) each
+// counts for half.
+func suspicionBy(s *State, bot string) map[string]float64 {
+	out := suspicion(s)
+	if s.Roles[bot] != ProductOwner {
+		return out
+	}
+	candidates := []string{}
+	for _, k := range knowledge(s, bot) {
+		if k.As == "analyst_candidate" {
+			candidates = append(candidates, k.ID)
+		}
+	}
+	for _, c := range candidates {
+		weight := 1 / float64(len(candidates))
+		out[c] -= 0.5 * weight
+		for _, pr := range s.Proposals {
+			for _, p := range pr.Squad {
+				switch {
+				case p == bot || p == c:
+				case pr.Votes[c]:
+					out[p] -= 0.1 * weight
+				default:
+					out[p] += 0.15 * weight
+				}
+			}
+		}
+	}
+	return out
+}
+
 // botBackdoor: hackers sometimes play clean in the first sprint to earn trust, and
-// when teammates share a squad only as many backdoor as the sprint needs.
+// when teammates share a squad only as many backdoor as the sprint needs. A sprint that
+// needs more backdoors than the hackers it knows of in the squad gets a clean push.
 func botBackdoor(s *State, bot string, rng *rand.Rand) bool {
 	need := BackdoorsNeeded(len(s.Players), s.Sprint)
 	known := knownHackers(s, bot)
@@ -110,6 +144,11 @@ func botBackdoor(s *State, bot string, rng *rand.Rand) bool {
 		if known[p] && s.Roles[bot] != Freelancer {
 			mates = append(mates, p)
 		}
+	}
+	// With one short, a lone backdoor rolls nothing back and only shows that the squad has a
+	// hacker in it. A Freelancer can't tell whether it is alone, so it still tries.
+	if len(mates) < need && s.Roles[bot] != Freelancer {
+		return false
 	}
 	slices.Sort(mates)
 	if idx := slices.Index(mates, bot); idx >= need && len(mates) > need {
@@ -125,7 +164,7 @@ func botBackdoor(s *State, bot string, rng *rand.Rand) bool {
 // hackers it sees; a hacker leaves out its teammates to look clean.
 func botSquad(s *State, bot string, rng *rand.Rand) []string {
 	avoid := knownHackers(s, bot)
-	sus := suspicion(s)
+	sus := suspicionBy(s, bot)
 	others := []string{}
 	for _, p := range s.Players {
 		if p != bot && !avoid[p] {
@@ -189,7 +228,7 @@ func botVote(s *State, bot string, rng *rand.Rand) bool {
 		}
 		return rng.Float64() < 0.3
 	}
-	sus := suspicion(s)
+	sus := suspicionBy(s, bot)
 	worst := 0.0
 	for _, p := range squad {
 		if p != bot {
@@ -253,8 +292,8 @@ func botPause(s *State, a Action, now time.Time) time.Duration {
 	var gap time.Duration
 	switch {
 	case s.Phase == PhaseReveal && a.Type == "open" && s.Opened == 0:
-		// Every phone first shows "Conferindo os commits" for at least 5 s (the hub's
-		// announcements); the first commit opens once the table can see it.
+		// Every phone first shows "Conferindo os commits" for 3.5 s, up to 1.5 s late when
+		// "Hora do push" was still up; the first commit opens once the table can see it.
 		gap = 6 * time.Second
 	case s.Phase == PhaseReveal && a.Type == "open":
 		gap = 2200 * time.Millisecond

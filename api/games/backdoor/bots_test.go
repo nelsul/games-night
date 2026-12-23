@@ -105,3 +105,61 @@ func TestBotScrumMasterTakesItsTimeOpeningCommits(t *testing.T) {
 		t.Fatalf("votes wait %v", got)
 	}
 }
+
+// The 4th sprint of a 7-player table needs 2 backdoors: a hacker that knows it is alone in the
+// squad pushes clean, two together both push theirs, and a Freelancer (who can't tell) may try.
+func TestBotHackerAloneDoesNotWasteABackdoor(t *testing.T) {
+	s := setup(t, 7, Options{Freelancer: true}, 11)
+	s.Phase, s.Sprint = PhasePush, 3
+	d := devsOnly(s)
+	mate, other, free := byRole(s, SocialEngineer)[0], byRole(s, Hacker)[0], byRole(s, Freelancer)[0]
+	pushes := func(bot string, squad ...string) int {
+		s.Selection = squad
+		n := 0
+		for seed := uint64(0); seed < 200; seed++ {
+			if botBackdoor(s, bot, rand.New(rand.NewPCG(seed, 3))) {
+				n++
+			}
+		}
+		return n
+	}
+	if n := pushes(mate, mate, d[0], d[1], d[2]); n != 0 {
+		t.Fatalf("alone in the squad, it pushed %d useless backdoors", n)
+	}
+	if n := pushes(mate, mate, other, d[0], d[1]); n < 150 {
+		t.Fatalf("with a teammate it pushed only %d of 200 backdoors", n)
+	}
+	if n := pushes(free, free, d[0], d[1], d[2]); n == 0 {
+		t.Fatal("the Freelancer never tries")
+	}
+	s.Sprint = 2 // here one is enough
+	if n := pushes(mate, mate, d[0], d[1], d[2]); n < 150 {
+		t.Fatalf("where one is enough it pushed only %d of 200", n)
+	}
+}
+
+// The Product Owner's badge must matter to a bot: a squad the Analyst asked to change looks
+// worse to it than to any other dev, and half as much when the Deepfake may be the one voting.
+func TestBotProductOwnerReadsTheAnalystsVotes(t *testing.T) {
+	doubt := func(o Options) float64 {
+		s := setup(t, 9, o, 5)
+		po, analyst, dev := byRole(s, ProductOwner)[0], byRole(s, Analyst)[0], byRole(s, Dev)[0]
+		suspect := byRole(s, SocialEngineer)[0]
+		votes := map[string]bool{}
+		for _, p := range s.Players {
+			votes[p] = p != analyst
+		}
+		s.Proposals = []Proposal{{Leader: dev, Squad: []string{suspect, dev}, Votes: votes}}
+		if got := suspicionBy(s, dev)[suspect]; got != 0 {
+			t.Fatalf("a plain dev reads the Analyst's vote: %v", got)
+		}
+		if suspicionBy(s, po)[analyst] >= 0 {
+			t.Fatal("the Product Owner doesn't trust the Analyst")
+		}
+		return suspicionBy(s, po)[suspect]
+	}
+	sure, unsure := doubt(Options{ProductOwner: true}), doubt(Options{ProductOwner: true, Deepfake: true})
+	if sure <= 0 || unsure >= sure {
+		t.Fatalf("doubt with one name %v, with two %v", sure, unsure)
+	}
+}
