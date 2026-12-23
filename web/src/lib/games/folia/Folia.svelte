@@ -4,11 +4,11 @@
 	// asks the app whether it has the stage, opens it with the run as the server keeps it,
 	// and takes what the stage reports (a street taken, the end of the run) to the server.
 	// In a browser, or in an app without the stage, it says where the game does run.
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import Title from './Title.svelte';
 	import KeyArt from './KeyArt.svelte';
-	import { feel, ms } from '$lib/feel.svelte';
+	import { feel, ms, saveFeel } from '$lib/feel.svelte';
 	import { api, ApiError, type Room } from '$lib/api';
 	import { appPlatform, checkUpdate, isApp, nativeGame, openUpdate, playNative, type Update } from '$lib/native';
 	import Icon from '$lib/components/Icon.svelte';
@@ -35,17 +35,53 @@
 	let busy = $state(false);
 	let error = $state('');
 	let asking = $state(false);
-	// The run's end, when the server couldn't be told: kept to try again.
-	let unsent = $state<Totals | null>(null);
+	// The latest report the server couldn't be told, kept (also on the phone, for an app that gets
+	// closed) until it can: it carries the run's totals, so one is enough.
+	type Report = Totals & { type: 'progress' | 'end' };
+	let unsent = $state<Report | null>(null);
 
 	const over = $derived(match.phase === 'over');
-	const street = $derived(streetNames[Math.min(match.stage, streetNames.length) - 1]);
+	// The run as this phone knows it: ahead of the server's while a report waits.
+	const now = $derived(unsent && !over ? { cleared: unsent.cleared, score: unsent.score, upgrades: unsent.upgrades } : match);
+	const stage = $derived(Math.min(now.cleared + 1, match.streets));
+	const street = $derived(streetNames[Math.min(stage, streetNames.length) - 1]);
 	const upgrades = $derived(
-		(Object.entries(match.upgrades) as [UpgradeKind, number][]).filter(([kind, level]) => level > 0 && upgradeNames[kind])
+		(Object.entries(now.upgrades) as [UpgradeKind, number][]).filter(([kind, level]) => level > 0 && upgradeNames[kind])
 	);
 	const record = $derived(over && match.best !== null && match.score > match.best);
 
-	onMount(async () => {
+	const KEPT = 'gn-folia-unsent';
+	/** The seed tells the run: a report kept from another one is of no use. */
+	const run = () => `${room.code}:${match.seed}`;
+
+	function keep(r: Report | null) {
+		unsent = r;
+		try {
+			if (r) localStorage.setItem(KEPT, JSON.stringify({ run: run(), ...r }));
+			else localStorage.removeItem(KEPT);
+		} catch {
+			/* private mode: it lasts while the page is open */
+		}
+	}
+
+	function kept(): Report | null {
+		try {
+			const r = JSON.parse(localStorage.getItem(KEPT) ?? 'null');
+			if (r?.run !== run() || over || r.cleared < match.cleared || r.score < match.score) return null;
+			return { type: r.type === 'end' ? 'end' : 'progress', cleared: r.cleared, score: r.score, upgrades: r.upgrades ?? {} };
+		} catch {
+			return null;
+		}
+	}
+
+	onMount(() => {
+		const r = kept();
+		keep(r);
+		if (r) retry();
+		look();
+	});
+
+	async function look() {
 		if (!isApp()) {
 			where = 'browser';
 			try {
@@ -68,7 +104,7 @@
 		}
 		where = 'old';
 		update = await checkUpdate();
-	});
+	}
 
 	// Reports go to the server one after the other, in the order the stage made them.
 	let line: Promise<unknown> = Promise.resolve();
@@ -76,12 +112,18 @@
 		const sent = line.then(async () => {
 			try {
 				onroom(await api.post<Room>(`/rooms/${room.code}/action`, { type, cleared: t.cleared, score: t.score, upgrades: t.upgrades }));
+				keep(null);
+				error = '';
 				return true;
 			} catch (err) {
-				// A street's report that got lost is covered by the next one, which carries the totals.
-				if (type === 'end') {
-					unsent = t;
-					error = err instanceof ApiError ? err.message : 'Não deu para guardar o resultado. Confira a conexão.';
+				if (err instanceof ApiError && err.status >= 400 && err.status < 500 && ![401, 408, 429].includes(err.status)) {
+					// The server read it and said no: sending the same again changes nothing.
+					keep(null);
+					error = err.message;
+				} else {
+					// The next street's report covers this one, or "Tentar de novo" and the connection do.
+					keep({ type, cleared: t.cleared, score: t.score, upgrades: t.upgrades });
+					error = '';
 				}
 				return false;
 			}
@@ -90,17 +132,32 @@
 		return sent;
 	}
 
+	// The second tap of a double tap lands on whatever button just took the first one's place
+	// ("Outra folia" where "Encerrar" was): for a moment after the screen changes, the buttons that
+	// can't be undone, or that open the street, don't answer.
+	let fresh = true;
+	$effect(() => {
+		void [over, asking, playing, unsent === null];
+		fresh = true;
+		const t = setTimeout(() => (fresh = false), 600);
+		return () => clearTimeout(t);
+	});
+
 	async function play() {
-		if (playing || busy) return;
+		if (playing || busy || fresh) return;
 		error = '';
 		playing = true;
+		// "Abrindo a rua…" gets painted before the app takes the screen: the first time takes a moment.
+		await tick();
+		await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
 		const result = await playNative<StageResult>(
 			'folia',
 			{
 				seed: match.seed,
-				stage: match.stage,
-				score: match.score,
-				upgrades: match.upgrades,
+				stage,
+				score: now.score,
+				// A plain copy: a $state Proxy crosses to the app empty.
+				upgrades: $state.snapshot(now.upgrades),
 				sound: feel.sound,
 				haptics: feel.haptics,
 				lean: feel.graphics === 'leve'
@@ -110,7 +167,12 @@
 			}
 		);
 		playing = false;
-		if (!result) {
+		// Turned on or off in the street's pause: it stays that way. (Older stages don't say.)
+		if (typeof result?.sound === 'boolean' && result.sound !== feel.sound) {
+			feel.sound = result.sound;
+			saveFeel();
+		}
+		if (!result || result.failed) {
 			error = 'Não deu para abrir a rua. Feche o app e abra de novo.';
 			return;
 		}
@@ -121,23 +183,26 @@
 	}
 
 	async function retry() {
-		if (!unsent || busy) return;
-		const t = unsent;
-		error = '';
-		unsent = null;
+		if (!unsent || busy || playing) return;
 		busy = true;
-		await report('end', t);
+		await report(unsent.type, $state.snapshot(unsent));
 		busy = false;
 	}
 
 	async function giveUp() {
+		if (busy || fresh) return;
 		asking = false;
 		busy = true;
-		await report('end', { cleared: match.cleared, score: match.score, upgrades: match.upgrades });
+		await report('end', $state.snapshot(now));
 		busy = false;
 	}
 
+	function leave() {
+		if (!fresh) onleave();
+	}
+
 	async function again() {
+		if (busy || fresh) return;
 		error = '';
 		busy = true;
 		try {
@@ -151,11 +216,14 @@
 	}
 </script>
 
+<svelte:window ononline={retry} />
+
 <div class="fo">
 	<header>
+		<a href="/" aria-label="Voltar ao início"><Icon name="back" /></a>
 		<Title size={46} />
 	</header>
-	<div class="poster"><KeyArt height={150} /></div>
+	<div class="poster"><KeyArt height={150} foot={false} /></div>
 
 	{#if over}
 		<section class="card" in:fade={{ duration: ms(250) }}>
@@ -172,25 +240,32 @@
 		{#if where === 'ok'}
 			<button class="main" disabled={busy} onclick={again}>Outra folia</button>
 		{/if}
-		<button class="ghost" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
+		<button class="ghost" onclick={leave}><Icon name="door" size={18} />Sair da sala</button>
 	{:else}
+		{#if unsent && !playing}
+			<section class="card warn" role="status" in:fade={{ duration: ms(200) }}>
+				<h3>Não deu para guardar {unsent.type === 'end' ? 'o resultado' : 'na sua conta'}</h3>
+				<p>{unsent.type === 'end' ? 'O fim da folia ficou' : 'O que você já tomou ficou'} neste aparelho e vai para a sua conta assim que a conexão voltar.</p>
+				<button class="ghost" disabled={busy} onclick={retry}>{busy ? 'Enviando…' : 'Tentar de novo'}</button>
+			</section>
+		{/if}
 		<section class="card">
-			<p class="eyebrow">Rua {match.stage} de {match.streets}</p>
+			<p class="eyebrow">Rua {stage} de {match.streets}</p>
 			<h2>{street}</h2>
 			{@render dots()}
-			<p class="score small"><b>{points(match.score)}</b> pontos{#if match.best !== null}<span> · recorde {points(match.best)}</span>{/if}</p>
+			<p class="score small"><b>{points(now.score)}</b> pontos{#if match.best !== null}{' '}<span>· recorde {points(match.best)}</span>{/if}</p>
 			{#if upgrades.length}
 				<ul class="chips" aria-label="Reforços">
 					{#each upgrades as [kind, level] (kind)}
-						<li>{upgradeNames[kind]}{#if level > 1}<b> {level}</b>{/if}</li>
+						<li>{upgradeNames[kind]}{#if level > 1}{' '}<b>{level}</b>{/if}</li>
 					{/each}
 				</ul>
 			{/if}
 		</section>
 
 		{#if where === 'ok'}
-			<button class="main" disabled={playing || busy || !!unsent} onclick={play}>
-				{playing ? 'Na rua…' : match.cleared === 0 && match.score === 0 ? 'Começar a folia' : `Continuar na rua ${match.stage}`}
+			<button class="main" disabled={playing || busy || unsent?.type === 'end'} onclick={play}>
+				{playing ? 'Abrindo a rua…' : now.cleared === 0 && now.score === 0 ? 'Começar a folia' : `Continuar na rua ${stage}`}
 			</button>
 			<p class="note center">Arraste o dedo para os lados para mirar o canhão.</p>
 		{:else if where === 'browser'}
@@ -218,27 +293,26 @@
 
 		{#if asking}
 			<div class="ask" role="group" aria-label="Encerrar a folia">
-				<p>Encerrar a folia aqui? Ela fica com {points(match.score)} pontos.</p>
+				<p>Encerrar a folia aqui? Ela fica com {points(now.score)} pontos.</p>
 				<div class="row">
 					<button class="ghost" onclick={() => (asking = false)}>Voltar</button>
 					<button class="danger" disabled={busy} onclick={giveUp}>Encerrar</button>
 				</div>
 			</div>
-		{:else}
+		{:else if unsent?.type !== 'end'}
 			<button class="quiet" disabled={playing || busy} onclick={() => (asking = true)}>Encerrar a folia</button>
 		{/if}
 	{/if}
 
 	{#if error}
 		<p class="error" role="alert">{error}</p>
-		{#if unsent}<button class="ghost" disabled={busy} onclick={retry}>Tentar de novo</button>{/if}
 	{/if}
 </div>
 
 {#snippet dots()}
-	<ol class="dots" aria-label="{match.cleared} de {match.streets} ruas tomadas">
+	<ol class="dots" aria-label="{now.cleared} de {match.streets} ruas tomadas">
 		{#each { length: match.streets } as _, i (i)}
-			<li class:done={i < match.cleared} class:now={!over && i === match.cleared} class:big={(i + 1) % 5 === 0}></li>
+			<li class:done={i < now.cleared} class:now={!over && i === now.cleared} class:big={(i + 1) % 5 === 0}></li>
 		{/each}
 	</ol>
 {/snippet}
@@ -250,16 +324,28 @@
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
-		padding: 12px 16px 24px;
+		padding: calc(12px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
 		max-width: 520px;
 		margin: 0 auto;
 		width: 100%;
 		box-sizing: border-box;
 	}
 	header {
+		position: relative;
 		display: flex;
 		justify-content: center;
 		padding-top: 10px;
+	}
+	header a {
+		position: absolute;
+		left: -10px;
+		top: 50%;
+		width: 44px;
+		height: 44px;
+		margin-top: -17px;
+		display: grid;
+		place-items: center;
+		color: var(--text);
 	}
 	.poster {
 		border-radius: var(--radius);
@@ -435,7 +521,7 @@
 		}
 		.fo {
 			gap: 10px;
-			padding-top: 8px;
+			padding-top: calc(6px + var(--safe-top));
 		}
 	}
 </style>

@@ -115,7 +115,16 @@ extension Folia {
 		var waveEvery: Float
 		var waveSize: Int
 		var waveGrowth: Float
+		/// The share of each group that goes straight for the cannon's line instead of for the foliões.
+		var bold: Float
 		var giants: [GiantPlan]
+		/// How many rivals the cannon's line takes before the street is lost, with no upgrade.
+		var line: Int
+		/// The most one side of a group takes from the line, however many of it cross: both sides together
+		/// leave a little of a whole line standing.
+		var groupToll: Int { max(1, line * 9 / 20) }
+		/// How many of those a giant puppet counts for.
+		var giantCost: Int { max(1, line * 2 / 5) }
 		/// Foliões a second a good aim sends up this street: what the rival side was sized from.
 		var par: Float = 0
 		/// Which colors the street wears (the renderer's business): 0 afternoon, 1 sunset, 2 night.
@@ -214,15 +223,18 @@ extension Folia {
 			}
 		}
 		let hard: Float = boss ? 1.15 : 1
+		let wave = max(3, Int(par * 4.5 * (0.14 + 0.0055 * Float(n))))
 		return Stage(
 			number: n, boss: boss, gates: gates,
-			block: min(1400, max(24, Int(par * 3.5 * hard))),
-			truckHP: max(30, Int(par * 5.5 * hard)),
+			block: min(1400, max(24, Int(par * 3.4 * hard))),
+			truckHP: max(30, Int(par * 5.3 * hard)),
 			firstWave: n == 1 ? 8 : 5,
 			waveEvery: 4.5,
-			waveSize: max(3, Int(par * 4.5 * (0.15 + 0.006 * Float(n)))),
+			waveSize: wave,
 			waveGrowth: 1.075,
+			bold: n == 1 ? 0.3 : 0.6,
 			giants: giants,
+			line: max(15, Int(Float(wave) * 0.3)),
 			par: par,
 			mood: boss ? 2 : (n - 1) % 5 >= 2 ? 1 : 0
 		)

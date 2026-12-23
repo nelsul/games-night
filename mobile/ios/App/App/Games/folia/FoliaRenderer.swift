@@ -130,10 +130,14 @@ extension Folia {
 		private var truckBump: Float = 0
 		/// 0 while the street is played, rising to 1 when it is taken: the camera lifts to the square.
 		var celebrate: Float = 0
+		/// 0 until the line gives way, rising to 1: the camera comes down to the cannon.
+		var fall: Float = 0
+		/// The person asked the phone for less motion: no shaking, no camera flight.
+		var calm = false
 		let shadows: Bool
 
-		init?(view: MTKView, lean: Bool) {
-			guard let device = view.device, let queue = device.makeCommandQueue(),
+		init?(device: MTLDevice, samples: Int, pixels: MTLPixelFormat, lean: Bool) {
+			guard let queue = device.makeCommandQueue(),
 				let library = Renderer.library(device), let atlas = GlyphAtlas(device: device)
 			else { return nil }
 			self.device = device
@@ -161,8 +165,8 @@ extension Folia {
 				if depthOnly {
 					d.rasterSampleCount = 1
 				} else {
-					d.rasterSampleCount = view.sampleCount
-					d.colorAttachments[0].pixelFormat = view.colorPixelFormat
+					d.rasterSampleCount = samples
+					d.colorAttachments[0].pixelFormat = pixels
 					if blend {
 						// The glyphs' alpha is already multiplied into their color.
 						d.colorAttachments[0].isBlendingEnabled = true
@@ -294,6 +298,7 @@ extension Folia {
 			decor.removeAll()
 			particles.removeAll()
 			celebrate = 0
+			fall = 0
 			let white = rgb(0xF4EFE6)
 
 			func house(x: Float, z: Float, width: Float, depth: Float, height: Float, alongZ: Bool) {
@@ -446,6 +451,9 @@ extension Folia {
 				case .popped(let index):
 					let g = sim.gates[index]
 					burst(at: SIMD3(g.x, 3.4, g.gate.z), count: 50, colors: [rgb(0xF2A900), rgb(0xFFE08A), rgb(0xFFFFFF)], power: 1.5)
+				case .gone(let x, let z):
+					// Fewer papers far away, where they are small: there is one puff for each rival left.
+					burst(at: SIMD3(x, 0.5, z), count: z < 25 ? 4 : 1, colors: [Renderer.rivalOutfits[0], Renderer.rivalOutfits[1], Renderer.party[4]], power: 1)
 				case .shot:
 					burst(at: SIMD3(sim.cannonX, 1.9, 1.3), count: 1, colors: Renderer.party, power: 0.6)
 				default:
@@ -507,8 +515,13 @@ extension Folia {
 			let fovY = min(1.4, max(1.15, 2 * atan(0.29 / aspect)))
 			let rise = celebrate * celebrate * (3 - 2 * celebrate)
 			var eye = SIMD3<Float>(sim.cannonX * 0.22, Renderer.eye.y + rise * 7, Renderer.eye.z + rise * 20)
-			let target = SIMD3<Float>(sim.cannonX * 0.12, 0, 17.9 + rise * 34)
-			if shake > 0 {
+			var target = SIMD3<Float>(sim.cannonX * 0.12, 0, 17.9 + rise * 34)
+			if fall > 0, !calm {
+				let near = fall * fall * (3 - 2 * fall)
+				eye = simd_mix(eye, SIMD3(sim.cannonX * 0.6, 10.5, -9.5), SIMD3(repeating: near))
+				target = simd_mix(target, SIMD3(sim.cannonX * 0.8, 0, 6), SIMD3(repeating: near))
+			}
+			if shake > 0, !calm {
 				eye += SIMD3(sin(time * 61), cos(time * 47), 0) * shake * shake * 0.35
 			}
 			let viewMatrix = Mat.look(from: eye, at: target)
@@ -561,6 +574,9 @@ extension Folia {
 
 			let glyphs = glyphBuffers[frame].contents().bindMemory(to: Glyph.self, capacity: Renderer.maxGlyphs)
 			var glyphCount = 0
+			func width(_ string: String, height: Float) -> Float {
+				string.reduce(0) { $0 + (atlas.glyphs[$1]?.width ?? 0.5) * height * 0.86 }
+			}
 			func write(_ string: String, at p: SIMD3<Float>, height: Float, color: SIMD4<Float>, facing: Bool, flash: Float = 0) {
 				let chars = Array(string)
 				let widths = chars.map { (atlas.glyphs[$0]?.width ?? 0.5) * height * 0.86 }
@@ -622,16 +638,22 @@ extension Folia {
 			put([thing(0, truckBump * 0.12 - (gone ? 0.25 : 0), Street.truckZ + 1.4, size: SIMD3(1 + truckBump * 0.02, 1 + truckBump * 0.03, 1), color: rgb(0x5A2CB8), yaw: gone ? 0.06 : 0,
 				flash: truckBump * 0.5, c1: rgb(0xF03A9A), c2: rgb(0xFFC81E))], truck)
 			if !gone {
-				write(String(max(0, sim.truckHP)), at: SIMD3(0, 7.3, Street.truckZ + 1.4), height: 2.3, color: rgb(0xFFFFFF), facing: true, flash: truckBump)
+				write(Folia.points(max(0, sim.truckHP)), at: SIMD3(0, 7.3, Street.truckZ + 1.4), height: 2.3, color: rgb(0xFFFFFF), facing: true, flash: truckBump)
 			}
 			var puppets: [Instance] = []
+			var plates: [Instance] = []
 			for g in sim.giants {
 				let h: Float = 4.3
-				puppets.append(thing(g.x, 0, g.z, size: SIMD3(repeating: h), color: rgb(0xD63AA8), yaw: .pi, motion: 3, phase: g.phase, flash: g.flash,
+				puppets.append(thing(g.x, 0, g.z, size: SIMD3(repeating: h), color: rgb(0xD63AA8), yaw: .pi, motion: 3, phase: g.phase, flash: g.flash * 0.45,
 					c1: rgb(0xF2C9A0), c2: rgb(0x2A2255)))
-				write(String(g.hp), at: SIMD3(g.x, h * 1.15 + 0.9, g.z), height: 1.3, color: rgb(0xFFD0F0), facing: true, flash: g.flash)
+				// On a dark plate, which also hides an arch's number behind it: a "6" over a "×2" read "×6".
+				let left = Folia.points(g.hp)
+				let at = SIMD3<Float>(g.x, h * 1.15 + 0.9, g.z)
+				plates.append(thing(at.x, at.y - 0.62, at.z, size: SIMD3(width(left, height: 1.3) + 0.5, 1.24, 0.08), color: rgb(0x17122B), material: 2))
+				write(left, at: at + simd_normalize(eye - at) * 0.8, height: 1.3, color: rgb(0xFFD0F0), facing: true, flash: g.flash)
 			}
 			put(puppets, giant)
+			put(plates, box, shadow: false)
 
 			// The two blocos: the ones near the camera with the full mesh, the rest with the plain one.
 			let farZ: Float = 30 + rise * 40
@@ -653,22 +675,24 @@ extension Folia {
 				if front < used + n { draws.append(Draw(mesh: far, start: front, count: used + n - front, shadow: far)) }
 				used += n
 			}
+			// The street is taken: the bloco dances where it stands, and the rivals stop until they go.
+			let party = sim.phase == .cleared
+			let folkMove = party ? SIMD4<Float>(2, 0, 6, 0) : SIMD4<Float>(1, 0, 0, 0)
 			sim.folks.withUnsafeBufferPointer { folks in
 				crowd(folks.count, near: folk, far: folkFar, fill: { i in
 					let f = folks[i]
 					let look = Int(f.look) & 7
 					let size = 0.94 + Float(look) * 0.022
-					return Instance(posYaw: SIMD4(f.x, f.y, f.z, 0), sizePhase: SIMD4(size, size, size, f.phase), misc: SIMD4(1, 0, 0, 0),
+					return Instance(posYaw: SIMD4(f.x, f.y, f.z, 0), sizePhase: SIMD4(size, size, size, f.phase), misc: folkMove,
 						c0: Renderer.folkOutfits[look], c1: Renderer.skins[(look * 3 + 1) & 7], c2: Renderer.folkHats[look])
 				}, z: { folks[$0].z })
 			}
-			let party = sim.phase == .cleared
 			sim.rivals.withUnsafeBufferPointer { rivals in
 				crowd(rivals.count, near: rival, far: rivalFar, fill: { i in
 					let r = rivals[i]
 					let look = Int(r.look) & 7
 					let size = 0.94 + Float(look) * 0.022
-					return Instance(posYaw: SIMD4(r.x, 0, r.z, .pi), sizePhase: SIMD4(size, size, size, r.phase), misc: SIMD4(r.marching ? 1 : 2, 0, r.marching ? 10 : (party ? 0 : 4.5), 0),
+					return Instance(posYaw: SIMD4(r.x, 0, r.z, .pi), sizePhase: SIMD4(size, size, size, r.phase), misc: party ? SIMD4(2, 0, 0, 0) : SIMD4(r.marching ? 1 : 2, 0, r.marching ? 10 : 4.5, 0),
 						c0: Renderer.rivalOutfits[look], c1: Renderer.skins[(look * 5 + 2) & 7], c2: Renderer.rivalHats[look])
 				}, z: { rivals[$0].z })
 			}

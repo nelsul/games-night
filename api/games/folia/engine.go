@@ -89,11 +89,16 @@ func Apply(s *State, userID string, a Action, now time.Time) error {
 	if userID != s.Player {
 		return ruleErr("Só quem está na folia pode jogar.")
 	}
-	if s.Phase == PhaseOver {
-		return ruleErr("A folia já acabou.")
-	}
 	if a.Type != "progress" && a.Type != "end" {
 		return ruleErr("Ação inválida.")
+	}
+	if s.Phase == PhaseOver {
+		// The same end told again: taking the last street already ended the run before the app's
+		// own "end", and a phone that never got the answer sends its report once more.
+		if a.Cleared == s.Cleared && a.Score == s.Score {
+			return nil
+		}
+		return ruleErr("A folia já acabou.")
 	}
 	if a.Cleared < s.Cleared || a.Cleared > Streets || (a.Type == "progress" && a.Cleared == s.Cleared && a.Score != s.Score) {
 		return ruleErr("Essa rua não confere com a sua folia.")

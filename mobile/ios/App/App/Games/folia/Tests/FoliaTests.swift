@@ -53,6 +53,105 @@ final class FoliaTests: XCTestCase {
 		XCTAssertLessThanOrEqual(sim.hp, 0)
 	}
 
+	/// Part of every group goes past the foliões, so the line is something to look after; and it is
+	/// sized from the street's groups, so it isn't gone at the first one.
+	func testTheLineIsWorthSomething() {
+		var hurt = 0
+		var taken = 0
+		for seed in UInt64(1)...12 {
+			for n in 2...3 {
+				let sim = play(seed: seed, stage: n)
+				XCTAssertEqual(sim.maxHP, sim.stage.line)
+				if sim.phase == .cleared {
+					taken += 1
+					if sim.hp < sim.maxHP { hurt += 1 }
+				}
+			}
+			for n in 1...Folia.stages {
+				let stage = Folia.stage(seed: seed, number: n)
+				XCTAssertGreaterThanOrEqual(stage.line, 15)
+				XCTAssertGreaterThan(Float(stage.line) * 5, Float(stage.waveSize), "one group ends street \(n)")
+				XCTAssertLessThan(stage.giantCost, stage.line)
+			}
+		}
+		XCTAssertGreaterThan(taken, 12)
+		XCTAssertGreaterThan(hurt, 0, "no street was taken with the line touched")
+	}
+
+	/// The street goes on for a moment after it is lost, for the eyes only: nothing is decided again.
+	func testALostStreetStaysLost() {
+		let sim = play(seed: 777, stage: 9, aiming: false)
+		XCTAssertEqual(sim.phase, .lost)
+		let hp = sim.hp
+		for _ in 0..<120 {
+			sim.step(1.0 / 60)
+			XCTAssertFalse(sim.events.contains { if case .shot = $0 { return true } else { return false } })
+		}
+		XCTAssertEqual(sim.phase, .lost)
+		XCTAssertLessThanOrEqual(sim.hp, hp)
+	}
+
+	/// A street with as many foliões as it holds: the arches stop multiplying, the cannon doesn't stop.
+	func testTheCannonNeverGoesQuiet() {
+		let up = Folia.Upgrades(["rate": 4, "barrels": 2, "glitter": 2, "heart": 1])
+		for seed in [UInt64(1_212_619_152), 12345, 777] {
+			let sim = Folia.Sim(seed: seed, stage: 10, upgrades: up)
+			var bot = Folia.Bot()
+			var last: Float = 0
+			while sim.phase == .playing, sim.time < 60 {
+				sim.aim = bot.aim(sim, dt: 1.0 / 60)
+				sim.step(1.0 / 60)
+				if sim.events.contains(where: { if case .shot = $0 { return true } else { return false } }) { last = sim.time }
+				XCTAssertLessThan(sim.time - last, 0.3, "seed \(seed): a silence at \(sim.time) with \(sim.folks.count) foliões")
+			}
+		}
+	}
+
+	/// One group, both its sides, never takes a whole line: it can't fall in the time between two groups.
+	func testOneGroupNeverTakesTheLine() {
+		for seed in UInt64(1)...6 {
+			for n in 4...Folia.stages {
+				let sim = Folia.Sim(seed: seed, stage: n, upgrades: Folia.Upgrades())
+				XCTAssertLessThan(sim.stage.groupToll * 2, sim.stage.line)
+				sim.aim = 4
+				var touched: Float?
+				while sim.phase == .playing, sim.time < 60 {
+					sim.step(1.0 / 60)
+					// A giant puppet is no group: streets where one crosses first don't count.
+					if sim.events.contains(where: { if case .giantLeak = $0 { return true } else { return false } }) { break }
+					if touched == nil, sim.hp < sim.maxHP { touched = sim.time }
+				}
+				if sim.phase == .lost, let touched { XCTAssertGreaterThan(sim.time - touched, 1.5, "street \(n) of seed \(seed)") }
+			}
+		}
+	}
+
+	/// Aiming while the street's name is up moves the cannon and starts nothing.
+	func testTurningTheCannonStartsNothing() {
+		let sim = Folia.Sim(seed: 1, stage: 1, upgrades: Folia.Upgrades())
+		sim.aim = 3
+		for _ in 0..<60 { sim.turn(1.0 / 60) }
+		XCTAssertEqual(sim.cannonX, 3, accuracy: 0.01)
+		XCTAssertEqual(sim.time, 0)
+		XCTAssertTrue(sim.folks.isEmpty)
+	}
+
+	func testTheRivalsLeaveATakenStreet() {
+		let sim = play(seed: 1, stage: 1)
+		XCTAssertEqual(sim.phase, .cleared)
+		XCTAssertEqual(sim.progress, 1)
+		let left = sim.rivals.count
+		var puffs = 0
+		for _ in 0..<20 {
+			sim.step(1.0 / 60)
+			puffs += sim.events.filter { if case .gone = $0 { return true } else { return false } }.count
+			XCTAssertFalse(sim.rivals.contains { $0.z < 12 }, "a rival by the cannon stayed")
+		}
+		XCTAssertEqual(puffs, left, "every rival leaves in paper")
+		XCTAssertTrue(sim.rivals.isEmpty)
+		XCTAssertTrue(sim.giants.isEmpty)
+	}
+
 	func testCrowdsStayInsideTheirCaps() {
 		var all = Folia.Upgrades()
 		for _ in 0..<4 { all.add(.rate) }
@@ -89,7 +188,9 @@ final class FoliaTests: XCTestCase {
 		XCTAssertEqual(u[.glitter], 1)
 		XCTAssertEqual(u.json["rate"], 2)
 		XCTAssertNil(u.json["laser"])
-		XCTAssertEqual(Folia.Upgrades().maxHP, 15)
+		XCTAssertEqual(Folia.Upgrades().line(15), 15)
+		XCTAssertEqual(Folia.Upgrades(["heart": 1]).line(40), 60)
+		XCTAssertEqual(Folia.Upgrades(["heart": 3]).line(40), 100)
 	}
 
 	func testThreeDifferentUpgradesAreOfferedUntilTheyRunOut() {

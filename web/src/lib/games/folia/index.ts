@@ -24,8 +24,8 @@ export const info: GameInfo = {
 		'Cada arco multiplica quem passa por baixo: ×2, ×3, ×5. Os foliões correm em linha reta, então a mira decide por quais arcos o bloco passa.',
 		'Arco cinza com nuvem é chuva: metade de quem passa vai para casa. Arco de balões vale muito, mas estoura depois de um tanto de gente. Alguns arcos andam de um lado para o outro.',
 		'Quando um folião encontra um rival, os dois saem da rua. O bloco rival manda grupos descendo a rua atrás do seu canhão, e bonecões que aguentam muitos foliões.',
-		'A rua é sua quando os foliões acabam com o bloco da praça e tomam o trio. Ela é perdida quando rivais demais cruzam a linha do seu canhão.',
-		'Depois de cada rua, escolha um reforço: canhão mais rápido, cano duplo, sombrinha contra a chuva. A folia acaba na décima rua ou na primeira que você perder; rua tomada depressa e com a linha inteira vale mais pontos.'
+		'A rua é sua quando os foliões acabam com o bloco da praça e tomam o trio. Parte dos rivais não para para ninguém e corre direto para a linha do seu canhão: mire neles antes que cheguem. O coração embaixo mostra quantos ainda podem passar; quando ele zera, a rua está perdida.',
+		'Depois de cada rua, escolha um reforço: canhão mais rápido, cano duplo, uma linha que aguenta mais rivais. A folia acaba na décima rua ou na primeira que você perder; rua tomada depressa e com a linha inteira vale mais pontos.'
 	],
 	rolesLabel: 'Na rua',
 	roles: [

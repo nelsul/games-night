@@ -17,13 +17,17 @@ const (
 	achBare   = "no-gogo"
 )
 
+// topScore is above what most runs of ten streets end with (14,700 to 16,000): taking them all
+// isn't enough, they have to be taken fast and with the line whole.
+const topScore = 15700
+
 // achievements are Folia's own, in the order they are shown.
 var achievements = []games.Achievement{
 	{ID: achFirst, Name: "Bloco na rua", Description: "Tomar a primeira rua."},
 	{ID: achHalf, Name: "Largo do Mercado", Description: "Tomar cinco ruas numa folia só."},
 	{ID: achAll, Name: "Apoteose", Description: "Tomar as dez ruas, da Rua do Sol à Praça da Apoteose."},
 	{ID: achTwelve, Name: "Doze mil na avenida", Description: "Terminar uma folia com 12.000 pontos ou mais."},
-	{ID: achTop, Name: "Nota dez", Description: "Terminar uma folia com 15.000 pontos ou mais."},
+	{ID: achTop, Name: "Nota dez", Description: "Terminar uma folia com 15.700 pontos ou mais."},
 	{ID: achBare, Name: "No gogó", Description: "Tomar cinco ruas sem nunca reforçar o canhão (nem Fôlego, nem Cano duplo)."},
 }
 
@@ -76,7 +80,7 @@ func (s *State) earned() []string {
 	add(s.Cleared >= 5, achHalf)
 	add(s.Won, achAll)
 	add(s.Score >= 12000, achTwelve)
-	add(s.Score >= 15000, achTop)
+	add(s.Score >= topScore, achTop)
 	add(s.Cleared >= 5 && s.Upgrades["rate"] == 0 && s.Upgrades["barrels"] == 0, achBare)
 	return out
 }

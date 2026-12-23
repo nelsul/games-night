@@ -24,6 +24,8 @@ extension Folia {
 		var stage = 1
 		var score = 0
 		var upgrades = Upgrades()
+		/// Upgrades of streets already taken that are still to be picked.
+		var owed = 0
 		var sound = true
 		var haptics = true
 		/// Fewer pixels and no shadows, for phones that ask for it.
@@ -35,7 +37,10 @@ extension Folia {
 			if let n = raw["seed"] as? NSNumber { seed = n.uint64Value }
 			if let n = raw["stage"] as? NSNumber { stage = min(Folia.stages, max(1, n.intValue)) }
 			if let n = raw["score"] as? NSNumber { score = max(0, n.intValue) }
-			if let u = raw["upgrades"] as? [String: Any] { upgrades = Upgrades(u) }
+			if let u = raw["upgrades"] as? [String: Any] {
+				upgrades = Upgrades(u)
+				owed = max(0, stage - 1 - upgrades.total)
+			}
 			if let b = raw["sound"] as? Bool { sound = b }
 			if let b = raw["haptics"] as? Bool { haptics = b }
 			if let b = raw["lean"] as? Bool { lean = b }
@@ -45,9 +50,10 @@ extension Folia {
 
 	/// The stage: the street in Metal, the HUD over it, and the run from one street to the next.
 	///
-	/// To the web code it emits `{type: "cleared", cleared, score, upgrades}` after each street taken (once
-	/// the upgrade is picked), and answers `{over, won, cleared, score, upgrades}` when it closes: `over`
-	/// false means the person left in the middle of a street and can come back to its start.
+	/// To the web code it emits `{type: "cleared", cleared, score, upgrades}` as each street is taken and again
+	/// once its upgrade is picked, and answers `{over, won, cleared, score, upgrades, sound}` when it closes:
+	/// `over` false means the person left in the middle of a street and can come back to its start. A run that
+	/// comes back with an upgrade still to pick is offered it first. `failed` true: Metal couldn't start here.
 	final class StageController: UIViewController, MTKViewDelegate {
 		private let config: Config
 		private let emit: ([String: Any]) -> Void
@@ -64,11 +70,13 @@ extension Folia {
 		private var score: Int
 		private var upgrades: Upgrades
 		private var cleared: Int
+		private var owed: Int
 		private var lastFrame: CFTimeInterval = 0
 		private var sinceHUD: Float = 0
 		private var clock: Float = 0
 		private var dragging = false
 		private var aimAtTouch: Float = 0
+		private var dragAtTouch: CGFloat = 0
 		private var closed = false
 		private var lastTick: [String: CFTimeInterval] = [:]
 		private let light = UIImpactFeedbackGenerator(style: .light)
@@ -84,6 +92,7 @@ extension Folia {
 			score = config.score
 			upgrades = config.upgrades
 			cleared = config.stage - 1
+			owed = config.owed
 			sim = Sim(seed: config.seed, stage: config.stage, upgrades: config.upgrades)
 			super.init(nibName: nil, bundle: nil)
 		}
@@ -109,7 +118,6 @@ extension Folia {
 			metal.autoresizingMask = [.flexibleWidth, .flexibleHeight]
 			if config.lean { metal.contentScaleFactor = min(UIScreen.main.scale, 2) }
 			view.addSubview(metal)
-			renderer = Renderer(view: metal, lean: config.lean)
 			metal.delegate = self
 
 			let hud = UIHostingController(rootView: HUD(model: model))
@@ -130,6 +138,7 @@ extension Folia {
 				guard let self else { return }
 				self.close(over: true, won: self.model.screen == .won)
 			}
+			model.later = { [weak self] in self?.close(over: false, won: false) }
 			model.toggleSound = { [weak self] in
 				guard let self else { return }
 				self.model.sound.toggle()
@@ -138,6 +147,32 @@ extension Folia {
 			audio = Audio(on: config.sound)
 			NotificationCenter.default.addObserver(self, selector: #selector(resigned), name: UIApplication.willResignActiveNotification, object: nil)
 			begin()
+			prepare()
+		}
+
+		/// Compiles the shaders and builds the models away from the main thread, with the street's name already
+		/// on screen: the first time after an install it takes a second or two.
+		private func prepare() {
+			guard let device = metal.device else { return fail() }
+			let samples = metal.sampleCount
+			let pixels = metal.colorPixelFormat
+			let lean = config.lean
+			DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+				let made = Renderer(device: device, samples: samples, pixels: pixels, lean: lean)
+				DispatchQueue.main.async {
+					guard let self, !self.closed else { return }
+					guard let made else { return self.fail() }
+					made.calm = UIAccessibility.isReduceMotionEnabled
+					made.build(stage: self.sim.stage, seed: self.config.seed)
+					self.renderer = made
+					self.lastFrame = 0
+				}
+			}
+		}
+
+		private func fail() {
+			// Not while the stage is still coming on screen, which it couldn't leave.
+			DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.close(over: false, won: false, failed: true) }
 		}
 
 		deinit {
@@ -159,26 +194,44 @@ extension Folia {
 			model.score = score
 			model.upgrades = upgrades
 			model.hint = stage == 1 && !config.autoplay
-			model.screen = .intro
+			model.danger = false
+			// An upgrade still to pick: the app was closed between the street and the choice.
+			if !offerUpgrade() {
+				model.screen = .intro
+				audio?.play(.whistle, volume: 0.8)
+			}
 			refreshHUD()
-			audio?.play(.whistle, volume: 0.8)
+		}
+
+		/// Asks for the upgrade of the last street taken, if it is still to be picked. False when none is.
+		private func offerUpgrade() -> Bool {
+			guard owed > 0 else { return false }
+			let offers = Run.offers(seed: config.seed, stage: cleared, upgrades: upgrades)
+			guard !offers.isEmpty else { return false }
+			model.screen = .choosing(offers)
+			return true
 		}
 
 		private func drag(_ translation: CGFloat, _ width: CGFloat, _ ended: Bool) {
-			guard model.screen == .playing, !config.autoplay else { return }
+			defer { if ended { dragging = false } }
+			// The cannon can be aimed while the street's name is up: it only fires once the street begins.
+			guard model.screen == .playing || model.screen == .intro, !config.autoplay else { return }
+			// From where the finger is now: it may have landed, or moved, while the street was paused.
 			if !dragging {
 				dragging = true
 				aimAtTouch = sim.aim
+				dragAtTouch = translation
 			}
 			// The street's width for about three quarters of the screen's: short thumb strokes cross it.
-			sim.aim = max(-Street.cannonReach, min(Street.cannonReach, aimAtTouch + Float(translation / max(1, width)) * Street.cannonReach * 2.7))
-			if abs(translation) > 12 { model.hint = false }
-			if ended { dragging = false }
+			sim.aim = max(-Street.cannonReach, min(Street.cannonReach, aimAtTouch + Float((translation - dragAtTouch) / max(1, width)) * Street.cannonReach * 2.7))
+			if abs(translation - dragAtTouch) > 12 { model.hint = false }
 		}
 
 		private func pause() {
 			guard model.screen == .playing else { return }
 			tap()
+			// A gesture the system cancels never says it ended.
+			dragging = false
 			model.screen = .paused
 			audio?.pause()
 		}
@@ -188,6 +241,7 @@ extension Folia {
 			audio?.resume()
 			tap()
 			lastFrame = 0
+			dragging = false
 			model.screen = .playing
 		}
 
@@ -203,23 +257,31 @@ extension Folia {
 			audio?.play(.pick)
 			if config.haptics { notice.notificationOccurred(.success) }
 			upgrades.add(kind)
+			owed -= 1
+			report()
 			advance()
 		}
 
-		/// Tells the site the street is taken (so the server keeps it) and goes to the next one.
-		private func advance() {
+		/// Tells the site where the run is, so the server keeps it.
+		private func report() {
 			emit(["type": "cleared", "cleared": cleared, "score": score, "upgrades": upgrades.json])
-			stage += 1
+		}
+
+		/// Goes to the street after the last one taken.
+		private func advance() {
+			stage = cleared + 1
 			begin()
 		}
 
-		private func close(over: Bool, won: Bool) {
+		private func close(over: Bool, won: Bool, failed: Bool = false) {
 			guard !closed else { return }
 			closed = true
 			tap()
 			audio?.stop()
 			metal.isPaused = true
-			finish(["over": over, "won": won, "cleared": cleared, "score": score, "upgrades": upgrades.json])
+			var result: [String: Any] = ["over": over, "won": won, "cleared": cleared, "score": score, "upgrades": upgrades.json, "sound": model.sound]
+			if failed { result["failed"] = true }
+			finish(result)
 		}
 
 		// MARK: A frame
@@ -236,6 +298,7 @@ extension Folia {
 			case .intro:
 				clock += dt
 				step = 0
+				sim.turn(dt)
 				if clock > 1.5 {
 					clock = 0
 					model.screen = .playing
@@ -249,25 +312,29 @@ extension Folia {
 				} else if sim.phase == .lost {
 					street(taken: false)
 				}
+			case .falling:
+				clock += dt
+				sim.step(dt)
+				renderer.react(to: sim.events, sim: sim)
+				renderer.fall = min(1, clock / 0.9)
+				if clock > 1.5 {
+					clock = 0
+					model.screen = .lost(points: lostPoints)
+				}
 			case .paused:
 				step = 0
 			case .cleared:
 				clock += dt
 				sim.step(dt)
+				renderer.react(to: sim.events, sim: sim)
 				renderer.celebrate = min(1, clock / 1.4)
 				renderer.rain(over: Street.truckZ - 6)
 				if clock > 3.2 {
 					clock = 0
 					if stage >= Folia.stages {
-						emit(["type": "cleared", "cleared": cleared, "score": score, "upgrades": upgrades.json])
 						model.screen = .won
-					} else {
-						let offers = Run.offers(seed: config.seed, stage: stage, upgrades: upgrades)
-						if offers.isEmpty {
-							advance()
-						} else {
-							model.screen = .choosing(offers)
-						}
+					} else if !offerUpgrade() {
+						advance()
 					}
 				}
 			case .won:
@@ -305,10 +372,15 @@ extension Folia {
 			if model.hp != sim.hp { model.hp = sim.hp }
 			if model.maxHP != sim.maxHP { model.maxHP = sim.maxHP }
 			let rival = 1 - sim.progress
-			if abs(model.rival - rival) > 0.004 { model.rival = rival }
+			if abs(model.rival - rival) > 0.004 || (rival == 0 && model.rival != 0) { model.rival = rival }
 			if model.folks != sim.folks.count { model.folks = sim.folks.count }
 			if model.score != score { model.score = score }
+			let danger = model.screen == .playing && sim.threat > 0 && sim.threat * 8 >= sim.hp
+			if model.danger != danger { model.danger = danger }
 		}
+
+		/// What the street where the run ended was worth, for its panel.
+		private var lostPoints = 0
 
 		private func street(taken: Bool) {
 			clock = 0
@@ -316,14 +388,16 @@ extension Folia {
 				let points = Run.clearScore(stage: stage, time: sim.time, hp: sim.hp, maxHP: sim.maxHP)
 				score += points
 				cleared = stage
+				if stage < Folia.stages { owed += 1 }
 				model.screen = .cleared(points: points)
+				report()
 				audio?.play(.cleared)
 				if config.haptics { notice.notificationOccurred(.success) }
 			} else {
-				let points = Run.lostScore(progress: sim.progress)
-				score += points
-				model.score = score
-				model.screen = .lost(points: points)
+				lostPoints = Run.lostScore(progress: sim.progress)
+				score += lostPoints
+				model.screen = .falling
+				renderer?.jolt(1)
 				audio?.play(.lost)
 				if config.haptics { notice.notificationOccurred(.error) }
 			}
