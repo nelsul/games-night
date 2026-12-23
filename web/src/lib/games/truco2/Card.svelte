@@ -13,13 +13,16 @@
 		card = null,
 		back = false,
 		scale = 1,
-		manilha = false
+		manilha = false,
+		compact = false
 	}: {
 		card?: number | null;
 		back?: boolean;
 		scale?: number;
 		/** Marks a manilha of this round with an orange edge. */
 		manilha?: boolean;
+		/** Only the rank and the suit, large: for a card too small to read otherwise. */
+		compact?: boolean;
 	} = $props();
 
 	const W = 75;
@@ -42,7 +45,8 @@
 			case '7':
 				return `${g}${NB}${NB}${g} \n${g}${NB}${g}${NB}${g} \n${g}${NB}${NB}${g}`;
 			case 'J':
-				return '\u265f';
+				// The pawn is also an emoji: the selector asks for the plain glyph, in the suit's color.
+				return '\u265f\ufe0e';
 			case 'Q':
 				return '\u265b';
 			case 'K':
@@ -62,12 +66,18 @@
 			class="card {suit.id} r{rank}"
 			class:red={suit.red}
 			class:manilha
+			class:compact
 			style="transform: scale({scale})"
 			role="img"
 			aria-label={cardName(card) + (manilha ? ', manilha' : '')}
 		>
-			<span class="rank">{rank}</span>
-			<span class="suit">{suit.glyph}<span class={kind}>{pips(rank, suit.glyph)}</span></span>
+			{#if compact}
+				<span class="big">{rank}</span>
+				<span class="big">{suit.glyph}</span>
+			{:else}
+				<span class="rank">{rank}</span>
+				<span class="suit">{suit.glyph}<span class={kind}>{pips(rank, suit.glyph)}</span></span>
+			{/if}
 		</span>
 	{:else}
 		<span class="card back" style="transform: scale({scale})" aria-hidden="true">
@@ -129,6 +139,17 @@
 			0 0 0 1.500px #fe6b01,
 			0 0 0.55em #fe6b01;
 	}
+	.compact {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+	}
+	.big {
+		font-size: 2.6em;
+		font-weight: 700;
+		line-height: 0.92;
+	}
 	.back {
 		border-color: #7a3a10;
 		background: linear-gradient(160deg, #2e1c11 0%, #150d0a 55%, #0c0709 100%);
@@ -161,7 +182,8 @@
 	/* The suits in the middle. */
 	.pips {
 		display: block;
-		margin-top: -0.8em;
+		/* Down and to the right of the corner's suit, which would read as one more of them. */
+		margin: -0.6em 0 0 0.45em;
 		text-align: center;
 		white-space: pre;
 		line-height: 0.9;

@@ -105,7 +105,7 @@ func (*Game) BotStepPaced(ctx context.Context, tx pgx.Tx, roomID string, bots []
 	}
 	rng := newRng()
 	for _, bot := range bots {
-		a := BotAction(&m.state, bot, rng)
+		a := BotAction(&m.state, bot)
 		if a == nil {
 			continue
 		}
@@ -117,18 +117,29 @@ func (*Game) BotStepPaced(ctx context.Context, tx pgx.Tx, roomID string, bots []
 	return false, 0, nil
 }
 
-// ShowTime is how long the screens take to play events, beyond a plain move (the same
-// pauses as web/src/lib/games/truco2/Truco2.svelte).
+// How long the screens take to show what an action did: the same times as `showTimes` in
+// web/src/lib/games/truco2/types.ts. Change them together.
+const (
+	// showTurn: the winning card stands out, then the cards go to whoever took the turn.
+	showTurn = 1800 * time.Millisecond
+	// showRound: everyone's result, with time to read it; longer from the fifth player on.
+	showRound     = 2600 * time.Millisecond
+	showRoundMore = 250 * time.Millisecond
+	// showDeal: the cards go round the table and the vira turns over.
+	showDeal = 1000 * time.Millisecond
+)
+
+// ShowTime is how long the screens take to play events, beyond a plain move.
 func ShowTime(events []Event) time.Duration {
 	var d time.Duration
 	for _, e := range events {
 		switch e.Type {
 		case "turn":
-			d += 1700 * time.Millisecond
+			d += showTurn
 		case "round":
-			d += 2600 * time.Millisecond
+			d += showRound + time.Duration(max(0, len(e.Results)-4))*showRoundMore
 		case "deal":
-			d += 700 * time.Millisecond
+			d += showDeal
 		}
 	}
 	return d

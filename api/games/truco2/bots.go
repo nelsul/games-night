@@ -1,39 +1,47 @@
 package truco2
 
 import (
-	"math/rand/v2"
+	"math"
 	"slices"
 )
 
 // Bot strategy, with only what a person in the bot's seat could know: its own hand, the
-// vira and what is on the table. It bets about as many turns as it has strong cards, then
-// plays to take exactly that many.
+// vira and what is on the table. It bets as many turns as its cards should take, then plays
+// to take exactly that many.
 
 // BotAction is what bot wants to do now, or nil when the table isn't waiting on it.
-func BotAction(s *State, bot string, rng *rand.Rand) *Action {
+func BotAction(s *State, bot string) *Action {
 	if s.Phase == PhaseOver || s.Current() != bot {
 		return nil
 	}
 	p := s.seat(bot)
 	if s.Phase == PhaseBet {
-		return &Action{Type: "bet", Bet: botBet(s, p, rng)}
+		return &Action{Type: "bet", Bet: botBet(s, p)}
 	}
 	return &Action{Type: "play", Card: botCard(s, p)}
 }
 
-// botBet counts the cards that should take a turn: a manilha nearly always does, an ace,
-// two or three often, more so at a small table.
-func botBet(s *State, p *Seat, rng *rand.Rand) int {
+// botBet adds up how likely each card is to take a turn: that it beats a card nobody has
+// seen, once for every rival. A round with fewer turns than cards leaves some unplayed, so
+// the sum shrinks with it.
+func botBet(s *State, p *Seat) int {
+	rivals := len(s.PlayOrder) - 1
 	want := 0.0
 	for _, c := range p.Cards {
-		switch {
-		case Rank(c) == Manilha(s.Vira):
-			want += 0.9
-		case Rank(c) >= 7:
-			want += 1.6 / float64(len(s.PlayOrder))
+		unseen, beats := 0, 0
+		for o := range DeckSize {
+			if o == s.Vira || slices.Contains(p.Cards, o) {
+				continue
+			}
+			unseen++
+			if strength(c, s.Vira) > strength(o, s.Vira) {
+				beats++
+			}
 		}
+		want += math.Pow(float64(beats)/float64(unseen), float64(rivals))
 	}
-	bet := int(want + rng.Float64()*0.8)
+	want *= min(1, float64(s.Turns)/float64(len(p.Cards)))
+	bet := int(math.Round(want))
 	options := s.BetOptions(p.ID)
 	// The nearest bet that is allowed.
 	best := options[0]

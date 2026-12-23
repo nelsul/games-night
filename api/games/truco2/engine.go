@@ -21,7 +21,7 @@ const (
 	StartCards = 5
 	DeckSize   = 40
 	// TurnTime is how long someone has to bet or play before the table may do it for them,
-	// at random.
+	// at random. It starts when the screens are done showing the last action (ShowTime).
 	TurnTime = 30 * time.Second
 )
 
@@ -167,7 +167,8 @@ func Setup(players []string, rng *rand.Rand, now time.Time) (*State, error) {
 	for _, id := range players {
 		s.Players = append(s.Players, Seat{ID: id, Lives: StartCards})
 	}
-	s.deal(rng, now)
+	s.deal(rng)
+	s.Deadline = s.deadline(now)
 	return s, nil
 }
 
@@ -182,7 +183,7 @@ func (s *State) seat(id string) *Seat {
 
 // deal starts the next round: a new vira, everyone still in gets as many cards as they
 // have lives, and the round has as many turns as its second biggest hand.
-func (s *State) deal(rng *rand.Rand, now time.Time) {
+func (s *State) deal(rng *rand.Rand) {
 	s.Round++
 	s.Turn = 1
 	deck := rng.Perm(DeckSize)
@@ -200,8 +201,13 @@ func (s *State) deal(rng *rand.Rand, now time.Time) {
 	s.TurnsLeft = s.Turns
 	s.PlayOrder = slices.Clone(s.RoundOrder)
 	s.Phase = PhaseBet
-	s.Deadline = now.Add(TurnTime)
 	s.Events = append(s.Events, Event{Type: "deal", Round: s.Round})
+}
+
+// deadline is when whoever the table waits on next runs out of time: they get the whole
+// TurnTime once the screens are done showing the action just applied.
+func (s *State) deadline(now time.Time) time.Time {
+	return now.Add(ShowTime(s.Events) + TurnTime)
 }
 
 // Current is who the table waits on: the next to bet, or the next to play a card. Empty
@@ -310,7 +316,7 @@ func (s *State) apply(userID string, a Action, now time.Time, rng *rand.Rand) er
 		p.Play = &card
 		s.Events = append(s.Events, Event{Type: "play", Player: userID, Card: &card, Auto: auto})
 		if s.Current() == "" {
-			s.endTurn(rng, now)
+			s.endTurn(rng)
 		}
 	case a.Type == "bet":
 		return ruleErr("Os blefes já foram feitos.")
@@ -320,14 +326,14 @@ func (s *State) apply(userID string, a Action, now time.Time, rng *rand.Rand) er
 		return ruleErr("Ação inválida.")
 	}
 	if s.Phase != PhaseOver {
-		s.Deadline = now.Add(TurnTime)
+		s.Deadline = s.deadline(now)
 	}
 	return nil
 }
 
 // endTurn gives the turn to its strongest card and starts the next one, with the winner
 // first, or ends the round.
-func (s *State) endTurn(rng *rand.Rand, now time.Time) {
+func (s *State) endTurn(rng *rand.Rand) {
 	var plays []Played
 	best := -1
 	var winner *Seat
@@ -363,12 +369,12 @@ func (s *State) endTurn(rng *rand.Rand, now time.Time) {
 		s.PlayOrder = append(slices.Clone(order[at:]), order[:at]...)
 		return
 	}
-	s.endRound(rng, now)
+	s.endRound(rng)
 }
 
 // endRound takes a card from everyone who missed their bet, puts out whoever has none
 // left, and deals the next round or ends the match.
-func (s *State) endRound(rng *rand.Rand, now time.Time) {
+func (s *State) endRound(rng *rand.Rand) {
 	var results []Result
 	for i := range s.Players {
 		p := &s.Players[i]
@@ -400,7 +406,7 @@ func (s *State) endRound(rng *rand.Rand, now time.Time) {
 	s.RoundOrder = slices.DeleteFunc(s.RoundOrder, func(id string) bool { return s.seat(id).Lives <= 0 })
 	s.PlayOrder = slices.Clone(s.RoundOrder)
 	if len(s.RoundOrder) >= 2 {
-		s.deal(rng, now)
+		s.deal(rng)
 		return
 	}
 	s.Phase = PhaseOver
