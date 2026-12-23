@@ -74,6 +74,18 @@
 		};
 	});
 
+	// The keyboard scrolls the page behind the sheet: it goes back to where it was.
+	$effect(() => {
+		if (wide) return;
+		const at = window.scrollY;
+		return () => {
+			const back = () => window.scrollTo({ top: at });
+			requestAnimationFrame(back);
+			// Once more when the keyboard is gone, if it was up.
+			if (window.scrollY !== at) setTimeout(back, 350);
+		};
+	});
+
 	let text = $state('');
 	let error = $state('');
 	let sending = $state(false);
@@ -238,6 +250,8 @@
 		flex-direction: column;
 		padding-bottom: var(--safe-bottom);
 		color: #fff;
+		/* The keyboard's bar is see-through: under it there is more sheet, not the page. */
+		box-shadow: 0 120px 0 #181818;
 	}
 	.sheet.typing {
 		padding-bottom: 0;
@@ -431,6 +445,7 @@
 		pointer-events: none;
 	}
 	.panel .sheet {
+		box-shadow: none;
 		pointer-events: auto;
 		max-width: 400px;
 		height: 100dvh;

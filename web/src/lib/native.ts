@@ -217,6 +217,14 @@ export async function nativeGame(game: string): Promise<number | null> {
 	return found?.available ? found.version : null;
 }
 
+// The stage on screen, if any: the page behind it can't be seen, though it counts as visible.
+let stage: Promise<void> | null = null;
+
+/** Resolves when no native stage covers the page: at once, most of the time. */
+export async function stageClosed(): Promise<void> {
+	while (stage) await stage;
+}
+
 /**
  * Opens a game's native stage with the game's own config and waits for it to close. onEvent gets
  * what the stage reports meanwhile. Resolves with the stage's result, or null when it couldn't open.
@@ -229,6 +237,8 @@ export async function playNative<R extends Record<string, unknown>>(
 	const box = await gamesNight();
 	if (!box) return null;
 	let handle: PluginListenerHandle | undefined;
+	let closed = () => {};
+	stage = new Promise((resolve) => (closed = resolve));
 	try {
 		if (onEvent) handle = await box.p.addListener('nativeGameEvent', (e) => e.game === game && onEvent(e.event));
 		// A plain copy: what's inside a $state is a Proxy, which crosses the bridge empty.
@@ -237,6 +247,8 @@ export async function playNative<R extends Record<string, unknown>>(
 	} catch {
 		return null;
 	} finally {
+		stage = null;
+		closed();
 		handle?.remove().catch(() => {});
 	}
 }
