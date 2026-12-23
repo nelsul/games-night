@@ -35,9 +35,8 @@
 
 	let map = $state<Mapa>();
 	// What floats over the map, so that it keeps what matters in what is left.
-	let plaque = $state(0);
+	let over = $state(0);
 	let under = $state(0);
-	const over = $derived(plaque + 34);
 	let side = $state(0);
 	let target = $state<{ x: number; y: number } | null>(null);
 	let together = $state(true);
@@ -168,12 +167,14 @@
 			{/if}
 		</div>
 
-		<div class="days nv-wood nv-plaque" bind:clientHeight={plaque}><Calendario /></div>
-		<div class="purse">
-			<button class="res nv-wood" onclick={() => (jogo.term = 'vela')} aria-label="{v.candles === 1 ? '1 Vela' : `${v.candles} Velas`}. O que é?"><Glifo nome="vela" size={19} />{v.candles}</button>
-			<button class="res nv-wood" onclick={() => (jogo.term = 'ouro')} aria-label="{v.purse} de ouro. Para que serve?"><Glifo nome="ouro" size={18} />{v.purse}</button>
-			<span class="season">{seasonName[v.season]}</span>
-			{#each v.omens as o (o.name)}<button class="res omen" onclick={() => jogo.open({ kind: 'calendario' })}><Glifo nome="sineta" size={15} />{o.name}</button>{/each}
+		<div class="top" bind:clientHeight={over}>
+			<div class="days nv-wood nv-plaque"><Calendario /></div>
+			<div class="purse">
+				<button class="res nv-wood" onclick={() => (jogo.term = 'vela')} aria-label="{v.candles === 1 ? '1 Vela' : `${v.candles} Velas`}. O que é?"><Glifo nome="vela" size={19} />{v.candles}</button>
+				<button class="res nv-wood" onclick={() => (jogo.term = 'ouro')} aria-label="{v.purse} de ouro. Para que serve?"><Glifo nome="ouro" size={18} />{v.purse}</button>
+				<span class="season">{seasonName[v.season]}</span>
+				{#each v.omens as o (o.name)}<button class="res omen" onclick={() => jogo.open({ kind: 'calendario' })}><Glifo nome="sineta" size={15} />{o.name}</button>{/each}
+			</div>
 		</div>
 
 		{#if hint}{#key hint}<Dica id={hint} hero={me?.id} />{/key}{/if}
@@ -281,10 +282,16 @@
 			linear-gradient(transparent calc(100% - min(270px, 45%)), rgba(38, 24, 17, 0.62));
 		pointer-events: none;
 	}
+	/* As tall as all that hangs from the top, the notch included: the map and the cards go by it. */
+	.top {
+		display: flex;
+		flex-direction: column;
+		padding-top: calc(8px + var(--safe-top));
+	}
 	.days {
 		z-index: 4;
 		width: min(100% - 128px, 420px);
-		margin: calc(8px + var(--safe-top)) auto 0;
+		margin: 0 auto;
 		padding: 5px 14px 7px;
 		container-type: inline-size;
 		animation: drop 0.4s 0.1s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
@@ -506,9 +513,11 @@
 		.bar {
 			margin-right: calc(min(400px, 27vw) + 18px);
 		}
+		.top {
+			padding-top: 12px;
+		}
 		.days {
 			align-self: center;
-			margin-top: 12px;
 			margin-left: 0;
 		}
 		aside {
