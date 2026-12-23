@@ -103,6 +103,23 @@ func TestSetupDealsEveryone(t *testing.T) {
 	}
 }
 
+func TestBigTablesGetHalfAsManyCardsAgain(t *testing.T) {
+	small, _ := deckCounts(5)
+	big, _ := deckCounts(6)
+	for _, kind := range Kinds {
+		// 4 become 6; 5 become 8 (7.5 rounded up).
+		if want := (small[kind]*3 + 1) / 2; big[kind] != want {
+			t.Errorf("%s: %d cards for 6 people, want %d", kind, big[kind], want)
+		}
+	}
+	// What is left to draw after the deal, spare Dives and Jaguars included.
+	for n, want := range map[int]int{5: 16, 6: 35, 7: 29, 8: 23} {
+		if got := len(setup(t, n, 1).Deck); got != want {
+			t.Errorf("n=%d: a deck of %d, want %d", n, got, want)
+		}
+	}
+}
+
 func TestOnlyTheCurrentPlayerPlaysAndDraws(t *testing.T) {
 	s := setup(t, 3, 1)
 	cur := s.current()
@@ -143,6 +160,59 @@ func TestNemVemWindowAndChains(t *testing.T) {
 		t.Fatalf("turn %s pending %+v", s.current(), s.Pending)
 	}
 	mustFail(t, s, a, Action{Type: "nope"}, t0.Add(10*time.Second)) // nothing to cancel
+}
+
+// Two people cancel the same card at once: the second one meant to cancel the card, not
+// the first Nem Vem, so it is refused and stays in their hand.
+func TestNemVemOnAStateThatChanged(t *testing.T) {
+	s := setup(t, 3, 2)
+	cur := s.current()
+	a := s.Players[s.nextAlive(s.Turn)]
+	b := s.Players[s.nextAlive(s.nextAlive(s.Turn))]
+	nap := give(s, cur, Nap)
+	must(t, s, cur, Action{Type: "play", Cards: []int{nap.ID}}, t0)
+	give(s, a, Nope)
+	give(s, b, Nope)
+	saw := ViewFor(s, a, t0).Pending.Deadline
+	must(t, s, a, Action{Type: "nope", Deadline: &saw}, t0.Add(time.Second))
+	mustFail(t, s, b, Action{Type: "nope", Deadline: &saw}, t0.Add(time.Second+50*time.Millisecond))
+	if !s.Pending.Canceled() {
+		t.Fatal("the card should stay canceled")
+	}
+	// Having seen it canceled, a Nem Vem on the Nem Vem still works.
+	saw = ViewFor(s, b, t0).Pending.Deadline
+	must(t, s, b, Action{Type: "nope", Deadline: &saw}, t0.Add(2*time.Second))
+	if s.Pending.Canceled() {
+		t.Fatal("the card should be valid again")
+	}
+}
+
+// The view never offers a Nem Vem that would undo what the player just did.
+func TestCanNope(t *testing.T) {
+	s := setup(t, 3, 2)
+	cur := s.current()
+	a := s.Players[s.nextAlive(s.Turn)]
+	b := s.Players[s.nextAlive(s.nextAlive(s.Turn))]
+	for _, p := range s.Players {
+		give(s, p, Nope)
+		give(s, p, Nope)
+	}
+	nap := give(s, cur, Nap)
+	want := func(step string, ps ...string) {
+		t.Helper()
+		for _, p := range s.Players {
+			if got := ViewFor(s, p, t0).Me.CanNope; got != slices.Contains(ps, p) {
+				t.Errorf("%s: %s can nope = %v", step, p, got)
+			}
+		}
+	}
+	want("nothing played")
+	must(t, s, cur, Action{Type: "play", Cards: []int{nap.ID}}, t0)
+	want("my own card", a, b)
+	must(t, s, a, Action{Type: "nope"}, t0)
+	want("canceled by a", cur, b)
+	must(t, s, cur, Action{Type: "nope"}, t0)
+	want("valid again thanks to its owner", a, b)
 }
 
 func TestCanceledCardDoesNothing(t *testing.T) {

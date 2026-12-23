@@ -19,6 +19,8 @@ export interface PendingView {
 	target?: string;
 	ask?: string;
 	nopes: number;
+	/** When it takes effect. New with every card and every Nem Vem, so it also names this
+	 * state of the table: a Nem Vem sends it back to say what it is answering. */
 	deadline: string;
 }
 
@@ -56,6 +58,8 @@ export interface MatchView {
 
 export interface CardInfo {
 	name: string;
+	/** For small cards, where the picture already says it's a capybara. */
+	short?: string;
 	text: string;
 	color: string;
 }
@@ -69,11 +73,11 @@ export const cardInfo: Record<string, CardInfo> = {
 	peek: { name: 'Binóculo', color: '#2e9e5b', text: 'Veja as 3 cartas do topo do monte, só você.' },
 	swirl: { name: 'Redemoinho', color: '#2b5f8a', text: 'Embaralha o monte.' },
 	cuddle: { name: 'Cafuné', color: '#d94f8a', text: 'Alguém escolhe uma carta da mão e te dá.' },
-	orange: { name: 'Capivara de Laranja', color: '#ff9f1c', text: 'Sozinha não faz nada. Par rouba uma carta; trinca pede a carta que quiser.' },
-	shades: { name: 'Capivara de Óculos', color: '#444b5a', text: 'Sozinha não faz nada. Par rouba uma carta; trinca pede a carta que quiser.' },
-	dj: { name: 'Capivara DJ', color: '#9b3dd1', text: 'Sozinha não faz nada. Par rouba uma carta; trinca pede a carta que quiser.' },
-	spa: { name: 'Capivara no Ofurô', color: '#1fa3a3', text: 'Sozinha não faz nada. Par rouba uma carta; trinca pede a carta que quiser.' },
-	surf: { name: 'Capivara Surfista', color: '#3d7be5', text: 'Sozinha não faz nada. Par rouba uma carta; trinca pede a carta que quiser.' }
+	orange: { name: 'Capivara de Laranja', short: 'Laranja', color: '#ff9f1c', text: 'Sozinha não faz nada. Par rouba uma carta; trinca pede a carta que quiser.' },
+	shades: { name: 'Capivara de Óculos', short: 'Óculos', color: '#444b5a', text: 'Sozinha não faz nada. Par rouba uma carta; trinca pede a carta que quiser.' },
+	dj: { name: 'Capivara DJ', short: 'DJ', color: '#9b3dd1', text: 'Sozinha não faz nada. Par rouba uma carta; trinca pede a carta que quiser.' },
+	spa: { name: 'Capivara no Ofurô', short: 'Ofurô', color: '#1fa3a3', text: 'Sozinha não faz nada. Par rouba uma carta; trinca pede a carta que quiser.' },
+	surf: { name: 'Capivara Surfista', short: 'Surfista', color: '#3d7be5', text: 'Sozinha não faz nada. Par rouba uma carta; trinca pede a carta que quiser.' }
 };
 
 export const capys = ['orange', 'shades', 'dj', 'spa', 'surf'];

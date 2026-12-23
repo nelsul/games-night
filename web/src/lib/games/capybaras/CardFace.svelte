@@ -4,11 +4,12 @@
 	import { cardInfo } from './types';
 	let { kind, width = 92, text = false }: { kind: string; width?: number; text?: boolean } = $props();
 	const info = $derived(cardInfo[kind] ?? { name: kind, text: '', color: '#666' });
+	const small = $derived(width < 84);
 </script>
 
 <span class="cf" style="--w: {width}px; --c: {info.color}">
 	<span class="art"><CardArt {kind} size={width * 0.78} /></span>
-	<span class="name">{info.name}</span>
+	<span class="name" class:small>{small ? (info.short ?? info.name) : info.name}</span>
 	{#if text}<span class="text">{info.text}</span>{/if}
 </span>
 
@@ -40,6 +41,13 @@
 		line-height: 1.05;
 		text-align: center;
 		color: color-mix(in srgb, var(--c) 70%, #2b1a0e);
+	}
+	/* One word on a small card: as big as fits, over the card's own padding. */
+	.name.small {
+		font-size: max(8.5px, calc(var(--w) * 0.142));
+		letter-spacing: -0.02em;
+		margin-inline: -4px;
+		white-space: nowrap;
 	}
 	.text {
 		font-size: calc(var(--w) * 0.085);

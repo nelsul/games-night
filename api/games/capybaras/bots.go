@@ -40,6 +40,8 @@ func BotAction(s *State, bot string, now time.Time, rng *rand.Rand) *Action {
 			if rng.Float64() < 0.3 {
 				i = rng.IntN(len(s.Deck) + 1)
 			}
+			// With turns left after this one, the next cards are the bot's own.
+			i = min(len(s.Deck), max(i, s.TurnsLeft-1))
 			return &Action{Type: "hide", Index: i}
 		}
 		return nil
