@@ -1,14 +1,21 @@
+<script module lang="ts">
+	// Where the page was before a tip scrolled it, until it is put back. Shared by the tips,
+	// which follow one another: the last one to go puts it back.
+	let home: number | null = null;
+	let goHome: ReturnType<typeof setTimeout> | undefined;
+</script>
+
 <script lang="ts">
 	// A floating tip balloon that points at the element marked data-tip="<anchor>". It
 	// sits above the element when there is room, below otherwise, and always inside the
 	// screen. It does not block the page: the player can still tap the buttons around it.
-	// It never covers an element marked data-tip-clear (the buttons of a choice on a
-	// clock): when it can't sit clear of them it waits, hidden, until they go, and it
-	// doesn't scroll the page away from them either.
-	import { onDestroy } from 'svelte';
+	// It never covers an element marked data-tip-clear (the buttons the table is waiting
+	// on): when it can't sit clear of them it waits, hidden, until they go, and it doesn't
+	// scroll the page away from them either. A page it did scroll goes back when it closes.
+	import { onDestroy, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { fly } from 'svelte/transition';
-	import { ms } from '$lib/feel.svelte';
+	import { ms, reducedMotion } from '$lib/feel.svelte';
 	import type { Tip } from './tips';
 
 	let { tip, onok, onoff }: { tip: Tip; onok: () => void; onoff: () => void } = $props();
@@ -20,19 +27,29 @@
 	let box = $state<HTMLDivElement>();
 	let pos = $state({ top: 0, left: 12, arrow: 40, below: false, ready: false });
 	let scrolled = false;
+	let left = 0; // where its own scroll left the page
+
+	// It waits for the screen to be still this long: a moment between two bots' plays is too short
+	// to read anything in.
+	const SETTLE = 700;
+	let since = 0;
 
 	function place() {
+		if (!box || !tip) return; // on its way out
+		if (performance.now() - since < SETTLE) return;
 		const el = document.querySelector<HTMLElement>(`[data-tip="${tip.anchor}"]`);
-		if (!box) return;
 		const vw = document.documentElement.clientWidth;
 		const vh = window.innerHeight;
 		const w = Math.min(320, vw - 24);
 		const h = box.offsetHeight;
 		const keep = document.querySelector('[data-tip-clear]')?.getBoundingClientRect();
-		// Brings what it talks about into view, once, unless a choice on a clock is showing.
+		// Brings what it talks about into view, once, unless the table is waiting on a choice.
 		if (!keep && !scrolled) {
 			scrolled = true;
+			clearTimeout(goHome);
+			home ??= window.scrollY;
 			el?.scrollIntoView({ block: 'nearest' });
+			left = window.scrollY;
 		}
 		// A balloon at this top stays on screen and off the buttons it must leave clear.
 		const clear = (top: number) => !keep || (top >= 8 && top + h <= vh - 8 && (top + h <= keep.top - 4 || top >= keep.bottom + 4));
@@ -43,24 +60,27 @@
 		}
 		const r = el.getBoundingClientRect();
 		const cx = Math.min(Math.max(r.left + r.width / 2, 24), vw - 24);
-		const left = Math.min(Math.max(cx - w / 2, 12), vw - w - 12);
+		const x = Math.min(Math.max(cx - w / 2, 12), vw - w - 12);
 		if (keep) {
 			const above = r.top - h - 12;
 			const under = r.bottom + 12;
 			const top = clear(above) ? above : clear(under) ? under : null;
-			pos = top === null ? { ...pos, ready: false } : { top, left, arrow: cx - left, below: top === under, ready: true };
+			pos = top === null ? { ...pos, ready: false } : { top, left: x, arrow: cx - x, below: top === under, ready: true };
 			return;
 		}
 		const roomAbove = r.top - 12;
 		const below = roomAbove < h + 12;
 		let top = below ? r.bottom + 12 : r.top - h - 12;
 		top = Math.min(Math.max(top, 8), vh - h - 8);
-		pos = { top, left, arrow: cx - left, below, ready: true };
+		pos = { top, left: x, arrow: cx - x, below, ready: true };
 	}
 
 	$effect(() => {
 		void tip.id;
-		requestAnimationFrame(place);
+		since = performance.now();
+		pos = untrack(() => ({ ...pos, ready: false }));
+		const t = setTimeout(place, SETTLE + 20);
+		return () => clearTimeout(t);
 	});
 	const onMove = () => place();
 	if (typeof window !== 'undefined') {
@@ -70,6 +90,15 @@
 	const again = setInterval(place, 500); // the page moves under it as the match goes on
 	onDestroy(() => {
 		clearInterval(again);
+		if (scrolled && home !== null) {
+			const top = home;
+			const stayed = Math.abs(window.scrollY - left) < 2; // the person didn't scroll on
+			// A moment later, in case another tip comes up right away.
+			goHome = setTimeout(() => {
+				home = null;
+				if (stayed && document.querySelector('.ct')) window.scrollTo({ top, behavior: reducedMotion ? 'auto' : 'smooth' });
+			}, 80);
+		}
 		if (typeof window !== 'undefined') {
 			window.removeEventListener('resize', onMove);
 			window.removeEventListener('scroll', onMove, true);

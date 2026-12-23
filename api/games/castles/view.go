@@ -44,6 +44,7 @@ type Me struct {
 // and the Herald's draw never leave the server (until the end, when every hand opens).
 type View struct {
 	Phase      string            `json:"phase"`
+	Step       int               `json:"step"` // this moment's number, sent back with an answer to it (Action.Step)
 	Players    []PlayerView      `json:"players"`
 	Turn       string            `json:"turn"`
 	Pending    *PendingView      `json:"pending,omitempty"`
@@ -62,6 +63,7 @@ type View struct {
 func ViewFor(s *State, p string, now time.Time) View {
 	v := View{
 		Phase:      s.Phase,
+		Step:       s.Step,
 		Turn:       s.Current(),
 		Deck:       len(s.Deck),
 		Copies:     Copies(len(s.Players)),

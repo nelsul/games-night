@@ -4,13 +4,16 @@
 	// the server to close the window once it ends, and shows the beginner tips.
 	import { onDestroy, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { cubicOut } from 'svelte/easing';
 	import { fade, fly, slide } from 'svelte/transition';
 	import { dialog } from '$lib/dialog';
-	import { feel, haptic, ms, saveFeel, sound } from '$lib/feel.svelte';
+	import { feel, haptic, ms, reducedMotion, saveFeel, sound } from '$lib/feel.svelte';
 	import { api, ApiError, type Room, type RoomPlayer } from '$lib/api';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Title from './Title.svelte';
+	import Count from './Count.svelte';
+	import FlyingCoins from './FlyingCoins.svelte';
 	import CardBack from './art/CardBack.svelte';
 	import NoteCard from './NoteCard.svelte';
 	import RoleArt from './art/RoleArt.svelte';
@@ -21,6 +24,7 @@
 	import Intro from './Intro.svelte';
 	import Reference from './Reference.svelte';
 	import Tip from './Tip.svelte';
+	import { coinMove, lastResult, MAX_QUEUE, resultsOf, type Result } from './moments';
 	import { applyEvents, loadNotes, saveNotes, type Notes } from './notes';
 	import { markSeen, seenTips, setTipsOff, tips, tipsOff, type Tip as TipT } from './tips';
 	import { blocksOf, kindInfo, kinds, roleInfo, roles, type Card, type GameEvent, type Kind, type MatchView, type Role } from './types';
@@ -34,7 +38,8 @@
 		onchat,
 		onleave,
 		unread = 0,
-		onplayer
+		onplayer,
+		onmoment
 	}: {
 		room: Room;
 		match: MatchView;
@@ -45,6 +50,7 @@
 		onleave: () => void;
 		unread?: number;
 		onplayer?: (userId: string) => void;
+		onmoment?: (on: boolean) => void;
 	} = $props();
 
 	const people = $derived(Object.fromEntries(room.players.map((p) => [p.id, p])) as Record<string, RoomPlayer>);
@@ -57,24 +63,56 @@
 	// "Toque" on a phone, "clique" with a mouse.
 	const mouse = new MediaQuery('(hover: hover) and (pointer: fine)');
 	const tap = $derived(mouse.current ? 'clique' : 'toque');
+	// An iPhone SE in Safari: everything a bit closer, so the choice at hand fits.
+	const short = new MediaQuery('(max-height: 640px)');
 	const fallbackUser = (id: string) => ({ id, name: '?', avatar_url: '' });
 
 	const mine = $derived(match.players.find((p) => p.id === me));
 	const myTurn = $derived(match.phase === 'turn' && match.turn === me && !match.me.out);
 	const can = $derived(new Set(match.me.can));
+	const topSeq = $derived(match.events.length ? match.events[match.events.length - 1].seq : 0);
+	// The table waits on me: a window I may answer, my turn, a card to choose.
+	const asks = $derived(can.size > 0 && match.phase !== 'over');
+	// Which moment this is. It changes with every phase, even when the card looks the same.
+	const moment = $derived(`${match.phase}:${match.step ?? topSeq}`);
 
 	// ---- Talking to the server ----
 	let error = $state('');
 	let busy = $state(false);
 	let confirmStop = $state(false);
 
+	// When the table moves on, the buttons under a finger change what they do. For a moment
+	// they do nothing: the second tap of a double tap was answering what was there before.
+	const HOLD = 500;
+	let still = $state(false);
+	let heldTimer: ReturnType<typeof setTimeout> | undefined;
+	function hold() {
+		still = true;
+		clearTimeout(heldTimer);
+		heldTimer = setTimeout(() => (still = false), HOLD);
+	}
+	let heldFor = '';
+	let asked = false;
+	$effect.pre(() => {
+		const m = moment;
+		const a = asks;
+		untrack(() => {
+			if (m !== heldFor && (a || asked)) hold();
+			heldFor = m;
+			asked = a;
+		});
+	});
+	onDestroy(() => clearTimeout(heldTimer));
+
 	async function act(action: Record<string, unknown>, quiet = false) {
 		if (!quiet) {
+			if (busy || still) return false;
 			error = '';
 			busy = true;
 		}
 		try {
-			onroom(await api.post<Room>(`/rooms/${room.code}/action`, action));
+			// The server refuses an answer to a moment that is already gone.
+			onroom(await api.post<Room>(`/rooms/${room.code}/action`, { ...action, step: match.step }));
 			return true;
 		} catch (err) {
 			if (!quiet) {
@@ -86,6 +124,12 @@
 			if (!quiet) busy = false;
 		}
 	}
+
+	$effect(() => {
+		if (!error) return;
+		const t = setTimeout(() => (error = ''), 5000);
+		return () => clearTimeout(t);
+	});
 
 	async function stop() {
 		confirmStop = false;
@@ -116,16 +160,18 @@
 	const windowMs = $derived(match.options.react_seconds * 1000);
 
 	// When the countdown ends, ask the server to close the window. The actor's phone asks
-	// first; everyone else a moment later, in case that phone is asleep.
-	let asked = '';
+	// first; everyone else a moment later, in case that phone is asleep. It asks again while
+	// the window is still open: with one person and bots, nobody else would.
+	const due = $derived(deadline && remaining <= 0 ? deadline : '');
+	const mineIsDue = $derived(match.pending?.actor === me);
 	$effect(() => {
-		const d = deadline;
-		if (!d || remaining > 0 || asked === d) return;
-		asked = d;
-		const wait = match.pending?.actor === me ? 0 : 400 + Math.random() * 900;
-		setTimeout(() => {
-			if (match.pending?.deadline === d) act({ type: 'resolve' }, true);
-		}, wait);
+		if (!due) return;
+		const ask = () => {
+			act({ type: 'resolve' }, true);
+			t = setTimeout(ask, 2000);
+		};
+		let t = setTimeout(ask, mineIsDue ? 0 : 400 + Math.random() * 900);
+		return () => clearTimeout(t);
 	});
 
 	// ---- Choosing an action ----
@@ -137,21 +183,35 @@
 	const ready = $derived(!!choosing && (!kindInfo[choosing].target || !!target) && (!needsGuess || !!guess));
 
 	function choose(k: Kind) {
-		if (!can.has(k) || busy) return;
+		if (!can.has(k) || busy || still) return;
 		sound('tap');
 		if (!kindInfo[k].target) {
 			act({ type: k });
 			return;
 		}
 		choosing = k;
+		hold(); // the sheet's buttons come up under the same finger
 		guess = '';
 		target = targets.length === 1 ? targets[0].id : '';
+	}
+	// The guess comes after the target: with many rivals it is further down the sheet.
+	let guessEl = $state<HTMLElement>();
+	// Picking scrolls the sheet: the second tap of a double tap would fall on someone else.
+	let pickedAt = 0;
+	function pickTarget(id: string) {
+		if (target && id !== target && performance.now() - pickedAt < 500) return;
+		pickedAt = performance.now();
+		target = id;
+		sound('tap');
+		if (needsGuess && !guess) guessEl?.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
 	}
 	async function confirmAction() {
 		if (!choosing || !ready) return;
 		const a: Record<string, unknown> = { type: choosing, target };
 		if (needsGuess) a.guess = guess;
+		sending = true;
 		if (await act(a)) choosing = null;
+		sending = false;
 	}
 	$effect(() => {
 		if (!myTurn) choosing = null;
@@ -165,9 +225,16 @@
 		return n;
 	});
 
+	// What the target sheet shows. It keeps still from "Confirmar" on: the answer comes while it
+	// is closing, and a rival who fell or a card turned up there would give the result away.
+	let sending = $state(false);
+	let sheet = $state.raw<{ targets: typeof targets; inSight: typeof inSight }>({ targets: [], inSight: {} });
+	$effect.pre(() => {
+		if (choosing && !sending) sheet = { targets, inSight };
+	});
+
 	// ---- My guesses about the rivals' cards (only on this phone) ----
 	const seatIds = $derived(match.players.map((p) => p.id));
-	const topSeq = $derived(match.events.length ? match.events[match.events.length - 1].seq : 0);
 	let notes = $state<Notes>({});
 	let noteSeq = 0;
 	untrack(() => {
@@ -209,7 +276,7 @@
 	}
 	// A rival who is out, or a match that ended, has nothing left to guess.
 	$effect(() => {
-		if (noting && (match.phase === 'over' || !notingSeat || notingSeat.out || noting.slot >= notingSeat.standing)) noting = null;
+		if (noting && (ended || !notingSeat || notingSeat.out || noting.slot >= notingSeat.standing)) noting = null;
 	});
 	const firstRival = $derived(match.players.find((p) => p.id !== me && !p.out)?.id);
 
@@ -220,7 +287,7 @@
 	});
 	function toggleKeep(id: number) {
 		if (keep.includes(id)) keep = keep.filter((x) => x !== id);
-		else if (keep.length < match.me.keep) keep = [...keep, id];
+		else keep = [...keep, id].slice(-match.me.keep); // one too many: the first picked gives way
 		sound('tap');
 	}
 	const standing = $derived(match.me.hand.filter((c) => !c.lost));
@@ -231,10 +298,14 @@
 		flipped = flipped.includes(id) ? flipped.filter((x) => x !== id) : [...flipped, id];
 		sound('tap');
 	}
-	// Owing a card: turn them all face up, so the tap picks the one to lose.
+	// Owing a card: turn them all face up. A tap picks the one to lose; since it is lost for
+	// good, a button that names it confirms.
+	let giving = $state(0);
 	$effect(() => {
 		if (can.has('lose')) flipped = [];
+		else giving = 0;
 	});
+	const givingCard = $derived(standing.find((c) => c.id === giving));
 	const actsOf = (r: Role) => kinds.filter((k) => kindInfo[k].claim === r);
 	// The action tiles: what everyone may do first, then what each character does.
 	const everyoneKinds = kinds.filter((k) => !kindInfo[k].claim);
@@ -268,6 +339,20 @@
 		if (pd.claim) s += `, afirmando ser ${roleName(pd.claim)}`;
 		return s + '.';
 	}
+	// What letting it pass means for me, on the button that does it.
+	const pass = $derived.by((): { text: string; note?: string } => {
+		const plain = { text: 'Deixar passar' };
+		if (!pd) return plain;
+		if (match.phase === 'challenge' && pd.target === me) return { text: 'Não duvidar', note: 'você ainda pode bloquear' };
+		if (match.phase === 'block' && pd.target === me) {
+			if (pd.kind === 'ambush') return { text: `Aceitar: perder ${mine?.standing === 1 ? 'sua última' : 'uma'} carta` };
+			const n = Math.min(2, mine?.coins ?? 0);
+			return n ? { text: `Aceitar: perder ${n} ${n === 1 ? 'moeda' : 'moedas'}` } : { ...plain, note: 'você não tem moedas' };
+		}
+		if (match.phase === 'block_challenge' && pd.actor === me)
+			return { text: 'Aceitar o bloqueio', note: pd.kind === 'ambush' ? 'as 3 moedas já foram gastas' : undefined };
+		return plain;
+	});
 	const question = $derived.by(() => {
 		if (!pd) return '';
 		switch (match.phase) {
@@ -293,7 +378,7 @@
 			case 'income':
 				return `${P} fez a Colheita: +1.`;
 			case 'coins':
-				return e.kind === 'steal' ? `${P} saqueou ${e.n} de ${T}.` : `${P} ganhou ${e.n} ${e.n === 1 ? 'moeda' : 'moedas'}.`;
+				return e.kind === 'steal' ? (e.n ? `${P} saqueou ${e.n} de ${T}.` : `${P} saqueou ${T}, mas não rendeu nada.`) : `${P} ganhou ${e.n} ${e.n === 1 ? 'moeda' : 'moedas'}.`;
 			case 'challenge':
 				return e.ok ? `${P} duvidou de ${T}: era blefe!` : `${P} duvidou de ${T}, mas era verdade.`;
 			case 'proved':
@@ -318,7 +403,13 @@
 		}
 		return '';
 	}
-	const story = $derived(match.events.slice(-6).reverse());
+	// Who won is not news until the last result had its time on the card.
+	const story = $derived(
+		match.events
+			.filter((e) => ended || e.type !== 'win')
+			.slice(-6)
+			.reverse()
+	);
 	// Each player has a color, by seat, so their moves are easy to tell apart. Seven hues
 	// spread around the wheel, all light enough to read on the night ground; gold is left
 	// out, since it means "now".
@@ -356,6 +447,136 @@
 		}
 	}
 
+	// ---- What just happened ----
+	// Each result shows on the card of the moment before the next question, unless that
+	// question is mine: then it stays above it, small, and the buttons are there at once.
+	let queue = $state.raw<Result[]>([]);
+	let pinned = $state.raw<Result[]>([]);
+	const showing = $derived(queue[0]);
+	const ended = $derived(match.phase === 'over' && !showing);
+	let told = untrack(() => topSeq);
+	let toldMoment = '';
+	$effect.pre(() => {
+		const m = moment;
+		const a = asks;
+		const evs = match.events;
+		untrack(() => {
+			const news = resultsOf(evs.filter((e) => e.seq > told), name);
+			told = topSeq;
+			const next = news.length ? [...queue.filter((r) => !r.small), ...news].slice(-MAX_QUEUE) : queue;
+			if (m !== toldMoment) pinned = a ? next : [];
+			toldMoment = m;
+			if (a) queue = [];
+			else if (news.length) queue = next;
+		});
+	});
+	$effect(() => {
+		if (!showing) return;
+		const t = setTimeout(() => (queue = queue.slice(1)), showing.hold);
+		return () => clearTimeout(t);
+	});
+	// Nothing covers the last result of the match.
+	const closing = $derived(match.phase === 'over' && !ended);
+	$effect(() => {
+		if (!closing) return;
+		onmoment?.(true);
+		return () => onmoment?.(false);
+	});
+
+	// Coins fly between seats and the treasury, and a seat that is hit shakes.
+	let seatsEl = $state<HTMLUListElement>();
+	let momentEl = $state<HTMLDivElement>();
+	let air = $state<FlyingCoins>();
+	let struck = $state('');
+	let struckTimer: ReturnType<typeof setTimeout> | undefined;
+	let flyingUntil = 0;
+	let moved = untrack(() => topSeq);
+	function strike(id = '', wait: number) {
+		clearTimeout(struckTimer);
+		struckTimer = setTimeout(() => {
+			struck = id;
+			struckTimer = setTimeout(() => (struck = ''), 1500);
+		}, wait);
+	}
+	const seatOf = (id: string) => seatsEl?.querySelector<HTMLElement>(`[data-seat="${id}"]`);
+	$effect(() => {
+		const evs = match.events;
+		untrack(() => {
+			for (const e of evs) {
+				if (e.seq <= moved) continue;
+				const c = coinMove(e);
+				if (c) {
+					air?.fly(c.from ? seatOf(c.from)?.querySelector('.coins') : momentEl, c.to ? seatOf(c.to)?.querySelector('.coins') : momentEl, c.n);
+					flyingUntil = Date.now() + 1000;
+				}
+				if (e.type === 'siege') strike(e.target, ms(700)); // once its coins are paid
+				else if (e.type === 'lose' && e.kind !== 'siege') strike(e.player, 0);
+			}
+			moved = topSeq;
+		});
+	});
+	onDestroy(() => clearTimeout(struckTimer));
+
+	// With a full table the seats run off the side: whoever matters now is kept in view.
+	const focused = $derived.by(() => {
+		if (struck) return struck;
+		if (match.phase === 'block' && pd?.target) return pd.target;
+		if (match.phase === 'block_challenge' && pd?.blocker) return pd.blocker;
+		if (match.phase === 'lose' && match.loser) return match.loser;
+		return match.phase === 'over' ? (match.winner ?? '') : match.turn;
+	});
+	$effect(() => {
+		const id = focused;
+		const t = setTimeout(
+			() => {
+				const li = seatOf(id);
+				if (!li || !seatsEl) return;
+				seatsEl.scrollTo({ left: li.offsetLeft - (seatsEl.clientWidth - li.offsetWidth) / 2, behavior: reducedMotion ? 'auto' : 'smooth' });
+			},
+			struck ? 0 : Math.max(0, flyingUntil - Date.now())
+		);
+		return () => clearTimeout(t);
+	});
+
+	// Someone reading the history further down sees when the table asks them something.
+	$effect(() => {
+		void moment;
+		if (asks) momentEl?.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
+	});
+
+	// The hand and the history stay under the card of the moment, which grows and shrinks:
+	// they glide to their new place instead of jumping, passing under it.
+	let handEl = $state<HTMLElement>();
+	let storyEl = $state<HTMLElement>();
+	let tops: { el: HTMLElement; top: number }[] = [];
+	const layout = $derived(`${moment} ${asks} ${showing?.seq} ${ended}`);
+	$effect.pre(() => {
+		void layout;
+		tops = untrack(() => [handEl, storyEl]).flatMap((el) => (el ? [{ el, top: el.offsetTop }] : []));
+	});
+	$effect(() => {
+		void layout;
+		for (const { el, top } of tops) {
+			const by = el.isConnected ? top - el.offsetTop : 0;
+			if (by && !reducedMotion) el.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+		}
+	});
+
+	// The first cards come one by one; a page opened later finds them on the table.
+	let dealing = $state(untrack(() => !match.events.length && match.phase === 'turn'));
+	const dealt = setTimeout(() => (dealing = false), 2000);
+	onDestroy(() => clearTimeout(dealt));
+
+	// A card that falls turns over in its seat, from its back to its face.
+	function turnOver(_: Element) {
+		return {
+			delay: ms(250),
+			duration: ms(500),
+			easing: cubicOut,
+			css: (t: number) => `transform: perspective(240px) rotateY(${(1 - t) * 180}deg) scale(${1 + 0.25 * Math.sin(t * Math.PI)})`
+		};
+	}
+
 	// A sound and a buzz for the moments that matter to me.
 	let lastSeq = $state(-1);
 	$effect(() => {
@@ -371,11 +592,31 @@
 				sound('lose');
 				haptic('warning');
 			} else if (e.type === 'lose' || e.type === 'siege') sound('reveal');
-			else if (e.type === 'win') sound('win');
 			else if (e.type === 'challenge') sound('vote');
 		}
 		lastSeq = top;
 	});
+	let wasEnded = untrack(() => match.phase === 'over');
+	$effect(() => {
+		if (ended && !wasEnded) sound('win');
+		wasEnded = ended;
+	});
+	// My card that just fell, marked while it turns grey.
+	let fallen = $state(0);
+	let fallenTimer: ReturnType<typeof setTimeout> | undefined;
+	let lostIds: number[] | null = null;
+	$effect(() => {
+		const ids = match.me.hand.filter((c) => c.lost).map((c) => c.id);
+		untrack(() => {
+			const id = lostIds && ids.find((x) => !lostIds!.includes(x));
+			lostIds = ids;
+			if (!id) return;
+			fallen = id;
+			clearTimeout(fallenTimer);
+			fallenTimer = setTimeout(() => (fallen = 0), 900);
+		});
+	});
+	onDestroy(() => clearTimeout(fallenTimer));
 	// A claim of mine that was doubted and held: the card I showed went back into the
 	// deck and a fresh one took its place. Marked for a moment, or the swap goes unseen.
 	let fresh = $state<number | null>(null);
@@ -416,13 +657,20 @@
 	let showRef = $state(false);
 	let off = $state(tipsOff());
 	let seen = $state(seenTips());
-	// The walkthrough opens once, on the first match this phone sees (if the host left
-	// the tips on); later changes to the match don't reopen it.
-	untrack(() => {
+	// The walkthrough opens once, on the first match this phone sees (if the host left the
+	// tips on). It waits for a moment with no clock behind it: this player's turn, which has
+	// no limit and holds the table.
+	let introDue = untrack(() => {
 		try {
-			showIntro = match.options.tips && localStorage.getItem(INTRO) !== '1' && match.phase !== 'over';
+			return match.options.tips && localStorage.getItem(INTRO) !== '1';
 		} catch {
-			showIntro = match.options.tips;
+			return match.options.tips;
+		}
+	});
+	$effect(() => {
+		if (introDue && !match.me.out && (myTurn || (!match.options.react_seconds && match.phase !== 'over'))) {
+			introDue = false;
+			showIntro = true;
 		}
 	});
 	function closeIntro() {
@@ -442,9 +690,28 @@
 		showIntro = true;
 	}
 	const dialogOpen = $derived(showIntro || showRef || !!choosing || !!noting || confirmStop);
+	// Safari paints the strip under its bottom bar with the color of what is fixed there, and
+	// keeps a sheet's parchment after the sheet is gone. A thin strip of the page's own
+	// ground, for a moment, gives the color back.
+	let ground = $state(false);
+	let wasOpen = false;
+	$effect(() => {
+		if (dialogOpen) {
+			wasOpen = true;
+			return;
+		}
+		if (!wasOpen) return;
+		wasOpen = false;
+		ground = true;
+		const t = setTimeout(() => (ground = false), 1500);
+		return () => {
+			clearTimeout(t);
+			ground = false;
+		};
+	});
 	// Never over a dialog.
 	const tip = $derived.by((): TipT | null => {
-		if (!match.options.tips || off || dialogOpen || match.phase === 'over') return null;
+		if (!match.options.tips || off || dialogOpen || showing || match.phase === 'over') return null;
 		return tips.find((t) => !seen.has(t.id) && t.when(match, me)) ?? null;
 	});
 	function tipOk() {
@@ -485,6 +752,7 @@
 		return [match.winner!, ...rest, ...outOrder.reverse()].filter(Boolean);
 	});
 	const handOf = (id: string): Card[] => match.hands?.[id] ?? [];
+	const how = $derived(match.phase === 'over' ? lastResult(match.events, name) : '');
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -505,22 +773,22 @@
 		</span>
 	</header>
 
-	<ul class="seats" aria-label="Lordes na mesa" data-tip="seats">
+	<ul class="seats" class:dealing aria-label="Lordes na mesa" data-tip="seats" bind:this={seatsEl}>
 		{#each match.players as p (p.id)}
 			{@const pickable = !!choosing && kindInfo[choosing].target && !p.out && p.id !== me}
-			{@const notable = p.id !== me && !p.out && match.phase !== 'over'}
-			<li class:turn={p.id === match.turn && match.phase !== 'over'} class:out={p.out} class:picked={pickable && target === p.id} class:pickable>
+			{@const notable = p.id !== me && !p.out && !ended}
+			<li data-seat={p.id} class:turn={p.id === match.turn && !ended} class:out={p.out} class:struck={struck === p.id} class:picked={pickable && target === p.id} class:pickable>
 				<button
 					class="seat"
 					onclick={() => (pickable ? ((target = p.id), sound('tap')) : onplayer?.(p.id))}
 					aria-label="{Name(p.id)}: {p.out ? 'fora' : `${p.standing} ${p.standing === 1 ? 'carta' : 'cartas'}, ${p.coins} moedas`}"
 				>
-					<Avatar user={people[p.id] ?? fallbackUser(p.id)} size={40} radius={20} online={people[p.id]?.online} />
+					<Avatar user={people[p.id] ?? fallbackUser(p.id)} size={short.current ? 30 : 40} radius={20} online={people[p.id]?.online} />
 					<span class="who" style="color: {colorOf(p.id)}">{p.id === me ? 'Você' : name(p.id)}</span>
-					<span class="coins"><span class="coin" aria-hidden="true"></span>{p.coins}</span>
+					<span class="coins"><span class="coin" aria-hidden="true"></span><Count value={p.coins} /></span>
 				</button>
 				<span class="keep" data-tip={p.id === firstRival ? 'notes' : undefined}>
-					{#if match.phase === 'over' && match.hands}
+					{#if ended && match.hands}
 						<!-- The match is over: every hand is shown, the cards that fell dimmed. -->
 						{#each handOf(p.id) as c (c.id)}
 							<span class="mini" title={roleName(c.role)}><RoleCard role={c.role} size={44} dim={c.lost} /></span>
@@ -540,7 +808,10 @@
 						{/if}
 					{/each}
 					{#each p.fallen as r, i (i)}
-						<span class="mini" title="{roleName(r)}, à vista"><RoleCard role={r} size={44} dim /></span>
+						<span class="mini two" title="{roleName(r)}, à vista" in:turnOver>
+							<span class="up"><RoleCard role={r} size={44} dim /></span>
+							<span class="down" aria-hidden="true">{#if p.id === me}<CardBack size={44} />{:else}<NoteCard height={44} />{/if}</span>
+						</span>
 					{/each}
 					{/if}
 				</span>
@@ -548,15 +819,16 @@
 		{/each}
 	</ul>
 
-	{#if match.phase === 'over'}
+	{#if ended}
 		<section class="over" in:fly={{ y: 20, duration: ms(400) }}>
 			{#if match.winner}
 				<div class="champion">
 					<span class="crown" aria-hidden="true"><ActionIcon kind="tax" size={30} /></span>
-					<span class="champ-av"><Avatar user={people[match.winner] ?? fallbackUser(match.winner)} size={72} radius={36} /></span>
+					<span class="champ-av"><Avatar user={people[match.winner] ?? fallbackUser(match.winner)} size={short.current ? 48 : 72} radius={36} /></span>
 				</div>
 			{/if}
 			<h1>{match.winner === me ? 'Você venceu!' : `${Name(match.winner)} venceu!`}</h1>
+			{#if how}<p class="how">{how}</p>{/if}
 			{#if match.winner && handOf(match.winner).length}
 				<div class="champ-cards" aria-label="Cartas de {name(match.winner)}">
 					{#each handOf(match.winner) as c (c.id)}
@@ -586,30 +858,73 @@
 				{/each}
 			</ol>
 		</section>
+		{@render history()}
 	{:else}
-		<!-- What's happening now. On a turn, the actions' own header says whose turn it is,
-		     and the actions come before the hand so they are in reach on a short phone. -->
-		{#if match.phase === 'turn'}
-			{@render actionsBlock()}
+		<!-- The card of the moment, always here: what just happened, then what's happening now.
+		     The hand comes right under it. The actions only show on my turn, between the two,
+		     so they are in reach on a short phone. -->
+		<div class="moment" data-tip="react" aria-live="polite" bind:this={momentEl}>
+		{#if showing}
+			{#key showing.seq}
+				<section class="now result ct-vellum" in:fade={{ duration: ms(180) }}>
+					{#if showing.cards.length}
+						<div class="shown">
+							{#each showing.cards as c, i (i)}
+								<span class="shown-card" class:fell={c.lost}>
+									<span class="shown-face" style="--d: {i * 250}ms"><RoleCard role={c.role} size={72} /></span>
+									<span class="small">{c.label}</span>
+								</span>
+							{/each}
+						</div>
+					{/if}
+					<p class="headline">{showing.text}</p>
+				</section>
+			{/key}
+		{:else if match.phase === 'turn'}
+			<div class="turn-head" class:mine-turn={myTurn} class:ct-vellum={myTurn}>
+				{@render before()}
+				<div class="sec-head">
+					<p class="headline">{myTurn ? 'Sua vez.' : `Vez de ${name(match.turn)}.`}</p>
+					{#if !match.me.out}<span class="small muted">{myTurn ? 'escolha uma ação' : 'espere a sua'}</span>{/if}
+				</div>
+			</div>
 		{:else}
-		<section class="now ct-vellum" data-tip="react" aria-live="polite">
+		<section class="now ct-vellum">
+			{@render before()}
 			{#if match.phase === 'lose'}
-				<p class="headline">
-					{match.loser === me ? 'Escolha qual das suas cartas perder.' : `${Name(match.loser)} escolhe qual carta perder.`}
-				</p>
+				{#if match.loser === me}
+					{#if !pinned.length}
+						<p class="desc">{match.me.owe === 'challenge' ? 'Você perdeu a disputa.' : match.me.owe === 'ambush' ? 'Emboscada!' : 'Cerco!'}</p>
+					{/if}
+					<p class="headline">Escolha qual carta perder.</p>
+					<button class="ctx-btn ctx-danger" data-tip-clear disabled={busy || !givingCard} onclick={() => act({ type: 'lose', card: giving })}>
+						{givingCard ? `Perder ${roleName(givingCard.role)}` : `${mouse.current ? 'Clique' : 'Toque'} em uma carta`}
+					</button>
+				{:else}
+					<p class="headline">{Name(match.loser)} escolhe qual carta perder.</p>
+				{/if}
 			{:else if match.phase === 'exchange'}
-				<p class="headline">{pd?.actor === me ? 'Diplomacia: escolha suas cartas.' : `${Name(pd?.actor)} está trocando cartas.`}</p>
+				{#if can.has('keep')}
+					<p class="headline">Diplomacia: fique com {match.me.keep} {match.me.keep === 1 ? 'carta' : 'cartas'}.</p>
+					<button class="ctx-btn ctx-gold" data-tip-clear disabled={busy || keep.length !== match.me.keep} onclick={() => act({ type: 'keep', cards: keep })}>
+						{match.me.keep === 1 ? 'Ficar com essa' : 'Ficar com essas'}
+					</button>
+				{:else}
+					<p class="headline">{Name(pd?.actor)} está trocando cartas.</p>
+				{/if}
 			{:else if pd}
 				<p class="desc">{describePending()}</p>
-				<p class="headline" data-tip="question">{question}</p>
+				<p class="headline">{question}</p>
 				{#if deadline}
 					<div class="timer" data-tip="timer" role="progressbar" aria-label="Tempo para reagir" aria-valuenow={Math.ceil(remaining / 1000)} aria-valuemin="0" aria-valuemax={match.options.react_seconds}>
 						<span style="width: {windowMs ? Math.min(100, (remaining / windowMs) * 100) : 0}%"></span>
 					</div>
 				{/if}
 				{#if can.has('pass')}
-					<!-- On a clock, the tips leave these buttons clear (Tip.svelte). -->
-					<div class="reacts" data-tip-clear={deadline ? '' : undefined}>
+					<!-- The tips leave these buttons clear (Tip.svelte). They come up
+					     faded while they are still (see hold). -->
+					{#key moment}
+					<div class="reacts" data-tip-clear in:fade={{ duration: ms(HOLD) }}>
 						{#if can.has('challenge')}
 							<button class="ctx-btn ctx-danger" disabled={busy} onclick={() => act({ type: 'challenge' })}>Duvidar</button>
 						{/if}
@@ -619,31 +934,39 @@
 								<span class="tag" class:truth={held.has(r)}>{held.has(r) ? 'você tem' : 'blefe'}</span>
 							</button>
 						{/each}
-						<button class="ctx-btn ctx-ghost" disabled={busy} onclick={() => act({ type: 'pass' })}>Deixar passar</button>
+						<button class="ctx-btn ctx-ghost" disabled={busy} onclick={() => act({ type: 'pass' })}>
+							<span class="pass">{pass.text}{#if pass.note}<span class="small muted">{pass.note}</span>{/if}</span>
+						</button>
 					</div>
+					{/key}
 				{:else if pd.waiting.length}
 					<p class="muted small">Esperando {pd.waiting.map((id) => name(id)).join(', ')}.</p>
 				{/if}
 			{/if}
 		</section>
 		{/if}
+		</div>
+
+		{#if error && !choosing}<p class="error" role="alert">{error}</p>{/if}
+
+		{#if myTurn}{@render actionsBlock()}{/if}
 
 		<!-- My cards -->
-		<section class="mine" data-tip="hand" aria-label="Suas cartas">
+		<section class="mine" class:dealing data-tip="hand" aria-label="Suas cartas" bind:this={handEl}>
 			<div class="mine-head">
 				<span class="ctx-label">{match.me.out ? 'Você perdeu suas cartas' : 'Suas cartas'}</span>
+				{#if !match.me.out && !myTurn}{@render purse()}{/if}
 			</div>
 			{#if can.has('keep')}
-				<p class="muted small">Fique com {match.me.keep} {match.me.keep === 1 ? 'carta' : 'cartas'}.</p>
 				<div class="cards">
 					{#each [...standing, ...match.me.drawn] as c (c.id)}
 						<button class="card ct-vellum" class:sel={keep.includes(c.id)} onclick={() => toggleKeep(c.id)} aria-pressed={keep.includes(c.id)}>
 							<RoleCard role={c.role} size={92} />
 							<span>{roleName(c.role)}</span>
+							<span class="from">{match.me.drawn.some((d) => d.id === c.id) ? 'do baralho' : 'sua'}</span>
 						</button>
 					{/each}
 				</div>
-				<button class="ctx-btn ctx-gold" disabled={busy || keep.length !== match.me.keep} onclick={() => act({ type: 'keep', cards: keep })}>Ficar com essas</button>
 			{:else}
 				<div class="cards">
 					{#each match.me.hand as c (c.id)}
@@ -654,14 +977,16 @@
 							class="card ct-vellum"
 							class:lost={c.lost}
 							class:losing
+							class:giving={losing && giving === c.id}
+							class:falling={fallen === c.id}
 							class:fresh={fresh === c.id}
 							disabled={c.lost || (busy && losing)}
-							onclick={() => (losing ? act({ type: 'lose', card: c.id }) : flip(c.id))}
-							aria-pressed={losing || c.lost ? undefined : over}
+							onclick={() => (losing ? ((giving = c.id), sound('tap')) : flip(c.id))}
+							aria-pressed={c.lost ? undefined : losing ? giving === c.id : over}
 							aria-label={c.lost
 								? `${roleName(c.role)}, perdida, à vista de todos`
 								: losing
-									? `Perder ${roleName(c.role)}`
+									? `Escolher ${roleName(c.role)} para perder`
 									: over
 										? `Carta escondida: ${tap} para mostrar`
 										: `${roleName(c.role)}: ${tap} para esconder`}
@@ -691,23 +1016,31 @@
 						</button>
 					{/each}
 				</div>
-				{#if can.has('lose')}
-					<p class="warn">
-						{match.me.owe === 'challenge' ? 'Você perdeu a disputa.' : match.me.owe === 'ambush' ? 'Emboscada!' : 'Cerco!'}
-						{mouse.current ? 'Clique' : 'Toque'} na carta que vai perder.
-					</p>
-				{/if}
 			{/if}
 		</section>
 
-		{#if match.phase !== 'turn'}
-			{@render actionsBlock()}
+		{@render history()}
+
+		{#if isHost && match.phase !== 'over'}
+			<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
 		{/if}
+	{/if}
+</div>
+<div class="ct-theme"><FlyingCoins bind:this={air} /></div>
+{#if ground}<div class="ground" aria-hidden="true"></div>{/if}
 
-		{#if error}<p class="error" role="alert">{error}</p>{/if}
+{#snippet before()}
+	<!-- The result I didn't get to see on its own, because the table was already asking me. -->
+	{#if pinned.length}<p class="before">{pinned.map((r) => r.text).join(' ')}</p>{/if}
+{/snippet}
 
+{#snippet purse()}
+	<span class="coins big" data-tip="coins" aria-label="Suas moedas: {mine?.coins ?? 0}"><span class="coin" aria-hidden="true"></span><Count value={mine?.coins ?? 0} /></span>
+{/snippet}
+
+{#snippet history()}
 		{#if story.length}
-			<section class="story" aria-label="Histórico do jogo">
+			<section class="story" bind:this={storyEl} aria-label="Histórico do jogo">
 				<button class="ctx-btn ctx-ghost story-toggle" onclick={toggleStory} aria-expanded={!storyHidden}>
 					<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 						<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
@@ -725,29 +1058,17 @@
 				{/if}
 			</section>
 		{/if}
-
-		{#if isHost}
-			<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
-		{/if}
-	{/if}
-</div>
+{/snippet}
 
 {#snippet actionsBlock()}
-	{#if match.phase === 'turn'}
-		<div class="sec-head turn-head" class:mine-turn={myTurn} class:ct-vellum={myTurn} aria-live="polite">
-			<p class="headline">{myTurn ? 'Sua vez.' : `Vez de ${name(match.turn)}.`}</p>
-			{#if !match.me.out}<span class="small muted">{myTurn ? 'escolha uma ação' : 'espere a sua'}</span>{/if}
-		</div>
-	{/if}
-	{#if !match.me.out}
 		<!-- The actions' header carries my coins, since that is what they spend and earn. -->
-		<div class="sec-head acts-head">
+		<div class="sec-head acts-head" in:fade={{ duration: ms(HOLD) }}>
 			<span class="ctx-label">Ações</span>
-			<span class="coins big" data-tip="coins" aria-label="Suas moedas: {mine?.coins ?? 0}"><span class="coin" aria-hidden="true"></span>{mine?.coins ?? 0}</span>
+			{@render purse()}
 		</div>
 		<!-- What any player may do first, then the characters' actions, three to a row; all of
 		     them shown even when they can't be used now. -->
-		<section class="actions" data-tip="actions" aria-label="Ações">
+		<section class="actions" data-tip="actions" aria-label="Ações" in:fade={{ duration: ms(HOLD) }}>
 			<div class="arow" role="group" aria-label="Ações de qualquer jogador">
 				{#each everyoneKinds as k (k)}{@render actTile(k)}{/each}
 			</div>
@@ -755,7 +1076,6 @@
 				{#each roleKinds as k (k)}{@render actTile(k)}{/each}
 			</div>
 		</section>
-	{/if}
 {/snippet}
 
 {#snippet actTile(k: Kind)}
@@ -804,8 +1124,8 @@
 			<p class="muted small">{kindInfo[choosing].text}</p>
 			<p class="label">Contra quem?</p>
 			<div class="targets">
-				{#each targets as p (p.id)}
-					<button class="tgt" class:sel={target === p.id} onclick={() => ((target = p.id), sound('tap'))} aria-pressed={target === p.id}>
+				{#each sheet.targets as p (p.id)}
+					<button class="tgt" class:sel={target === p.id} onclick={() => pickTarget(p.id)} aria-pressed={target === p.id}>
 						<Avatar user={people[p.id] ?? fallbackUser(p.id)} size={32} radius={16} />
 						<span class="tname">{name(p.id)}</span>
 						<span class="tinfo small">
@@ -816,24 +1136,26 @@
 				{/each}
 			</div>
 			{#if needsGuess}
+				<div class="guessing" bind:this={guessEl}>
 				<p class="label">Qual personagem {target ? name(target) : 'o alvo'} tem na mão?</p>
 				<div class="guesses" data-tip="guess">
 					{#each roles as r (r)}
-						{@const gone = (inSight[r] ?? 0) >= match.copies}
+						{@const gone = (sheet.inSight[r] ?? 0) >= match.copies}
 						<button class="guess" class:sel={guess === r} onclick={() => ((guess = r), sound('tap'))} aria-pressed={guess === r}>
 							<RoleArt role={r} size={36} dim={gone} />
 							<span>{roleName(r)}</span>
-							<span class="small muted">{inSight[r] ?? 0}/{match.copies} à vista</span>
+							<span class="small muted">{sheet.inSight[r] ?? 0}/{match.copies} à vista</span>
 							{#if target && notes[target]?.includes(r)}<span class="mynote">seu palpite</span>{/if}
 						</button>
 					{/each}
 				</div>
 				<p class="muted small">Errou? As 7 moedas se perdem e o alvo fica com as cartas.</p>
+				</div>
 			{/if}
 			<!-- Always in reach, however long the list above: a short phone scrolls the list. -->
 			<div class="foot">
 				{#if error}<p class="error" role="alert">{error}</p>{/if}
-				<button class="ctx-btn ctx-gold" disabled={!ready || busy} onclick={confirmAction}>Confirmar</button>
+				<button class="ctx-btn ctx-gold" disabled={!ready || busy} onclick={confirmAction}>{!target ? 'Escolha o alvo' : ready ? 'Confirmar' : 'Escolha o palpite'}</button>
 				<button class="ctx-btn ctx-ghost" onclick={() => (choosing = null)}>Cancelar</button>
 			</div>
 		</div>
@@ -941,8 +1263,35 @@
 		position: relative;
 		z-index: 1;
 	}
+	@media (max-height: 640px) {
+		.ct {
+			gap: 8px;
+			padding-top: calc(4px + var(--safe-top));
+		}
+		.ct .bar {
+			height: 48px;
+		}
+		.ct .now {
+			padding-block: 12px 8px;
+			gap: 8px;
+		}
+	}
+	/* What the hand glides under. */
+	.ct .moment,
+	.ct .acts-head,
+	.ct .actions {
+		z-index: 2;
+	}
 	:global(body:has(.ct)) {
 		background: #14121b;
+	}
+	.ground {
+		position: fixed;
+		inset: auto 0 0;
+		z-index: 46;
+		height: 6px;
+		background: #14121b;
+		pointer-events: none;
 	}
 
 	/* ---- Header ---- */
@@ -1058,9 +1407,51 @@
 	.seats li {
 		position: relative;
 	}
-	.seats li.out {
-		opacity: 0.4;
+	/* Out: the lord fades, not the cards, which everyone counts. */
+	.seats li.out .seat {
+		opacity: 0.45;
 		filter: grayscale(0.7);
+	}
+	.seats li.struck {
+		animation: ct-struck 480ms ease-in-out 200ms;
+	}
+	@keyframes ct-struck {
+		20%,
+		60% {
+			transform: translateX(-5px) rotate(-1.5deg);
+			border-color: var(--crimson);
+		}
+		40%,
+		80% {
+			transform: translateX(5px) rotate(1.5deg);
+			border-color: var(--crimson);
+		}
+	}
+	/* The first hand: a card at a time. */
+	.dealing .mini,
+	.dealing .card {
+		animation: ct-deal 420ms ease-out backwards;
+	}
+	.dealing li:nth-child(even) .mini {
+		animation-delay: 160ms;
+	}
+	.dealing li:nth-child(3n) .mini {
+		animation-delay: 320ms;
+	}
+	.dealing .mini:nth-child(2) {
+		animation-delay: 560ms;
+	}
+	.dealing .card {
+		animation-delay: 800ms;
+	}
+	.dealing .card:nth-child(2) {
+		animation-delay: 1050ms;
+	}
+	@keyframes ct-deal {
+		from {
+			transform: translateY(40px) rotate(8deg) scale(0.7);
+			opacity: 0;
+		}
 	}
 	/* Picking a target: the seats that can be picked stand up. */
 	.seats li.pickable {
@@ -1096,6 +1487,24 @@
 		border: none;
 		background: none;
 		border-radius: 6px;
+	}
+	/* A fallen card has two sides while it turns over (turnOver). */
+	.two {
+		position: relative;
+		transform-style: preserve-3d;
+	}
+	.up,
+	.down {
+		display: flex;
+		backface-visibility: hidden;
+		-webkit-backface-visibility: hidden;
+	}
+	.down {
+		position: absolute;
+		inset: 0;
+		align-items: center;
+		justify-content: center;
+		transform: rotateY(180deg);
 	}
 	/* A rival's card I can note: raised a little, so it reads as a button. */
 	button.mini {
@@ -1168,6 +1577,12 @@
 		color: var(--accent-fg);
 	}
 
+	/* Fallen cards are small here and have to be read. */
+	.keep :global(.rc.dim) {
+		opacity: 0.85;
+		filter: grayscale(0.35);
+	}
+
 	/* ---- The moment at hand: a parchment card, the focus of the screen ---- */
 	.now {
 		border-radius: var(--r-lg);
@@ -1194,6 +1609,51 @@
 		font-size: 14px;
 		color: var(--fg-soft);
 	}
+	/* What just happened, over the question it led to. */
+	.before {
+		margin: 0;
+		padding-bottom: 8px;
+		border-bottom: 1px solid rgba(43, 34, 25, 0.2);
+		font-size: 13px;
+		font-weight: 700;
+		line-height: 1.35;
+		color: var(--fg);
+	}
+	.result {
+		min-height: 96px;
+		justify-content: center;
+	}
+	.result .headline {
+		font-size: 19px;
+	}
+	.shown {
+		display: flex;
+		justify-content: center;
+		gap: 24px;
+	}
+	.shown-card {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+		font-weight: 700;
+	}
+	.shown-face {
+		animation: ct-show 480ms ease-out var(--d) backwards;
+	}
+	.fell {
+		color: var(--warn);
+	}
+	.fell .shown-face {
+		border-radius: 6px;
+		box-shadow: 0 0 0 3px var(--crimson);
+	}
+	@keyframes ct-show {
+		from {
+			transform: perspective(300px) rotateY(90deg) scale(0.7);
+			opacity: 0;
+		}
+	}
 	.timer {
 		height: 8px;
 		background: var(--vellum-lo);
@@ -1212,12 +1672,22 @@
 		gap: 4px;
 		text-align: left;
 	}
+	.pass {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		line-height: 1.2;
+	}
+	.pass .small {
+		font-weight: 600;
+	}
 	.tag {
 		margin-left: auto;
 		font-size: 11px;
 		font-weight: 800;
 		text-transform: uppercase;
 		letter-spacing: 0.05em;
+		white-space: nowrap;
 		padding: 2px 7px;
 		border-radius: 999px;
 		background: rgba(0, 0, 0, 0.28);
@@ -1392,8 +1862,33 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.card.fresh {
+		.card.fresh,
+		.card.falling,
+		.seats li.struck,
+		.shown-face,
+		.dealing .mini,
+		.dealing .card {
 			animation: none;
+		}
+	}
+	/* It just fell: it lifts, turns red and drops flat. */
+	.card.falling {
+		animation: ct-fall 800ms ease-in-out;
+	}
+	@keyframes ct-fall {
+		0% {
+			transform: none;
+			border-color: var(--crimson);
+		}
+		35% {
+			transform: translateY(-14px) rotate(-3deg);
+			border-color: var(--crimson);
+			box-shadow:
+				0 16px 18px rgba(0, 0, 0, 0.5),
+				0 0 0 4px rgba(192, 69, 58, 0.6);
+		}
+		70% {
+			transform: translateY(var(--edge)) rotate(2deg);
 		}
 	}
 	.card.losing {
@@ -1402,6 +1897,20 @@
 			0 var(--edge) 0 var(--crimson-deep),
 			0 0 0 3px rgba(192, 69, 58, 0.35);
 		animation: gn-pulse 1.2s infinite;
+	}
+	/* The one about to go. */
+	.card.giving {
+		background-color: #f0c9b4;
+		animation: none;
+		box-shadow:
+			0 var(--edge) 0 var(--crimson-deep),
+			0 0 0 4px var(--crimson);
+	}
+	/* Where each card came from, in the Diplomacy. */
+	.card > .from {
+		color: var(--fg-soft);
+		font-weight: 600;
+		font-size: 11px;
 	}
 	.card.sel {
 		border-color: var(--gilt-deep);
@@ -1425,13 +1934,6 @@
 		clip-path: polygon(6px 0, 100% 0, 100% 100%, 6px 100%, 0 50%);
 		padding-left: 10px;
 	}
-	.warn {
-		margin: 0;
-		color: var(--warn);
-		font-weight: 800;
-		text-align: center;
-	}
-
 	/* ---- Section heads and the turn banner ---- */
 	.sec-head {
 		display: flex;
@@ -1445,10 +1947,15 @@
 	/* On a turn the header carries whose turn it is. Mine is a parchment banner; someone
 	   else's is a flat strip on the ground. */
 	.turn-head {
-		align-items: center;
-		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
 		padding: 12px 14px;
 		border-radius: var(--r-lg);
+	}
+	.turn-head .sec-head {
+		align-items: center;
+		margin: 0;
 	}
 	.turn-head:not(.mine-turn) {
 		background: rgba(29, 26, 39, 0.85);
@@ -1651,6 +2158,12 @@
 		color: var(--fg-soft);
 		font-weight: 400;
 	}
+	.how {
+		margin: -6px 0 0;
+		text-align: center;
+		font-weight: 700;
+		line-height: 1.35;
+	}
 	.over h1 {
 		margin: 0;
 		text-align: center;
@@ -1772,6 +2285,32 @@
 		padding: 10px 16px calc(16px + var(--safe-bottom));
 		background: var(--vellum) repeating-linear-gradient(0deg, rgba(90, 60, 20, 0.05) 0 1px, transparent 1px 5px);
 		border-top: 1px solid rgba(43, 34, 25, 0.2);
+	}
+	.foot .error {
+		flex-basis: 100%;
+	}
+	/* The guesses come into view clear of the foot. */
+	.guessing {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		scroll-margin-bottom: calc(150px + var(--safe-bottom));
+	}
+	@media (max-height: 640px) {
+		.foot {
+			flex-flow: row-reverse wrap;
+			padding-block: 8px calc(8px + var(--safe-bottom));
+		}
+		.foot .ctx-btn {
+			flex: 1.6;
+			width: auto;
+		}
+		.foot .ctx-ghost {
+			flex: 1;
+		}
+		.guessing {
+			scroll-margin-bottom: calc(80px + var(--safe-bottom));
+		}
 	}
 	.small-sheet {
 		border: 3px solid var(--sepia);

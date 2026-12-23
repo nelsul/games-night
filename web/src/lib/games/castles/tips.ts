@@ -72,21 +72,21 @@ export const tips: Tip[] = [
 	},
 	{
 		id: 'target',
-		anchor: 'question',
+		anchor: 'react',
 		title: 'Você é o alvo',
-		text: 'Você pode bloquear afirmando ter o personagem que defende dessa ação, ou deixar passar.',
+		text: 'Você pode bloquear afirmando ter o personagem que defende dessa ação, ou aceitar o que vem.',
 		when: (m, me) => m.phase === 'block' && m.pending?.target === me && m.me.can.some((c) => c.startsWith('block:'))
 	},
 	{
 		id: 'block_aid',
-		anchor: 'question',
+		anchor: 'react',
 		title: 'Bloquear o Dízimo',
 		text: `Qualquer um pode bloquear o Dízimo do Povo afirmando ser ${roleInfo.baron.name}.`,
 		when: (m) => m.phase === 'block' && m.pending?.kind === 'aid' && m.me.can.includes('block:baron')
 	},
 	{
 		id: 'doubt',
-		anchor: 'question',
+		anchor: 'react',
 		title: 'Duvidar',
 		text: 'Alguém afirmou ter um personagem. Se achar que é blefe, duvide: quem estiver errado perde uma carta. Quem prova troca a carta por outra do baralho.',
 		when: (m) => (m.phase === 'challenge' || m.phase === 'block_challenge') && m.me.can.includes('challenge')
@@ -97,7 +97,7 @@ export const tips: Tip[] = [
 		title: 'Anote seus palpites',
 		text: 'Toque nas cartas de um rival para anotar quem você acha que ele tem. Só você vê, e não é obrigatório.',
 		click: 'Clique nas cartas de um rival para anotar quem você acha que ele tem. Só você vê, e não é obrigatório.',
-		when: (m, me) => m.phase !== 'over' && !m.me.out && !!m.pending?.claim && m.pending.actor !== me
+		when: (m, me) => m.phase !== 'over' && !m.me.out && !!m.pending?.claim && m.pending.actor !== me && !m.me.can.includes('lose')
 	},
 	{
 		id: 'timer',
@@ -108,16 +108,16 @@ export const tips: Tip[] = [
 	},
 	{
 		id: 'lose',
-		anchor: 'hand',
+		anchor: 'react',
 		title: 'Perder uma carta',
 		text: 'Escolha qual carta entregar. Ela fica aberta para todos, então pense no que quer esconder.',
 		when: (m) => m.me.can.includes('lose')
 	},
 	{
 		id: 'exchange',
-		anchor: 'hand',
+		anchor: 'react',
 		title: 'Diplomacia',
-		text: 'Escolha quais cartas ficam com você. As outras voltam para o baralho sem ninguém ver.',
+		text: 'Escolha quais cartas ficam com você, entre as suas e as que vieram do baralho. As outras voltam para o baralho sem ninguém ver.',
 		when: (m) => m.me.can.includes('keep')
 	},
 	{

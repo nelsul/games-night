@@ -59,6 +59,8 @@ export const defaultOptions: Options = {
 
 export interface MatchView {
 	phase: Phase;
+	/** This moment's number: an answer sends it back, and is refused if the table moved on. */
+	step?: number;
 	players: PlayerView[];
 	turn: string;
 	pending?: PendingView;

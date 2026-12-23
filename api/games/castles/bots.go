@@ -1,6 +1,7 @@
 package castles
 
 import (
+	"math"
 	"math/rand/v2"
 	"slices"
 	"time"
@@ -107,8 +108,9 @@ func seen(s *State, bot string, r Role) int {
 }
 
 // botDoubts: a claim whose every copy is already in sight is a sure bluff. Otherwise the
-// more copies in sight, the likelier a doubt, and a bot about to lose its last card
-// to an Ambush gambles.
+// more copies in sight, the likelier a doubt, shared with the rest of the table: every
+// lord may doubt the same claim, so a full table would contest nearly all of them. A bot
+// about to lose its last card to an Ambush gambles.
 func botDoubts(s *State, bot string, rng *rand.Rand) bool {
 	pd := s.Pending
 	claimant, role := pd.Actor, pd.Claim
@@ -120,7 +122,7 @@ func botDoubts(s *State, bot string, rng *rand.Rand) bool {
 	if k >= copies {
 		return true
 	}
-	p := 0.05 + 0.18*float64(k)
+	p := (0.05 + 0.18*float64(k)) / math.Sqrt(float64(len(s.others(claimant))))
 	if s.Phase == PhaseChallenge && pd.Kind == Ambush && pd.Target == bot && s.Hidden(bot) == 1 && !s.has(bot, Guardian) {
 		p = 0.6
 	}
@@ -160,24 +162,35 @@ func botBlock(s *State, bot string, rng *rand.Rand) Role {
 	return options[rng.IntN(len(options))]
 }
 
-// botGuess names a character for a Siege on target: characters the target claimed
-// weigh more, and those whose every copy is in sight are left out.
+// botGuess names a character for a Siege on target: the ones the target claimed weigh
+// more, and those whose every copy is in sight, or that the target was shown not to have,
+// are left out. What the table learned lasts only while the target keeps the same cards.
 func botGuess(s *State, bot, target string, rng *rand.Rand) Role {
 	copies := Copies(len(s.Players))
-	weight := map[Role]float64{}
-	for _, r := range Roles {
-		if left := copies - seen(s, bot, r); left > 0 {
-			weight[r] = float64(left)
+	claimed := map[Role]float64{}
+	absent := map[Role]bool{}
+	for _, e := range s.Events {
+		switch {
+		case (e.Type == "declare" || e.Type == "block") && e.Player == target && e.Role != "":
+			claimed[e.Role] += 3
+		case e.Type == "challenge" && e.Target == target && e.OK,
+			e.Type == "siege" && e.Target == target && !e.OK && e.Role != "":
+			claimed[e.Role] = 0
+			absent[e.Role] = true
+		case e.Type == "lose" && e.Player == target:
+			claimed[e.Role] = 0 // the card behind the claim may be the one that fell
+		case e.Type == "proved" && e.Player == target:
+			claimed[e.Role] = 0 // that card went back into the deck
+			clear(absent)       // and the new one may be any character
+		case e.Type == "exchange" && e.Player == target:
+			clear(claimed)
+			clear(absent)
 		}
 	}
-	for _, e := range s.Events {
-		claimed := (e.Type == "declare" || e.Type == "block") && e.Player == target ||
-			e.Type == "proved" && e.Player == target
-		if claimed && weight[e.Role] > 0 {
-			weight[e.Role] += 3
-		}
-		if e.Type == "siege" && e.Target == target && !e.OK && e.Role != "" {
-			delete(weight, e.Role) // already shown not to be there (until it draws again)
+	weight := map[Role]float64{}
+	for _, r := range Roles {
+		if left := copies - seen(s, bot, r); left > 0 && !absent[r] {
+			weight[r] = float64(left) + claimed[r]
 		}
 	}
 	total := 0.0
