@@ -53,7 +53,13 @@ const patterns: Record<Haptic, number | number[]> = {
 
 let iosSwitch: HTMLLabelElement | null = null;
 
+/** Fields that bring the keyboard up. */
+const TEXT = 'textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"])';
+
 function iosTick() {
+	// The click takes the focus: for someone typing, the keyboard would close, or flicker and move
+	// the page if the focus came back. What they feel there is the keyboard's own.
+	if (document.activeElement?.matches(TEXT)) return;
 	if (!iosSwitch) {
 		iosSwitch = document.createElement('label');
 		iosSwitch.setAttribute('aria-hidden', 'true');
@@ -65,12 +71,7 @@ function iosTick() {
 		iosSwitch.appendChild(input);
 		document.body.appendChild(iosSwitch);
 	}
-	// The click takes the focus: someone typing gets it back at once, or the keyboard would close.
-	const typing = document.activeElement;
 	iosSwitch.click();
-	if (typing instanceof HTMLElement && typing !== document.activeElement && typing.matches('input, textarea, [contenteditable="true"]')) {
-		typing.focus({ preventScroll: true });
-	}
 }
 
 /**

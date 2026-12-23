@@ -246,6 +246,14 @@
 		}
 	}
 
+	// The next idea slides into the place of the one just added: a second quick tap isn't for it.
+	let ideaAt = 0;
+	async function addIdea(idea: string) {
+		if (performance.now() - ideaAt < 400) return;
+		await addAward(idea);
+		ideaAt = performance.now();
+	}
+
 	function submitAward(e: SubmitEvent) {
 		e.preventDefault();
 		addAward(title).then(() => titleInput?.focus({ preventScroll: true }));
@@ -621,7 +629,7 @@
 				<div class="main">
 					{#if status === 'open'}
 						{#if isHost && retro.members.length < retro.min_members}
-							<!-- What can be done now comes first: closing the room takes this place once it's possible. -->
+							<!-- What can be done now comes first: closing the room comes once it's possible. -->
 							<section class="card action next" aria-labelledby="call-title">
 								<div>
 									<h2 id="call-title">Chame a galera</h2>
@@ -629,15 +637,7 @@
 								</div>
 								<button class="btn btn-primary small" onclick={openInvite}><Icon name="userplus" size={18} />Convidar</button>
 							</section>
-						{:else if isHost && !retro.awards.length}
-							<p class="card waiting">Crie pelo menos um prêmio. Depois você fecha a sala e a votação começa.</p>
-						{:else if isHost}
-							<section class="card action" aria-labelledby="close-title">
-								<h2 id="close-title"><Icon name="lock" size={20} />Fechar a sala</h2>
-								<p class="muted">Quando todo mundo tiver entrado e criado os prêmios, feche a sala: aí começa a votação.</p>
-								<button class="btn btn-primary btn-block" onclick={askClose}>Fechar e abrir a votação</button>
-							</section>
-						{:else}
+						{:else if !isHost}
 							<p class="card waiting">
 								<span class="live" aria-hidden="true"></span>Crie os prêmios que quiser. Quando {hostName} fechar a sala, a votação começa.
 							</p>
@@ -663,7 +663,7 @@
 								{#if ideas.length}
 									<div class="ideas" role="group" aria-label="Ideias de prêmios">
 										{#each ideas as idea (idea)}
-											<button class="chip" onclick={() => addAward(idea)} disabled={adding}><Icon name="plus" size={14} />{idea}</button>
+											<button class="chip" onclick={() => addIdea(idea)} disabled={adding}><Icon name="plus" size={14} />{idea}</button>
 										{/each}
 									</div>
 								{/if}
@@ -692,6 +692,19 @@
 								<p class="empty">Nenhum prêmio ainda. Escreva o primeiro ou toque numa ideia.</p>
 							{/if}
 						</section>
+
+						<!-- After the awards: above them, it would push the form down when the first one is created. -->
+						{#if isHost && retro.members.length >= retro.min_members}
+							{#if retro.awards.length}
+								<section class="card action" aria-labelledby="close-title">
+									<h2 id="close-title"><Icon name="lock" size={20} />Fechar a sala</h2>
+									<p class="muted">Quando todo mundo tiver entrado e criado os prêmios, feche a sala: aí começa a votação.</p>
+									<button class="btn btn-primary btn-block" onclick={askClose}>Fechar e abrir a votação</button>
+								</section>
+							{:else}
+								<p class="card waiting">Com pelo menos um prêmio, você fecha a sala e a votação começa.</p>
+							{/if}
+						{/if}
 					{:else if status === 'voting'}
 						<section class="card action vote-card" class:all={votedAll} aria-labelledby="vote-title">
 							<h2 id="vote-title"><Icon name="star" size={20} />{votedAll ? 'Você votou em tudo' : 'A votação está aberta'}</h2>

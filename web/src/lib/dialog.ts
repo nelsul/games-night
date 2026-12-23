@@ -5,7 +5,9 @@
 //   focus is;
 // - the page behind doesn't scroll;
 // - when it closes, focus goes back to whatever opened it, even if that was disabled meanwhile
-//   (a "Criar sala" button busy behind the sheet), once it is enabled again.
+//   (a "Criar sala" button busy behind the sheet), once it is enabled again;
+// - a double tap does one thing: the second tap on the button that opened it, or closed it,
+//   isn't a tap on whatever is under the finger by then.
 // Dialogs opened on top of another one take over until they close. Pass { modal: false } for a
 // panel beside the page (the room chat on desktop): Escape inside it closes it, and the page
 // stays usable around it.
@@ -33,6 +35,40 @@ if (typeof document !== 'undefined') {
 		(e) => {
 			const el = e.target instanceof Element ? e.target.closest(focusable) : null;
 			if (el instanceof HTMLElement) lastFocused = el;
+		},
+		true
+	);
+}
+
+// Double taps. A sheet slides in with its own buttons under the finger, and goes away over the
+// page's ("Pronto" sits right on "Começar partida"). For a moment after one opens, or starts to
+// leave, a tap in the same place as the one before is still that double tap: it's dropped. A tap
+// anywhere else counts, and so do the keyboard and clicks made by code (their detail is 0).
+const OPENED = 500;
+const CLOSED = 400;
+const SAME_PLACE = 48; // px between the two taps of a double tap, at most
+let deafUntil = 0;
+let lastTap: { x: number; y: number } | null = null;
+let first: { x: number; y: number } | null = null; // the last tap before the sheet came or went
+
+function changed(ms: number) {
+	first = lastTap;
+	deafUntil = Math.max(deafUntil, performance.now() + ms);
+}
+
+if (typeof window !== 'undefined') {
+	window.addEventListener(
+		'click',
+		(e) => {
+			if (!e.detail) return;
+			// Where the finger is on the screen: the keyboard moves the page under it.
+			const at = { x: e.clientX, y: e.clientY - (window.visualViewport?.offsetTop ?? 0) };
+			if (first && performance.now() < deafUntil && Math.hypot(at.x - first.x, at.y - first.y) < SAME_PLACE) {
+				e.preventDefault();
+				e.stopImmediatePropagation();
+				return;
+			}
+			lastTap = at;
 		},
 		true
 	);
@@ -150,8 +186,19 @@ export function dialog(node: HTMLElement, param?: (() => void) | DialogOptions) 
 		unlockScroll();
 	}
 
+	// A sheet on its way out already lets taps through, well before it is destroyed. The event
+	// doesn't bubble, and the transition may be on what is around the dialog: it's caught going down.
+	let leaving = false;
+	const onLeave = (e: Event) => {
+		if (leaving || !(e.target instanceof Node && e.target.contains(node))) return;
+		leaving = true;
+		changed(CLOSED);
+	};
+
 	node.addEventListener('keydown', onKey);
 	window.addEventListener('keydown', onWindowKey, true);
+	document.addEventListener('outrostart', onLeave, true);
+	changed(OPENED);
 	if (modal) enter();
 
 	return {
@@ -164,6 +211,8 @@ export function dialog(node: HTMLElement, param?: (() => void) | DialogOptions) 
 		destroy() {
 			node.removeEventListener('keydown', onKey);
 			window.removeEventListener('keydown', onWindowKey, true);
+			document.removeEventListener('outrostart', onLeave, true);
+			if (!leaving) changed(CLOSED);
 			if (modal) leave();
 			restore(before, node);
 		}

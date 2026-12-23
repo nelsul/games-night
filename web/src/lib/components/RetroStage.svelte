@@ -274,8 +274,17 @@
 	let busy = $state(false);
 	let error = $state('');
 
+	// A second quick tap on "Levar ao palco" would reveal the award, and one on "Revelar" too many
+	// would skip its winner: right after what is on stage changes, the buttons only show.
+	const SETTLE = 700;
+	let changedAt = 0;
+	$effect(() => {
+		void [awardId, phase];
+		changedAt = performance.now();
+	});
+
 	async function move(action: 'show' | 'close') {
-		if (busy) return;
+		if (busy || performance.now() - changedAt < SETTLE) return;
 		error = '';
 		busy = true;
 		try {

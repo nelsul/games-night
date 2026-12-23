@@ -74,6 +74,14 @@
 		};
 	});
 
+	// The keyboard's bar is see-through, and Safari shows the page there, past the end of the
+	// sheet: while it's up the page behind is hidden (still laid out, so nothing scrolls).
+	const hidePage = (on: boolean) => document.documentElement.classList.toggle('chat-typing', on);
+	$effect(() => {
+		hidePage(typing);
+		return () => hidePage(false);
+	});
+
 	// The keyboard scrolls the page behind the sheet: it goes back to where it was.
 	$effect(() => {
 		if (wide) return;
@@ -153,6 +161,7 @@
 	style:height={view ? `${view.height}px` : null}
 	onclick={(e) => e.target === e.currentTarget && onclose()}
 	transition:fade={{ duration: wide ? 0 : ms(150) }}
+	onoutrostart={() => hidePage(false)}
 >
 	<div
 		class="sheet"
@@ -250,8 +259,17 @@
 		flex-direction: column;
 		padding-bottom: var(--safe-bottom);
 		color: #fff;
-		/* The keyboard's bar is see-through: under it there is more sheet, not the page. */
-		box-shadow: 0 120px 0 #181818;
+	}
+	/* The page, but not the chat nor a game's full-screen announcement (it shows over the chat). */
+	:global(html.chat-typing),
+	:global(html.chat-typing body) {
+		background: #181818;
+	}
+	:global(html.chat-typing body > div > :not(.backdrop)) {
+		visibility: hidden;
+	}
+	:global(html.chat-typing .announce) {
+		visibility: visible;
 	}
 	.sheet.typing {
 		padding-bottom: 0;
