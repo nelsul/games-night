@@ -137,6 +137,7 @@ var BoatRent = []int{0, 25 * K, 50 * K, 100 * K, 200 * K}
 // Money.
 const (
 	StartCash   = 1500 * K
+	LateBonus   = 50 * K // in a match of ShortRounds: more start money per place in the round's order
 	PassStart   = 200 * K
 	PassStartUp = 300 * K // for whoever is in the bottom half of the ranking
 	JailFine    = 50 * K

@@ -63,6 +63,7 @@
 	button {
 		flex: 1;
 		min-height: 52px;
+		padding: 8px 4px;
 		border-radius: var(--radius);
 		border: 1px solid var(--line-strong);
 		background: transparent;

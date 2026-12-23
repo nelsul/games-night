@@ -14,7 +14,7 @@ type Pace struct {
 	Announce int `json:"announce"` // a card, the river turning, the IPCA, a trade or a bankruptcy, shown full screen
 }
 
-var Pacing = Pace{Roll: 1300, Step: 330, Walk: 12, Land: 450, Announce: 4500}
+var Pacing = Pace{Roll: 1700, Step: 330, Walk: 12, Land: 450, Announce: 4500}
 
 // showTime is how long the screens take to show these events (what one action logged).
 func showTime(events []Event) time.Duration {

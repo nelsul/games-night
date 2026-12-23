@@ -10,14 +10,16 @@
 	import type { RoomPlayer } from '$lib/api';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import type { MatchView } from '../types';
-	import { SIZE, center } from '../board/geometry';
-	import { fitZoom as fit, type Cam } from './camera';
+	import { SIZE, center, fitView, rect } from '../board/geometry';
+	import { GLIDE } from '../hud/glide';
+	import type { Cam } from './camera';
 	import Scene from './Scene.svelte';
 
 	let {
 		match,
 		people,
 		colors,
+		mySeat = -1,
 		selected = -1,
 		at = {},
 		dice,
@@ -28,6 +30,8 @@
 		match: MatchView;
 		people: Record<string, RoomPlayer>;
 		colors: Record<string, string>;
+		/** The viewer's place among the players (-1 when they don't play). */
+		mySeat?: number;
 		selected?: number;
 		/** Where each pawn stands on screen (the match's place when missing). */
 		at?: Record<string, number>;
@@ -53,7 +57,9 @@
 	let measured = false;
 	// Where the camera's center sits on the stage; Manaux.svelte moves it for short boards.
 	let focusY = $state(0.48);
-	const fitZoom = (tilt = cam.tilt) => fit(stageW, stageH, tilt);
+	let lookY = 0.48; // where focusY is going (or is)
+	const fitted = (tilt: number) => fitView(stageW, stageH, tilt, lookY);
+	const fitZoom = (tilt = cam.tilt) => fitted(tilt).z;
 	// From a bit past the whole board to 3×, as pinching allows.
 	const inRange = (z: number, tilt = cam.tilt) => clamp(z, fitZoom(tilt) * 0.8, 3);
 	function measure() {
@@ -61,7 +67,7 @@
 		stageW = stage.clientWidth;
 		stageH = stage.clientHeight;
 		const f = parseFloat(getComputedStyle(stage).getPropertyValue('--focus-y'));
-		focusY = Number.isFinite(f) ? f / 100 : 0.48;
+		lookY = Number.isFinite(f) ? f / 100 : 0.48;
 		measured = true;
 		return true;
 	}
@@ -92,22 +98,56 @@
 	/** Where the camera is going (or is): the dice land there. */
 	const aim = (): Cam => ({ ...cam, ...pending });
 
+	// The whole board is on screen, and stays so when the stage changes size or the camera
+	// turns, until a pawn or a finger takes the camera somewhere.
+	let whole = true;
+	const wholeView = (tilt = cam.tilt, rot = cam.rot) => {
+		const v = fitted(tilt);
+		const r = (rot * Math.PI) / 180;
+		return { cx: SIZE / 2 + v.near * Math.sin(r), cy: SIZE / 2 + v.near * Math.cos(r), z: v.z };
+	};
 	export function overview() {
-		animateTo({ cx: SIZE / 2, cy: SIZE / 2, z: fitZoom() });
+		whole = true;
+		animateTo(wholeView());
 	}
 	export function turn() {
-		animateTo({ rot: Math.round(cam.rot / 90) * 90 - 90 });
+		const rot = Math.round(cam.rot / 90) * 90 - 90;
+		animateTo(whole ? { rot, ...wholeView(cam.tilt, rot) } : { rot });
 	}
 	export function tilt() {
 		const tilts = [0, 32, 48];
 		const k = tilts.findIndex((t) => Math.abs(t - cam.tilt) < 1);
 		const next = tilts[(k + 1) % tilts.length];
-		animateTo({ tilt: next, z: Math.min(cam.z, fitZoom(next) * 2.5) });
+		animateTo(whole ? { tilt: next, ...wholeView(next) } : { tilt: next, z: Math.min(cam.z, fitZoom(next) * 2.5) });
 	}
-	// Closer, if the camera isn't already (or on its way there).
-	export function focus(i: number, zoom = 1.15) {
-		const [x, y] = center(i);
-		animateTo({ cx: x, cy: y, z: Math.max(zoom, pending.z ?? cam.z), tilt: Math.max(pending.tilt ?? cam.tilt, 32) }, 380);
+	// Closer, if the camera isn't already (or on its way there); fresh: exactly that close.
+	// inward looks that much toward the map from the space: the dice of a roll land there.
+	export function focus(i: number, zoom = 1.15, fresh = false, inward = 0) {
+		whole = false;
+		let [x, y] = center(i);
+		const { side } = rect(i);
+		if (side === 'corner' || side === 'left' || side === 'right') x += Math.sign(SIZE / 2 - x) * inward;
+		if (side === 'corner' || side === 'bottom' || side === 'top') y += Math.sign(SIZE / 2 - y) * inward;
+		animateTo({ cx: x, cy: y, z: fresh ? zoom : Math.max(zoom, pending.z ?? cam.z), tilt: Math.max(pending.tilt ?? cam.tilt, 32) }, 380);
+	}
+	// The dock grew or shrank, and the stage with it: what the camera looks at glides to its
+	// new place on screen from where it was (px from the top), along with the dock.
+	let settling = 0;
+	function settle(was: number) {
+		cancelAnimationFrame(settling);
+		const from = was / stageH;
+		if (reduced || Math.abs(from - lookY) * stageH < 4) {
+			focusY = lookY;
+			return;
+		}
+		focusY = from;
+		const t0 = performance.now();
+		const step = (t: number) => {
+			const k = clamp((t - t0) / GLIDE, 0, 1);
+			focusY = from + (lookY - from) * (1 - Math.pow(1 - k, 3));
+			if (k < 1) settling = requestAnimationFrame(step);
+		};
+		settling = requestAnimationFrame(step);
 	}
 	/** Coins fly from one player's pawn to another's (rent). */
 	export function coins(from: string, to: string) {
@@ -115,17 +155,28 @@
 	}
 
 	onMount(() => {
-		if (measure()) cam = { ...cam, z: fitZoom() };
+		if (measure()) {
+			focusY = lookY;
+			cam = { ...cam, ...wholeView() };
+		}
 		const ro = new ResizeObserver(() => {
-			const wasFit = !measured || cam.z <= fitZoom() * 1.05;
+			const first = !measured;
+			const was = focusY * stageH;
 			if (!measure()) return;
-			const f = fitZoom();
-			if (wasFit || cam.z < f) cam = { ...cam, z: f };
+			if (first) {
+				focusY = lookY;
+				if (whole) cam = { ...cam, ...wholeView() };
+				return;
+			}
+			settle(was);
+			if (whole) animateTo(wholeView(), GLIDE);
+			else if (cam.z < fitZoom() * 0.8) cam = { ...cam, z: fitZoom() * 0.8 };
 		});
 		ro.observe(stage);
 		return () => {
 			ro.disconnect();
 			cancelAnimationFrame(anim);
+			cancelAnimationFrame(settling);
 		};
 	});
 
@@ -139,6 +190,7 @@
 		return { d: Math.hypot(b.x - a.x, b.y - a.y), a: Math.atan2(b.y - a.y, b.x - a.x) };
 	};
 	function pan(dx: number, dy: number) {
+		if (dx || dy) whole = false;
 		const r = (cam.rot * Math.PI) / 180;
 		const t = Math.cos((cam.tilt * Math.PI) / 180);
 		const vx = dx / cam.z;
@@ -167,6 +219,7 @@
 		if (pts.size === 1) pan(dx, dy);
 		else if (pts.size === 2) {
 			const now = pair();
+			whole = false;
 			if (last) cam = { ...cam, z: inRange((cam.z * now.d) / last.d), rot: cam.rot + ((now.a - last.a) * 180) / Math.PI };
 			last = now;
 		}
@@ -186,6 +239,7 @@
 	}
 	function wheel(e: WheelEvent) {
 		e.preventDefault();
+		whole = false;
 		cam = { ...cam, z: inRange(cam.z * Math.exp(-e.deltaY * 0.0015)) };
 	}
 	onMount(() => {
@@ -269,6 +323,7 @@
 						bind:this={scene}
 						{match}
 						{colors}
+						{mySeat}
 						{selected}
 						{at}
 						{dice}

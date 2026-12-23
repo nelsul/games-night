@@ -18,8 +18,11 @@
 	import MiniDeed from './hud/MiniDeed.svelte';
 	import CardFace from './hud/CardFace.svelte';
 	import TradeSheet from './hud/TradeSheet.svelte';
-	import Tigrinho from './hud/Tigrinho.svelte';
+	import Tigrinho, { REELS_MS } from './hud/Tigrinho.svelte';
 	import Cofrinho from './hud/Cofrinho.svelte';
+	import Foot from './hud/Foot.svelte';
+	import { glide } from './hud/glide';
+	import { groupChanges, groupNotes } from './trade';
 	import { piggy, tiger } from './art/extras';
 	import { cardArt } from './art/cards';
 	import Money from './hud/Money.svelte';
@@ -30,7 +33,7 @@
 	import { pipBg } from './dice';
 	import { Music, type Piece } from './music/engine';
 	import { BOSSA, COFRINHO, IGARAPE, TIGRINHO, TOADA } from './music/pieces';
-	import { PACE, decks, inflateText, money, nextInflation, perPoint, seatColors, unmortgageCost, type Card, type GameEvent, type MatchView, type PlayerView } from './types';
+	import { PACE, decks, inflateText, money, moneyShort, nextInflation, perPoint, seatColors, unmortgageCost, type Card, type GameEvent, type MatchView, type PlayerView } from './types';
 
 	let {
 		room,
@@ -41,7 +44,8 @@
 		onchat,
 		onleave,
 		unread = 0,
-		onplayer
+		onplayer,
+		onmoment
 	}: {
 		room: Room;
 		match: Omit<MatchView, keyof typeof STATIC>;
@@ -52,11 +56,19 @@
 		onleave: () => void;
 		unread?: number;
 		onplayer?: (userId: string) => void;
+		onmoment?: (on: boolean) => void;
 	} = $props();
 
 	// The rules that never change (board, cards...) live in static.json, kept in sync with
 	// the engine by a Go test; the server only sends what changes.
-	const match = $derived({ ...STATIC, ...view } as unknown as MatchView);
+	// `match` is the match as the screen has told it so far: while the dice roll and the pawn
+	// walks, everything drawn from it (money, owners, the ranking, whose turn it is) stays as
+	// it was before them. `latest` is what the server says now, for the news itself.
+	let shown = $state.raw(untrack(() => view));
+	const match = $derived({ ...STATIC, ...shown } as unknown as MatchView);
+	const latest = $derived({ ...STATIC, ...view } as unknown as MatchView);
+	// The hub's own news (achievements) waits for the end to show here too.
+	$effect(() => onmoment?.(view.phase === 'over' && match.phase !== 'over'));
 
 	const people = $derived(Object.fromEntries(room.players.map((p) => [p.id, p])) as Record<string, RoomPlayer>);
 	const first = (id?: string) => (!id ? 'Alguém' : id === me ? 'você' : (people[id]?.name ?? 'Alguém').split(' ')[0]);
@@ -102,7 +114,29 @@
 			return false;
 		} finally {
 			busy = false;
+			movedAt = performance.now();
 		}
+	}
+
+	// ---- taps that land on a button that was just born ----
+	// The second tap of a double tap was for what was there before: it must not roll the dice,
+	// bet or go bankrupt. Right after the buttons change (or an action answers), taps on them
+	// do nothing. The dock keeps its own clock: it changes all the time while others play, and
+	// nothing else should stop answering for that.
+	const NEWBORN = 600;
+	const AFTER_NEWS = 1000; // the end's buttons, once "Fulano venceu!" is skipped with more taps
+	let movedAt = 0;
+	let dockAt = 0;
+	let newsAt = 0;
+	function guard(e: MouseEvent) {
+		const at = e.target instanceof Element ? e.target.closest('.dock, .sheet, .pick, .over') : null;
+		if (!at) return;
+		const now = performance.now();
+		const early =
+			now - movedAt < NEWBORN || (at.matches('.dock') && now - dockAt < NEWBORN) || now - newsAt < (at.matches('.over') ? AFTER_NEWS : NEWBORN);
+		if (!early) return;
+		e.preventDefault();
+		e.stopImmediatePropagation();
 	}
 	// The host can end the match at any time: finish it now (whoever is worth the most
 	// wins, as when the rounds run out) or cancel it (back to the room, no winner).
@@ -170,6 +204,19 @@
 	});
 	$effect(() => music.setVolume(tunes.volume * 0.6));
 	$effect(() => () => music.destroy());
+	// Under a sheet the page is inert and still. Waking it styles and paints the whole board
+	// again, a long frame that swallowed the sheet's way out on an iPhone: it waits for the
+	// sheet to be gone.
+	const SHEET_OUT = ms(220); // a bit more than hud/Sheet.svelte's way out
+	let covered = $state(false);
+	$effect.pre(() => {
+		if (panel !== null) {
+			covered = true;
+			return;
+		}
+		const t = setTimeout(() => (covered = false), SHEET_OUT);
+		return () => clearTimeout(t);
+	});
 	let selected = $state(-1);
 	let who = $state('');
 	let tradeWith = $state('');
@@ -183,7 +230,7 @@
 	// takes over when WebGL is missing or lost or the frames stay slow; on 'auto' this
 	// device remembers that and keeps the light board, until a match is opened with
 	// another setting.
-	type BoardApi = { overview(): void; turn(): void; tilt(): void; focus(i: number, zoom?: number): void; coins?(from: string, to: string): void };
+	type BoardApi = { overview(): void; turn(): void; tilt(): void; focus(i: number, zoom?: number, fresh?: boolean, inward?: number): void; coins?(from: string, to: string): void };
 	const FLAT_KEY = 'manaux:board';
 	let Board3D = $state<typeof import('./board3d/Board3D.svelte').default | null>(null);
 	let flat = $state(false);
@@ -225,6 +272,14 @@
 		flat = true;
 	}
 	let board = $state<BoardApi>();
+	// Opened mid-match, the board starts on whoever plays now, not on the far view.
+	$effect(() => {
+		if (!board) return;
+		untrack(() => {
+			if (match.phase !== 'pick' && match.phase !== 'over') look(match.turn, spotOf(match.turn), 0.9, true);
+		});
+	});
+	const mySeat = $derived(match.players.findIndex((p) => p.id === me));
 	let strip = $state<HTMLDivElement>();
 	// Only when the turn changes (match is a new object on every update).
 	const turnId = $derived(match.turn);
@@ -270,9 +325,9 @@
 			const at = document.activeElement;
 			if (at && at !== document.body && at.isConnected) return;
 			// The opener, unless it is gone or now disabled (the Tigrinho after a bet): then the dock.
-			if (opener?.isConnected && !(opener as HTMLButtonElement).disabled) opener.focus({ preventScroll: true });
-			else dockEl?.querySelector<HTMLElement>('.dock-body button:not(:disabled)')?.focus({ preventScroll: true });
-		}, 60);
+			if (opener?.isConnected && !(opener as HTMLButtonElement).disabled) opener.focus(quietly());
+			else dockEl?.querySelector<HTMLElement>('.dock-body button:not(:disabled)')?.focus(quietly());
+		}, SHEET_OUT + 60);
 	}
 
 	// ---- what my spaces can do now ----
@@ -303,9 +358,11 @@
 		return false;
 	};
 	const usableNow = $derived(hand.filter(playable).length);
-	// Why a neighborhood of mine can't get a construction now (empty when it can).
+	// Why a neighborhood of mine can't get a construction now (empty when it can, and while
+	// raising money: nobody asks then).
 	function whyNotBuild(i: number): string {
 		const sp = match.board[i];
+		if (myTurn && match.phase !== 'roll' && match.phase !== 'done') return '';
 		if (sp.kind !== 'prop' || can.build.has(i)) return '';
 		const group = match.board.map((b, j) => ({ b, j })).filter(({ b }) => b.kind === 'prop' && b.group === sp.group);
 		if (group.some(({ j }) => match.owner[j] !== me)) return `Complete o grupo ${match.groups[sp.group].name} para construir.`;
@@ -313,7 +370,7 @@
 		if (group.some(({ j }) => match.mortgaged[j])) return 'Tire o grupo da hipoteca para construir.';
 		const low = group.reduce((m, { j }) => Math.min(m, match.level[j]), 9);
 		if (match.level[i] > low) return 'Construa por igual: primeiro nos outros bairros do grupo.';
-		if (!myTurn || (match.phase !== 'roll' && match.phase !== 'done')) return 'Construa na sua vez.';
+		if (!myTurn) return 'Construa na sua vez.';
 		return `Falta dinheiro: ${money(buildCost(i))}.`;
 	}
 	// Groups where one tap can raise every lowest space by one level.
@@ -346,6 +403,7 @@
 
 	// ---- what happened: sounds, announcements, the ticker ----
 	const focusOnMount = (node: HTMLElement) => node.focus({ preventScroll: true });
+	const reveal = (node: HTMLElement) => node.scrollIntoView({ behavior: ms(1) ? 'smooth' : 'auto', block: 'nearest' });
 	const announcer = new Announcer(() => match.phase);
 	let live = $state('');
 	let spoken: string[] = [];
@@ -369,25 +427,32 @@
 	// The bots wait for this too (api/games/manaux/pace.go).
 	let at = $state<Record<string, number>>({}); // where pawns stand on screen, while news plays
 	let dice = $state({ seq: 0, values: [0, 0], player: '' }); // the dice on the table
-	let rollFx = $state<{ seq: number; dice: number[] } | null>(null); // the dice over the board
+	let dockDice = $state({ seq: 0, values: [0, 0], player: '' }); // the same, in the dock, once they land
+	let rollFx = $state<{ seq: number; dice: number[]; stuck: boolean } | null>(null); // the dice over the board
 	let walker = $state(''); // whose dice or walk is showing
 	let walking = $state(false); // false while the dice show, true while the pawn walks
 	let shownSeq = $state(Infinity); // the newest event shown, while newer ones wait
 	let lastSeq = -1;
 	let newsPlaying = false;
+	let waiting: { seq: number; view: typeof view }[] = []; // views not told yet, by their newest event
 	let alive = true;
 	$effect(() => () => {
 		alive = false;
 	});
-	const nextNews = () => match.events.find((e) => e.seq > lastSeq);
+	const nextNews = () => view.events.find((e) => e.seq > lastSeq);
+	// When both dice have stopped, on either board (Scene.svelte, .d2).
+	const LANDED = reducedMotion ? 0 : 950;
 	const wait = (n: number) => new Promise<void>((done) => (document.hidden || !alive ? done() : setTimeout(done, n)));
 	// What is on screen full screen (a card...) is read before anything moves.
 	async function readFirst() {
 		for (let t = 0; announcer.current && alive && !document.hidden && t < 8000; t += 100) await wait(100);
 	}
 	const spotOf = (id: string) => at[id] ?? match.players.find((p) => p.id === id)?.at ?? 0;
-	function look(id: string, space: number, zoom?: number) {
-		if (follow && id) board?.focus(space, zoom);
+	// fresh: back to that zoom even if someone pinched closer (a turn or a roll begins).
+	// inward: the camera leans toward the map, where the 3D dice land (on the other board
+	// they tumble over everything).
+	function look(id: string, space: number, zoom?: number, fresh = false, inward = 0) {
+		if (follow && id) board?.focus(space, zoom, fresh, inward);
 	}
 	// The free view lets go of the pawns: the camera backs off to the whole board, turning
 	// around its middle, and stays wherever the player takes it. Following again goes back
@@ -397,49 +462,40 @@
 		if (follow) board?.focus(spotOf(match.turn), 0.9);
 		else board?.overview();
 	}
-	// Until it plays, new news stays off screen: pawns about to move stay where they were
-	// (the view already has them where they end up), the ticker shows what was shown, and
-	// the dock says who is about to roll instead of what the view says comes after.
-	function holdNews() {
-		const n = match.board.length;
-		if (shownSeq === Infinity) shownSeq = lastSeq;
-		for (const e of match.events) {
-			if (e.seq <= lastSeq || !e.player) continue;
-			if (!walker && (e.type === 'roll' || e.type === 'move')) {
-				walker = e.player;
-				walking = e.type === 'move';
-			}
-			if (e.player in at) continue;
-			if (e.type === 'move') at[e.player] = (((e.space - (e.amount ?? 0)) % n) + n) % n;
-			else if (e.type === 'jail') {
-				const before = match.events.findLast((x) => x.seq < e.seq && x.player === e.player && x.type === 'move');
-				if (before) at[e.player] = before.space;
-			}
-		}
+	// Whose dice or walk comes next in the news: until it shows, the dock says that instead of
+	// offering what came before it.
+	function whoMoves() {
+		const e = view.events.find((x) => x.seq > lastSeq && (x.type === 'roll' || x.type === 'move'));
+		walker = e?.player ?? '';
+		walking = e?.type === 'move';
 	}
-	// The money on the chips and in the Igarapé changes when the news that moved it shows
-	// (not while the dice still tumble toward the tax). money0 is what they showed when
-	// the news began: taken when news is over, and on updates with no news.
-	let money0 = $state<{ cash: Record<string, number>; pot: number }>({ cash: {}, pot: 0 });
-	const keepMoney = () => (money0 = { cash: Object.fromEntries(match.players.map((p) => [p.id, p.cash])), pot: match.pot });
-	const cashOf = (p: PlayerView) => (shownSeq === Infinity ? p.cash : (money0.cash[p.id] ?? p.cash));
-	const potShown = $derived(shownSeq === Infinity ? match.pot : money0.pot);
+	// The news up to seq has shown: the screen moves to the newest view that ends there.
+	function catchUp(seq: number) {
+		const k = waiting.findLastIndex((w) => w.seq <= seq);
+		if (k < 0) return;
+		shown = waiting[k].view;
+		waiting = waiting.slice(k + 1);
+	}
 	// Before the screen updates, so nothing shows ahead of its time even for a frame.
 	$effect.pre(() => {
-		const events = match.events;
+		const v = view;
 		untrack(() => {
+			const last = v.events.at(-1)?.seq ?? 0;
 			if (lastSeq < 0) {
-				lastSeq = events.at(-1)?.seq ?? 0;
-				const roll = events.findLast((e) => e.type === 'roll');
-				dice = { seq: roll?.seq ?? 0, values: match.dice, player: roll?.player ?? '' };
-				cheiaShown = match.cheia;
+				lastSeq = last;
+				const roll = v.events.findLast((e) => e.type === 'roll');
+				dice = dockDice = { seq: roll?.seq ?? 0, values: v.dice, player: roll?.player ?? '' };
+				cheiaShown = v.cheia;
 			}
-			if (!nextNews()) {
-				if (!newsPlaying) keepMoney();
+			if (last <= lastSeq && !waiting.length) {
+				shown = v;
 				return;
 			}
-			holdNews();
-			if (!newsPlaying) playNews();
+			waiting.push({ seq: last, view: v });
+			if (newsPlaying) return;
+			shownSeq = lastSeq;
+			whoMoves();
+			playNews();
 		});
 	});
 	async function playNews() {
@@ -447,41 +503,50 @@
 		try {
 			for (let e = nextNews(); e && alive; e = nextNews()) {
 				const seq = e.seq;
-				const late = document.hidden || match.events.some((x) => x.seq > seq && x.type === 'roll');
-				shownSeq = seq;
+				const late = document.hidden || view.events.some((x) => x.seq > seq && x.type === 'roll');
+				if (e.type !== 'roll') shownSeq = seq; // a roll is told when the dice stop
 				lastSeq = seq;
 				await show(e, late);
-				if (nextNews()?.type !== 'move') walker = '';
+				catchUp(seq);
+				whoMoves();
 			}
 		} finally {
 			newsPlaying = false;
 			walker = '';
 			rollFx = null;
+			catchUp(Infinity);
 			shownSeq = Infinity;
 			at = {};
-			cheiaShown = match.cheia;
-			// What the chips show now is the new starting point: without this, the next news
-			// would start from an older amount and count the same change again.
-			keepMoney();
+			cheiaShown = shown.cheia;
 		}
 	}
 	async function show(e: GameEvent, late: boolean) {
 		const id = e.player ?? '';
 		switch (e.type) {
-			case 'roll':
-				if (!late) await readFirst();
-				react(e);
+			case 'roll': {
+				if (!late) {
+					await readFirst();
+					sound('tap');
+					look(id, spotOf(id), 1.15, true, 45);
+				}
 				dice = { seq: e.seq, values: e.dice ?? [], player: id };
+				if (!late) {
+					// The dice tumble over the board, wherever the camera is, and rest a moment. What
+					// they say (the dock, the history) comes when they stop.
+					const p = match.players.find((x) => x.id === id);
+					const d = e.dice ?? [];
+					rollFx = { seq: e.seq, dice: d, stuck: !!p?.in_jail && p.jail_tries < 2 && d[0] !== d[1] };
+					if (id === me) rollFeel(d);
+					await wait(LANDED);
+				}
+				dockDice = dice;
+				shownSeq = e.seq;
+				react(e);
 				if (late) return;
-				walker = id;
-				walking = false;
-				look(id, spotOf(id));
-				// The dice tumble over the board, wherever the camera is, and rest a moment.
-				rollFx = { seq: e.seq, dice: e.dice ?? [] };
-				if (id === me) rollFeel(e.dice ?? []);
-				await wait(PACE.roll);
+				await wait(PACE.roll - LANDED);
 				rollFx = null;
 				return;
+			}
 			case 'move': {
 				const steps = e.amount ?? 0;
 				const n = match.board.length;
@@ -513,7 +578,16 @@
 				return;
 			case 'turn':
 				react(e);
-				if (!late) look(id, spotOf(id), 0.9);
+				if (!late) look(id, spotOf(id), 0.9, true);
+				return;
+			case 'build':
+				react(e);
+				if (!late) look(id, e.space);
+				return;
+			case 'tigrinho':
+				// My reels are still turning in their sheet: nothing else may tell first.
+				if (id === me && panel === 'tigrinho' && !late) await wait(REELS_MS);
+				react(e);
 				return;
 			default:
 				react(e);
@@ -573,7 +647,7 @@
 	const riverText = (cheia: boolean) =>
 		cheia ? 'Beira-rio cobra metade do aluguel; barcos cobram o dobro.' : 'A praia apareceu: beira-rio cobra o dobro; barcos cobram metade.';
 
-	const SPOKEN = ['turn', 'roll', 'start', 'buy', 'skip', 'inflation', 'pay', 'debt', 'gain', 'card', 'jail', 'free', 'pot', 'trade', 'offer', 'reject', 'bankrupt', 'over', 'river', 'tigrinho', 'cofre_yield', 'lei', 'zf'];
+	const SPOKEN = ['turn', 'roll', 'start', 'buy', 'skip', 'inflation', 'pay', 'debt', 'gain', 'card', 'jail', 'free', 'pot', 'trade', 'offer', 'cover', 'reject', 'bankrupt', 'over', 'river', 'tigrinho', 'cofre_yield', 'lei', 'zf'];
 	function react(e: GameEvent) {
 		if (SPOKEN.includes(e.type) && (e.type !== 'offer' || e.to === me)) say(story(e));
 		switch (e.type) {
@@ -582,9 +656,6 @@
 					sound('turn');
 					haptic('select');
 				}
-				break;
-			case 'roll':
-				sound('tap');
 				break;
 			case 'buy':
 				sound('reveal');
@@ -646,7 +717,7 @@
 				break;
 			case 'trade':
 				sound('deploy');
-				announcer.push({ kicker: 'Troca feita', title: `${Name(e.player)} e ${first(e.to)}`, tone: '#f2c230', faces: [e.player ?? '', e.to ?? ''] });
+				announcer.push({ kicker: 'Troca feita', title: `${Name(e.player)} e ${first(e.to)}`, text: tradeSides(e), tone: '#f2c230', faces: [e.player ?? '', e.to ?? ''] });
 				break;
 			case 'offer':
 				if (e.to === me) {
@@ -656,7 +727,7 @@
 				break;
 			case 'bankrupt':
 				sound('lose');
-				announcer.push({ kicker: 'Falência', title: `${Name(e.player)} faliu`, text: 'Está fora da partida e fica assistindo.', tone: '#e23d3d', faces: e.player ? [e.player] : [] });
+				announcer.push({ kicker: 'Falência', title: `${Name(e.player)} faliu`, text: ends(e) ? 'A partida acaba aqui.' : 'Está fora da partida e fica assistindo.', tone: '#e23d3d', faces: e.player ? [e.player] : [] });
 				break;
 			case 'over':
 				sound(e.player === me ? 'win' : 'lose');
@@ -673,6 +744,11 @@
 
 	// How the match ended: only the host can end it early, so the host reads it was them.
 	const endedBy = (e?: GameEvent) => (e?.text !== 'host' ? 'Fim da partida' : isHost ? 'Você terminou a partida' : 'O host terminou a partida');
+
+	// Whether this bankruptcy is the one that ends the match.
+	const ends = (e: GameEvent) => view.events.some((x) => x.seq > e.seq && x.type === 'over' && x.text === 'last') && !view.events.some((x) => x.seq > e.seq && x.type === 'turn');
+	// A payment's reason, to read inside parentheses or after a colon.
+	const reason = (text = '') => text.replace(' (aluguel social: metade)', ', aluguel social pela metade');
 
 	function story(e: GameEvent): string {
 		const p = Name(e.player);
@@ -691,13 +767,13 @@
 			case 'skip':
 				return `${p} deixou ${sp} com o banco.`;
 			case 'pay':
-				if (!e.to) return `${p} pagou ${money(e.amount ?? 0)} para o Fundo do Igarapé (${e.text}).`;
-				if (e.to === 'bank') return `${p} pagou ${money(e.amount ?? 0)} ao banco (${e.text}).`;
+				if (!e.to) return `${p} pagou ${money(e.amount ?? 0)} para o Fundo do Igarapé (${reason(e.text)}).`;
+				if (e.to === 'bank') return `${p} pagou ${money(e.amount ?? 0)} ao banco (${reason(e.text)}).`;
 				if (e.text?.startsWith('Aluguel'))
 					return `${p} pagou ${money(e.amount ?? 0)} de aluguel por ${sp} para ${first(e.to)}${e.text.includes('social') ? ' (aluguel social: metade)' : ''}.`;
-				return `${p} pagou ${money(e.amount ?? 0)} para ${first(e.to)} (${e.text}).`;
+				return `${p} pagou ${money(e.amount ?? 0)} para ${first(e.to)} (${reason(e.text)}).`;
 			case 'debt':
-				return `${p} deve ${money(e.amount ?? 0)} (${e.text}) e precisa levantar dinheiro.`;
+				return `${p} deve ${money(e.amount ?? 0)} (${reason(e.text)}) e precisa levantar dinheiro.`;
 			case 'gain':
 				return `${p} recebeu ${money(e.amount ?? 0)}: ${e.text}.`;
 			case 'card':
@@ -730,6 +806,10 @@
 				return tradeStory(e);
 			case 'play':
 				return `${p} usou “${cardById[e.card ?? '']?.title ?? ''}”${e.card === 'embargo' ? ` no grupo ${match.groups[e.amount ?? 0]?.name}` : ''}.`;
+			case 'cover':
+				if (e.text === 'pick') return e.player === me ? 'O host escolheu seu personagem.' : `O host escolheu o personagem de ${first(e.player)}.`;
+				if (e.text === 'trade') return `O host recusou a troca por ${first(e.player)}.`;
+				return `O host está jogando por ${first(e.player)}.`;
 			case 'bankrupt':
 				return `${p} faliu.`;
 			case 'river':
@@ -753,13 +833,16 @@
 	}
 	function tradeStory(e: GameEvent): string {
 		const t = e.trade;
-		if (!t) return `${Name(e.player)} e ${first(e.to)} fizeram uma troca.`;
-		const side = (spaces: number[], m: number) => [spaces.map(spaceName).join(', '), m ? money(m) : ''].filter(Boolean).join(' + ') || 'nada';
-		return `Troca: ${Name(t.from)} deu ${side(t.give_spaces, t.give_money)} e ${first(t.to)} deu ${side(t.get_spaces, t.get_money)}.`;
+		return t ? `Troca: ${tradeSides(e)}` : `${Name(e.player)} e ${first(e.to)} fizeram uma troca.`;
+	}
+	function tradeSides(e: GameEvent): string {
+		const t = e.trade;
+		if (!t) return '';
+		return `${Name(t.from)} deu ${tradeSummary(t.give_spaces, t.give_money)} e ${first(t.to)} deu ${tradeSummary(t.get_spaces, t.get_money)}.`;
 	}
 	// Who still bets: my own Tigrinho line waits for the reels to stop.
 	const ticker = $derived(
-		match.events
+		latest.events
 			.filter((e) => e.seq <= shownSeq)
 			.reverse()
 			.filter((e) => !['move', 'land', 'turn', 'choice'].includes(e.type) && story(e))
@@ -770,38 +853,85 @@
 	// Newest turn first, each under its own "Vez de …" line, newest event first inside it.
 	const history = $derived.by(() => {
 		const turns: GameEvent[][] = [[]];
-		for (const e of match.events) {
+		for (const e of latest.events) {
 			if (e.seq > shownSeq || ['move', 'land'].includes(e.type) || (e.type !== 'turn' && !story(e))) continue;
 			if (e.type === 'turn') turns.push([e]);
 			else turns[turns.length - 1].push(e);
 		}
 		return turns.reverse().flatMap((t) => (t[0]?.type === 'turn' ? [t[0], ...t.slice(1).reverse()] : [...t].reverse()));
 	});
-	// What just happened to me this turn, said above "Encerrar a vez".
+	// What just happened to me since I last moved, said above "Encerrar a vez" (a double's
+	// first half is old news by then).
 	const turnNews = $derived.by(() => {
-		if (!myTurn || match.phase !== 'done') return null;
-		const from = match.events.findLastIndex((e) => e.type === 'turn');
-		const news = match.events
-			.slice(from + 1)
-			.filter((e) => e.seq <= shownSeq && ['pay', 'gain', 'card', 'pot', 'zf', 'lei', 'jail', 'buy', 'skip', 'start'].includes(e.type));
-		return news.at(-1) ?? null;
+		if (!myTurn || match.phase !== 'done') return '';
+		const from = match.events.findLastIndex((e) => ['turn', 'roll'].includes(e.type) || (e.type === 'play' && e.card === 'catraia'));
+		const news = match.events.slice(from + 1).findLast((e) => ['pay', 'gain', 'card', 'pot', 'zf', 'lei', 'jail', 'buy', 'skip', 'start', 'build'].includes(e.type));
+		if (news) return story(news);
+		if (match.events[from]?.type === 'roll' && mine?.in_jail) return `Não deu dupla: você continua preso (tentativa ${mine.jail_tries} de 3).`;
+		return '';
+	});
+	// A board too short for the news over it (small phones, most of all on my turn): the dock
+	// says the latest instead. As my turn begins, first what someone paid me meanwhile.
+	let arenaH = $state(0);
+	const quiet = $derived(arenaH > 0 && arenaH <= 260);
+	// The line over the board already says it: twice would only take room from the board.
+	const told = $derived(!quiet && !!ticker[0] && story(ticker[0]) === turnNews);
+	const lately = $derived.by(() => {
+		if (!quiet || turnNews || match.phase === 'pick' || match.phase === 'over') return null;
+		const news = latest.events.filter((e) => e.seq <= shownSeq);
+		const turn = news.findLastIndex((e) => e.type === 'turn');
+		if (myTurn && turn >= 0 && news[turn].player === me && turn === news.length - 1) {
+			const before = news.slice(news.slice(0, turn).findLastIndex((e) => e.type === 'turn' && e.player === me) + 1, turn);
+			const paid = before.findLast((e) => e.type === 'pay' && e.to === me);
+			if (paid) return paid;
+		}
+		return ticker[0] ?? null;
+	});
+
+	// ---- playing for someone who left ----
+	// The server says for whom and how long the table must still be quiet (standin.go).
+	let coverReady = $state(false);
+	$effect(() => {
+		const c = view.cover;
+		coverReady = false;
+		if (!isHost || !c) return;
+		const t = setTimeout(() => (coverReady = true), c.wait_ms ? c.wait_ms + 500 : 0);
+		return () => clearTimeout(t);
+	});
+	const cover = $derived.by(() => {
+		const c = view.cover;
+		if (!isHost || !c || !coverReady || walker || shown !== view) return '';
+		const who = c.who.map(first);
+		const names = who.length > 1 ? `${who.slice(0, -1).join(', ')} e ${who.at(-1)}` : who[0];
+		return c.why === 'pick' ? `Escolher por ${names}` : c.why === 'trade' ? `Recusar a troca por ${names}` : `Jogar por ${names}`;
 	});
 
 	// ---- the dock ----
 	const pendingSpace = $derived(match.pending >= 0 ? match.board[match.pending] : null);
 	const dockKey = $derived(`${match.phase}:${match.turn}:${myTurn}:${!!walker}`);
+	// Buying without the money at hand: what is missing, and whether selling and mortgaging
+	// would cover it (a locked cofrinho doesn't open for this).
+	const price = $derived(pendingSpace?.price ?? 0);
+	const missing = $derived(Math.max(0, price - (mine?.cash ?? 0)));
+	const canCover = $derived.by(() => {
+		const locked = mine?.cofre_lock ? mine.cofre - Math.floor((mine.cofre * match.extras.cofre_fee) / 100) : 0;
+		return match.mine.raisable - locked >= price;
+	});
 	// After the dock changes (an action went through), the keyboard focus goes to its
 	// first button instead of falling back to the top of the page.
 	let dockEl = $state<HTMLElement>();
+	// The ring around it is only for who plays with a keyboard.
+	let keyboard = false;
+	const quietly = (): FocusOptions => ({ preventScroll: true, focusVisible: keyboard }) as FocusOptions;
 	$effect(() => {
 		void dockKey;
 		tick().then(() => {
 			const at = document.activeElement;
 			if (panel !== null || (at && at !== document.body && at.isConnected)) return;
-			dockEl?.querySelector<HTMLElement>('.dock-body button:not(:disabled)')?.focus({ preventScroll: true });
+			dockEl?.querySelector<HTMLElement>('.dock-body button:not(:disabled)')?.focus(quietly());
 		});
 	});
-	const waiting = $derived.by(() => {
+	const waitingFor = $derived.by(() => {
 		switch (match.phase) {
 			case 'roll':
 				return current?.in_jail ? 'está preso na Djalma Batista' : 'vai jogar os dados';
@@ -816,8 +946,10 @@
 		}
 		return '';
 	});
+	const owed = $derived(Math.max(0, (match.debt?.amount ?? 0) - (mine?.cash ?? 0)));
 	const tradeIn = $derived(match.trade && match.trade.to === me ? match.trade : null);
 	const tradeOut = $derived(match.trade && match.trade.from === me ? match.trade : null);
+	const tradeNotes = $derived(tradeIn ? groupNotes(groupChanges(match, me, tradeIn.from, tradeIn.get_spaces, tradeIn.give_spaces), first(tradeIn.from)) : []);
 	const listSpaces = (spaces: number[]) => spaces.map(spaceName).join(', ');
 	const tradeSummary = (give: number[], giveMoney: number) =>
 		[listSpaces(give), giveMoney ? money(giveMoney) : ''].filter(Boolean).join(' + ') || 'nada';
@@ -825,9 +957,25 @@
 	const lastBet = $derived(match.events.findLast((e) => e.type === 'tigrinho' && e.player === me));
 	const roundPct = $derived(Math.round(((match.round - 1) / match.max_rounds) * 100));
 	const nextIpca = $derived(nextInflation(match.round, match.max_rounds, match.extras.inflation_every));
+
+	// The clocks of guard: started before the change is on screen.
+	$effect.pre(() => {
+		void [panel, embargoPick, confirmEnd, match.phase === 'over', match.phase === 'pick'];
+		movedAt = performance.now();
+	});
+	$effect.pre(() => {
+		void [dockKey, !!tradeIn, cover, confirmBankrupt];
+		dockAt = performance.now();
+	});
+	$effect.pre(() => {
+		void [announcer.current, match.phase === 'over'];
+		newsAt = performance.now();
+	});
 </script>
 
-<div class="bm" inert={panel !== null || match.phase === 'pick'}>
+<svelte:window onkeydown={() => (keyboard = true)} onpointerdown={() => (keyboard = false)} onclickcapture={guard} />
+
+<div class="bm" inert={covered || match.phase === 'pick'}>
 	<header class="bar">
 		<a class="back" href="/" aria-label="Voltar ao início"><Icon name="back" /></a>
 		<Title size={22} />
@@ -845,7 +993,7 @@
 	</header>
 
 	<!-- Everyone at the table: photo (with the online dot), character, money -->
-	<div class="players" class:fit={match.players.length <= 3} style="--n:{match.players.length}" role="group" aria-label="Jogadores" bind:this={strip}>
+	<div class="players" class:fit={match.players.length <= 3} class:many={match.players.length > 3} class:more={match.players.length > 4} style="--n:{match.players.length}" role="group" aria-label="Jogadores" bind:this={strip}>
 		{#each match.players as p, k (p.id)}
 			<button
 				class="pl"
@@ -854,26 +1002,26 @@
 				style="--c:{colors[p.id]}"
 				onclick={() => openPlayer(p.id)}
 				data-player={p.id}
-				aria-label="{Name(p.id)}: {money(cashOf(p))}, em {spaceName(spotOf(p.id))}{people[p.id]?.online ? ', online' : ''}"
+				aria-label="{Name(p.id)}: {money(p.cash)}, em {spaceName(spotOf(p.id))}{people[p.id]?.online ? ', online' : ''}"
 				in:fly={{ y: -10, delay: ms(k * 60), duration: ms(260) }}
 			>
 				<span class="ph">
 					{#if people[p.id]}<Avatar
 							user={people[p.id]}
-							size={match.players.length <= 3 ? 28 : 34}
-							radius={match.players.length <= 3 ? 14 : 17}
+							size={match.players.length <= 3 ? 28 : 24}
+							radius={match.players.length <= 3 ? 14 : 12}
 							online={people[p.id].is_bot ? undefined : people[p.id].online}
 						/>{/if}
 					<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 					{#if p.char}<span class="mini">{@html charSvg(p.char, 18)}</span>{/if}
+					{#if !p.out && p.rank === 1 && match.leader === p.id}<span class="crown" title="Em primeiro lugar"><GIcon name="crown" size={13} /></span>{/if}
 					{#if p.in_jail}<span class="jail-badge" title="Na Djalma Batista"><GIcon name="lock" size={11} /></span>{/if}
 				</span>
 				<span class="tx">
 					<span class="nm">
 						{p.id === me ? 'Você' : first(p.id)}
-						{#if !p.out && p.rank === 1 && match.leader === p.id}<span class="crown"><GIcon name="crown" size={12} /></span>{/if}
 					</span>
-					<b>{#if p.out}Faliu{:else}<Money value={cashOf(p)} short />{/if}</b>
+					<b class:long={moneyShort(p.cash).length > 10}>{#if p.out}Faliu{:else}<Money value={p.cash} short />{/if}</b>
 				</span>
 				{#if p.behind && !p.out}<span class="help" title="Na metade de baixo do ranking: recebe ajudas"><GIcon name="up" size={11} /></span>{/if}
 			</button>
@@ -884,13 +1032,13 @@
 		<i class="coin-fly" style="--x0:{c.x0}px;--y0:{c.y0}px;--x1:{c.x1}px;--y1:{c.y1}px;--d:{c.d}ms" aria-hidden="true"></i>
 	{/each}
 
-	<div class="arena">
+	<div class="arena" bind:clientHeight={arenaH}>
 		{#if rich && Board3D}
-			<Board3D bind:this={board} {match} {people} {colors} {selected} {at} {dice} onselect={openSpace} ondie={dieLanded} onfail={boardFailed} />
+			<Board3D bind:this={board} {match} {people} {colors} {mySeat} {selected} {at} {dice} onselect={openSpace} ondie={dieLanded} onfail={boardFailed} />
 		{:else if wants3d}
 			<div class="board-wait" aria-hidden="true"></div>
 		{:else}
-			<Board bind:this={board} {match} {people} {colors} {selected} {at} {dice} onselect={openSpace} />
+			<Board bind:this={board} {match} {people} {colors} {mySeat} {selected} {at} {dice} onselect={openSpace} />
 		{/if}
 
 		<!-- status of the match and the latest news, over the board -->
@@ -908,8 +1056,8 @@
 			>
 				<GIcon name="wave" size={14} />{match.cheia ? 'Cheia' : 'Vazante'}<span class="lbl"> · vira em {match.river_in}</span>
 			</button>
-			<button class="sp pot" onclick={() => openPanel('rules')} aria-label="Fundo do Igarapé: {money(potShown)}. Ver as regras"
-				><GIcon name="coin" size={14} /><span class="lbl">Igarapé</span> <span class="cut"><Money value={potShown} short /></span></button
+			<button class="sp pot" onclick={() => openPanel('rules')} aria-label="Fundo do Igarapé: {money(match.pot)}. Ver as regras"
+				><GIcon name="coin" size={14} /><span class="lbl">Igarapé</span> <span class="cut"><Money value={match.pot} short /></span></button
 			>
 			{#if match.discount}<span class="sp hot" in:scale={{ duration: ms(240), easing: backOut }}><span class="cut">Construção −50%</span></span>{/if}
 			{#if match.embargo}<span class="sp emb" in:scale={{ duration: ms(240), easing: backOut }}><span class="cut">Embargo: {match.groups[match.embargo.group].name}</span></span>{/if}
@@ -930,11 +1078,13 @@
 					<span class="pair">
 						{#each rollFx.dice as v, k (k)}<span class="d2" style="background-image:{pipBg(v)};--k:{k}"></span>{/each}
 					</span>
-					<b class="sum" class:double={a === b}>{a + b}{#if a === b}<small>dupla!</small>{/if}</b>
+					<b class="sum" class:double={a === b}
+						>{#if rollFx.stuck}<small>Não deu dupla</small>{:else}{a + b}{#if a === b}<small>dupla!</small>{/if}{/if}</b
+					>
 				</div>
 			{/key}
 		{/if}
-		<div class="cam" role="group" aria-label="Câmera">
+		<div class="cam" use:glide={'parent'} role="group" aria-label="Câmera">
 			<button onclick={() => board?.overview()} aria-label="Ver o tabuleiro todo"><GIcon name="expand" size={20} /></button>
 			<button onclick={() => board?.turn()} aria-label="Girar o tabuleiro"><GIcon name="rotate" size={20} /></button>
 			<button onclick={() => board?.tilt()} aria-label="Mudar a inclinação"><GIcon name="tilt" size={20} /></button>
@@ -943,7 +1093,7 @@
 	</div>
 
 	<!-- The dock: what this person can do now -->
-	<section class="dock" class:mine={myTurn} bind:this={dockEl}>
+	<section class="dock" class:mine={myTurn} bind:this={dockEl} use:glide>
 		{#if tradeIn}
 			<div class="trade-in" in:fly={{ y: 16, duration: ms(260) }}>
 				<div class="t-hd">
@@ -951,10 +1101,10 @@
 					<b>{Name(tradeIn.from)} propõe uma troca</b>
 				</div>
 				<div class="t-sides">
-					<div><span>Você recebe</span><b>{tradeSummary(tradeIn.give_spaces, tradeIn.give_money)}</b></div>
-					<GIcon name="swap" size={18} />
-					<div><span>Você dá</span><b>{tradeSummary(tradeIn.get_spaces, tradeIn.get_money)}</b></div>
+					{@render tradeSide('Você recebe', tradeIn.give_spaces, tradeIn.give_money)}
+					{@render tradeSide('Você dá', tradeIn.get_spaces, tradeIn.get_money)}
 				</div>
+				{#each tradeNotes as n (n.text)}<p class="t-note" class:bad={n.bad}>{n.text}.</p>{/each}
 				<div class="row">
 					<button class="btn ghost" disabled={busy} onclick={() => send({ type: 'reject' })}><GIcon name="x" size={16} />Recusar</button>
 					<button class="btn gold" disabled={busy} onclick={() => send({ type: 'accept' })}><GIcon name="check" size={16} />Aceitar</button>
@@ -967,7 +1117,7 @@
 			</div>
 		{/if}
 
-		<div class="dock-hd">
+		{#if !tradeIn}<div class="dock-hd">
 			{#if match.phase === 'over'}
 				<span class="who"><GIcon name="flag" size={16} />Fim da partida</span>
 			{:else if myTurn}
@@ -977,17 +1127,21 @@
 					{#if people[current.id]}<Avatar user={people[current.id]} size={20} radius={10} />{/if}Vez de {first(current.id)}
 				</span>
 			{/if}
-			{#if dice.seq && dice.player === match.turn}
-				{#key dice.seq}
-					<span class="dice" in:scale={{ start: 0.4, duration: ms(320), easing: backOut }} aria-label="Últimos dados: {dice.values[0]} e {dice.values[1]}">
-						<i>{dice.values[0]}</i><i>{dice.values[1]}</i>
+			{#if lately}
+				<button class="lately" onclick={() => openPanel('history')} aria-label="{story(lately)} Ver o histórico da partida">{story(lately)}</button>
+			{/if}
+			{#if dockDice.seq && dockDice.player === match.turn}
+				{#key dockDice.seq}
+					<span class="dice" in:scale={{ start: 0.4, duration: ms(320), easing: backOut }} aria-label="Últimos dados: {dockDice.values[0]} e {dockDice.values[1]}">
+						<i>{dockDice.values[0]}</i><i>{dockDice.values[1]}</i>
 					</span>
 				{/key}
 			{/if}
-		</div>
+		</div>{/if}
 
-		{#key dockKey}
-			<div class="dock-body" in:fly={{ y: 18, duration: ms(260) }}>
+		<!-- An offer to answer takes the dock by itself: the rest comes back with the answer. -->
+		{#if !tradeIn}{#key dockKey}
+			<div class="dock-body" in:fly={{ y: 10, duration: ms(220), opacity: 1 }}>
 				{#if walker}
 					<p class="status wait">
 						<b>{walker === me ? 'Você' : first(walker)}</b>
@@ -997,10 +1151,10 @@
 					<p class="status">Veja o ranking final abaixo.</p>
 				{:else if myTurn && match.phase === 'roll'}
 					{#if mine?.in_jail}
-						<div class="alert jail"><GIcon name="lock" size={18} /><span>Preso na Djalma Batista · tentativa {(mine?.jail_tries ?? 0) + 1} de 3</span></div>
+						<div class="alert jail"><GIcon name="lock" size={18} /><span>Preso na Djalma Batista · tentativa {(mine?.jail_tries ?? 0) + 1} de 3{#if mine?.jail_tries === 2}: sem dupla, você paga {money(50_000)} e anda{/if}</span></div>
 						<div class="row">
 							<button class="btn gold shine" disabled={busy} onclick={() => send({ type: 'roll' })}><GIcon name="dice" size={18} />Tentar dupla</button>
-							<button class="btn ghost" disabled={busy || (mine?.cash ?? 0) < 50_000} onclick={() => send({ type: 'pay_jail' })}>Pagar R$ 50 mil</button>
+							<button class="btn ghost" disabled={busy || (mine?.cash ?? 0) < 50_000} onclick={() => send({ type: 'pay_jail' })}>Pagar {money(50_000)}</button>
 						</div>
 						{#if hand.includes('habeas')}<button class="btn ghost block" disabled={busy} onclick={() => play('habeas')}>Usar o habeas corpus</button>{/if}
 					{:else}
@@ -1012,13 +1166,20 @@
 					{@render extras()}
 				{:else if myTurn && match.phase === 'buy' && pendingSpace}
 					<MiniDeed {match} space={match.pending} label="Você caiu em · sem dono" onopen={() => openSpace(match.pending)} />
+					{#if missing}
+						<p class="status">Faltam <b>{money(missing)}</b> para comprar{canCover ? '' : ', e o que você tem não cobre'}.</p>
+					{/if}
 					<div class="row">
-						<button class="btn gold shine" disabled={busy || (mine?.cash ?? 0) < (pendingSpace.price ?? 0)} onclick={() => send({ type: 'buy' })}>
-							<GIcon name="home" size={18} />Comprar {money(pendingSpace.price ?? 0)}
-						</button>
+						{#if missing && canCover}
+							<button class="btn gold" onclick={() => openPanel('wallet')}><GIcon name="wallet" size={18} />Levantar dinheiro</button>
+						{:else}
+							<button class="btn gold shine" disabled={busy || missing > 0} onclick={() => send({ type: 'buy' })}>
+								<GIcon name="home" size={18} />Comprar {money(price)}
+							</button>
+						{/if}
 						<button class="btn ghost" disabled={busy} onclick={() => send({ type: 'skip' })}>Não comprar</button>
 					</div>
-					<p class="small muted center">Sem comprar, o terreno fica com o banco para quem cair aqui depois.</p>
+					{#if !missing}<p class="small muted center">Sem comprar, o terreno fica com o banco para quem cair aqui depois.</p>{/if}
 				{:else if myTurn && match.phase === 'card' && match.choice}
 					<p class="status">Você está atrás no ranking: <b>escolha uma das duas</b>.</p>
 					<div class="choices">
@@ -1032,22 +1193,22 @@
 					<div class="alert debt">
 						<GIcon name="alert" size={20} />
 						<span>
-							Você deve <b>{money(match.debt.amount)}</b> ({match.debt.reason}) para {match.debt.to === '' ? 'o Fundo do Igarapé' : match.debt.to === 'bank' ? 'o banco' : first(match.debt.to)}. Faltam
-							<b>{money(Math.max(0, match.debt.amount - (mine?.cash ?? 0)))}</b>.
+							Você deve <b>{money(match.debt.amount)}</b> para {match.debt.to === '' ? 'o Fundo do Igarapé' : match.debt.to === 'bank' ? 'o banco' : first(match.debt.to)} ({reason(match.debt.reason)}).
+							{#if owed}Faltam <b>{money(owed)}</b>.{:else}Você já tem o dinheiro.{/if}
 						</span>
 					</div>
 					{#if (mine?.cofre ?? 0) > 0}
 						{#if mine?.cofre_lock}
 							{@const fee = Math.floor(((mine?.cofre ?? 0) * match.extras.cofre_fee) / 100)}
 							<button class="btn pinkb block" disabled={busy} onclick={() => send({ type: 'withdraw' })}>
-								Abrir o cofrinho travado: +{money((mine?.cofre ?? 0) - fee)} (multa de {money(fee)})
+								<span class="two">Abrir o cofrinho travado<small>+{money((mine?.cofre ?? 0) - fee)} · multa de {money(fee)}</small></span>
 							</button>
 						{:else}
-							<button class="btn pinkb block" disabled={busy} onclick={() => send({ type: 'withdraw' })}>Resgatar o cofrinho: {money(mine?.cofre ?? 0)}</button>
+							<button class="btn pinkb block" disabled={busy} onclick={() => send({ type: 'withdraw' })}><span class="two">Resgatar o cofrinho<small>+{money(mine?.cofre ?? 0)}</small></span></button>
 						{/if}
 					{/if}
 					<div class="row">
-						<button class="btn gold" disabled={busy || (mine?.cash ?? 0) < match.debt.amount} onclick={() => send({ type: 'pay' })}>Pagar</button>
+						<button class="btn gold" disabled={busy || owed > 0} onclick={() => send({ type: 'pay' })}>Pagar</button>
 						{#if match.mine.sell.length || match.mine.mortgage.length}
 							<button class="btn ghost" onclick={() => openPanel('wallet')}><GIcon name="wallet" size={16} />Levantar dinheiro</button>
 						{/if}
@@ -1059,28 +1220,28 @@
 							Tudo o que sobrar vai para {match.debt.to === '' ? 'o Fundo do Igarapé' : match.debt.to === 'bank' ? 'o banco' : first(match.debt.to)}, e você sai da partida.
 						</p>
 						<div class="row">
-							<button class="btn ghost" onclick={() => (confirmBankrupt = false)}>Voltar</button>
 							<button class="btn danger" disabled={busy} onclick={() => send({ type: 'bankrupt' })}>Confirmar falência</button>
+							<button class="btn ghost" onclick={() => (confirmBankrupt = false)}>Voltar</button>
 						</div>
 					{:else}
 						<button class="link" onclick={() => (confirmBankrupt = true)}>Não tem como pagar? Declarar falência</button>
 					{/if}
 				{:else if myTurn && match.phase === 'done'}
-					{#if turnNews}<p class="news">{story(turnNews)}</p>{/if}
-					<div class="tips">
+					{#if turnNews && !told}<p class="news">{turnNews}</p>{/if}
+					{#if match.mine.build.length || usableNow}<div class="tips">
 						{#if match.mine.build.length}<button class="tip" onclick={() => openPanel('wallet')}><GIcon name="home" size={14} />Dá para construir</button>{/if}
 						{#if usableNow}<button class="tip" onclick={() => openPanel('cards')}><GIcon name="cards" size={14} />{usableNow} carta{usableNow > 1 ? 's' : ''} para usar</button>{/if}
-						{#if match.discount}<span class="tip hot">Construção pela metade</span>{/if}
-					</div>
+					</div>{/if}
 					<button class="btn gold block big" disabled={busy} onclick={() => send({ type: 'end' })}>Encerrar a vez<GIcon name="arrow" size={20} /></button>
 				{:else if match.phase !== 'pick' && current}
 					<p class="status wait">
 						<b>{first(current.id)}</b>
-						{waiting}<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
+						{waitingFor}<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
 					</p>
 				{/if}
 			</div>
-		{/key}
+		{/key}{/if}
+		{#if match.phase !== 'pick'}{@render coverFor()}{/if}
 	</section>
 
 	<nav class="tabs" aria-label="Painéis">
@@ -1124,6 +1285,7 @@
 		<Title size={44} />
 		<h1 id="pick-title" tabindex="-1" use:focusOnMount>{mine?.char ? 'Esperando os outros escolherem…' : 'Escolha seu personagem'}</h1>
 		<p class="muted">Cada pessoa joga com um bicho ou personagem da região. Sua foto aparece em cima dele no tabuleiro.</p>
+		{@render coverFor()}
 		<div class="grid">
 			{#each CHARS as c, k (c.id)}
 				{@const owner = match.players.find((p) => p.char === c.id)}
@@ -1167,14 +1329,16 @@
 
 <!-- End of the match -->
 {#if match.phase === 'over'}
-	{@const final = [...match.players].sort((a, b) => (a.out ? 1 : 0) - (b.out ? 1 : 0) || b.worth - a.worth)}
+	<!-- The server's places, the same ones the history keeps. -->
+	{@const final = [...match.players].sort((a, b) => (a.place ?? 9) - (b.place ?? 9))}
+	{@const tied = final[1] && !final[1].out && final[1].worth === final[0].worth}
 	<section class="over" in:fly={{ y: 40, duration: ms(420), easing: backOut }}>
 		<span class="kicker">{endedBy(match.events.findLast((e) => e.type === 'over'))}</span>
 		<h1>{Name(match.winner)} venceu!</h1>
 		<ol class="rank">
 			{#each final as p, k (p.id)}
 				<li class:win={p.id === match.winner} in:fly={{ x: -20, delay: ms(200 + k * 90), duration: ms(280) }}>
-					<span class="pos">{#if p.id === match.winner}<GIcon name="crown" size={16} />{:else}{p.out ? '–' : k + 1}{/if}</span>
+					<span class="pos">{#if p.id === match.winner}<GIcon name="crown" size={16} />{:else}{p.out ? '–' : (p.place ?? k + 1)}{/if}</span>
 					{#if people[p.id]}<Avatar user={people[p.id]} size={32} radius={16} />{/if}
 					<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 					<span class="c">{@html charSvg(p.char, 18)}</span>
@@ -1183,6 +1347,9 @@
 				</li>
 			{/each}
 		</ol>
+		{#if tied}
+			<p class="muted small center">Empate no patrimônio: {final[0].cash > final[1].cash ? 'venceu quem tem mais dinheiro na mão' : 'com o mesmo dinheiro na mão, venceu quem se sentou primeiro à mesa'}.</p>
+		{/if}
 		{#if isHost}
 			<button class="btn gold block" onclick={stop}>Jogar de novo</button>
 		{:else}
@@ -1226,12 +1393,12 @@
 		{#if myProps.length === 0}
 			<div class="empty">
 				<GIcon name="home" size={28} />
-				<p>Você ainda não tem bairros nem transportes. Caia num espaço sem dono para comprar, ou proponha uma troca.</p>
+				<p>{mine && !mine.out ? 'Você ainda não tem bairros nem transportes. Caia num espaço sem dono para comprar, ou proponha uma troca.' : 'Você faliu: o que era seu mudou de dono. Dá para assistir até o fim.'}</p>
 			</div>
 		{:else}
 			{#each groupBuilds as gb (gb.k)}
 				<button class="btn gold block" disabled={busy} onclick={() => buildGroup(gb.next)}>
-					<GIcon name="home" size={16} />Construir +1 em todo o {gb.g.name}: {money(gb.cost)}
+					<GIcon name="home" size={18} /><span class="two">Construir +1 em todo o {gb.g.name}<small>{money(gb.cost)}</small></span>
 				</button>
 			{/each}
 			<ul class="props">
@@ -1257,7 +1424,19 @@
 				{/each}
 			</ul>
 		{/if}
-		{#if !myTurn}<p class="muted small">Construir, vender e hipotecar só na sua vez.</p>{/if}
+		{#if !myTurn && playing && match.phase !== 'over'}<p class="muted small">Construir, vender e hipotecar só na sua vez.</p>{/if}
+		<!-- Raising money: how much is still missing, always in sight, and the way out. -->
+		{#if myTurn && match.phase === 'debt' && match.debt}
+			<Foot>
+				<p class="owed">{#if owed}Faltam <b>{money(owed)}</b> de {money(match.debt.amount)}{:else}Pronto: você já tem os {money(match.debt.amount)}{/if}</p>
+				<button class="btn gold block" disabled={busy || owed > 0} onclick={async () => (await send({ type: 'pay' })) && close()}>Pagar a dívida</button>
+			</Foot>
+		{:else if myTurn && match.phase === 'buy' && pendingSpace}
+			<Foot>
+				<p class="owed">{pendingSpace.name}: {#if missing}faltam <b>{money(missing)}</b> de {money(price)}{:else}você já tem os {money(price)}{/if}</p>
+				<button class="btn gold block" disabled={busy || missing > 0} onclick={async () => (await send({ type: 'buy' })) && close()}>Comprar</button>
+			</Foot>
+		{/if}
 	</Sheet>
 {/if}
 
@@ -1286,13 +1465,34 @@
 	</div>
 {/snippet}
 
+<!-- Quiet, and only for the host, once the table has been still for a minute. -->
+{#snippet coverFor()}
+	{#if cover}
+		<button class="cover" disabled={busy} onclick={() => send({ type: 'cover', seq: view.cover?.seq })} in:fade={{ duration: ms(200) }}><b>{cover}</b><small>A mesa está esperando</small></button>
+	{/if}
+{/snippet}
+
+{#snippet tradeSide(label: string, spaces: number[], cash: number)}
+	<div>
+		<span>{label}</span>
+		{#each spaces as i (i)}
+			<button class="t-item" onclick={() => openSpace(i)}>
+				<i style="background:{spaceColor(i)}"></i>
+				<b>{spaceName(i)}<small>{money((match.board[i].price ?? 0) / (match.mortgaged[i] ? 2 : 1))}{match.mortgaged[i] ? ', hipotecado' : ''}</small></b>
+			</button>
+		{/each}
+		{#if cash}<b class="t-cash">{money(cash)}</b>{/if}
+		{#if !spaces.length && !cash}<b class="t-cash">Nada</b>{/if}
+	</div>
+{/snippet}
+
 {#snippet manage(i: number)}
 	{#if can.build.has(i) || can.sell.has(i) || can.mortgage.has(i) || can.unmortgage.has(i)}
 		<div class="acts">
-			{#if can.build.has(i)}<button class="btn gold sm" disabled={busy} onclick={() => send({ type: 'build', space: i })}><GIcon name="home" size={14} />Construir {money(buildCost(i))}</button>{/if}
-			{#if can.sell.has(i)}<button class="btn ghost sm" disabled={busy} onclick={() => send({ type: 'sell', space: i })}>Vender +{money(match.refund[i] ?? 0)}</button>{/if}
-			{#if can.mortgage.has(i)}<button class="btn ghost sm" disabled={busy} onclick={() => send({ type: 'mortgage', space: i })}>Hipotecar +{money((match.board[i].price ?? 0) / 2)}</button>{/if}
-			{#if can.unmortgage.has(i)}<button class="btn ghost sm" disabled={busy} onclick={() => send({ type: 'unmortgage', space: i })}>Tirar da hipoteca {money(unmortgageCost(match.board[i].price ?? 0))}</button>{/if}
+			{#if can.build.has(i)}<button class="btn gold sm" disabled={busy} onclick={() => send({ type: 'build', space: i })}><span class="two">Construir<small>{money(buildCost(i))}</small></span></button>{/if}
+			{#if can.sell.has(i)}<button class="btn ghost sm" disabled={busy} onclick={() => send({ type: 'sell', space: i })}><span class="two">Vender obra<small>+{money(match.refund[i] ?? 0)}</small></span></button>{/if}
+			{#if can.mortgage.has(i)}<button class="btn ghost sm" disabled={busy} onclick={() => send({ type: 'mortgage', space: i })}><span class="two">Hipotecar<small>+{money((match.board[i].price ?? 0) / 2)}</small></span></button>{/if}
+			{#if can.unmortgage.has(i)}<button class="btn ghost sm" disabled={busy} onclick={() => send({ type: 'unmortgage', space: i })}><span class="two">Tirar da hipoteca<small>{money(unmortgageCost(match.board[i].price ?? 0))}</small></span></button>{/if}
 		</div>
 	{/if}
 {/snippet}
@@ -1312,7 +1512,8 @@
 					<div class="held">
 						<CardFace card={cardById[id]} flip delay={k * 120} infl={match.inflation} />
 						{#if id === 'embargo' && embargoPick}
-							<div class="acts" in:fly={{ y: 8, duration: ms(200) }}>
+							<div class="acts pickg" in:fly={{ y: 8, duration: ms(200) }} use:reveal>
+								<p class="status">Qual grupo embargar?</p>
 								{#each embargoGroups as { g, k: gi } (gi)}
 									<button
 										class="btn sm"
@@ -1366,7 +1567,7 @@
 	<Sheet title="Partida" icon="menu" onclose={close}>
 		<nav class="menu" aria-label="Partida">
 			<button onclick={() => openPanel('rules')}><GIcon name="book" size={20} /><span>Como jogar<small>Regras, o rio e o Fundo do Igarapé</small></span></button>
-			<button onclick={() => openPanel('history')}><GIcon name="clock" size={20} /><span>Histórico<small>Tudo o que aconteceu, vez por vez</small></span></button>
+			<button onclick={() => openPanel('history')}><GIcon name="clock" size={20} /><span>Histórico<small>As últimas jogadas, vez por vez</small></span></button>
 		</nav>
 		<div class="tunes">
 			<button
@@ -1399,7 +1600,7 @@
 				<h3 id="end-title">Encerrar a partida <small>Só o host vê isto</small></h3>
 				{#if confirmEnd === 'finish' && top}
 					<p class="ask" role="alert">
-						Terminar agora? <b>{Name(top.id)}</b> vence com {money(top.worth)} de patrimônio, e todo mundo vê o ranking final.
+						Terminar agora? <b>{Name(top.id)}</b> vence com {money(top.worth)} de patrimônio, e todo mundo vê a classificação final. Terminada assim, a partida não conta para o ranking do jogo.
 					</p>
 					<div class="row">
 						<button class="btn ghost" use:focusOnMount onclick={() => (confirmEnd = '')}>Voltar</button>
@@ -1489,7 +1690,7 @@
 {/if}
 
 {#if panel === 'tigrinho'}
-	<Tigrinho {match} {me} {busy} {send} onclose={close} />
+	<Tigrinho match={latest} {me} {busy} {send} onclose={close} />
 {/if}
 
 {#if panel === 'cofre'}
@@ -1530,6 +1731,10 @@
 </Announcements>
 
 <style>
+	/* Safari shows it behind the status bar and its own bar. */
+	:global(body:has(.bm)) {
+		background: #0e1714;
+	}
 	.bm {
 		--gold: #f2c230;
 		--paper: #fbf7ee;
@@ -1632,13 +1837,75 @@
 			min-width: 0;
 		}
 		.players.fit .tx b {
-			font-size: 13px;
-			letter-spacing: -0.01em;
+			font-size: clamp(11.5px, 3.2vw, 13px);
+			letter-spacing: -0.02em;
 			max-width: 100%;
 			overflow: hidden;
 			text-overflow: ellipsis;
 			white-space: nowrap;
 		}
+	}
+	/* Four or more: narrow chips, the money under the photo and the name. Four fit whole; with
+	   five or six the next one only peeks in, so no amount is ever seen cut. */
+	.players.many {
+		--show: 4;
+		--peek: 0px;
+		gap: 6px;
+		padding: 6px 8px 8px;
+		scroll-snap-type: x proximity;
+		scroll-padding: 0 8px;
+		mask-image: none;
+		-webkit-mask-image: none;
+	}
+	.players.more {
+		--peek: 22px;
+	}
+	.players.many .pl {
+		flex: 0 0 calc((100% - (var(--show) - 1) * 6px - var(--peek)) / var(--show));
+		min-width: 0;
+		scroll-snap-align: start;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-areas: 'ph nm' 'b b';
+		align-items: center;
+		gap: 3px 6px;
+		padding: 4px 5px 6px;
+	}
+	.players.many .ph {
+		grid-area: ph;
+	}
+	.players.many .mini {
+		left: -6px;
+		bottom: -3px;
+	}
+	.players.many .tx {
+		display: contents;
+	}
+	.players.many .nm {
+		grid-area: nm;
+		display: block;
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.players.more .pl {
+		column-gap: 4px;
+		padding-inline: 4px;
+	}
+	.players.more .nm {
+		font-size: 11px;
+		letter-spacing: -0.02em;
+	}
+	.players.many .tx b {
+		grid-area: b;
+		justify-self: center;
+		font-size: 12.5px;
+		letter-spacing: -0.02em;
+		white-space: nowrap;
+	}
+	.players.many .tx b.long {
+		font-size: 11px;
 	}
 	.pl {
 		position: relative;
@@ -1724,9 +1991,15 @@
 		font-size: 12px;
 		color: var(--muted);
 	}
+	/* On the photo, like the lock: next to the name it was cut off on a full table. */
 	.crown {
+		position: absolute;
+		left: -4px;
+		top: -4px;
 		color: var(--gold);
 		display: flex;
+		rotate: -18deg;
+		filter: drop-shadow(0 0 1px #0b1311) drop-shadow(0 0 1px #0b1311);
 	}
 	.tx b {
 		font-size: 15px;
@@ -1875,6 +2148,14 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+	/* Who got the money, or why it was paid, comes last: the newest line has room for it. */
+	.tk.latest .tx1 {
+		white-space: normal;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
 	.tk.latest {
 		font-size: 13px;
 		color: #fff;
@@ -1933,9 +2214,30 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		gap: 8px;
 		min-height: 26px;
 	}
+	/* The latest news, when the board is too short to carry it. */
+	.lately {
+		position: relative;
+		flex: 1;
+		min-width: 0;
+		border: none;
+		background: none;
+		padding: 0;
+		color: #e6e0d4;
+		font: inherit;
+		font-size: 12px;
+		line-height: 1.2;
+		text-align: right;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+	}
 	.who {
+		flex: none;
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
@@ -1987,7 +2289,6 @@
 	}
 	.row > .btn.gold {
 		flex: 1.6;
-		white-space: nowrap;
 	}
 	@media (max-width: 360px) {
 		.xt small,
@@ -1995,10 +2296,16 @@
 			display: none;
 		}
 	}
+	/* The site's own .btn is one line of a fixed height: here a long label wraps, so an
+	   amount is never cut ("R$ 450 mil" must not read "R$ 450 mi"). */
 	.btn {
 		position: relative;
 		overflow: hidden;
+		height: auto;
 		min-height: 48px;
+		white-space: normal;
+		text-wrap: balance;
+		line-height: 1.2;
 		border-radius: 14px;
 		border: 1px solid #4a5a54;
 		background: rgba(255, 255, 255, 0.02);
@@ -2010,7 +2317,7 @@
 		align-items: center;
 		justify-content: center;
 		gap: 8px;
-		padding: 0 12px;
+		padding: 6px 12px;
 		cursor: pointer;
 		transition:
 			transform 0.12s,
@@ -2059,10 +2366,21 @@
 		font-family: 'Bricolage Grotesque', var(--display);
 		font-weight: 800;
 	}
+	/* A label with its amount under it. */
+	.two {
+		display: grid;
+		gap: 1px;
+		text-align: center;
+	}
+	.two small {
+		font-size: 0.86em;
+		font-weight: 700;
+		opacity: 0.85;
+	}
 	.btn.sm {
-		min-height: 40px;
+		min-height: 44px;
 		font-size: 13px;
-		padding: 0 10px;
+		padding: 4px 8px;
 		border-radius: 11px;
 	}
 	.link {
@@ -2288,30 +2606,28 @@
 	.choice :global(.card p) {
 		font-size: 12.5px;
 	}
+	/* Away from "Encerrar a vez", which can't be taken back. */
 	.tips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: 8px;
 		justify-content: center;
+		margin-bottom: 6px;
 	}
 	.tip {
 		display: inline-flex;
 		align-items: center;
 		gap: 5px;
 		font: inherit;
-		font-size: 12px;
+		font-size: 13px;
 		font-weight: 700;
-		padding: 6px 10px;
+		min-height: 44px;
+		padding: 6px 14px;
 		border-radius: 999px;
 		border: 1px solid #3a4a44;
 		background: #16211d;
 		color: #e6e0d4;
 		animation: pop 0.35s ease;
-	}
-	.tip.hot {
-		background: var(--gold);
-		border-color: var(--gold);
-		color: #0b1311;
 	}
 	.trade-in {
 		background: linear-gradient(180deg, #2e3a22, #1f2a20);
@@ -2322,6 +2638,18 @@
 		flex-direction: column;
 		gap: 8px;
 		box-shadow: 0 8px 24px rgba(242, 194, 48, 0.15);
+	}
+	/* The offer may be long; its two answers are always in sight. */
+	.dock:has(.trade-in) {
+		max-height: 66dvh;
+	}
+	.trade-in > .row {
+		position: sticky;
+		bottom: -6px;
+		margin: 0 -10px -10px;
+		padding: 6px 10px 10px;
+		border-radius: 0 0 16px 16px;
+		background: #1f2a20;
 	}
 	.trade-in.out {
 		border-color: #3a4a44;
@@ -2340,10 +2668,8 @@
 	}
 	.t-sides {
 		display: grid;
-		grid-template-columns: 1fr auto 1fr;
-		align-items: center;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 8px;
-		color: var(--gold);
 	}
 	.t-sides div {
 		background: rgba(0, 0, 0, 0.25);
@@ -2357,8 +2683,75 @@
 		font-size: 11px;
 		color: var(--muted);
 	}
-	.t-sides b {
+	.t-item {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		padding: 2px 0;
+		border: none;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+	}
+	.t-item + .t-item {
+		border-top: 1px solid rgba(255, 255, 255, 0.1);
+	}
+	.t-item i {
+		flex: none;
+		width: 10px;
+		height: 24px;
+		border-radius: 3px;
+	}
+	.t-item b {
+		min-width: 0;
 		font-size: 13px;
+		line-height: 1.15;
+	}
+	.t-item small {
+		display: block;
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--muted);
+	}
+	.t-cash {
+		padding: 6px 0;
+		font-size: 15px;
+	}
+	.trade-in .t-note {
+		font-weight: 700;
+		color: #8fe3ac;
+	}
+	.trade-in .t-note.bad {
+		color: #ffcf8a;
+	}
+	.cover {
+		align-self: center;
+		display: grid;
+		gap: 1px;
+		min-height: 44px;
+		padding: 4px 14px;
+		border: none;
+		background: none;
+		color: #e6e0d4;
+		font: inherit;
+		font-size: 14px;
+	}
+	.cover b {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.cover small {
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--muted);
+	}
+	.owed {
+		margin: 0;
+		font-size: 14px;
+		text-align: center;
+		color: #ffd2c7;
 	}
 
 	/* The spaces as a list for the keyboard: out of sight until one of them has focus. */
@@ -2762,6 +3155,9 @@
 		gap: 6px;
 		padding: 6px 12px calc(8px + var(--safe-bottom));
 		background: #0e1714;
+		/* over the dock, which slides up from behind it when it grows */
+		position: relative;
+		z-index: 3;
 	}
 	.tabs button {
 		position: relative;
@@ -2944,6 +3340,8 @@
 		border: 1px solid var(--gold);
 		border-radius: 22px;
 		padding: 16px;
+		max-height: calc(100dvh - 64px - var(--safe-top) - var(--safe-bottom));
+		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
@@ -3015,7 +3413,7 @@
 		color: var(--muted);
 	}
 	.stats b {
-		font-size: 16px;
+		font-size: clamp(13px, 3.8vw, 16px);
 		font-variant-numeric: tabular-nums;
 	}
 	.perk {
@@ -3111,6 +3509,13 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
+	}
+	.acts .btn {
+		flex: 1 1 0;
+		min-width: 92px;
+	}
+	.acts .status {
+		flex-basis: 100%;
 	}
 	.sub {
 		display: flex;
@@ -3371,6 +3776,27 @@
 		.tabs button {
 			min-height: 44px;
 		}
+		/* The dock scrolls here: its main button stays in reach at the bottom. */
+		.dock-body > .btn.big {
+			position: sticky;
+			bottom: 0;
+			z-index: 1;
+		}
+		.players.many {
+			--show: 3;
+			--peek: 22px;
+		}
+		.tips {
+			flex-wrap: nowrap;
+			margin-bottom: 0;
+		}
+		.tip {
+			padding: 6px 10px;
+			white-space: nowrap;
+		}
+		.over {
+			max-height: calc(100dvh - 24px);
+		}
 	}
 	/* Short phones (an iPhone SE, standing up in Safari or lying down): slimmer bars and
 	   buttons, so the board keeps room for the pawns. */
@@ -3379,6 +3805,7 @@
 			padding: 0 12px;
 		}
 		.players,
+		.players.many,
 		.players.fit {
 			padding-top: 2px;
 			padding-bottom: 6px;
@@ -3409,6 +3836,20 @@
 		}
 		.dock-body {
 			gap: 6px;
+		}
+		/* Six people fit under the bar, with its way back, chat and menu. */
+		.over {
+			gap: 6px;
+			padding: 12px;
+		}
+		.over h1 {
+			font-size: 24px;
+		}
+		.rank {
+			gap: 4px;
+		}
+		.rank li {
+			padding: 1px 10px;
 		}
 	}
 	/* A short board (small phones): fewer things over it, and the camera

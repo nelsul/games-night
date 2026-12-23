@@ -14,12 +14,14 @@
 	import Box from './Box.svelte';
 	import Building from './Building.svelte';
 	import Landmarks from './Landmarks.svelte';
-	import { CENTER_AT, FRAME, MAP_SCALE, PAWN_LEAN, RING, SIZE, buildingAt, center, pawnAt, rect } from './geometry';
+	import { GLIDE } from '../hud/glide';
+	import { CENTER_AT, FRAME, MAP_SCALE, PAWN_LEAN, PERSP, RING, SIZE, buildingAt, center, fitView, pawnAt, rect } from './geometry';
 
 	let {
 		match,
 		people,
 		colors,
+		mySeat = -1,
 		selected = -1,
 		at = {},
 		dice,
@@ -28,6 +30,8 @@
 		match: MatchView;
 		people: Record<string, RoomPlayer>;
 		colors: Record<string, string>;
+		/** The viewer's place among the players (-1 when they don't play). */
+		mySeat?: number;
 		selected?: number;
 		/** Where each pawn stands on screen (the match's place when missing). */
 		at?: Record<string, number>;
@@ -41,7 +45,6 @@
 	const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 	// ---------- camera ----------
-	const PERSP = 1700;
 	let stage: HTMLDivElement;
 	let cam = $state({ cx: SIZE / 2, cy: SIZE / 2, z: 0.3, tilt: 48, rot: 0 });
 	const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -50,23 +53,20 @@
 	// stage has no size (hidden), it keeps the last one, and the board is fitted once it shows.
 	let stageW = 375;
 	let stageH = 500;
+	let lookY = 0.48; // --focus-y, as Manaux.svelte sets it for short boards
+	let zoomer: HTMLDivElement;
 	let measured = false;
 	function measure() {
 		if (!stage.clientWidth || !stage.clientHeight) return false;
 		stageW = stage.clientWidth;
 		stageH = stage.clientHeight;
+		const f = parseFloat(getComputedStyle(stage).getPropertyValue('--focus-y'));
+		lookY = Number.isFinite(f) ? f / 100 : 0.48;
 		measured = true;
 		return true;
 	}
-	function fitZoom(tilt = cam.tilt) {
-		const w = stageW;
-		const h = stageH;
-		const t = (tilt * Math.PI) / 180;
-		// The near edge comes closer to the eye, so perspective makes it wider than the board.
-		const m = PERSP / (PERSP - (SIZE / 2) * Math.sin(t));
-		// Room above for the status pills and the news, below for the camera buttons.
-		return Math.min(w / ((SIZE + 30) * m), (h - Math.min(100, h * 0.3)) / (SIZE * Math.cos(t) * m + 120));
-	}
+	const fitted = (tilt: number) => fitView(stageW, stageH, tilt, lookY);
+	const fitZoom = (tilt = cam.tilt) => fitted(tilt).z;
 	// From a bit past the whole board to 3×, as pinching allows.
 	const inRange = (z: number, tilt = cam.tilt) => clamp(z, fitZoom(tilt) * 0.8, 3);
 
@@ -96,33 +96,51 @@
 		anim = requestAnimationFrame(step);
 	}
 
+	// The whole board is on screen, and stays so when the stage changes size or the camera
+	// turns, until a pawn or a finger takes the camera somewhere.
+	let whole = true;
+	const wholeView = (tilt = cam.tilt, rot = cam.rot) => {
+		const v = fitted(tilt);
+		const r = (rot * Math.PI) / 180;
+		return { cx: SIZE / 2 + v.near * Math.sin(r), cy: SIZE / 2 + v.near * Math.cos(r), z: v.z };
+	};
 	export function overview() {
-		animateTo({ cx: SIZE / 2, cy: SIZE / 2, z: fitZoom() });
+		whole = true;
+		animateTo(wholeView());
 	}
 	export function turn() {
-		animateTo({ rot: Math.round(cam.rot / 90) * 90 - 90 });
+		const rot = Math.round(cam.rot / 90) * 90 - 90;
+		animateTo(whole ? { rot, ...wholeView(cam.tilt, rot) } : { rot });
 	}
 	export function tilt() {
 		const tilts = [0, 32, 48];
 		const k = tilts.findIndex((t) => Math.abs(t - cam.tilt) < 1);
 		const next = tilts[(k + 1) % tilts.length];
-		animateTo({ tilt: next, z: Math.min(cam.z, fitZoom(next) * 2.5) });
+		animateTo(whole ? { tilt: next, ...wholeView(next) } : { tilt: next, z: Math.min(cam.z, fitZoom(next) * 2.5) });
 	}
-	// Closer, if the camera isn't already (or on its way there).
-	export function focus(i: number, zoom = 1.15) {
+	// Closer, if the camera isn't already (or on its way there); fresh: exactly that close.
+	export function focus(i: number, zoom = 1.15, fresh = false) {
+		whole = false;
 		const [x, y] = center(i);
-		animateTo({ cx: x, cy: y, z: Math.max(zoom, pending.z ?? cam.z), tilt: Math.max(pending.tilt ?? cam.tilt, 32) }, 380);
+		animateTo({ cx: x, cy: y, z: fresh ? zoom : Math.max(zoom, pending.z ?? cam.z), tilt: Math.max(pending.tilt ?? cam.tilt, 32) }, 380);
 	}
 
 	onMount(() => {
-		if (measure()) cam = { ...cam, z: fitZoom() };
-		// A new size: if the board was fitted (or now overflows the fit), fit it again,
-		// both bigger and smaller.
+		if (measure()) cam = { ...cam, ...wholeView() };
+		// A new size (the dock grew or shrank): the whole board fits again, or what the camera
+		// looks at glides to its new place on screen, along with the dock.
 		const ro = new ResizeObserver(() => {
-			const wasFit = !measured || cam.z <= fitZoom() * 1.05;
+			const first = !measured;
+			const was = lookY * stageH;
 			if (!measure()) return;
-			const fit = fitZoom();
-			if (wasFit || cam.z < fit) cam = { ...cam, z: fit };
+			if (first) {
+				if (whole) cam = { ...cam, ...wholeView() };
+				return;
+			}
+			const moved = was - lookY * stageH;
+			if (!reduced && Math.abs(moved) >= 4) zoomer.animate([{ translate: `0 ${moved}px` }, { translate: '0 0' }], { duration: GLIDE, easing: 'ease-out' });
+			if (whole) animateTo(wholeView(), GLIDE);
+			else if (cam.z < fitZoom() * 0.8) cam = { ...cam, z: fitZoom() * 0.8 };
 		});
 		ro.observe(stage);
 		return () => {
@@ -140,6 +158,7 @@
 		return { d: Math.hypot(b.x - a.x, b.y - a.y), a: Math.atan2(b.y - a.y, b.x - a.x) };
 	};
 	function pan(dx: number, dy: number) {
+		if (dx || dy) whole = false;
 		const r = (cam.rot * Math.PI) / 180;
 		const t = Math.cos((cam.tilt * Math.PI) / 180);
 		const vx = dx / cam.z;
@@ -168,6 +187,7 @@
 		if (pts.size === 1) pan(dx, dy);
 		else if (pts.size === 2) {
 			const now = pair();
+			whole = false;
 			if (last) cam = { ...cam, z: inRange((cam.z * now.d) / last.d), rot: cam.rot + ((now.a - last.a) * 180) / Math.PI };
 			last = now;
 		}
@@ -188,6 +208,7 @@
 	}
 	function wheel(e: WheelEvent) {
 		e.preventDefault();
+		whole = false;
 		cam = { ...cam, z: inRange(cam.z * Math.exp(-e.deltaY * 0.0015)) };
 	}
 	onMount(() => {
@@ -319,7 +340,7 @@
 	onpointercancel={up}
 	aria-hidden="true"
 >
-	<div class="zoomer" style="transform:scale({cam.z})">
+	<div class="zoomer" bind:this={zoomer} style="transform:scale({cam.z})">
 		<div class="persp" style="perspective:{PERSP}px">
 			<div
 				class="board"
@@ -357,7 +378,7 @@
 					<!-- the 40 spaces; an owned one takes its owner's color and shows their character -->
 					{#snippet price(i: number)}
 						{#if match.owner[i]}
-							<span class="pr owner"><img src={ownerArt(i)} alt="" draggable="false" />{subFor(i)}</span>
+							<span class="pr owner"><img src={ownerArt(i)} alt="" draggable="false" /><span>{subFor(i)}</span></span>
 						{:else}
 							<span class="pr">{subFor(i)}</span>
 						{/if}
@@ -369,6 +390,7 @@
 							class:sel={selected === i}
 							class:mort={match.mortgaged[i]}
 							class:owned={!!match.owner[i]}
+							class:built={sp.kind === 'prop' && match.level[i] > 0}
 							data-space={i}
 							style="left:{r.x + 1}px;top:{r.y + 1}px;width:{r.w - 2}px;height:{r.h - 2}px;--own:{ownerColor(i)}"
 						>
@@ -435,7 +457,7 @@
 					{#each match.players as p, k (p.id)}
 						{#if !p.out}
 							{@const spot = at[p.id] ?? p.at}
-							{@const [px, py] = pawnAt(spot, k)}
+							{@const [px, py] = pawnAt(spot, k, match.players.length, mySeat)}
 							<i class="base" class:now={match.turn === p.id} style="transform:translate3d({px - 20}px,{py - 20}px,0.5px);border-color:{colors[p.id]}"></i>
 							<div class="pawn" style="transform:translate3d({px - 24}px,{py - 82}px,2px)">
 								<div class="stand">
@@ -722,6 +744,8 @@
 	.bottom .band,
 	.top .band {
 		height: 26px;
+		letter-spacing: 0.05em;
+		white-space: nowrap;
 	}
 	.left .band,
 	.right .band {
@@ -810,6 +834,51 @@
 	.pr.owner img {
 		width: 22px;
 		height: 27.5px;
+		flex: none;
+	}
+	/* A space on the left or right is wide and short: the character goes beside the rent, and
+	   a transport's icon beside its name, or the last line would fall off the space. */
+	.left .pr.owner,
+	.right .pr.owner {
+		flex-direction: row;
+		justify-content: center;
+		gap: 4px;
+		padding: 3px 4px 4px;
+		font-size: 11.5px;
+	}
+	.left.owned .txt.special,
+	.right.owned .txt.special {
+		display: grid;
+		grid-template-columns: auto auto;
+		align-content: center;
+	}
+	.left.owned .txt.special .ico,
+	.right.owned .txt.special .ico {
+		width: 34px;
+		height: 34px;
+	}
+	.left.owned .txt.special .pr,
+	.right.owned .txt.special .pr {
+		grid-column: 1 / -1;
+	}
+	/* What is built stands next to the color band: the writing keeps clear of it. */
+	.left.built .txt {
+		padding-right: 46px;
+	}
+	.right.built .txt {
+		padding-left: 46px;
+	}
+	.bottom.built .txt {
+		padding-top: 44px;
+	}
+	/* On the far side what is built rises over the space: the rent goes right under the name. */
+	.top.built .txt {
+		justify-content: flex-start;
+		gap: 4px;
+	}
+	.bottom.built .pr.owner img,
+	.top.built .pr.owner img {
+		display: none;
 	}
 	.cell.mort .txt {
 		background: repeating-linear-gradient(135deg, #e3dccb 0 8px, #d6cfbd 8px 16px);

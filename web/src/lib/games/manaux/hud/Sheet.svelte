@@ -54,6 +54,7 @@
 <svelte:window {onkeydown} />
 
 <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="t{id}" transition:fade={{ duration: ms(140) }}>
+	<i class="edge" aria-hidden="true"></i>
 	<button class="backdrop" onclick={onclose} tabindex="-1" aria-hidden="true"></button>
 	<div class="card" bind:this={card} style="--tone:{tone}" in:fly={{ y: 80, duration: ms(300), opacity: 1 }} out:fly={{ y: 80, duration: ms(180), opacity: 1 }}>
 		<span class="grip" aria-hidden="true"></span>
@@ -76,6 +77,18 @@
 		justify-content: center;
 		/* no backdrop blur: the board keeps moving behind it and the blur would be redone every frame */
 		background: rgba(0, 0, 0, 0.62);
+	}
+	/* A strip of the sheet's own color at the bottom edge, over whatever scrolls by there:
+	   it is what Safari tints its bar with. */
+	.edge {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 4px;
+		z-index: 2;
+		background: #101a17;
+		pointer-events: none;
 	}
 	.backdrop {
 		position: absolute;
@@ -155,6 +168,9 @@
 		cursor: pointer;
 	}
 	@media (min-width: 900px) {
+		.edge {
+			display: none;
+		}
 		.sheet {
 			align-items: center;
 			padding: 24px;

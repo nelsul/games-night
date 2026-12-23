@@ -4,9 +4,7 @@
 // scales the projected board: by narrowing its lens. So both boards frame the same
 // view, and the gestures and buttons work the same.
 import { MathUtils, Plane, Raycaster, Vector2, Vector3, type PerspectiveCamera } from 'three';
-import { CENTER_AT, CENTER_SIZE, SIZE, rect } from '../board/geometry';
-
-export const PERSP = 1700;
+import { CENTER_AT, CENTER_SIZE, PERSP, SIZE, rect } from '../board/geometry';
 
 export interface Cam {
 	cx: number;
@@ -19,14 +17,6 @@ export interface Cam {
 /** Board pixels to world units: x right, y up from the board top, z toward the viewer. */
 export const wx = (x: number) => x - SIZE / 2;
 export const wz = (y: number) => y - SIZE / 2;
-
-/** The zoom that fits the whole board, with room for the pills above and buttons below
- * (the same numbers as the CSS board). */
-export function fitZoom(w: number, h: number, tilt: number) {
-	const t = (tilt * Math.PI) / 180;
-	const m = PERSP / (PERSP - (SIZE / 2) * Math.sin(t));
-	return Math.min(w / ((SIZE + 30) * m), (h - Math.min(100, h * 0.3)) / (SIZE * Math.cos(t) * m + 120));
-}
 
 /** Puts the camera where cam says. focusY is where the point it looks at sits on the
  * stage, from the top (0..1). */

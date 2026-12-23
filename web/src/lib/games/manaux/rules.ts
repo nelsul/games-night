@@ -14,7 +14,8 @@ export const rules: RuleSection[] = [
 		title: 'Começo',
 		items: [
 			'De 2 a 6 pessoas. Quem criou a sala escolhe a duração: 12, 20 ou 30 rodadas. Numa rodada, cada pessoa joga uma vez.',
-			'Cada pessoa escolhe um personagem (não pode repetir) e começa com R$ 1,5 milhão no Encontro das Águas. Quem abre as rodadas é sorteado.'
+			'Cada pessoa escolhe um personagem (não pode repetir) e começa com R$ 1,5 milhão no Encontro das Águas. Quem abre as rodadas é sorteado.',
+			'Na partida de 12 rodadas, abrir é vantagem, então quem joga depois começa com mais: R$ 50 mil a mais por posição na ordem. O primeiro começa com R$ 1,5 milhão, o segundo com R$ 1,55 milhão, o terceiro com R$ 1,6 milhão, e assim por diante.'
 		]
 	},
 	{
@@ -80,7 +81,7 @@ export const rules: RuleSection[] = [
 	{
 		title: 'Dar a volta por cima',
 		items: [
-			'O ranking é pelo patrimônio (dinheiro + cofrinho + espaços pelo preço, metade se hipotecado + o que você pagou pelas construções). A metade de baixo do ranking (o último com 2 ou 3 pessoas, os dois últimos com 4 ou 5, os três últimos com 6) tem ajudas. Empate não conta: no começo, com todo mundo igual, ninguém está atrás.',
+			'O ranking é pelo patrimônio (dinheiro + cofrinho + espaços pelo preço, metade se hipotecado + o que você pagou pelas construções). A metade de baixo do ranking (o último com 2 ou 3 pessoas, os dois últimos com 4 ou 5, os três últimos com 6) tem ajudas. Empate não conta: com todo mundo igual, no começo das partidas de 20 e 30 rodadas, ninguém está atrás. Na de 12, quem joga primeiro já começa atrás e com as ajudas.',
 			'Recebe R$ 300 mil em vez de R$ 200 mil ao passar pelo Encontro das Águas.',
 			'Ao cair numa casa de carta, vê duas cartas e escolhe uma (a outra volta para o fim do monte).',
 			'O Hackathon paga mais para quem está atrás, a Incubadora paga mais para quem ainda não tem grupo completo, e o Mutirão junta dinheiro para quem tem menos na mão.',
@@ -94,7 +95,8 @@ export const rules: RuleSection[] = [
 			'Se você deve mais do que tem, a partida espera: resgate o cofrinho, venda construções, hipoteque (recebe metade do preço; para tirar da hipoteca paga metade mais 10%) ou negocie, e então pague. Devendo, você só negocia para levantar dinheiro: não dá dinheiro, recebe algum dinheiro e pelo menos metade do preço de cada espaço não hipotecado que entrega. Só quando nada disso cobre a dívida, declare falência: suas construções voltam ao banco pela metade e tudo o que sobra vai para quem você devia (ou para o fundo). Você sai da partida e fica assistindo.',
 			'Trocas: qualquer pessoa pode propor a qualquer momento uma troca de espaços e dinheiro com outra. Só uma proposta por vez na mesa; espaços de um grupo com construções não podem ser trocados.',
 			'A partida acaba no fim da última rodada (ou quando só sobra uma pessoa). Ganha quem tiver o maior patrimônio; no empate, quem tiver mais dinheiro.',
-			'O host pode terminar a partida a qualquer momento, no menu da partida: ganha quem tiver o maior patrimônio naquela hora. Também dá para cancelar a partida e voltar para a sala sem vencedor.'
+			'Alguém sumiu? Não há relógio, mas depois de um minuto sem nenhuma jogada o host pode jogar por quem a mesa está esperando, com um botão no painel. O jogo escolhe o personagem, recusa a troca parada, ou joga a vez como um bot jogaria (paga dívidas, compra e constrói), sem apostar, guardar no cofrinho nem propor trocas. Quando a pessoa voltar, é só jogar.',
+			'O host pode terminar a partida a qualquer momento, no menu da partida: ganha quem tiver o maior patrimônio naquela hora, e a partida não conta para o ranking. Também dá para cancelar a partida e voltar para a sala sem vencedor.'
 		]
 	}
 ];
