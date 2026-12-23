@@ -16,7 +16,7 @@
 <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()} in:fade={{ duration: ms(150) }}>
 	<div class="folha" class:wide role="dialog" aria-modal="true" aria-labelledby={id} use:dialog={onclose} in:fly={{ y: 48, duration: ms(240), easing: cubicOut }}>
 		{#if art}<div class="art">{@render art()}</div>{/if}
-		<header>
+		<header class="nv-wood">
 			<h2 {id}>{title}</h2>
 			<button class="x" onclick={onclose} aria-label="Fechar"><Icon name="close" size={20} /></button>
 		</header>
@@ -33,7 +33,7 @@
 		display: flex;
 		align-items: flex-end;
 		justify-content: center;
-		background: rgba(40, 38, 48, 0.5);
+		background: rgba(26, 17, 13, 0.62);
 	}
 	.folha {
 		width: 100%;
@@ -41,10 +41,14 @@
 		max-height: 90dvh;
 		display: flex;
 		flex-direction: column;
-		background: var(--nv-paper);
+		background: var(--nv-paper) url(/games/neve/ui/pergaminho.webp) 0 0 / 300px;
 		color: var(--nv-ink);
-		border-radius: 18px 18px 0 0;
-		box-shadow: 0 -8px 40px rgba(40, 38, 48, 0.3);
+		border: solid #4a352a;
+		border-width: 0 5px;
+		border-radius: 12px 12px 0 0;
+		box-shadow:
+			0 0 0 2px #b98a42,
+			0 -10px 40px rgba(20, 12, 9, 0.55);
 		overflow: hidden;
 		outline: none;
 	}
@@ -52,18 +56,25 @@
 		position: relative;
 		flex: none;
 		height: min(24dvh, 190px);
-		border-bottom: 1.5px solid var(--nv-line);
+		order: 1;
+		border-bottom: 2.5px solid #b98a42;
 	}
 	header {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
-		padding: 12px 8px 4px 18px;
+		flex: none;
+		margin: 0 -5px;
+		padding: 5px 9px 5px 20px;
+		border-bottom: 2.5px solid #b98a42;
+		box-shadow: inset 0 1.5px 0 rgba(241, 208, 138, 0.5);
 	}
 	h2 {
 		margin: 0;
-		font: 600 24px/1.15 var(--nv-serif);
+		font: 700 26px/1.1 var(--nv-serif);
+		color: #f8d894;
+		text-shadow: 0 1.5px 0 #140c09;
 	}
 	.x {
 		width: 44px;
@@ -79,7 +90,8 @@
 		min-height: 0;
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		padding: 4px 18px 18px;
+		order: 2;
+		padding: 14px 16px 18px;
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
@@ -106,9 +118,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-		padding: 10px 18px calc(12px + var(--safe-bottom));
-		border-top: 1px solid var(--nv-line);
-		background: var(--nv-paper);
+		order: 3;
+		padding: 10px 14px calc(12px + var(--safe-bottom));
+		border-top: 1.5px solid #c9ae7c;
 	}
 	.folha:not(:has(footer)) .body {
 		padding-bottom: calc(18px + var(--safe-bottom));
@@ -118,7 +130,8 @@
 			align-items: center;
 		}
 		.folha {
-			border-radius: 18px;
+			border-width: 0 5px 5px;
+			border-radius: 12px;
 			max-height: 86dvh;
 		}
 		.folha.wide {

@@ -75,8 +75,8 @@
 
 {#if live || (waiting && roll)}
 	{@const id = live?.hero ?? waiting?.id ?? ''}
-	<div class="veil" class:docked class:live={!!live} in:fade={{ duration: ms(130) }}>
-		<div class="card" class:perfect={live?.perfect && live.shown === live.slots.length} role={roll && mine && !live ? 'dialog' : 'status'} aria-modal={roll && mine && !live ? 'true' : undefined} aria-label="Rolagem de {heroName(id)}" {@attach roll && mine && !live ? hold : undefined} in:fly={{ y: 16, duration: ms(180) }}>
+	<div class="veil" class:nv-wood={docked} class:docked class:live={!!live} in:fade={{ duration: ms(130) }}>
+		<div class="card nv-wood" class:nv-plaque={!docked} class:perfect={live?.perfect && live.shown === live.slots.length} role={roll && mine && !live ? 'dialog' : 'status'} aria-modal={roll && mine && !live ? 'true' : undefined} aria-label="Rolagem de {heroName(id)}" {@attach roll && mine && !live ? hold : undefined} in:fly={{ y: 16, duration: ms(180) }}>
 			<div class="who">
 				<Retrato {id} size={docked ? 34 : 40} ring="var(--nv-bronze)" />
 				<div>
@@ -122,7 +122,7 @@
 		display: grid;
 		place-items: center;
 		padding: 16px;
-		background: rgba(244, 237, 224, 0.42);
+		background: rgba(26, 17, 13, 0.5);
 	}
 	.docked {
 		inset: auto 0 0;
@@ -131,7 +131,7 @@
 		min-height: 100%;
 		place-items: stretch;
 		padding: 0;
-		background: var(--nv-paper);
+		background: #2b1f1a url(/games/neve/ui/madeira.webp) 0 0 / 260px;
 	}
 	.docked .card {
 		max-width: 460px;
@@ -141,10 +141,11 @@
 		padding: 6px 14px calc(8px + var(--safe-bottom));
 		border: 0;
 		border-radius: 0;
+		background: none;
 		box-shadow: none;
 	}
 	.docked .card.perfect {
-		box-shadow: none;
+		filter: none;
 	}
 	.docked .note {
 		min-height: 20px;
@@ -166,8 +167,8 @@
 		}
 	}
 	.docked .perfect .note strong {
-		font-size: 21px;
-		color: var(--nv-bronze-ink, #7a5a24);
+		font-size: 23px;
+		color: #ffd98c;
 	}
 	.card {
 		width: 100%;
@@ -176,17 +177,10 @@
 		flex-direction: column;
 		gap: 14px;
 		padding: 16px;
-		border-radius: 18px;
-		border: 1.5px solid var(--nv-ink);
-		background: var(--nv-paper);
-		box-shadow: 0 10px 34px rgba(40, 38, 48, 0.28);
 		outline: none;
 	}
 	.card.perfect {
-		border-color: var(--nv-bronze);
-		box-shadow:
-			0 0 0 4px rgba(176, 141, 87, 0.35),
-			0 10px 34px rgba(40, 38, 48, 0.28);
+		filter: drop-shadow(0 0 16px rgba(255, 200, 100, 0.8));
 	}
 	.who {
 		display: flex;
@@ -200,12 +194,12 @@
 		flex-direction: column;
 	}
 	.who b {
-		font: 600 20px/1.1 var(--nv-serif);
+		font: 700 22px/1.05 var(--nv-serif);
 	}
 	.who small,
 	.hint {
 		color: var(--nv-ink-2);
-		font-size: 13px;
+		font-size: 15px;
 	}
 	p {
 		margin: 0;
@@ -225,7 +219,7 @@
 		margin-right: 6px;
 	}
 	.good {
-		color: #35634d;
+		color: var(--nv-good);
 	}
 	.two {
 		display: grid;

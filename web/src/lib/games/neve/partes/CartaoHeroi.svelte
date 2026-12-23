@@ -28,11 +28,11 @@
 </script>
 
 <div class="wrap">
-	<button class="card" class:on class:done={hero.done} onclick={onpick} aria-pressed={on} aria-label={label}>
+	<button class="card nv-wood" class:on class:done={hero.done} onclick={onpick} aria-pressed={on} aria-label={label}>
 		<span class="head">
-			<Retrato id={hero.id} size={30} ring={mine ? '#a8501f' : '#3b5a7a'} />
+			<Retrato id={hero.id} size={38} ring={mine ? '#c98f45' : '#6f93b8'} twice={on} />
 			<span class="name"><b>{heroName(hero.id)}</b>
-				<small>{#if hero.done}<Glifo nome="lua" size={12} />{slept}{:else if doing}{doing}{:else}<Glifo nome="passo" size={12} />{hero.steps} de {hero.max_steps}{/if}</small>
+				<small class="now">{#if hero.done}<Glifo nome="lua" size={12} />{slept}{:else if doing}{doing}{:else}<span class="feet">{#each Array(Math.max(hero.max_steps, hero.steps)) as _, i (i)}<i class:left={i < hero.steps}></i>{/each}</span>{/if}</small>
 				{#if !mine}<small class="of">{jogo.person(hero.owner)}</small>{/if}</span>
 		</span>
 		<Vida hp={hero.hp} max={hero.max} small />
@@ -50,7 +50,7 @@
 	/* On the card's edge: a new state never makes it taller. */
 	.st {
 		position: absolute;
-		top: -7px;
+		top: -9px;
 		right: 4px;
 	}
 	.of {
@@ -61,42 +61,77 @@
 		position: relative;
 		width: 100%;
 		height: 100%;
-		min-height: 74px;
+		min-height: 82px;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		padding: 6px 7px;
+		justify-content: flex-end;
+		gap: 5px;
+		padding: 5px 8px 6px;
 		text-align: left;
-		border: 1px solid var(--nv-line);
-		border-radius: 12px;
-		background: #fffaf0;
+		border: 2px solid #8a6533;
+		border-radius: 7px;
+		box-shadow:
+			inset 0 0 0 1.5px #1a100c,
+			inset 0 1px 0 2px rgba(241, 208, 138, 0.22),
+			0 4px 9px rgba(20, 12, 9, 0.5);
+		transition: transform 0.18s;
 	}
+	/* Whoever is chosen takes a step ahead. */
 	.card.on {
-		border-color: var(--nv-ember);
-		box-shadow: 0 0 0 1.5px var(--nv-ember);
+		transform: translateY(-6px);
+		border-color: #f1d08a;
+		box-shadow:
+			inset 0 0 0 1.5px #1a100c,
+			0 0 0 1.5px #a8501f,
+			0 0 14px 2px rgba(255, 190, 96, 0.65),
+			0 8px 14px rgba(20, 12, 9, 0.5);
 	}
 	.card.done {
-		background: #e9e2d3;
+		filter: saturate(0.5) brightness(0.8);
 	}
 	.head {
 		display: flex;
 		align-items: center;
-		gap: 7px;
+		gap: 8px;
 		min-width: 0;
+		margin: -12px -4px 0 -3px;
 	}
 	.name {
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
+		gap: 2px;
+		padding-top: 11px;
 	}
 	b {
-		font: 600 16px/1.05 var(--nv-serif);
+		font: 700 clamp(16.5px, 4.7vw, 20px)/1 var(--nv-serif);
+		white-space: nowrap;
+		text-shadow: 0 1.5px 0 #140c09;
+	}
+	/* The steps left today, one stone each. */
+	.feet {
+		display: flex;
+		gap: 3px;
+		padding: 2px 1px;
+	}
+	.feet i {
+		width: 8px;
+		height: 8px;
+		rotate: 45deg;
+		border-radius: 1.5px;
+		background: #20140f;
+		box-shadow: 0 0 0 1px #8a6533;
+	}
+	.feet i.left {
+		background: linear-gradient(135deg, #ffe3a6, #d9943c);
+		box-shadow: 0 0 0 1px #20140f;
 	}
 	small {
 		display: flex;
 		align-items: center;
 		gap: 2px;
-		font-size: 12px;
+		font-size: 14px;
+		line-height: 1.1;
 		color: var(--nv-ink-2);
 		white-space: nowrap;
 		overflow: hidden;
@@ -109,20 +144,20 @@
 	}
 	@media (max-width: 359px) {
 		.card {
-			padding: 6px 5px;
+			padding: 5px 5px 6px;
 		}
 		.head {
-			gap: 4px;
+			gap: 6px;
 		}
 		.head > :global(:first-child) {
-			width: 24px;
-			height: 24px;
+			width: 32px !important;
+			height: 32px !important;
 		}
 		b {
-			font-size: 14.5px;
+			font-size: 16.5px;
 		}
-		small {
-			font-size: 11.5px;
+		.feet {
+			gap: 1.5px;
 		}
 	}
 	.low {

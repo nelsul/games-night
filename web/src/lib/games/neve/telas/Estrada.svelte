@@ -34,6 +34,11 @@
 	};
 
 	let map = $state<Mapa>();
+	// What floats over the map, so that it keeps what matters in what is left.
+	let plaque = $state(0);
+	let under = $state(0);
+	const over = $derived(plaque + 34);
+	let side = $state(0);
 	let target = $state<{ x: number; y: number } | null>(null);
 	let together = $state(true);
 	let watching = $state('');
@@ -146,21 +151,11 @@
 <svelte:window onkeydown={(e) => e.key === 'Escape' && !jogo.sheet && (target = null)} />
 
 <div class="road">
-	<div class="board">
-		<div class="sky">
-			<Calendario />
-			<div class="purse">
-				<button class="res" onclick={() => (jogo.term = 'vela')} aria-label="{v.candles === 1 ? '1 Vela' : `${v.candles} Velas`}. O que é?"><Glifo nome="vela" size={17} />{v.candles}</button>
-				<button class="res" onclick={() => (jogo.term = 'ouro')} aria-label="{v.purse} de ouro. Para que serve?"><Glifo nome="ouro" size={16} />{v.purse}</button>
-				<span class="season">{seasonName[v.season]}</span>
-				{#each v.omens as o (o.name)}<button class="omen" onclick={() => jogo.open({ kind: 'calendario' })}><Glifo nome="sineta" size={13} />{o.name}</button>{/each}
-			</div>
-		</div>
-
+	<div class="board" style="--dica-top: {over + 4}px">
 		<div class="map">
-			<Mapa bind:this={map} storm={jogo.snowing} {target} onpick={pick} ongo={() => step && go()} colors={palettes[v.season] ?? palettes.dourado} />
+			<Mapa bind:this={map} top={over} bottom={under} {side} storm={jogo.snowing} {target} onpick={pick} ongo={() => step && go()} colors={palettes[v.season] ?? palettes.dourado} />
 			{#if target && (goal || tile)}
-				<div class="goal" class:above in:fly={{ y: 10, duration: ms(150) }}>
+				<div class="goal nv-plaque nv-paper" class:above style={above ? `top: ${over + 6}px` : `bottom: ${under + 8}px`} in:fly={{ y: 10, duration: ms(150) }}>
 					{#if foes.length}<Retrato tipo="inimigo" id={foes[0].def} size={40} ring="#b5524a" />{/if}
 					<div>
 						<b>{goal ? goal.name : ground[tile?.t ?? '']}</b>
@@ -173,8 +168,16 @@
 			{/if}
 		</div>
 
+		<div class="days nv-wood nv-plaque" bind:clientHeight={plaque}><Calendario /></div>
+		<div class="purse">
+			<button class="res nv-wood" onclick={() => (jogo.term = 'vela')} aria-label="{v.candles === 1 ? '1 Vela' : `${v.candles} Velas`}. O que é?"><Glifo nome="vela" size={19} />{v.candles}</button>
+			<button class="res nv-wood" onclick={() => (jogo.term = 'ouro')} aria-label="{v.purse} de ouro. Para que serve?"><Glifo nome="ouro" size={18} />{v.purse}</button>
+			<span class="season">{seasonName[v.season]}</span>
+			{#each v.omens as o (o.name)}<button class="res omen" onclick={() => jogo.open({ kind: 'calendario' })}><Glifo nome="sineta" size={15} />{o.name}</button>{/each}
+		</div>
+
 		{#if hint}{#key hint}<Dica id={hint} hero={me?.id} />{/key}{/if}
-		<div class="bar">
+		<div class="bar" bind:clientHeight={under}>
 			<div class="party">{#each v.heroes as h (h.id)}<CartaoHeroi hero={h} onpick={() => card(h.id)} />{/each}</div>
 			{#if target && step && me}
 				<div class="acts">
@@ -185,8 +188,8 @@
 				</div>
 			{:else}
 				<div class="acts">
-					<button class="nv-btn icon only-phone" onclick={() => jogo.open({ kind: 'alforje' })} aria-label="Alforje, {v.bag.length} de {v.bag_size}"><Glifo nome="alforje" size={22} /><i>{v.bag.length}</i></button>
-					<button class="nv-btn icon only-phone" onclick={() => jogo.open({ kind: 'diario' })} aria-label="Diário"><Glifo nome="diario" size={22} /></button>
+					<button class="bag nv-wood only-phone" onclick={() => jogo.open({ kind: 'alforje' })} aria-label="Alforje, {v.bag.length} de {v.bag_size}"><Glifo nome="alforje" size={22} /><i>{v.bag.length}</i></button>
+					<button class="bag nv-wood only-phone" onclick={() => jogo.open({ kind: 'diario' })} aria-label="Diário"><Glifo nome="diario" size={22} /></button>
 					{#if !me}
 						<p class="state">Só assistindo.</p>
 					{:else if allMine}
@@ -212,9 +215,9 @@
 		</div>
 	</div>
 
-	<aside>
-		<section><h2>Alforje</h2><Alforje /></section>
-		<section><h2>Diário</h2><Diario /></section>
+	<aside bind:offsetWidth={side}>
+		<section><h2 class="nv-wood">Alforje</h2><div><Alforje /></div></section>
+		<section><h2 class="nv-wood">Diário</h2><div><Diario /></div></section>
 	</aside>
 </div>
 
@@ -259,119 +262,154 @@
 	aside {
 		display: none;
 	}
-	.sky {
-		padding: 0 14px 6px;
-		border-bottom: 1px solid var(--nv-line);
+	/* The world takes the whole screen; everything else floats over it. */
+	.board {
+		position: relative;
+	}
+	.map {
+		position: absolute;
+		inset: 0;
+	}
+	/* The paper darkens under what floats: it reads over any ground. */
+	.map::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		background:
+			linear-gradient(rgba(38, 24, 17, 0.5), transparent min(150px, 28%)),
+			linear-gradient(transparent calc(100% - min(270px, 45%)), rgba(38, 24, 17, 0.62));
+		pointer-events: none;
+	}
+	.days {
+		z-index: 4;
+		width: min(100% - 128px, 420px);
+		margin: calc(8px + var(--safe-top)) auto 0;
+		padding: 5px 14px 7px;
+		container-type: inline-size;
+		animation: drop 0.4s 0.1s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+	}
+	@keyframes drop {
+		from {
+			transform: translateY(-120%);
+		}
 	}
 	.purse {
+		z-index: 3;
 		display: flex;
-		align-items: center;
-		gap: 12px;
+		justify-content: center;
 		flex-wrap: wrap;
-		row-gap: 4px;
-		min-height: 24px;
-		font-size: 13px;
+		gap: 5px;
+		margin-top: 4px;
+		padding: 0 60px;
+		pointer-events: none;
 	}
+	/* Small tags hanging from the plaque. */
 	.res {
 		position: relative;
-		padding: 0;
-		border: 0;
-		background: none;
-		font-size: inherit;
+		height: 27px;
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
-		font-weight: 700;
+		padding: 0 10px 0 7px;
+		border: 1.5px solid #b98a42;
+		border-radius: 4px 4px 12px 12px;
+		box-shadow: 0 3px 5px rgba(20, 12, 9, 0.45);
+		font-size: 16px;
+		font-weight: 800;
 		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		pointer-events: auto;
 	}
 	.res::after {
 		content: '';
 		position: absolute;
-		inset: -10px -6px;
+		inset: -8px -2px -10px;
 	}
 	.season {
-		color: var(--nv-ink-2);
-		white-space: nowrap;
+		position: absolute;
+		clip-path: inset(50%);
 	}
 	.omen {
-		display: inline-flex;
-		align-items: center;
-		gap: 3px;
-		padding: 2px 8px;
-		border: 0;
-		border-radius: 10px;
-		background: #5a4d7a;
+		border-color: #c4a4e8;
+		background: #4a3c68;
 		color: #fff;
-		font-size: 12px;
-		font-weight: 600;
-		white-space: nowrap;
-		position: relative;
+		font-size: 14.5px;
 	}
-	.omen::after {
-		content: '';
+	.goal:global(.nv-plaque) {
 		position: absolute;
-		inset: -10px 0;
-	}
-	.map {
-		position: relative;
-		flex: 1;
-		min-height: 120px;
-	}
-	.goal {
-		position: absolute;
-		left: 10px;
-		right: 10px;
-		bottom: 8px;
+		left: 14px;
+		right: 14px;
 		z-index: 4;
 		display: flex;
 		align-items: center;
-		gap: 10px;
+		gap: 14px;
 		max-width: 460px;
 		margin: 0 auto;
-		padding: 8px 12px;
-		border: 1px solid var(--nv-ink);
-		border-radius: 12px;
-		background: var(--nv-paper);
-		box-shadow: 0 4px 16px rgba(40, 38, 48, 0.22);
-	}
-	.goal.above {
-		top: 8px;
-		bottom: auto;
+		padding: 11px 18px 12px;
 	}
 	.goal b {
 		display: block;
-		font: 600 18px/1.1 var(--nv-serif);
+		font: 700 21px/1.05 var(--nv-serif);
 	}
 	.goal small {
-		font-size: 13px;
-		line-height: 1.3;
+		font-size: 15px;
+		line-height: 1.25;
 		color: var(--nv-ink-2);
 	}
 	.goal em {
 		font-style: normal;
-		font-weight: 700;
+		font-weight: 800;
 		color: #8a3d35;
 	}
+	/* Where the place is told, the map's own buttons aren't needed. */
+	.map:has(.goal:not(.above)) :global(.lens) {
+		visibility: hidden;
+	}
 	.bar {
-		padding: 8px 10px calc(8px + var(--safe-bottom));
-		border-top: 1px solid var(--nv-line);
-		background: var(--nv-paper);
+		position: relative;
+		z-index: 4;
+		margin-top: auto;
+		padding: 0 8px calc(8px + var(--safe-bottom));
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: 9px;
+		pointer-events: none;
+		animation: rise 0.4s 0.1s cubic-bezier(0.2, 1.1, 0.4, 1) backwards;
+	}
+	.bar > * {
+		width: 100%;
+		max-width: 560px;
+		margin-inline: auto;
+	}
+	.bar :global(button) {
+		pointer-events: auto;
+	}
+	@keyframes rise {
+		from {
+			transform: translateY(70%);
+			opacity: 0;
+		}
 	}
 	.party {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 6px;
+		gap: 7px;
 	}
 	.acts {
 		display: flex;
+		align-items: center;
 		gap: 8px;
-		min-height: 48px;
+		min-height: 54px;
 	}
 	.acts .nv-btn {
-		padding-inline: 8px;
+		min-height: 54px;
+		padding-inline: 10px;
+	}
+	/* Over the world, a second choice is of wood. */
+	.acts .side:not(.on) {
+		--nv-side: url(/games/neve/ui/botao-madeira.svg);
+		color: #f6e9cd;
 	}
 	.acts .main {
 		flex: 1.6;
@@ -379,36 +417,53 @@
 	.acts .side {
 		flex: 1;
 	}
-	.icon {
+	.bag {
 		position: relative;
 		flex: none;
-		width: 48px;
+		width: 52px;
+		height: 52px;
+		display: grid;
+		place-items: center;
 		padding: 0;
+		border: 2.5px solid #b98a42;
+		border-radius: 50%;
+		box-shadow:
+			inset 0 0 0 1.5px #1d120d,
+			inset 0 0 0 2.5px rgba(241, 208, 138, 0.35),
+			0 4px 8px rgba(20, 12, 9, 0.5);
 	}
-	.icon i {
+	.bag:active {
+		translate: 0 2px;
+	}
+	.bag i {
 		position: absolute;
-		right: 3px;
-		top: 3px;
-		min-width: 16px;
-		padding: 0 3px;
-		border-radius: 8px;
-		background: var(--nv-ink);
-		color: var(--nv-paper);
-		font: 700 11px/16px var(--sans);
+		right: -5px;
+		top: -4px;
+		min-width: 21px;
+		padding: 0 4px;
+		border-radius: 11px;
+		background: #f1d08a;
+		box-shadow: 0 0 0 1.5px #20140f;
+		color: #2b1f1a;
+		font: 800 13.5px/21px var(--sans);
 	}
 	.side small {
 		display: block;
-		font-size: 11px;
+		font-size: 12.5px;
 		font-weight: 500;
 	}
 	.state {
 		flex: 1;
 		margin: 0;
+		padding: 8px 14px;
 		display: grid;
 		place-items: center;
+		border-radius: 6px;
+		background: rgba(29, 18, 13, 0.82);
+		color: #f6e9cd;
 		text-align: center;
-		font-size: 14px;
-		font-weight: 600;
+		font-size: 16.5px;
+		font-weight: 700;
 	}
 	.ask {
 		margin: 0;
@@ -419,60 +474,83 @@
 		list-style: none;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: 13px;
 	}
 	ul.ask li {
 		display: flex;
 		align-items: center;
-		gap: 10px;
+		gap: 13px;
+		padding-left: 4px;
 	}
-	h2 {
-		margin: 0 0 8px;
-		font: 600 21px/1.2 var(--nv-serif);
-	}
-	/* A phone on its side: the map gets one half, everything else the other. */
+	/* A phone on its side: everything but the map goes to its left. */
 	@media (min-width: 560px) and (max-width: 899px) and (max-height: 500px) {
-		.board {
-			display: grid;
-			grid-template: auto 1fr / 1fr 1fr;
+		.days,
+		.purse {
+			align-self: flex-start;
+			width: 44%;
+			margin-left: 62px;
+			padding-inline: 14px;
 		}
-		.map {
-			grid-area: 1 / 2 / 3 / 3;
+		.purse {
+			justify-content: flex-start;
+			padding: 0;
 		}
 		.bar {
-			align-self: end;
-			border-top: 0;
+			width: 52%;
 		}
 	}
 	@media (min-width: 900px) {
-		.road {
-			flex-direction: row;
-			justify-content: center;
-			gap: 24px;
-			padding: 0 24px 16px;
+		/* What floats keeps to the middle of what the bags leave free. */
+		.days,
+		.purse,
+		.bar {
+			margin-right: calc(min(400px, 27vw) + 18px);
 		}
-		.board {
-			flex: 0 1 640px;
-			border: 1px solid var(--nv-line);
-			border-radius: 16px;
-			overflow: hidden;
-		}
-		.sky {
-			padding-top: 6px;
+		.days {
+			align-self: center;
+			margin-top: 12px;
+			margin-left: 0;
 		}
 		aside {
+			position: absolute;
+			z-index: 4;
+			top: 74px;
+			right: 18px;
+			bottom: 18px;
+			width: min(400px, 27vw);
 			display: flex;
 			flex-direction: column;
-			gap: 18px;
-			flex: 0 1 440px;
-			min-height: 0;
-			overflow-y: auto;
-			padding: 6px 4px 16px;
+			gap: 16px;
+			pointer-events: none;
 		}
 		aside section {
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+			border: 2.5px solid #b98a42;
+			border-radius: 8px;
+			overflow: hidden;
+			background: #f7efdd url(/games/neve/ui/pergaminho.webp) 0 0 / 300px;
+			box-shadow: 0 8px 22px rgba(20, 12, 9, 0.45);
+			pointer-events: auto;
+		}
+		aside section:first-child {
+			flex-shrink: 0;
+		}
+		aside section > div {
+			min-height: 0;
+			overflow-y: auto;
+			padding: 12px 14px 14px;
 			display: flex;
 			flex-direction: column;
 			gap: 8px;
+		}
+		h2 {
+			margin: 0;
+			padding: 6px 14px;
+			border-bottom: 2.5px solid #b98a42;
+			font: 700 22px/1.2 var(--nv-serif);
+			color: #f8d894;
 		}
 		.only-phone {
 			display: none;

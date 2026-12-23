@@ -56,11 +56,11 @@
 	{/if}
 {:else}
 	<button class="strip" onclick={() => jogo.open({ kind: 'calendario' })} aria-label="Dia {v.day} de {v.close}. Abrir o calendário{what ? `. ${what}` : ''}">
-		<span class="line"><b>Dia {v.day}</b><small>de {v.close}</small><em>{what}</em></span>
-		<span class="days" aria-hidden="true">
+		<span class="line"><b>Dia {v.day}</b><small class="of">de {v.close}</small><em>{what}</em></span>
+		<span class="days" aria-hidden="true" style="--done: {((v.day - 0.5) / v.close) * 100}%; --snow: {(v.snow / v.close) * 100}%">
 			{#each days as d (d)}
 				{@const m = marks.get(d)}
-				<i class:gone={d < v.day} class:now={d === v.day} class:snow={d > v.snow} class:mark={m && !m.down}>{#if m && !m.down}<Glifo nome={icon[m.kind]} size={11} />{/if}</i>
+				<i class:gone={d < v.day} class:now={d === v.day} class:mark={m && !m.down}>{#if m && !m.down && d !== v.day}<Glifo nome={icon[m.kind]} size={13} />{/if}</i>
 			{/each}
 		</span>
 	</button>
@@ -68,65 +68,92 @@
 
 <style>
 	.strip {
+		position: relative;
 		display: flex;
 		flex-direction: column;
-		gap: 3px;
+		gap: 5px;
 		width: 100%;
-		min-height: 44px;
-		padding: 4px 0;
+		padding: 0;
 		border: 0;
 		background: none;
 		text-align: left;
 	}
+	.strip::after {
+		content: '';
+		position: absolute;
+		inset: -6px;
+	}
 	.line {
 		display: flex;
 		align-items: baseline;
-		gap: 5px;
+		gap: 4px;
 		min-width: 0;
 	}
 	.line b {
-		font: 600 19px/1 var(--nv-serif);
+		font: 700 23px/1 var(--nv-serif);
+		color: #f8d894;
+		text-shadow: 0 1.5px 0 #140c09;
+		white-space: nowrap;
 	}
 	small,
 	em {
-		font-size: 12.5px;
+		font-size: 14px;
 		font-style: normal;
 		color: var(--nv-ink-2);
+		white-space: nowrap;
 	}
 	em {
 		margin-left: auto;
-		white-space: nowrap;
+		padding-left: 6px;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+	@container (max-width: 330px) {
+		.line .of {
+			display: none;
+		}
+	}
+	/* The road of days: walked so far in gold, white from the First Snow on. */
 	.days {
+		position: relative;
 		display: flex;
-		gap: 2px;
+		height: 16px;
+	}
+	.days::before {
+		content: '';
+		position: absolute;
+		inset: 5px 0;
+		border-radius: 3px;
+		border: 1px solid #1a100c;
+		box-shadow: 0 1px 0 rgba(241, 208, 138, 0.35);
+		background:
+			linear-gradient(#ffd98c, #c98a35) 0 0 / var(--done) 100% no-repeat,
+			linear-gradient(90deg, #1f1511 var(--snow), #a9c3d6 var(--snow));
 	}
 	.days i {
-		flex: 1;
-		height: 14px;
+		position: relative;
+		flex: 1 1 0;
+		width: 0;
 		display: grid;
 		place-items: center;
-		border-radius: 3px;
-		background: #efe3c6;
-		box-shadow: inset 0 0 0 1px rgba(59, 58, 69, 0.28);
 	}
-	.days i.snow {
-		background: #dfe8ee;
+	.days i.mark:not(.now) :global(svg) {
+		padding: 1px;
+		border-radius: 50%;
+		background: #f6e9cd;
+		box-shadow: 0 0 0 1.5px #20140f;
+		color: #8a2f25;
+		stroke-width: 2;
 	}
-	.days i.gone {
-		background: #b9b2a6;
-		box-shadow: none;
-	}
-	.days i.mark {
-		color: #8a3d35;
-		background: #f7e1d8;
-	}
-	.days i.now {
-		background: var(--nv-ember);
-		color: #fff;
-		transform: scaleY(1.35);
+	.days i.now::after {
+		content: '';
+		width: 13px;
+		height: 13px;
+		rotate: 45deg;
+		border: 2px solid #20140f;
+		border-radius: 2px;
+		background: linear-gradient(135deg, #ffb469, #c4521f);
+		box-shadow: 0 0 0 1px #f1d08a, 0 0 8px rgba(255, 180, 90, 0.9);
 	}
 	ol,
 	ul {
@@ -147,7 +174,8 @@
 		display: block;
 	}
 	li small {
-		font-size: 13.5px;
+		white-space: normal;
+		font-size: 15px;
 		line-height: 1.35;
 	}
 	p {

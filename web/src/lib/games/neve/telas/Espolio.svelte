@@ -85,14 +85,14 @@
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;
-		padding: 8px 16px 16px;
+		padding: calc(var(--nv-top) + 8px) 16px 16px;
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
 	}
 	h2 {
 		margin: 0;
-		font: 600 28px/1.1 var(--nv-serif);
+		font: 700 32px/1 var(--nv-serif);
 	}
 	p {
 		margin: 0;
@@ -138,6 +138,7 @@
 		flex: 1;
 	}
 	footer {
+		border-top: 1.5px solid #c9ae7c;
 		padding: 10px 16px calc(12px + var(--safe-bottom));
 		display: flex;
 		flex-direction: column;

@@ -82,18 +82,19 @@
 		gap: 1px;
 		padding: 2px 7px;
 		border: 1px solid transparent;
-		border-radius: 9px;
-		font-size: 12px;
-		line-height: 1.15;
+		border-radius: 6px;
+		font-size: 15px;
+		line-height: 1.05;
 		text-align: center;
 	}
 	.intent:not(:empty) {
-		background: rgba(244, 237, 224, 0.94);
-		border-color: rgba(59, 58, 69, 0.4);
+		background: #f7efdd url(/games/neve/ui/pergaminho.webp) 0 0 / 300px;
+		border-color: #8a6533;
+		box-shadow: 0 2px 5px rgba(20, 12, 9, 0.4);
 	}
 	.intent.hot {
 		border-color: #8a3d35;
-		box-shadow: 0 0 0 1px #8a3d35;
+		box-shadow: 0 0 0 1.5px #c04a37, 0 0 12px 2px rgba(236, 100, 76, 0.6);
 	}
 	.what {
 		display: inline-flex;
@@ -102,7 +103,7 @@
 	}
 	.intent small {
 		max-width: 100%;
-		font-size: 12px;
+		font-size: 14px;
 		color: #5a5966;
 		white-space: nowrap;
 		overflow: hidden;
@@ -118,24 +119,27 @@
 		flex-direction: column;
 		gap: 2px;
 		padding: 4px 5px;
-		border-radius: 9px;
-		background: rgba(244, 237, 224, 0.92);
-		border: 1.5px solid transparent;
+		border-radius: 6px;
+		background: linear-gradient(rgba(62, 45, 37, 0.94), rgba(35, 25, 21, 0.94));
+		border: 1.5px solid #8a6533;
+		box-shadow: inset 0 0 0 1px #1a100c, 0 3px 6px rgba(20, 12, 9, 0.45);
+		color: #f6e9cd;
 	}
 	.name {
 		display: flex;
 		align-items: baseline;
 		justify-content: center;
 		gap: 4px;
-		font-size: 12px;
-		font-weight: 600;
-		line-height: 1.1;
+		font-size: 15.5px;
+		font-weight: 700;
+		line-height: 1.05;
+		text-shadow: 0 1.5px 0 #140c09;
 		text-wrap: balance;
 	}
 	.name small {
 		flex: none;
 		font-weight: 500;
-		color: #5a5966;
+		color: #d3bd96;
 	}
 	/* Under the card, so a new state never moves the field. */
 	.st {
@@ -146,24 +150,26 @@
 		justify-content: center;
 	}
 	.open .plate {
-		border-color: rgba(168, 80, 31, 0.45);
+		border-color: #f0a35e;
 		border-style: dashed;
 	}
 	.aimed .plate {
-		border-color: #a8501f;
+		border-color: #ffe3a6;
 		border-style: solid;
-		background: #fff3df;
+		background: linear-gradient(#a9582a, #6a3414);
+		box-shadow: 0 0 0 1.5px #a8501f, 0 0 12px 2px rgba(255, 190, 96, 0.65);
 	}
 	.out .plate {
-		background: rgba(228, 220, 203, 0.92);
+		background: rgba(70, 62, 57, 0.9);
 	}
 	/* Little room: what it means to do and who it is share one card. */
 	@media (max-height: 620px) {
 		.foe {
 			gap: 0;
-			border-radius: 10px;
-			background: rgba(244, 237, 224, 0.93);
-			box-shadow: 0 0 0 1px rgba(59, 58, 69, 0.3);
+			border-radius: 6px;
+			background: linear-gradient(rgba(62, 45, 37, 0.94), rgba(35, 25, 21, 0.94));
+			box-shadow: 0 0 0 1.5px #8a6533, 0 3px 6px 1px rgba(20, 12, 9, 0.45);
+			color: #f6e9cd;
 		}
 		.alone {
 			width: 268px;
@@ -173,8 +179,8 @@
 			width: 100%;
 		}
 		.foe.aimed {
-			background: #fff3df;
-			box-shadow: 0 0 0 1.5px #a8501f;
+			background: linear-gradient(#a9582a, #6a3414);
+			box-shadow: 0 0 0 2px #ffe3a6, 0 0 12px 3px rgba(255, 190, 96, 0.6);
 		}
 		.intent {
 			min-height: 33px;
@@ -186,8 +192,11 @@
 			background: none;
 			box-shadow: none;
 		}
+		.foe .intent small {
+			color: #ead9b8;
+		}
 		.intent.hot b {
-			color: #8a3d35;
+			color: #ffb3a4;
 		}
 		.plate {
 			padding-block: 0 3px;
@@ -199,12 +208,12 @@
 			white-space: nowrap;
 		}
 		.name.long {
-			font-size: 11px;
-			line-height: 1.42;
-			letter-spacing: -0.015em;
+			font-size: 12.5px;
+			line-height: 1.55;
+			letter-spacing: -0.02em;
 		}
 		.name.long small {
-			font-size: 10px;
+			font-size: 12px;
 			margin-left: -2px;
 		}
 		.name span {
@@ -220,7 +229,7 @@
 		.intent,
 		.intent small,
 		.name {
-			font-size: 13.5px;
+			font-size: 16px;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

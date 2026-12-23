@@ -40,16 +40,16 @@
 		text-align: left;
 	}
 	b {
-		font: 600 18px/1.15 var(--nv-serif);
+		font: 700 20px/1.1 var(--nv-serif);
 	}
 	small,
 	.where {
 		color: var(--nv-ink-2);
-		font-size: 12.5px;
+		font-size: 14.5px;
 	}
 	p {
 		margin: 0;
-		font-size: 14px;
+		font-size: 16px;
 		line-height: 1.35;
 	}
 	.frame {
@@ -58,23 +58,24 @@
 		height: 48px;
 		display: grid;
 		place-items: center;
-		border-radius: 10px;
-		background: #fffaf0;
-		border: 1px solid var(--nv-ink-2);
+		border-radius: 7px;
+		border: 2px solid #a8813f;
+		background: radial-gradient(circle at 50% 35%, #fffaf0, #e2d0a8);
+		box-shadow: inset 0 0 0 1.5px rgba(43, 31, 26, 0.55), 0 2px 0 rgba(120, 88, 44, 0.5);
 	}
 	.slim .frame {
 		width: 40px;
 		height: 40px;
 	}
 	.frame.bom {
-		border: 3px double var(--nv-ink);
+		border: 3px solid #6f8f6a;
 	}
 	.frame.raro {
-		border: 4px double #4d6f8f;
-		background: #edf2f4;
+		border: 3px solid #4d7fb0;
+		background: radial-gradient(circle at 50% 35%, #fff, #bcd3e6);
 	}
 	.frame.reliquia {
-		border: 3px solid var(--nv-bronze);
-		background: #f7ecd2;
+		border: 3px solid #d9942a;
+		background: radial-gradient(circle at 50% 35%, #fff6d8, #f0c566);
 	}
 </style>

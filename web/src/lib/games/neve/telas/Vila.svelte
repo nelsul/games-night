@@ -135,8 +135,8 @@
 <style>
 	p {
 		margin: 0;
-		font-size: 14.5px;
-		line-height: 1.4;
+		font-size: 16.5px;
+		line-height: 1.3;
 	}
 	.folk {
 		display: flex;
@@ -176,11 +176,11 @@
 		align-items: center;
 		justify-content: center;
 		gap: 8px;
-		border: 1px solid var(--nv-line);
-		border-radius: 12px;
-		background: #fffaf0;
-		font-weight: 600;
-		font-size: 14px;
+		border: 1.5px solid #b99a63;
+		border-radius: 7px;
+		background: var(--nv-face);
+		font-weight: 700;
+		font-size: 16.5px;
 	}
 	.who .on,
 	.tabs .on {

@@ -1,19 +1,20 @@
 <script lang="ts">
-	// The map as a model of the land (maquete.ts). It stands still in the frame while the page
-	// scrolls behind it, and the scroll says which part of the land is looked at; so a thumb, a
-	// wheel and the keyboard move it just as they move the drawn board. The faces, the costs and
-	// the ticks are the page's own, put where the camera shows each hex.
+	// The map as a model of the land (maquete.ts), looked at from where the map's camera is
+	// (camera.ts). The faces, the costs and the ticks are the page's own, put where the model
+	// shows each hex.
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import { reducedMotion } from '$lib/feel.svelte';
 	import { regions } from '../dados';
 	import { graficos, guarda, vigia } from '../graficos.svelte';
 	import { useJogo } from '../jogo.svelte';
 	import type { Hero, JourneyMap, Place, Step } from '../types';
-	import { height } from './hex';
-	import { EYE, Maquete } from './maquete';
+	import type { Camera } from './camera';
+	import { R, width } from './hex';
+	import { Maquete } from './maquete';
 
 	let {
 		box,
+		camera,
 		map,
 		reach,
 		way,
@@ -28,8 +29,8 @@
 		face,
 		crowd
 	}: {
-		/** What scrolls. */
 		box: HTMLElement;
+		camera: Camera;
 		map: JourneyMap;
 		reach: Map<string, Step>;
 		way: [number, number][];
@@ -40,8 +41,8 @@
 		onpick: (x: number, y: number) => void;
 		/** One of the heroes who stand on a hex was tapped. */
 		onhero: (h: Hero) => void;
-		/** The land is drawn; how tall the scroll has to be, and how much further it goes at each end. */
-		onready: (tall: number, north: number, south: number) => void;
+		/** The land is drawn. */
+		onready: () => void;
 		onfail: () => void;
 		face: Snippet<[Hero]>;
 		crowd: Snippet<[Place]>;
@@ -52,6 +53,7 @@
 	let layer: HTMLDivElement;
 	let model: Maquete | undefined;
 	let ready = $state(false);
+	let rest: ReturnType<typeof setTimeout> | undefined;
 	let size = $state({ w: 0, h: 0 });
 
 	/** How many rows from the north the snow has reached: it comes down from the Serra as the First
@@ -67,8 +69,6 @@
 	let frame = 0;
 	let last = 0;
 	let turn = 0;
-	let slack = { north: 0, south: 0 };
-	let asked = 0;
 	/** Where each hero is on the land now, on the way to where they are in the match. */
 	const walkers = new Map<string, { x: number; y: number; z: number }>();
 	const slow = vigia(() => graficos.mapa === 'auto' && (guarda({ mapaLento: true }), onfail()));
@@ -79,6 +79,15 @@
 		if (frame) return;
 		steady = performance.now() - done < 14;
 		frame = requestAnimationFrame(tick);
+	}
+	/** How large and how flat it looks, for the camera. */
+	export const land = (w: number) => ({ fit: Maquete.scale(w, map) / R, flat: Maquete.flat });
+	/** The camera moved: drawn at once, with it. */
+	export function look() {
+		if (frame < 0) return;
+		cancelAnimationFrame(frame);
+		steady = performance.now() - done < 24;
+		tick(performance.now());
 	}
 	function tick(now: number) {
 		frame = 0;
@@ -92,15 +101,14 @@
 			more = true;
 			return from + (to - from) * (1 - Math.exp(-dt * speed));
 		};
-		turn = ease(turn, asked, asked ? 16 : 6, 0.05);
+		// Pulled past its sides, the land turns a little.
+		turn = ease(turn, -camera.over.x * 0.16, camera.held ? 16 : 6, 0.05);
 		for (const h of jogo.v.heroes) {
 			const to = model.spot(h.x, h.y);
 			const at = walkers.get(h.id) ?? to;
 			walkers.set(h.id, { x: ease(at.x, to.x, 16, 0.01), y: ease(at.y, to.y, 16, 0.01), z: ease(at.z, to.z, 16, 0.01) });
 		}
-		const tall = Maquete.length(size.w, map, height(map.rows));
-		const z = ((box.scrollTop - slack.north + box.clientHeight * EYE) / tall) * (height(map.rows) / 30);
-		model.look(size.w, size.h, z, turn);
+		model.look(size.w, size.h, { x: (camera.x - width(map.cols) / 2) / R, z: (camera.y - camera.over.y * 0.3 / (camera.scale * Maquete.flat)) / R, eye: camera.eye, middle: camera.middle, near: camera.k, turn });
 		model.draw();
 		place();
 		last = now;
@@ -111,6 +119,13 @@
 	/** Puts what is the page's where the land shows it. */
 	function place() {
 		const same = new Map<string, number>();
+		// They grow with the land, but less: a face is told from afar, and doesn't cover it from near.
+		const grown = camera.k ** 0.5;
+		layer.classList.toggle('afar', camera.k < 0.72);
+		// Kept as pictures only while they move: at rest they are drawn again, sharp at their size.
+		layer.classList.add('moving');
+		clearTimeout(rest);
+		rest = setTimeout(() => layer?.classList.remove('moving'), 180);
 		// The faces first: a cost goes to the other side of its hex when one is over it.
 		const faces: { x: number; y: number }[] = [];
 		const all = [...(layer.children as HTMLCollectionOf<HTMLElement>)];
@@ -129,7 +144,7 @@
 			el.style.visibility = off ? 'hidden' : '';
 			if (off) continue;
 			if (cost) {
-				const clear = (o: { x: number; y: number }) => faces.every((f) => Math.hypot(f.x - o.x, f.y - o.y) > 27);
+				const clear = (o: { x: number; y: number }) => faces.every((f) => Math.hypot(f.x - o.x, f.y - o.y) > 27 * grown);
 				const other = [[-Number(dx), Number(dz)], [Number(dx), 0.55], [-Number(dx), 0.55]].map(([x, z]) => model!.seen(p.x + x, p.y + Number(up), p.z + z));
 				if (!clear(s)) s = other.find(clear) ?? s;
 			}
@@ -140,12 +155,13 @@
 				const all = jogo.v.heroes.filter((b) => b.x === h.x && b.y === h.y);
 				const i = same.get(`${h.x},${h.y}`) ?? 0;
 				same.set(`${h.x},${h.y}`, i + 1);
-				const gap = 23;
+				const gap = 23 * grown;
 				const half = ((all.length - 1) / 2) * gap + 20;
-				x = Math.max(half, Math.min(size.w - half, x)) + (i - (all.length - 1) / 2) * gap;
+				// At its own width the land's edge never cuts a face; nearer, it goes off with its hex.
+				x = (camera.k > 1.16 ? x : Math.max(half, Math.min(size.w - half, x))) + (i - (all.length - 1) / 2) * gap;
 				faces.push({ x, y: s.y });
-			} else if (cost) x = Math.max(12, Math.min(size.w - 12, x));
-			el.style.transform = `translate(${x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -50%)`;
+			} else if (cost && camera.k <= 1.16) x = Math.max(12, Math.min(size.w - 12, x));
+			el.style.transform = `translate(${x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -50%) scale(${grown.toFixed(3)})`;
 			el.style.zIndex = `${Math.max(0, Math.round(s.y)) + (hero ? 2000 : cost ? 4000 : 0)}`;
 		}
 	}
@@ -167,7 +183,6 @@
 		});
 		watch.observe(box);
 		size = { w: box.clientWidth, h: box.clientHeight };
-		box.addEventListener('scroll', wake, { passive: true });
 		// The names on the paper are written in the game's own letters.
 		const face = "600 76px 'Cormorant Garamond'";
 		const letters = () => document.fonts.check(face) && [...document.fonts].some((f) => f.family.includes('Cormorant') && f.status === 'loaded') && (fonts = true);
@@ -176,10 +191,10 @@
 		ready = true;
 		return () => {
 			canvas.removeEventListener('webglcontextlost', lost);
-			box.removeEventListener('scroll', wake);
 			watch.disconnect();
 			document.fonts?.removeEventListener('loadingdone', letters);
 			cancelAnimationFrame(frame);
+			clearTimeout(rest);
 			frame = -1;
 			model?.free();
 			model = undefined;
@@ -199,8 +214,7 @@
 		if (!ready || !size.w) return;
 		untrack(() => {
 			if (!model) return;
-			slack = model.slack(size.w, size.h);
-			onready(Maquete.length(size.w, map, height(map.rows)), slack.north, slack.south);
+			onready();
 		});
 		wake();
 	});
@@ -219,36 +233,7 @@
 	});
 
 	// ---- Hands ----
-	let from: { x: number; y: number; id: number } | null = null;
-	let dragged = false;
-	function down(e: PointerEvent) {
-		if (!e.isPrimary) return;
-		from = { x: e.clientX, y: e.clientY, id: e.pointerId };
-		dragged = false;
-	}
-	function move(e: PointerEvent) {
-		if (from?.id !== e.pointerId) return;
-		if (!e.buttons) return up();
-		const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
-		if (!dragged) {
-			if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-			dragged = true;
-			canvas.setPointerCapture(e.pointerId);
-		}
-		asked = Math.max(-28, Math.min(28, -dx * 0.16)) || 0.01;
-		// A mouse has no thumb to scroll with: dragging up and down moves the land.
-		if (e.pointerType === 'mouse') {
-			box.scrollTop -= e.movementY;
-		}
-		wake();
-	}
-	function up() {
-		from = null;
-		asked = 0;
-		wake();
-	}
 	function click(e: MouseEvent) {
-		if (dragged) return void (dragged = false);
 		const r = canvas.getBoundingClientRect();
 		const t = model?.hit(e.clientX - r.left, e.clientY - r.top);
 		if (!t) return;
@@ -260,9 +245,9 @@
 	}
 </script>
 
-<div class="view" style="height: {size.h}px; margin-bottom: {-size.h}px">
+<div class="view">
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-	<canvas bind:this={canvas} class:ready onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onclick={click} aria-hidden="true"></canvas>
+	<canvas bind:this={canvas} class:ready onclick={click} aria-hidden="true"></canvas>
 	<div class="layer" bind:this={layer}>
 		{#each reach.values() as s (`${s.x},${s.y}`)}<span class="cost" data-at="{s.x},{s.y}" data-dx="0.5" data-dz="0.06" data-up="0.05" aria-hidden="true">{s.cost}</span>{/each}
 		{#each ticked as p, i (`${p.id}:${i}`)}<span class="tick" data-at="{p.x},{p.y}" data-dx="-0.45" data-dz="0.4" data-up="0.1" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 8.5l3 3 5-6" /></svg></span>{/each}
@@ -273,8 +258,8 @@
 
 <style>
 	.view {
-		position: sticky;
-		top: 0;
+		position: absolute;
+		inset: 0;
 		z-index: 1;
 		overflow: hidden;
 	}
@@ -283,14 +268,9 @@
 		width: 100%;
 		height: 100%;
 		opacity: 0;
-		touch-action: pan-y;
-		cursor: grab;
 	}
 	canvas.ready {
 		opacity: 1;
-	}
-	canvas:active {
-		cursor: grabbing;
 	}
 	.layer {
 		position: absolute;
@@ -301,6 +281,8 @@
 		position: absolute;
 		left: 0;
 		top: 0;
+	}
+	.layer:global(.moving) > * {
 		will-change: transform;
 	}
 	.cost {
@@ -310,9 +292,14 @@
 		height: 19px;
 		border: 1px solid rgba(59, 58, 69, 0.55);
 		border-radius: 50%;
-		background: #fffaf0;
+		background: var(--nv-face);
 		color: #3b3a45;
 		font: 700 12.5px/1 var(--sans);
+	}
+	/* From far enough to see the whole road, only who and where. */
+	.layer:global(.afar) .cost,
+	.layer:global(.afar) .tick {
+		display: none;
 	}
 	.tick {
 		width: 18px;

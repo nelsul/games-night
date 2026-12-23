@@ -265,10 +265,10 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <main class="neve" bind:this={main} aria-busy={jogo.busy || jogo.playing} onclickcapture={ontap}>
-	<header>
-		<button class="round" onclick={() => ((leaving = false), jogo.open({ kind: 'menu' }))} aria-label="Menu"><Glifo nome="ajustes" size={22} /></button>
-		<h1><Title size={34} ink /></h1>
-		<button class="round" onclick={onchat} aria-label={unread ? `Chat, ${unread} novas` : 'Chat'}><Icon name="chat" size={21} />{#if unread}<i aria-hidden="true">{unread}</i>{/if}</button>
+	<header class:named={v.phase === 'preparo'}>
+		<button class="round nv-wood" onclick={() => ((leaving = false), jogo.open({ kind: 'menu' }))} aria-label="Menu"><Glifo nome="ajustes" size={22} /></button>
+		<h1 class:sr={v.phase !== 'preparo'}><Title size={42} /></h1>
+		<button class="round nv-wood" onclick={onchat} aria-label={unread ? `Chat, ${unread} novas` : 'Chat'}><Icon name="chat" size={21} />{#if unread}<i aria-hidden="true">{unread}</i>{/if}</button>
 	</header>
 
 	{#if jogo.stoodBy}<p class="stood">{jogo.person(jogo.stoodBy)} está jogando por você. É só fazer uma jogada para assumir de volta.</p>{/if}
@@ -281,6 +281,8 @@
 	{:else if v.map}<Estrada />{/if}
 
 	{#if v.phase !== 'combate'}<Rolagem />{/if}
+	<!-- From one screen to the next, the dark goes away. -->
+	{#key v.phase}<div class="veil" aria-hidden="true"></div>{/key}
 
 	{#if sheet?.kind === 'alforje'}<Folha title="Alforje" onclose={jogo.close}><Alforje /></Folha>
 	{:else if sheet?.kind === 'diario'}<Folha title="Diário" onclose={jogo.close}><Diario /></Folha>
@@ -350,15 +352,24 @@
 		--nv-off-bg: #e4dccb;
 		--nv-off: #5b5963;
 		--nv-serif: 'Cormorant Garamond', Georgia, serif;
+		--sans: 'Alegreya Sans', system-ui, sans-serif;
+		/* What controls are made of, on paper: see .nv-wood. */
+		--nv-face: #fffaf0;
+		--nv-face-on: #fbe3c4;
+		--nv-bad: #8a3d35;
+		--nv-good: #35634d;
+		--nv-side: url(/games/neve/ui/botao-papel.svg);
+		/* How much of the top the two medallions take. */
+		--nv-top: calc(54px + var(--safe-top));
 		position: relative;
 		height: 100dvh;
 		display: flex;
 		flex-direction: column;
 		overflow: clip;
-		background: var(--nv-paper);
+		background: var(--nv-paper) url(/games/neve/ui/pergaminho.webp) 0 0 / 300px;
 		color: var(--nv-ink);
 		color-scheme: light;
-		font-family: var(--sans);
+		font: 500 17px/1.35 var(--sans);
 		user-select: none;
 		-webkit-user-select: none;
 	}
@@ -381,69 +392,165 @@
 		outline: 3px solid #3b5a7a;
 		outline-offset: 2px;
 	}
+	/* What floats over the world is wood and brass, and what is read is paper. */
+	:global(:where(.neve) .nv-wood) {
+		--nv-paper: #2b1f1a;
+		--nv-ink: #f6e9cd;
+		--nv-ink-2: #d3bd96;
+		--nv-line: rgba(214, 170, 98, 0.4);
+		--nv-face: #45322a;
+		--nv-face-on: #6b4522;
+		--nv-ember: #f0a35e;
+		--nv-off-bg: #3a302b;
+		--nv-off: #a8998a;
+		--nv-bad: #ffa493;
+		--nv-good: #a9dcbf;
+		--nv-side: url(/games/neve/ui/botao-madeira.svg);
+		--nv-bronze-ink: #f1d08a;
+		--nv-out: 1.7;
+		color: var(--nv-ink);
+		background: var(--nv-paper) url(/games/neve/ui/madeira.webp) 0 0 / 260px;
+	}
+	:global(:where(.neve) .nv-paper) {
+		background: #f7efdd url(/games/neve/ui/pergaminho.webp) 0 0 / 300px;
+	}
+	/* A plaque: a ground in a brass frame with cut corners. */
+	:global(.neve .nv-plaque) {
+		position: relative;
+		isolation: isolate;
+		border: 0;
+		background: none;
+		filter: drop-shadow(0 3px 5px rgba(20, 12, 9, 0.45));
+	}
+	:global(.neve .nv-plaque::before),
+	:global(.neve .nv-plaque::after) {
+		content: '';
+		position: absolute;
+		inset: -3px;
+		z-index: -1;
+		border: 20px solid transparent;
+		border-image: url(/games/neve/ui/moldura.svg) 20;
+		pointer-events: none;
+	}
+	:global(.neve .nv-plaque::after) {
+		inset: 0;
+		z-index: -2;
+		border: 0;
+		background: #2b1f1a url(/games/neve/ui/madeira.webp) 0 0 / 260px;
+		clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
+	}
+	:global(.neve .nv-plaque.nv-paper::after) {
+		background: #f7efdd url(/games/neve/ui/pergaminho.webp) 0 0 / 300px;
+	}
 	header {
-		flex: none;
+		position: absolute;
+		inset: 0 0 auto;
+		z-index: 6;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: calc(2px + var(--safe-top)) 6px 2px;
+		padding: calc(6px + var(--safe-top)) 8px 0;
+		pointer-events: none;
+	}
+	header > * {
+		pointer-events: auto;
 	}
 	h1 {
 		margin: 0;
 		font-size: 0;
+		pointer-events: none;
 	}
 	.round {
 		position: relative;
-		width: 44px;
-		height: 44px;
+		width: 46px;
+		height: 46px;
 		display: grid;
 		place-items: center;
-		border: 0;
-		background: none;
+		padding: 0;
+		border: 2.5px solid #b98a42;
+		border-radius: 50%;
+		box-shadow:
+			inset 0 0 0 1.5px #1d120d,
+			inset 0 0 0 2.5px rgba(241, 208, 138, 0.35),
+			0 1px 0 #f1d08a,
+			0 4px 8px rgba(20, 12, 9, 0.5);
+	}
+	.round:active {
+		translate: 0 2px;
 	}
 	.round i {
 		position: absolute;
-		top: 3px;
-		right: 2px;
-		min-width: 17px;
-		padding: 0 4px;
-		border-radius: 9px;
-		background: var(--nv-ember);
+		top: -5px;
+		right: -5px;
+		min-width: 20px;
+		padding: 0 5px;
+		border-radius: 10px;
+		background: #c4521f;
+		box-shadow: 0 0 0 1.5px #f1d08a;
 		color: #fff;
-		font: 700 11px/17px var(--sans);
+		font: 800 13px/20px var(--sans);
 	}
+	.veil {
+		position: absolute;
+		inset: 0;
+		z-index: 29;
+		background: #1a110d;
+		pointer-events: none;
+		animation: lift 0.42s ease-out forwards;
+	}
+	@keyframes lift {
+		to {
+			opacity: 0;
+			visibility: hidden;
+		}
+	}
+	/* A plate to press: brass around it, a foot under it that goes when it is down. */
 	:global(:where(.neve) .nv-btn) {
+		position: relative;
+		isolation: isolate;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		gap: 7px;
 		width: 100%;
-		min-height: 48px;
-		padding: 6px 14px;
-		border: 1.5px solid var(--nv-ink);
-		border-radius: 14px;
-		background: #fffaf0;
-		font-size: 15.5px;
-		font-weight: 600;
-		line-height: 1.15;
+		min-height: 50px;
+		padding: 6px 14px 8px;
+		border: 0;
+		background: none;
+		font-size: 17px;
+		font-weight: 700;
+		line-height: 1.1;
 		text-align: center;
 	}
+	:global(:where(.neve) .nv-btn)::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		border: 14px solid transparent;
+		border-image: var(--nv-side) 14 fill;
+	}
+	:global(:where(.neve) .nv-btn:not(:disabled):active) {
+		transform: translateY(2px);
+		filter: brightness(0.92);
+	}
 	:global(:where(.neve) .nv-btn.main) {
-		background: var(--nv-ember);
-		border-color: var(--nv-ember);
+		--nv-side: url(/games/neve/ui/botao.svg);
 		color: #fff6e6;
+		font-size: 19px;
+		font-weight: 800;
+		letter-spacing: 0.01em;
+		text-shadow: 0 1.5px 0 rgba(58, 26, 12, 0.75);
 	}
 	:global(:where(.neve) .nv-btn.small) {
 		flex-wrap: wrap;
-		min-height: 44px;
-		padding: 5px 8px;
-		border-width: 1px;
-		border-radius: 12px;
-		font-size: 13.5px;
+		min-height: 46px;
+		padding: 5px 8px 7px;
+		font-size: 15.5px;
 	}
 	:global(:where(.neve) .nv-btn small) {
 		display: block;
-		font-size: 11.5px;
+		font-size: 13px;
 		font-weight: 500;
 	}
 	:global(:where(.neve) .nv-btn.small > small) {
@@ -454,13 +561,13 @@
 		padding: 0;
 	}
 	:global(:where(.neve) .nv-btn.on) {
-		background: #fbe9d3;
-		border-color: var(--nv-ember);
+		--nv-side: url(/games/neve/ui/botao-aceso.svg);
+		color: #fff0cf;
 	}
 	:global(:where(.neve) .nv-btn:disabled) {
-		background: var(--nv-off-bg);
-		border-color: #cfc4ad;
-		color: var(--nv-off);
+		--nv-side: url(/games/neve/ui/botao-frio.svg);
+		color: #f3ebdf;
+		text-shadow: none;
 	}
 	:global(:where(.neve) .nv-link) {
 		align-self: center;
@@ -469,7 +576,7 @@
 		border: 0;
 		background: none;
 		color: var(--nv-ember);
-		font-size: 14.5px;
+		font-size: 16px;
 		font-weight: 600;
 		text-decoration: underline;
 		text-underline-offset: 3px;
@@ -483,10 +590,14 @@
 		min-height: 56px;
 		padding: 8px 12px;
 		text-align: left;
-		border: 1px solid var(--nv-line);
-		border-radius: 14px;
-		background: #fffaf0;
-		font-size: 14px;
+		border: 1.5px solid #b99a63;
+		border-radius: 7px;
+		background: var(--nv-face);
+		box-shadow:
+			inset 0 0 0 2.5px var(--nv-face),
+			inset 0 0 0 3.5px rgba(168, 129, 63, 0.35),
+			0 2px 0 rgba(120, 88, 44, 0.45);
+		font-size: 15.5px;
 	}
 	:global(:where(.neve) .nv-row .grow) {
 		flex: 1;
@@ -494,12 +605,12 @@
 	}
 	:global(:where(.neve) .nv-row b) {
 		display: block;
-		font: 600 18px/1.15 var(--nv-serif);
+		font: 700 20px/1.1 var(--nv-serif);
 	}
 	:global(:where(.neve) .nv-row small) {
 		display: block;
-		font-size: 13px;
-		line-height: 1.3;
+		font-size: 14.5px;
+		line-height: 1.25;
 		color: var(--nv-ink-2);
 	}
 	:global(:where(.neve) .nv-row .nv-btn) {
@@ -518,13 +629,14 @@
 		flex-direction: column;
 		gap: 10px;
 		padding: 12px;
-		border: 1px solid var(--nv-line);
-		border-radius: 14px;
+		border: 1.5px solid #b99a63;
+		border-radius: 7px;
 		background: #fbf5e8;
+		box-shadow: inset 0 0 0 2.5px #fbf5e8, inset 0 0 0 3.5px rgba(168, 129, 63, 0.35);
 	}
 	:global(:where(.neve) .nv-muted) {
 		color: var(--nv-ink-2);
-		font-size: 13.5px;
+		font-size: 15px;
 	}
 	:global(:where(.neve) .nv-float) {
 		position: absolute;
@@ -606,12 +718,15 @@
 		justify-content: center;
 		gap: 10px;
 		padding: 30px;
-		background: rgba(244, 237, 224, 0.94);
+		background: radial-gradient(120% 70% at 50% 50%, rgba(29, 18, 13, 0.94), rgba(29, 18, 13, 0.82));
+		color: #f6e9cd;
 		text-align: center;
 	}
 	.banner h2 {
 		margin: 0;
-		font: 600 40px/1.05 var(--nv-serif);
+		font: 700 44px/1 var(--nv-serif);
+		color: #f8d894;
+		text-shadow: 0 2px 0 rgba(20, 12, 9, 0.8);
 	}
 	.banner p {
 		margin: 0;
@@ -622,8 +737,7 @@
 		line-height: 1.45;
 	}
 	.banner.mau {
-		background: rgba(52, 48, 66, 0.95);
-		color: #f4ede0;
+		background: radial-gradient(120% 70% at 50% 50%, rgba(43, 24, 40, 0.96), rgba(24, 14, 22, 0.9));
 	}
 	/* The snow over everything, and behind the words: what comes next is found under it. */
 	.banner.storm > :global(:not(.tempo)) {
@@ -636,13 +750,20 @@
 	}
 	.banner.storm {
 		background: linear-gradient(#cfdbe4, #e9eff3 55%, #f4f7f9);
+		color: #3b3a45;
+	}
+	.banner.storm h2 {
+		color: #33465a;
+		text-shadow: none;
 	}
 	/* Over what it talks about, which goes on behind it. */
 	.banner.clear {
 		inset: auto 0 auto;
 		top: 16%;
 		padding: 22px 26px;
-		background: linear-gradient(transparent, rgba(244, 237, 224, 0.94) 16%, rgba(244, 237, 224, 0.94) 84%, transparent);
+		background: linear-gradient(90deg, transparent, rgba(29, 18, 13, 0.9) 18%, rgba(29, 18, 13, 0.9) 82%, transparent);
+		border-block: 2px solid;
+		border-image: linear-gradient(90deg, transparent, #d9ab5f 25%, #d9ab5f 75%, transparent) 2;
 	}
 	.banner.clear h2 {
 		font-size: 34px;
@@ -667,14 +788,15 @@
 			bottom: 0;
 			min-height: 212px;
 			padding-block: 14px;
-			background: var(--nv-paper);
+			background: #2b1f1a url(/games/neve/ui/madeira.webp) 0 0 / 260px;
+			border-block: 0;
 		}
 	}
 	.stood {
 		flex: none;
 		margin: 0;
-		padding: 7px 14px;
-		background: #fbe9d3;
+		padding: calc(var(--nv-top) + 2px) 14px 7px;
+		background: var(--nv-face-on);
 		font-size: 13.5px;
 		text-align: center;
 	}
@@ -714,15 +836,13 @@
 		padding-inline: 8px;
 	}
 	:global(:where(.neve) .nv-btn.danger) {
-		border-color: #8a3d35;
-		background: none;
 		color: #8a3d35;
 	}
 	.toasts {
 		position: absolute;
-		top: calc(4px + var(--safe-top));
-		left: 54px;
-		right: 54px;
+		top: calc(8px + var(--safe-top));
+		left: 60px;
+		right: 60px;
 		z-index: 40;
 		display: flex;
 		flex-direction: column;
@@ -733,11 +853,13 @@
 	.toasts p {
 		margin: 0;
 		max-width: 400px;
-		padding: 7px 13px;
-		border-radius: 12px;
-		background: var(--nv-ink);
-		color: #fff;
-		font-size: 13.5px;
+		padding: 8px 15px;
+		border: 1.5px solid #d9ab5f;
+		border-radius: 6px;
+		background: #2b1f1a;
+		box-shadow: 0 4px 10px rgba(20, 12, 9, 0.5);
+		color: #f6e9cd;
+		font-size: 15.5px;
 		line-height: 1.3;
 		text-align: center;
 	}

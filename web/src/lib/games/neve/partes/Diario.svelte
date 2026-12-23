@@ -37,12 +37,12 @@
 		padding-left: 12px;
 	}
 	b {
-		font: 600 17px/1.2 var(--nv-serif);
+		font: 700 19px/1.2 var(--nv-serif);
 		color: var(--nv-ember);
 	}
 	p {
 		margin: 2px 0 0;
-		font-size: 14.5px;
+		font-size: 16.5px;
 		line-height: 1.4;
 	}
 </style>

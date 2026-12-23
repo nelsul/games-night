@@ -42,32 +42,34 @@
 		display: grid;
 		place-items: center;
 		border-radius: 50%;
-		border: calc(var(--s) * 0.05) solid var(--nv-ink-2);
-		background: #fffaf0;
-		color: var(--nv-ink);
+		border: calc(var(--s) * 0.055) solid #b98a42;
+		background: radial-gradient(circle at 50% 35%, #5b4234, #2b1f1a);
+		box-shadow: 0 0 0 1.5px #20140f, 0 2px 4px rgba(20, 12, 9, 0.5);
+		color: #f6e9cd;
 		padding: 0;
 	}
 	.ok {
-		background: #6fa58a;
-		border-color: #3f6f58;
+		background: radial-gradient(circle at 50% 35%, #8fd0a4, #37795a);
+		border-color: #f1d08a;
 		color: #fff;
 		animation: land 0.3s ease-out;
 	}
 	.no {
-		background: #e4dccb;
+		background: #2b211d;
+		border-color: #7d6a55;
 		border-style: dashed;
-		color: #8a3d35;
+		color: #ffa493;
 		animation: land 0.3s ease-out;
 	}
 	.lit,
 	.on {
-		background: #fbe3c4;
-		border-color: #a8501f;
+		background: radial-gradient(circle at 50% 35%, #fff0c8, #f0a35e);
+		border-color: #f1d08a;
 		border-style: solid;
 	}
 	.turning {
 		animation: turn 0.34s linear infinite;
-		border-top-color: #a8501f;
+		border-top-color: #fff0c8;
 	}
 	.pick {
 		box-shadow: 0 0 0 3px rgba(224, 123, 57, 0.35);

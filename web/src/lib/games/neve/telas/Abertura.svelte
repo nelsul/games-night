@@ -31,7 +31,7 @@
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
-		background: var(--nv-paper);
+		background: #1d120d;
 	}
 	.scene {
 		flex: 1;
@@ -46,7 +46,8 @@
 		gap: 12px;
 		margin-top: -60px;
 		padding: 64px 26px calc(26px + var(--safe-bottom));
-		background: linear-gradient(transparent, var(--nv-paper) 60px);
+		background: linear-gradient(transparent, #1d120d 70px);
+		color: #f6e9cd;
 		text-align: center;
 	}
 	p {
@@ -57,11 +58,11 @@
 	}
 	.who {
 		display: flex;
-		gap: 12px;
+		gap: 16px;
 	}
 	small {
-		font-size: 13px;
-		color: var(--nv-ink-2);
+		font-size: 16px;
+		color: #d3bd96;
 	}
 	@media (max-height: 620px) {
 		p {
