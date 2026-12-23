@@ -112,7 +112,7 @@ type Stats struct {
 	Cleared int `json:"cleared"` // creatures beaten
 	Turns   int `json:"turns"`
 	Busts   int `json:"busts"`
-	BestHit int `json:"best_hit"`
+	BestHit int `json:"best_hit"` // most life taken off a creature in one hit
 	MaxDice int `json:"max_dice"` // most dice on the table at a stop
 	Taken   int `json:"taken"`    // damage taken in the run
 	// Earned along the way: see results.go.
@@ -282,6 +282,16 @@ func (s *State) Risk(def *DieDef) int {
 // Tally is what the table is worth if the player stops now: damage before the
 // creature's shell, shield and healing.
 func (s *State) Tally() (damage, shield, heal int) {
+	return s.tally(func(string, int) {})
+}
+
+// tally is Tally, telling bonus what each worn piece of armor adds: the crown, which
+// doubles the damage, adds 0.
+func (s *State) tally(bonus func(gear string, amount int)) (damage, shield, heal int) {
+	add := func(id string, amount int) int {
+		bonus(id, amount)
+		return amount
+	}
 	for i, p := range s.Table {
 		def := s.def(p.Die)
 		if def == nil {
@@ -289,17 +299,18 @@ func (s *State) Tally() (damage, shield, heal int) {
 		}
 		v := p.Value
 		if v == 6 && s.has(gearGold) {
-			v = 12
+			v += add(gearGold, 6)
 		}
 		if (p.Value == 1 || p.Value == 2) && s.has(gearThief) {
-			v += 3
+			v += add(gearThief, 3)
 		}
 		hit := v
-		if s.has(gearEdge) {
-			hit++
+		if s.has(gearEdge) && (def.Kind == KindAttack || def.Kind == KindBoth) {
+			hit += add(gearEdge, 1)
 		}
 		if i == 0 && s.has(gearRun) {
-			v, hit = v+2, hit+2
+			more := add(gearRun, 2)
+			v, hit = v+more, hit+more
 		}
 		switch def.Kind {
 		case KindAttack:
@@ -314,16 +325,17 @@ func (s *State) Tally() (damage, shield, heal int) {
 		}
 	}
 	if len(s.Table) == 2 && s.has(gearTwins) {
-		damage += 4
+		damage += add(gearTwins, 4)
 	}
 	if s.has(gearClimb) && s.stairs() {
-		damage += 8
+		damage += add(gearClimb, 8)
 	}
 	if len(s.Table) >= 4 && s.has(gearCrown) {
+		bonus(gearCrown, 0)
 		damage *= 2
 	}
 	if s.Revenge && s.has(gearHorns) {
-		damage += 8
+		damage += add(gearHorns, 12)
 	}
 	return damage, shield, heal
 }
@@ -350,6 +362,36 @@ func (s *State) Dealt(damage int) int {
 		return 0
 	}
 	return max(damage-foes[s.Enemy.Def].Shell, 0)
+}
+
+// Bonus is what a worn piece of armor adds to the table right now.
+type Bonus struct {
+	Gear   string
+	Amount int // 0 for the crown, which doubles the damage instead
+}
+
+// Bonuses is what the armor adds to Tally, one per piece, in the order it counts.
+func (s *State) Bonuses() []Bonus {
+	var out []Bonus
+	s.tally(func(id string, amount int) {
+		if i := slices.IndexFunc(out, func(b Bonus) bool { return b.Gear == id }); i >= 0 {
+			out[i].Amount += amount
+			return
+		}
+		out = append(out, Bonus{id, amount})
+	})
+	return out
+}
+
+// Fallout is what the creature's turn would cost if the player stopped now: the life lost,
+// and whether the creature falls first or the hero falls.
+func (s *State) Fallout() (lost int, kills, falls bool) {
+	damage, shield, heal := s.Tally()
+	if s.Dealt(damage) >= s.Enemy.HP {
+		return 0, true, false
+	}
+	lost = max(s.attack(s.Next())-s.Block-shield, 0)
+	return lost, false, lost >= min(s.HP+heal, s.MaxHP)
 }
 
 // Apply runs one action of user's. rng decides every roll, draw and offer.
@@ -464,8 +506,9 @@ func (s *State) stop(rng *rand.Rand) error {
 	s.heal(heal)
 	if damage > 0 {
 		dealt := s.Dealt(damage)
+		// What goes past the creature's last point of life took nothing off it.
+		s.Stats.BestHit = max(s.Stats.BestHit, min(dealt, s.Enemy.HP))
 		s.Enemy.HP -= dealt
-		s.Stats.BestHit = max(s.Stats.BestHit, dealt)
 		s.event(Event{Type: EvHit, Amount: dealt})
 	}
 	if s.Enemy.HP <= 0 {

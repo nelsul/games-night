@@ -72,7 +72,8 @@
 		was = tumbling;
 	});
 
-	const face = (v: number) => (v === 0 ? '–' : v);
+	// A blank face shows a dot, drawn by the style below, as in the list of faces.
+	const face = (v: number) => (v === 0 ? '' : v);
 </script>
 
 <span class="die {kind}" class:dead class:raw={value === null} class:rolling={!!cube} class:landed style="--s: {size}px">
@@ -109,6 +110,8 @@
 		height: var(--s);
 		flex: none;
 		display: grid;
+		/* A cell as big as the tile, so a picture sized in % has something to be a share of. */
+		grid-template: 100% / 100%;
 		place-items: center;
 		border-radius: calc(var(--s) * 0.24);
 		background: linear-gradient(160deg, color-mix(in srgb, var(--c) 88%, #fff), var(--c) 55%, var(--d));
@@ -164,6 +167,10 @@
 		transform: translateY(-4%);
 	}
 	b.blank {
+		width: 0.26em;
+		height: 0.26em;
+		border-radius: 50%;
+		background: currentColor;
 		opacity: 0.45;
 	}
 	i {

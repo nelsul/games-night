@@ -83,6 +83,22 @@ type TallyView struct {
 	Damage int `json:"damage"`
 	Shield int `json:"shield"`
 	Heal   int `json:"heal"`
+	// Lost is the life the creature's turn would then take. Kills: the hit beats the
+	// creature, so it never gets that turn. Falls: that turn beats the hero.
+	Lost  int  `json:"lost"`
+	Kills bool `json:"kills"`
+	Falls bool `json:"falls"`
+	// Bonuses is what the armor adds to these numbers.
+	Bonuses []BonusView `json:"bonuses"`
+}
+
+// BonusView is a piece of armor adding to the table. Amount is 0 when it doubles the
+// damage instead (the crown).
+type BonusView struct {
+	Gear   string `json:"gear"`
+	Name   string `json:"name"`
+	Short  string `json:"short"`
+	Amount int    `json:"amount"`
 }
 
 // MatchView is the run as its player sees it. The order of the dice still to be drawn
@@ -121,11 +137,10 @@ type MatchView struct {
 	Offer   []OptionView `json:"offer"`
 	// CanToss: the bag is big enough to throw a die away.
 	CanToss bool `json:"can_toss"`
-	// What the armor still has to give: the hood in this fight, the lucky gloves this
-	// turn, and the horned helm's revenge hit.
+	// What the armor still has to give: the hood in this fight and the lucky gloves this
+	// turn.
 	HoodReady bool `json:"hood_ready"`
 	LuckReady bool `json:"luck_ready"`
-	Revenge   bool `json:"revenge"`
 
 	Won   bool  `json:"won"`
 	Score int   `json:"score"`
@@ -165,7 +180,7 @@ func ViewOf(s *State) *MatchView {
 		Worn: []SlotView{}, Pack: []GearView{}, Heroes: []HeroView{}, Offer: []OptionView{}, Events: []Event{},
 		Left: len(s.Draw), Used: len(s.Discard) + len(s.Spent),
 		CanToss: len(s.Bag) > MinBag, CanWear: s.Phase == PhaseReward, Hero: s.Hero,
-		Won: s.Won, Score: s.Score, Stats: s.Stats, Seq: s.Seq,
+		Tally: TallyView{Bonuses: []BonusView{}}, Won: s.Won, Score: s.Score, Stats: s.Stats, Seq: s.Seq,
 	}
 	if s.Events != nil {
 		v.Events = s.Events
@@ -242,9 +257,13 @@ func ViewOf(s *State) *MatchView {
 		v.Table = append(v.Table, d)
 	}
 	damage, shield, heal := s.Tally()
-	v.Tally = TallyView{Damage: s.Dealt(damage), Shield: shield, Heal: min(heal, s.MaxHP-s.HP)}
+	v.Tally.Damage, v.Tally.Shield, v.Tally.Heal = s.Dealt(damage), shield, min(heal, s.MaxHP-s.HP)
+	v.Tally.Lost, v.Tally.Kills, v.Tally.Falls = s.Fallout()
+	for _, b := range s.Bonuses() {
+		g := gear[b.Gear]
+		v.Tally.Bonuses = append(v.Tally.Bonuses, BonusView{Gear: g.ID, Name: g.Name, Short: g.Short, Amount: b.Amount})
+	}
 	v.HoodReady = s.has(gearHood) && !s.Forgiven
 	v.LuckReady = s.has(gearLuck) && !s.Rerolled
-	v.Revenge = s.Revenge && s.has(gearHorns)
 	return v
 }
