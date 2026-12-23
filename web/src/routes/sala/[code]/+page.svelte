@@ -663,7 +663,7 @@
 {/if}
 
 <!-- Achievements the match just earned, once it's over. -->
-<UnlockToast when={room?.status === 'finished'} hold={moment} />
+<UnlockToast when={room?.status === 'finished'} hold={moment} after={2500} />
 
 <style>
 	.link-hint {
