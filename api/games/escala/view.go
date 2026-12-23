@@ -1,11 +1,15 @@
 package escala
 
+import "slices"
+
 // PlayerView is one person at the table as everyone may see them.
 type PlayerView struct {
 	ID      string `json:"id"`
 	Clue    string `json:"clue,omitempty"`
 	HasClue bool   `json:"has_clue"`
 	Placed  bool   `json:"placed"`
+	// Away: the table went on without them, and they have not played since (standin.go).
+	Away bool `json:"away,omitempty"`
 }
 
 // Card is a placed card. Number and Wrong only appear once the round is revealed.
@@ -39,9 +43,14 @@ type MatchView struct {
 	Results []Result     `json:"results"`
 	Swap    *SwapView    `json:"swap,omitempty"`
 	// SwapsLeft is how many more theme changes the table may ask for this round.
-	SwapsLeft int    `json:"swaps_left"`
-	SwapSeq   int    `json:"swap_seq"`
-	SwapOK    bool   `json:"swap_ok"`
+	SwapsLeft int  `json:"swaps_left"`
+	SwapSeq   int  `json:"swap_seq"`
+	SwapOK    bool `json:"swap_ok"`
+	// SwapBy is who ended the last vote before it was decided, keeping the theme.
+	SwapBy string `json:"swap_by,omitempty"`
+	// StandInMS is how long until the host may go on without someone (standin.go), counted
+	// from when the view was made, so no phone's clock matters.
+	StandInMS int64  `json:"stand_in_ms"`
 	Me        MyView `json:"me"`
 }
 
@@ -58,6 +67,7 @@ func ViewFor(s *State, user string) *MatchView {
 		placed[p] = true
 	}
 	v.SwapsLeft, v.SwapSeq, v.SwapOK = max(MaxSwapProposals-s.Swaps, 0), s.SwapSeq, s.SwapOK
+	v.SwapBy = s.SwapBy
 	if s.Swap != nil {
 		v.Swap = &SwapView{Proposer: s.Swap.Proposer, Votes: s.Swap.Votes}
 	}
@@ -65,7 +75,7 @@ func ViewFor(s *State, user string) *MatchView {
 		v.Results = []Result{}
 	}
 	for _, p := range s.Players {
-		pv := PlayerView{ID: p, Placed: placed[p]}
+		pv := PlayerView{ID: p, Placed: placed[p], Away: slices.Contains(s.Away, p)}
 		if c, ok := s.Clues[p]; ok {
 			pv.HasClue = true
 			// Clues are public as soon as they are written, so the table can avoid repeating each other.

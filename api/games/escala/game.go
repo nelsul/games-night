@@ -89,7 +89,7 @@ func (*Game) Start(ctx context.Context, tx pgx.Tx, roomID string, players []stri
 	return err
 }
 
-func (*Game) Act(ctx context.Context, tx pgx.Tx, roomID, userID string, raw json.RawMessage, _ time.Time) error {
+func (*Game) Act(ctx context.Context, tx pgx.Tx, roomID, userID string, raw json.RawMessage, now time.Time) error {
 	var a Action
 	if err := json.Unmarshal(raw, &a); err != nil {
 		return ruleErr("Ação inválida.")
@@ -98,14 +98,42 @@ func (*Game) Act(ctx context.Context, tx pgx.Tx, roomID, userID string, raw json
 	if err != nil {
 		return err
 	}
-	if err := Apply(&m.state, userID, a, newRng()); err != nil {
+	if err := act(&m.state, userID, a, games.IsHost(ctx, userID), now, newRng()); err != nil {
 		return err
 	}
 	return m.save(ctx, tx, userID, a)
 }
 
+// act applies one player's action, the ones that depend on who hosts included.
+func act(s *State, user string, a Action, isHost bool, now time.Time, rng *rand.Rand) error {
+	return s.step(now, func() error {
+		switch a.Type {
+		case "swap_cancel":
+			return CancelSwap(s, user, isHost)
+		case "stand_in":
+			if !isHost {
+				return ruleErr("Só o host pode seguir sem alguém.")
+			}
+			return StandIn(s, user, a.Players, now, rng)
+		}
+		return Apply(s, user, a, rng)
+	})
+}
+
+// step makes a move and notes when it took the table to another step (StepAt).
+func (s *State) step(now time.Time, move func() error) error {
+	phase, themes := s.Phase, len(s.Used)
+	if err := move(); err != nil {
+		return err
+	}
+	if s.Phase != phase || len(s.Used) != themes {
+		s.StepAt = now
+	}
+	return nil
+}
+
 // BotStep lets one bot that has something to do act, in random order.
-func (*Game) BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []string, _ time.Time) (bool, error) {
+func (*Game) BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (bool, error) {
 	m, err := load(ctx, tx, roomID)
 	if errors.Is(err, errNoMatch) {
 		return false, nil
@@ -120,7 +148,7 @@ func (*Game) BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []strin
 		if a == nil {
 			continue
 		}
-		if err := Apply(&m.state, bot, *a, rng); err != nil {
+		if err := m.state.step(now, func() error { return Apply(&m.state, bot, *a, rng) }); err != nil {
 			return false, fmt.Errorf("bot %s %s: %w", bot, a.Type, err)
 		}
 		return true, m.save(ctx, tx, bot, *a)
@@ -139,8 +167,9 @@ type match struct {
 func load(ctx context.Context, tx pgx.Tx, roomID string) (*match, error) {
 	var m match
 	var state []byte
-	err := tx.QueryRow(ctx, `SELECT id, version, state FROM escala.matches WHERE room_id = $1 AND closed_at IS NULL FOR UPDATE`, roomID).
-		Scan(&m.id, &m.version, &state)
+	var updated time.Time
+	err := tx.QueryRow(ctx, `SELECT id, version, state, updated_at FROM escala.matches WHERE room_id = $1 AND closed_at IS NULL FOR UPDATE`, roomID).
+		Scan(&m.id, &m.version, &state, &updated)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errNoMatch
 	} else if err != nil {
@@ -149,6 +178,7 @@ func load(ctx context.Context, tx pgx.Tx, roomID string) (*match, error) {
 	if err := json.Unmarshal(state, &m.state); err != nil {
 		return nil, fmt.Errorf("decode match %s: %w", m.id, err)
 	}
+	m.state.since(updated)
 	return &m, nil
 }
 
@@ -173,7 +203,8 @@ func (m *match) save(ctx context.Context, tx pgx.Tx, userID string, a Action) er
 // current reads the room's open match without locking it; nil when there is none.
 func current(ctx context.Context, q games.Querier, roomID string) (*State, error) {
 	var state []byte
-	err := q.QueryRow(ctx, `SELECT state FROM escala.matches WHERE room_id = $1 AND closed_at IS NULL`, roomID).Scan(&state)
+	var updated time.Time
+	err := q.QueryRow(ctx, `SELECT state, updated_at FROM escala.matches WHERE room_id = $1 AND closed_at IS NULL`, roomID).Scan(&state, &updated)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	} else if err != nil {
@@ -183,6 +214,7 @@ func current(ctx context.Context, q games.Querier, roomID string) (*State, error
 	if err := json.Unmarshal(state, &s); err != nil {
 		return nil, err
 	}
+	s.since(updated)
 	return &s, nil
 }
 
@@ -191,7 +223,9 @@ func (*Game) View(ctx context.Context, q games.Querier, roomID, userID string) (
 	if s == nil || err != nil {
 		return nil, err
 	}
-	return ViewFor(s, userID), nil
+	v := ViewFor(s, userID)
+	v.StandInMS = s.standInWait(time.Now()).Milliseconds()
+	return v, nil
 }
 
 // Outcome is how the room's open match ended; nil when there is none or it isn't over.
