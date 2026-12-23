@@ -2,13 +2,12 @@
 	// A room the person is in, on the home page and Salas: back into it, or out of it (with a
 	// confirmation). One room at a time, so normally there is just one.
 	import type { RoomSummary } from '$lib/api';
-	import { games } from '$lib/games';
 	import { roomStatusLabel } from '$lib/rooms.svelte';
+	import GameArt from './GameArt.svelte';
 	import Icon from './Icon.svelte';
 	import LeaveRoomSheet from './LeaveRoomSheet.svelte';
 
 	let { room, onleft }: { room: RoomSummary; onleft: (code: string) => void } = $props();
-	const game = $derived(games[room.game.id]);
 	const fill = $derived(Math.min(100, Math.round((room.players / room.game.max_players) * 100)));
 	// Bots fill seats but don't keep a room open: it closes when the last person leaves.
 	const bots = $derived(room.players - room.people);
@@ -17,7 +16,7 @@
 
 <article class="card" aria-labelledby="room-{room.code}">
 	<div class="thumb" aria-hidden="true">
-		{#if game}<span class="title"><game.Title size={30} /></span>{:else}<span class="fallback">{room.game.name}</span>{/if}
+		<GameArt game={room.game.id} name={room.game.name} size={34} />
 		<span class="code">{room.code}</span>
 	</div>
 	<span class="bar" aria-hidden="true"><span style="width: {fill}%"></span></span>
@@ -59,33 +58,23 @@
 		flex-direction: column;
 	}
 	.thumb {
-		height: 96px;
+		height: 170px;
 		background: #1b0b0e;
 		position: relative;
-		display: flex;
-		align-items: center;
-		justify-content: center;
 	}
-	.title {
-		display: flex;
-		justify-content: center;
-		max-width: 100%;
-		padding: 0 12px;
-		text-align: center;
-		overflow: hidden;
-	}
-	.fallback {
-		font-family: var(--display);
-		font-size: 30px;
-		letter-spacing: 1px;
+	/* On a short phone, "Voltar" stays in sight without scrolling. */
+	@media (max-height: 620px) {
+		.thumb {
+			height: 124px;
+		}
 	}
 	.code {
 		position: absolute;
 		left: 10px;
-		bottom: 8px;
+		top: 10px;
 		font-size: 12px;
 		font-weight: 700;
-		background: rgba(0, 0, 0, 0.6);
+		background: rgba(0, 0, 0, 0.72);
 		padding: 2px 6px;
 		border-radius: 3px;
 		letter-spacing: 1px;
