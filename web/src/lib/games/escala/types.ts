@@ -10,6 +10,8 @@ export interface PlayerView {
 	clue?: string;
 	has_clue: boolean;
 	placed: boolean;
+	/** The table went on without them, and they have not played since. */
+	away?: boolean;
 }
 
 export interface Card {
@@ -40,6 +42,10 @@ export interface MatchView {
 	/** Counts closed votes, so every phone can announce one once. */
 	swap_seq: number;
 	swap_ok: boolean;
+	/** Who ended the last vote before it was decided, keeping the theme. */
+	swap_by?: string;
+	/** How long until the host may go on without someone, counted from this message. */
+	stand_in_ms: number;
 	me: { number: number };
 }
 

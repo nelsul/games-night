@@ -93,27 +93,40 @@ type State struct {
 	Swaps   int               `json:"swaps"`          // proposals made this round
 	SwapSeq int               `json:"swap_seq"`       // counts closed votes, so phones can announce them
 	SwapOK  bool              `json:"swap_ok"`        // how the last closed vote ended
+	// SwapBy is who closed the last vote before it was decided; empty when the votes did.
+	SwapBy string `json:"swap_by,omitempty"`
+	// StepAt is when the table got to this step (clues or order) of this round and theme.
+	StepAt time.Time `json:"step_at,omitzero"`
+	// Away is who the table went on without (standin.go), until they play again.
+	Away []string `json:"away,omitempty"`
 	// History is every round's revealed line, oldest first.
 	History []Reveal `json:"history,omitempty"`
 }
 
 // Action is what a player sends.
 type Action struct {
-	Type  string `json:"type"` // clue | place | reveal | next | swap_propose | swap_vote
-	Yes   bool   `json:"yes,omitempty"`
-	Text  string `json:"text,omitempty"`
-	Index int    `json:"index,omitempty"`
+	// clue | place | reveal | next | swap_propose | swap_vote, and the two that depend on who
+	// hosts (Game.Act): swap_cancel | stand_in
+	Type string `json:"type"`
+	Yes  bool   `json:"yes,omitempty"`
+	Text string `json:"text,omitempty"`
+	// Where a card goes: after someone's card ("" is the start of the line), so it lands where
+	// the person meant even if the line moved meanwhile. Bots give the Index instead.
+	After *string `json:"after,omitempty"`
+	Index int     `json:"index,omitempty"`
+	// Players is who stand_in plays for.
+	Players []string `json:"players,omitempty"`
 }
 
 // Setup deals the first round.
-func Setup(players []string, o Options, rng *rand.Rand, _ time.Time) (*State, error) {
+func Setup(players []string, o Options, rng *rand.Rand, now time.Time) (*State, error) {
 	if len(players) < MinPlayers || len(players) > MaxPlayers {
 		return nil, ruleErr("Escala é para 3 a 16 pessoas.")
 	}
 	if err := o.CheckLobby(); err != nil {
 		return nil, err
 	}
-	s := &State{Players: slices.Clone(players), Rounds: o.rounds()}
+	s := &State{Players: slices.Clone(players), Rounds: o.rounds(), StepAt: now}
 	s.deal(rng)
 	return s, nil
 }
@@ -158,6 +171,7 @@ func Apply(s *State, user string, a Action, rng *rand.Rand) error {
 	if !s.has(user) {
 		return ruleErr("Você não está nessa partida.")
 	}
+	s.Away = slices.DeleteFunc(s.Away, func(p string) bool { return p == user }) // they are back
 	switch a.Type {
 	case "clue":
 		// A clue can be changed until the numbers are revealed.
@@ -171,6 +185,9 @@ func Apply(s *State, user string, a Action, rng *rand.Rand) error {
 		if utf8.RuneCountInString(text) > MaxClueRune {
 			return ruleErr("A dica pode ter até 30 letras.")
 		}
+		if isNumber(text) {
+			return ruleErr("A dica não pode ser um número. Dê um exemplo do tema.")
+		}
 		s.Clues[user] = text
 		if s.Phase == PhaseClues && len(s.Clues) == len(s.Players) {
 			s.Phase = PhaseOrder
@@ -181,10 +198,19 @@ func Apply(s *State, user string, a Action, rng *rand.Rand) error {
 		}
 		// Take the card out first, so moving it never counts its own old spot.
 		line := slices.DeleteFunc(slices.Clone(s.Line), func(p string) bool { return p == user })
-		if a.Index < 0 || a.Index > len(line) {
+		at := a.Index
+		if a.After != nil {
+			at = 0
+			if *a.After != "" {
+				if at = slices.Index(line, *a.After) + 1; at == 0 {
+					return ruleErr("Posição inválida.")
+				}
+			}
+		}
+		if at < 0 || at > len(line) {
 			return ruleErr("Posição inválida.")
 		}
-		s.Line = slices.Insert(line, a.Index, user)
+		s.Line = slices.Insert(line, at, user)
 	case "reveal":
 		if s.Phase != PhaseOrder {
 			return ruleErr("Ainda não dá para revelar.")
@@ -252,14 +278,29 @@ func (s *State) settleSwap(rng *rand.Rand) {
 		s.Clues = map[string]string{}
 		s.Line = nil
 		s.Phase = PhaseClues
-		s.Swap = nil
-		s.SwapSeq++
-		s.SwapOK = true
+		s.closeSwap(true, "")
 	case no*2 >= n:
-		s.Swap = nil
-		s.SwapSeq++
-		s.SwapOK = false
+		s.closeSwap(false, "")
 	}
+}
+
+func (s *State) closeSwap(ok bool, by string) {
+	s.Swap = nil
+	s.SwapSeq++
+	s.SwapOK, s.SwapBy = ok, by
+}
+
+// CancelSwap closes the open vote and keeps the theme: whoever asked for the change gave up,
+// or the host ended it because someone never votes.
+func CancelSwap(s *State, user string, isHost bool) error {
+	if s.Swap == nil {
+		return ruleErr("Não tem votação aberta.")
+	}
+	if s.Swap.Proposer != user && !isHost {
+		return ruleErr("Só quem pediu a troca ou o host pode encerrar a votação.")
+	}
+	s.closeSwap(false, user)
+	return nil
 }
 
 // Score is how many rounds the table sorted right. It is a team result: nobody loses.

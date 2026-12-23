@@ -4,9 +4,11 @@
 
 	let { value, duration = 650 }: { value: number; duration?: number } = $props();
 	let shown = $state(0);
+	// The value itself, so a new message with the same number doesn't count again.
+	const goal = $derived(value);
 
 	$effect(() => {
-		const target = value;
+		const target = goal;
 		if (reducedMotion) {
 			shown = target;
 			return;
