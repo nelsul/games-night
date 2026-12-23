@@ -29,6 +29,10 @@ export interface Totals {
 export interface StageResult extends Totals, Record<string, unknown> {
 	over: boolean;
 	won: boolean;
+	/** Whether the street's sound was left on; older stages don't say. */
+	sound?: boolean;
+	/** The street couldn't be drawn on this phone; older stages don't say. */
+	failed?: boolean;
 }
 
 /** The version of the native stage this screen needs (FoliaGame.stageVersion in the app). */

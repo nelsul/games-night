@@ -31,6 +31,10 @@ extension Folia {
 			var look: UInt8
 			/// Coming down the street for the cannon, or standing in the square.
 			var marching: Bool
+			/// Goes straight for the cannon's line, whoever is on the street: only the aim stops it.
+			var bold = false
+			/// The group it came down with (its place in `tolls`).
+			var group = 0
 			var dead = false
 			/// Sideways pull toward the foliões just ahead, and when to look again.
 			var pull: Float = 0
@@ -55,6 +59,7 @@ extension Folia {
 			var flash: Float = 0
 		}
 
+		/// Once cleared or lost the street decides nothing more, but it goes on a little for the eyes.
 		enum Phase { case playing, cleared, lost }
 
 		enum Event {
@@ -72,11 +77,15 @@ extension Folia {
 			case giantLeak(x: Float)
 			case popped(index: Int)
 			case wave(x: Float)
+			/// A rival still on the street when it is taken leaves in a puff of paper.
+			case gone(x: Float, z: Float)
 			case cleared
 			case lost
 		}
 
 		static let folkCap = 3200
+		/// Places under the cap only the cannon fills: arches stop multiplying first, so it never goes quiet.
+		static let cannonRoom = 200
 		static let rivalCap = 3200
 		static let reach: Float = 0.45
 
@@ -108,6 +117,14 @@ extension Folia {
 		private var fireClock: Float = 0
 		private var nextWave: Float
 		private var waveSize: Float
+		/// The second side of a group, a moment behind the first.
+		private var secondSide: (time: Float, count: Int)?
+		/// What each group may still take from the line: never all of it, however big the group, so there is
+		/// always a next moment to answer in.
+		private var tolls: [Int] = []
+		/// Once the street is taken, the rivals beyond the first of these and before the second are gone.
+		private var goneFrom: Float = Street.truckZ
+		private var goneTo: Float = 12
 		private var giantPlan: [GiantPlan]
 		private var born: [Folk] = []
 		private var shots = 0
@@ -133,8 +150,8 @@ extension Folia {
 			self.stage = stage
 			self.upgrades = upgrades
 			rng = RNG(seed ^ (UInt64(number) &* 0xA24B_AED4_963E_E407))
-			maxHP = upgrades.maxHP
-			hp = upgrades.maxHP
+			maxHP = upgrades.line(stage.line)
+			hp = maxHP
 			truckHP = stage.truckHP
 			blockLeft = stage.block
 			nextWave = stage.firstWave
@@ -173,11 +190,20 @@ extension Folia {
 
 		/// How much of the rival bloco and its truck is gone, 0...1.
 		var progress: Float {
+			if phase == .cleared { return 1 }
 			let all = Float(stage.block + stage.truckHP)
 			return all > 0 ? 1 - Float(blockLeft + max(0, truckHP)) / all : 1
 		}
 
 		var marching: Int { rivals.count - blockLeft }
+
+		/// How much of the line whoever is about to reach it would take: rivals and giant puppets in the last meters.
+		var threat: Int {
+			var n = 0
+			for r in rivals where r.marching && r.z < 10 { n += 1 }
+			for g in giants where g.z < 10 { n += stage.giantCost }
+			return n
+		}
 
 		// MARK: A step
 
@@ -187,29 +213,35 @@ extension Folia {
 			let dt = min(max(elapsed, 0), 1.0 / 30)
 			kick = max(0, kick - dt * 6)
 			for i in gates.indices { gates[i].flash = max(0, gates[i].flash - dt * 4) }
-			for i in giants.indices { giants[i].flash = max(0, giants[i].flash - dt * 5) }
-			guard phase == .playing else { return }
+			for i in giants.indices { giants[i].flash = max(0, giants[i].flash - dt * 2.6) }
+			if phase == .cleared {
+				// Whoever was in the air lands, to dance on the ground.
+				for i in folks.indices where folks[i].y > 0 { folks[i].y = max(0, folks[i].y - dt * 4) }
+				leave(dt)
+				return
+			}
 			time += dt
-
-			let want = max(-Street.cannonReach, min(Street.cannonReach, aim))
-			let most = 18 * dt
-			cannonX += max(-most, min(most, want - cannonX))
-
-			fireClock += dt * upgrades.fireRate
-			while fireClock >= 1 {
-				fireClock -= 1
-				fire()
-			}
 			for i in gates.indices where gates[i].alive { gates[i].x = gates[i].gate.x(at: time) }
-
-			if time >= nextWave {
-				nextWave += stage.waveEvery
-				wave()
-			}
-			while let plan = giantPlan.first, time >= plan.time {
-				giantPlan.removeFirst()
-				giants.append(Giant(x: plan.x, z: Street.squareStart + 2, phase: rng.range(0, 6.28), hp: plan.hp, maxHP: plan.hp))
-				events.append(.giantIn(x: plan.x))
+			if phase == .playing {
+				turn(dt)
+				fireClock += dt * upgrades.fireRate
+				while fireClock >= 1 {
+					fireClock -= 1
+					fire()
+				}
+				if time >= nextWave {
+					nextWave += stage.waveEvery
+					wave()
+				}
+				if let side = secondSide, time >= side.time {
+					secondSide = nil
+					group(side.count)
+				}
+				while let plan = giantPlan.first, time >= plan.time {
+					giantPlan.removeFirst()
+					giants.append(Giant(x: plan.x, z: Street.squareStart + 2, phase: rng.range(0, 6.28), hp: plan.hp, maxHP: plan.hp))
+					events.append(.giantIn(x: plan.x))
+				}
 			}
 
 			index()
@@ -219,6 +251,7 @@ extension Folia {
 			moveGiants(dt)
 			sweep()
 
+			guard phase == .playing else { return }
 			if truckHP <= 0 {
 				phase = .cleared
 				events.append(.cleared)
@@ -226,6 +259,13 @@ extension Folia {
 				phase = .lost
 				events.append(.lost)
 			}
+		}
+
+		/// Moves the cannon toward the aim, and nothing else: before the street begins, that is all that moves.
+		func turn(_ dt: Float) {
+			let want = max(-Street.cannonReach, min(Street.cannonReach, aim))
+			let most = 18 * dt
+			cannonX += max(-most, min(most, want - cannonX))
 		}
 
 		private func fire() {
@@ -245,17 +285,45 @@ extension Folia {
 			let all = min(Int(waveSize), Sim.rivalCap - rivals.count)
 			waveSize *= stage.waveGrowth
 			guard all > 0 else { return }
-			let groups = all >= 40 && stage.number >= 4 ? 2 : 1
-			for _ in 0..<groups {
-				let n = all / groups
-				let cx = rng.range(-3.4, 3.4)
-				let spread = min(2.6, 0.35 + sqrt(Float(n)) * 0.17)
-				for _ in 0..<n {
-					let x = max(-Street.half + 0.4, min(Street.half - 0.4, cx + rng.range(-spread, spread)))
-					rivals.append(Rival(x: x, z: Street.squareStart + rng.range(0, 1 + spread * 2.4), phase: rng.range(0, 6.28), look: UInt8(rng.int(8)), marching: true))
-				}
-				events.append(.wave(x: cx))
+			if all >= 40, stage.number >= 4 {
+				group(all / 2)
+				secondSide = (time + 1.4, all - all / 2)
+			} else {
+				group(all)
 			}
+		}
+
+		/// Rivals side by side somewhere across the street.
+		private func group(_ count: Int) {
+			let n = min(count, Sim.rivalCap - rivals.count)
+			guard n > 0 else { return }
+			let cx = rng.range(-3.4, 3.4)
+			let spread = min(2.6, 0.35 + sqrt(Float(n)) * 0.17)
+			tolls.append(stage.groupToll)
+			for _ in 0..<n {
+				let x = max(-Street.half + 0.4, min(Street.half - 0.4, cx + rng.range(-spread, spread)))
+				rivals.append(Rival(x: x, z: Street.squareStart + rng.range(0, 1 + spread * 2.4), phase: rng.range(0, 6.28), look: UInt8(rng.int(8)), marching: true, bold: rng.chance(stage.bold), group: tolls.count - 1))
+			}
+			events.append(.wave(x: cx))
+		}
+
+		/// The street is taken: whoever is left of the rivals goes, from both ends to the middle in a fifth of
+		/// a second. The ones by the cannon go at once, before the camera lifts and leaves them out of sight.
+		private func leave(_ dt: Float) {
+			func gone(_ z: Float) -> Bool { z >= goneFrom || z <= goneTo }
+			defer {
+				goneFrom -= dt * 130
+				goneTo += dt * 130
+			}
+			guard !rivals.isEmpty || !giants.isEmpty else { return }
+			for i in rivals.indices where gone(rivals[i].z) {
+				rivals[i].dead = true
+				events.append(.gone(x: rivals[i].x, z: rivals[i].z))
+			}
+			for g in giants where gone(g.z) { events.append(.giantDown(x: g.x, z: g.z)) }
+			giants.removeAll { gone($0.z) }
+			blockLeft = 0
+			sweep()
 		}
 
 		private func moveRivals(_ dt: Float) {
@@ -264,14 +332,21 @@ extension Folia {
 				rivals[i].think -= dt
 				if rivals[i].think <= 0 {
 					rivals[i].think = 0.25 + Float(i % 7) * 0.01
-					rivals[i].pull = seek(x: rivals[i].x, z: rivals[i].z)
+					rivals[i].pull = rivals[i].bold ? 0 : seek(x: rivals[i].x, z: rivals[i].z)
 				}
 				let wall = Street.half(at: rivals[i].z) - 0.3
 				rivals[i].x = max(-wall, min(wall, rivals[i].x + rivals[i].pull * dt))
 				rivals[i].z -= pace * dt
-				if rivals[i].z <= 0.5 {
+				if phase == .lost {
+					// The line is gone: they run on past the cannon.
+					if rivals[i].z < -9 { rivals[i].dead = true }
+				} else if rivals[i].z <= 0.5 {
 					rivals[i].dead = true
-					hp -= 1
+					let from = rivals[i].group
+					if tolls[from] > 0 {
+						tolls[from] -= 1
+						hp -= 1
+					}
 					if events.count < 96 { events.append(.leak(x: rivals[i].x)) }
 				}
 			}
@@ -318,7 +393,7 @@ extension Folia {
 			let rain = upgrades.rain
 			let encore = upgrades.encore
 			let streetEnd = Street.squareStart - 1.5
-			let cap = Sim.folkCap
+			let cap = Sim.folkCap - Sim.cannonRoom
 			let count = folks.count
 			let gateCount = gates.count
 			folks.withUnsafeMutableBufferPointer { fp in
@@ -574,13 +649,14 @@ extension Folia {
 				}
 				if hp != g.hp {
 					giants[i].hp = hp
-					giants[i].flash = 1
+					// One wink at a time: under a stream of hits it would stay lit, a white shape.
+					if giants[i].flash <= 0 { giants[i].flash = 1 }
 				}
 				if hp <= 0 {
 					events.append(.giantDown(x: g.x, z: g.z))
 					giants.remove(at: i)
 				} else if g.z <= 1 {
-					self.hp -= 6
+					self.hp -= stage.giantCost
 					events.append(.giantLeak(x: g.x))
 					giants.remove(at: i)
 				} else {

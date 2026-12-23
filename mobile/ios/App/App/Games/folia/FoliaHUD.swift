@@ -12,12 +12,15 @@ extension Folia {
 		return (name.hasPrefix("Beco") || name.hasPrefix("Largo") ? "no " : "na ") + name
 	}
 
-	static func points(_ n: Int) -> String {
+	private static let pointsFormat: NumberFormatter = {
 		let f = NumberFormatter()
 		f.numberStyle = .decimal
 		f.locale = Locale(identifier: "pt_BR")
-		return f.string(from: NSNumber(value: n)) ?? String(n)
-	}
+		return f
+	}()
+
+	/// 12340 as "12.340".
+	static func points(_ n: Int) -> String { pointsFormat.string(from: NSNumber(value: n)) ?? String(n) }
 
 	/// What the screen shows over the street. The stage fills it in; the views only read it.
 	final class HUDModel: ObservableObject {
@@ -27,6 +30,8 @@ extension Folia {
 			case paused
 			case cleared(points: Int)
 			case choosing([UpgradeKind])
+			/// The line just gave way: the rivals run past the cannon, and then the panel.
+			case falling
 			case lost(points: Int)
 			case won
 		}
@@ -41,6 +46,8 @@ extension Folia {
 		@Published var rival: Float = 1
 		@Published var folks = 0
 		@Published var hint = false
+		/// Enough rivals near the line to matter.
+		@Published var danger = false
 		@Published var sound = true
 		@Published var upgrades = Upgrades()
 
@@ -50,21 +57,27 @@ extension Folia {
 		var quit: () -> Void = {}
 		var pick: (UpgradeKind) -> Void = { _ in }
 		var leave: () -> Void = {}
+		/// Leaves between two streets, with the upgrade still to pick.
+		var later: () -> Void = {}
 		var toggleSound: () -> Void = {}
 	}
 
 	private static let gold = Color(red: 1, green: 0.78, blue: 0.2)
 	private static let ink = Color(red: 0.07, green: 0.05, blue: 0.14)
+	private static let red = Color(red: 1, green: 0.3, blue: 0.4)
 	private static let grape = Color(red: 0.6, green: 0.3, blue: 0.95)
 
 	private static func heavy(_ size: CGFloat) -> Font { .system(size: size, weight: .black, design: .rounded) }
 
 	struct HUD: View {
 		@ObservedObject var model: HUDModel
+		@Environment(\.accessibilityReduceMotion) private var calm
 
 		var body: some View {
 			GeometryReader { geo in
 				ZStack {
+					alarm
+
 					// The whole screen aims the cannon: drag anywhere, from wherever the finger lands.
 					Color.clear
 						.contentShape(Rectangle())
@@ -77,28 +90,54 @@ extension Folia {
 						top
 						rivalBar
 						Spacer()
-						if model.hint, model.screen == .playing {
-							Text("Arraste para mirar")
-								.font(Folia.heavy(20))
-								.foregroundStyle(.white)
-								.padding(.horizontal, 18)
-								.padding(.vertical, 10)
-								.background(Capsule().fill(Folia.ink.opacity(0.7)))
-								.transition(.opacity)
-								.padding(.bottom, 90)
-								.allowsHitTesting(false)
-						}
 						bottom
 					}
 					.padding(.horizontal, 14)
 					.padding(.top, 6)
 					.padding(.bottom, 6)
 
+					if model.hint, model.screen == .playing {
+						// Above the cannon's mouth, which is a quarter of the way up on every screen.
+						VStack {
+							Spacer()
+							hint
+						}
+						.padding(.bottom, (geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom) * 0.27 - geo.safeAreaInsets.bottom)
+						.allowsHitTesting(false)
+						.transition(.opacity)
+					}
+
 					overlay
 				}
 			}
 			.animation(.easeOut(duration: 0.25), value: model.screen)
 			.animation(.easeOut(duration: 0.3), value: model.hint)
+			.animation(.easeOut(duration: 0.2), value: model.danger)
+		}
+
+		/// Red from the bottom of the screen: rivals about to reach the line, or the line just gone.
+		private var alarm: some View {
+			LinearGradient(colors: [.clear, Color(red: 0.9, green: 0.05, blue: 0.15)], startPoint: .center, endPoint: .bottom)
+				.opacity(model.screen == .falling ? 0.75 : model.danger ? 0.4 : 0)
+				.ignoresSafeArea()
+				.allowsHitTesting(false)
+				.accessibilityHidden(true)
+		}
+
+		private var hint: some View {
+			VStack(spacing: 6) {
+				Image(systemName: "hand.point.up.left.fill")
+					.font(.system(size: 34, weight: .black))
+					.foregroundStyle(.white)
+					.shadow(color: Folia.ink.opacity(0.8), radius: 3)
+					.modifier(Sway(on: !calm))
+				Text("Arraste para mirar")
+					.font(Folia.heavy(20))
+					.foregroundStyle(.white)
+					.padding(.horizontal, 18)
+					.padding(.vertical, 10)
+					.background(Capsule().fill(Folia.ink.opacity(0.7)))
+			}
 		}
 
 		private var top: some View {
@@ -143,7 +182,8 @@ extension Folia {
 			GeometryReader { geo in
 				ZStack(alignment: .leading) {
 					Capsule().fill(Folia.ink.opacity(0.65))
-					Capsule().fill(color).frame(width: max(10, geo.size.width * CGFloat(min(1, max(0, value)))))
+					// Never less than its own round ends, but nothing at zero.
+					Capsule().fill(color).frame(width: value > 0 ? max(10, geo.size.width * CGFloat(min(1, value))) : 0)
 				}
 			}
 			.frame(height: 12)
@@ -173,8 +213,8 @@ extension Folia {
 				HStack(spacing: 8) {
 					Image(systemName: "heart.fill")
 						.font(.system(size: 14, weight: .black))
-						.foregroundStyle(Color(red: 1, green: 0.3, blue: 0.4))
-					bar(Float(model.hp) / Float(max(1, model.maxHP)), color: Color(red: 1, green: 0.3, blue: 0.4))
+						.foregroundStyle(Folia.red)
+					bar(Float(model.hp) / Float(max(1, model.maxHP)), color: Folia.red)
 					Text("\(max(0, model.hp))")
 						.font(Folia.heavy(15))
 						.foregroundStyle(.white)
@@ -199,6 +239,7 @@ extension Folia {
 			.padding(.horizontal, 14)
 			.padding(.vertical, 9)
 			.background(Capsule().fill(Folia.ink.opacity(0.5)))
+			.overlay(Capsule().stroke(Folia.red, lineWidth: 2).opacity(model.danger ? 1 : 0))
 			.allowsHitTesting(false)
 		}
 
@@ -223,7 +264,7 @@ extension Folia {
 				.background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Folia.ink.opacity(0.78)))
 				.allowsHitTesting(false)
 				.transition(.scale(scale: 0.85).combined(with: .opacity))
-			case .playing:
+			case .playing, .falling:
 				EmptyView()
 			case .paused:
 				panel {
@@ -283,6 +324,7 @@ extension Folia {
 						}
 						.accessibilityLabel("\(kind.name). \(kind.text(level: model.upgrades[kind]))")
 					}
+					plain("Continuar depois", symbol: "rectangle.portrait.and.arrow.right", action: model.later)
 				}
 			case .lost(let points):
 				panel {
@@ -347,6 +389,19 @@ extension Folia {
 					.frame(maxWidth: .infinity, minHeight: 50)
 					.background(Capsule().fill(Color.white.opacity(0.14)))
 			}
+		}
+	}
+
+	/// A finger going from side to side.
+	private struct Sway: ViewModifier {
+		let on: Bool
+		@State private var right = false
+
+		func body(content: Content) -> some View {
+			content
+				.offset(x: on ? (right ? 44 : -44) : 0)
+				.animation(on ? .easeInOut(duration: 0.8).repeatForever(autoreverses: true) : nil, value: right)
+				.onAppear { right = true }
 		}
 	}
 }

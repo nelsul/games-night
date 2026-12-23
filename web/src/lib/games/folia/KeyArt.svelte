@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The poster: the street at dusk seen from behind the cannon, the arches ahead, the bloco
 	// running up to the rival truck in the square.
-	let { height = 200 }: { height?: number } = $props();
+	let { height = 200, foot = true }: { height?: number; foot?: boolean } = $props();
 
 	const paper = ['#ff4f66', '#ffc81e', '#22c4e8', '#4fd97a', '#f25ad8', '#ff8a1f'];
 	// A string of little flags along a sagging line from (x1, y) to (x2, y).
@@ -31,6 +31,11 @@
 		<linearGradient id="fo-street" x1="0" y1="0" x2="0" y2="1">
 			<stop offset="0" stop-color="#6d6680" />
 			<stop offset="1" stop-color="#3f3a4d" />
+		</linearGradient>
+		<linearGradient id="fo-foot" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0.5" stop-color="#17122b" stop-opacity="0" />
+			<stop offset="0.78" stop-color="#17122b" stop-opacity="0.82" />
+			<stop offset="1" stop-color="#17122b" />
 		</linearGradient>
 	</defs>
 	<rect width="400" height="200" fill="url(#fo-sky)" />
@@ -108,6 +113,9 @@
 		<ellipse cx="200" cy="166" rx="17" ry="5" fill="#f4efe6" />
 		<ellipse cx="200" cy="166" rx="12" ry="3" fill="#17122b" />
 	</g>
+
+	<!-- The street goes dark at the foot, where the hub writes the game's name -->
+	{#if foot}<rect width="400" height="200" fill="url(#fo-foot)" />{/if}
 </svg>
 
 <style>

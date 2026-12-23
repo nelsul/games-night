@@ -5,7 +5,7 @@ extension Folia {
 	/// The characters the street writes on arches and over heads, drawn once into a texture: white with a
 	/// dark outline, heavy and round.
 	final class GlyphAtlas {
-		static let characters = Array("0123456789×÷+!")
+		static let characters = Array("0123456789.×÷+!")
 		private static let cell = CGSize(width: 96, height: 128)
 
 		let texture: MTLTexture

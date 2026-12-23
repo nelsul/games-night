@@ -29,7 +29,7 @@ extension Folia {
 			case .rate: return "O canhão dispara mais rápido."
 			case .barrels: return level == 0 ? "Um disparo sim, um não, saem dois foliões." : "Todo disparo solta dois foliões."
 			case .umbrella: return level >= 2 ? "A chuva não manda mais ninguém para casa." : "A chuva manda menos gente para casa."
-			case .heart: return "Aguenta mais 8 rivais na sua ponta da rua."
+			case .heart: return "Sua linha aguenta metade a mais de rivais."
 			case .drums: return "Seus foliões valem mais quando chegam ao trio rival."
 			case .glitter: return "Mais foliões continuam de pé depois de um encontro."
 			}
@@ -70,7 +70,8 @@ extension Folia {
 		var fireRate: Float { 4.5 * (1 + 0.18 * Float(self[.rate])) }
 		/// Out of every two shots, how many send a second folião.
 		var doubles: Int { self[.barrels] }
-		var maxHP: Int { 15 + 8 * self[.heart] }
+		/// How many rivals the line takes on a street whose own line is `base`.
+		func line(_ base: Int) -> Int { base + Int(Float(base) * 0.5 * Float(self[.heart])) }
 		/// The share of people rain sends home.
 		var rain: Float { [0.5, 0.33, 0.16, 0][Swift.min(3, self[.umbrella])] }
 		/// The chance that a folião at the truck counts twice.
