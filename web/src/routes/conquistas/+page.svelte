@@ -1,5 +1,6 @@
 <script lang="ts">
-	// Every achievement: the general ones ("Geral"), then each game's, unlocked or not.
+	// Every achievement: the general ones ("Geral"), then each game's, unlocked or not. There are
+	// well over a hundred, so each game's list opens from its name and count.
 	import { onMount } from 'svelte';
 	import { ApiError } from '$lib/api';
 	import { groupAchievements, myAchievements, type Achievements } from '$lib/history';
@@ -41,15 +42,18 @@
 		<p class="muted">Carregando…</p>
 	{:else}
 		<AchievementProgress unlocked={data.unlocked} total={data.total} />
-		{#each groups as g (g.game)}
-			<section class="group" aria-labelledby="group-{g.game || 'geral'}">
-				<h2 id="group-{g.game || 'geral'}">
-					<span>{g.name}</span>
-					<span class="count">{g.unlocked} de {g.items.length}</span>
-				</h2>
-				<AchievementList items={g.items} />
-			</section>
-		{/each}
+		<div class="groups">
+			{#each groups as g (g.game)}
+				<details class="group" open={!g.game}>
+					<summary>
+						<h2>{g.name}</h2>
+						<span class="count" class:none={!g.unlocked}>{g.unlocked} de {g.items.length}</span>
+						<span class="chev" aria-hidden="true"><Icon name="next" size={18} /></span>
+					</summary>
+					<AchievementList items={g.items} />
+				</details>
+			{/each}
+		</div>
 	{/if}
 </main>
 
@@ -89,17 +93,40 @@
 		margin: 0;
 		line-height: 1.45;
 	}
-	.group {
+	.groups {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+	}
+	.group {
+		border-bottom: 1px solid var(--line);
+	}
+	.group[open] {
+		padding-bottom: 16px;
+	}
+	summary {
+		min-height: 56px;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		list-style: none;
+		cursor: pointer;
+	}
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	.chev {
+		display: flex;
+		color: var(--muted);
+		transform: rotate(90deg);
+		transition: transform 0.2s ease;
+	}
+	[open] .chev {
+		transform: rotate(-90deg);
 	}
 	h2 {
-		margin: 6px 0 0;
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 12px;
+		flex: 1;
+		min-width: 0;
+		margin: 0;
 		font-family: var(--display);
 		font-weight: 400;
 		font-size: 26px;
@@ -123,5 +150,13 @@
 		font-weight: 600;
 		letter-spacing: 0;
 		color: var(--gold);
+	}
+	.count.none {
+		color: var(--muted);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		summary:hover .chev {
+			color: #fff;
+		}
 	}
 </style>

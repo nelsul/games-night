@@ -121,9 +121,9 @@
 		font-size: 22px;
 	}
 	.close {
-		width: 40px;
-		height: 40px;
-		margin-right: -8px;
+		width: 44px;
+		height: 44px;
+		margin-right: -10px;
 		border: none;
 		background: none;
 		color: var(--text);

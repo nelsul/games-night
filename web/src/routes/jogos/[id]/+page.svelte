@@ -124,7 +124,7 @@
 			<span class="original">GAMES NIGHT ORIGINAL</span>
 			<h1><mod.Title size={52} /><span class="sr-only">{game.name}</span></h1>
 			<div class="meta">
-				{#if maint}<span class="maint"><Icon name="wrench" size={14} />Em manutenção</span>{:else}<span class="new">Novo</span>{/if}<span>{game.players}</span><span>{game.minutes}</span><span class="lang">PT-BR</span>
+				{#if maint}<span class="maint"><Icon name="wrench" size={14} />Em manutenção</span>{/if}<span>{game.players}</span><span>{game.minutes}</span><span class="lang">PT-BR</span>
 			</div>
 			{#if maint}
 				<MaintenanceNotice maintenance={maint} />
@@ -275,10 +275,6 @@
 		color: var(--muted);
 		align-items: center;
 	}
-	.new {
-		color: var(--ok);
-		font-weight: 700;
-	}
 	.maint {
 		display: inline-flex;
 		align-items: center;
@@ -324,8 +320,8 @@
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		padding: 3px 10px 3px 3px;
-		min-height: 34px;
+		padding: 3px 12px 3px 8px;
+		min-height: 44px;
 		border-radius: 999px;
 		background: var(--surface-2);
 		color: var(--text-2);

@@ -5,11 +5,12 @@
 	// organizer. Only the organizer moves it; everyone follows on their own phone (the page
 	// refetches the group on each poke of its socket). Each step forward is also a full-screen
 	// moment, like a match's announcements. When it's done, everyone sees who drew whom.
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import { fade, fly } from 'svelte/transition';
 	import { api, ApiError, type PublicUser, type SantaPair, type SantaReveal, type SecretSanta } from '$lib/api';
 	import { Announcer, type Announcement } from '$lib/announcer.svelte';
 	import { dialog } from '$lib/dialog';
-	import { haptic, sound } from '$lib/feel.svelte';
+	import { haptic, ms, reducedMotion, sound } from '$lib/feel.svelte';
 	import Announcements from './Announcements.svelte';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
@@ -139,6 +140,8 @@
 	let busy = $state(false);
 	let error = $state('');
 	let askAll = $state(false);
+	let section = $state<HTMLElement>();
+	let controls = $state<HTMLElement>();
 
 	async function go(to: number): Promise<boolean> {
 		if (busy) return false;
@@ -148,6 +151,7 @@
 			// from: the step this page shows. If the reveal moved elsewhere meanwhile (another
 			// phone, a double tap), the API refuses instead of moving it the wrong way.
 			onupdate(await api.post<SecretSanta>(`/secret-santas/${groupId}/reveal`, { from: step, to }));
+			show();
 			return true;
 		} catch (err) {
 			// 409: the reveal already moved (a double tap, another phone): show where it is now.
@@ -157,6 +161,15 @@
 		} finally {
 			busy = false;
 		}
+	}
+
+	/** After a step, the card and its buttons are on screen whole, under the full-screen moment. */
+	async function show() {
+		await tick();
+		const box = section?.getBoundingClientRect();
+		const end = controls?.getBoundingClientRect().bottom ?? 0;
+		if (!box || (box.top >= 0 && end <= window.innerHeight)) return;
+		section?.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
 	}
 
 	async function revealAll() {
@@ -188,7 +201,7 @@
 	</li>
 {/snippet}
 
-<section class="reveal" class:done={reveal.done} aria-labelledby="reveal-title">
+<section class="reveal" class:done={reveal.done} aria-labelledby="reveal-title" bind:this={section}>
 	<div class="top">
 		<h2 id="reveal-title"><Icon name="gift" size={20} />{reveal.done ? 'Quem tirou quem' : 'Revelação'}</h2>
 		{#if step > 0 && !reveal.done}
@@ -230,7 +243,7 @@
 	<!-- The organizer's controls right under the card, so the main button stays in the same
 	     place while the list of pairs below grows. -->
 	{#if isOrganizer && !reveal.done}
-		<div class="controls">
+		<div class="controls" bind:this={controls}>
 			{#if step === 0}
 				<button class="btn btn-primary btn-block big" onclick={() => go(1)} disabled={busy}>
 					<Icon name="play" size={20} />Começar a revelação
@@ -279,7 +292,7 @@
 <Announcements {announcer} {people} art={pairArt} />
 
 {#if askAll && !reveal.done}
-	<div class="sheet" role="presentation">
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && !busy && (askAll = false)} transition:fade={{ duration: ms(150) }}>
 		<div
 			class="sheet-card"
 			role="alertdialog"
@@ -289,6 +302,7 @@
 			use:dialog={() => {
 				if (!busy) askAll = false;
 			}}
+			in:fly={{ y: 40, duration: ms(220) }}
 		>
 			<h2 id="all-title">Mostrar todos os pares de uma vez?</h2>
 			<p id="all-text" class="muted">Todo mundo vê na hora quem tirou quem, sem a vez de cada um.</p>
@@ -301,6 +315,7 @@
 
 <style>
 	.reveal {
+		scroll-margin-top: calc(8px + var(--safe-top));
 		background:
 			radial-gradient(120% 80% at 100% 0%, rgba(229, 56, 59, 0.14), transparent 60%),
 			radial-gradient(100% 70% at 0% 100%, rgba(70, 211, 105, 0.08), transparent 60%),
@@ -366,7 +381,11 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+		justify-content: center;
 		gap: 10px;
+		/* A turn and a pair take the same room (a turn's, with its text), so the button below
+		   stays under the finger from one step to the next. */
+		min-height: 216px;
 		text-align: center;
 		animation: gn-pop 0.35s ease-out;
 	}
@@ -527,6 +546,9 @@
 	}
 	/* On desktop the sheet becomes a dialog in the middle of the screen. */
 	@media (min-width: 900px) {
+		.reveal {
+			scroll-margin-top: calc(16px + var(--topbar));
+		}
 		.sheet {
 			align-items: center;
 			padding: 24px;

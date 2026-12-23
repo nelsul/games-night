@@ -1,14 +1,14 @@
 <script lang="ts">
 	// "Avisar quando for sua vez?": the app's own question before the system's notification prompt,
 	// which only comes after a yes (lib/notify-ask). Mounted once by app-shell, in the app only.
-	import { fly } from 'svelte/transition';
+	import { fade, fly } from 'svelte/transition';
 	import { dialog } from '$lib/dialog';
 	import { ms } from '$lib/feel.svelte';
 	import { allowNotifications, notifyAsk, notNow } from '$lib/notify-ask.svelte';
 </script>
 
 {#if notifyAsk.open}
-	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && notNow()}>
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && notNow()} transition:fade={{ duration: ms(150) }}>
 		<div
 			class="sheet-card"
 			role="dialog"

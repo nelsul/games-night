@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { fade, fly } from 'svelte/transition';
 	// Friends are the same in every nelsul.com app: this page talks to the account service.
 	import { accounts, ApiError, type FriendRequest, type PublicUser, type UserWithRelation } from '$lib/api';
 	import { inbox, refreshInbox } from '$lib/inbox.svelte';
 	import { dialog } from '$lib/dialog';
+	import { ms } from '$lib/feel.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 
@@ -223,8 +225,15 @@
 </main>
 
 {#if removing}
-	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (removing = null)}>
-		<div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="remove-title" use:dialog={() => (removing = null)}>
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (removing = null)} transition:fade={{ duration: ms(150) }}>
+		<div
+			class="sheet-card"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="remove-title"
+			use:dialog={() => (removing = null)}
+			in:fly={{ y: 40, duration: ms(220) }}
+		>
 			<h2 id="remove-title">Desfazer amizade com {removing.name}?</h2>
 			<p class="muted">Vocês podem se adicionar de novo depois.</p>
 			<button class="btn btn-danger btn-block" onclick={confirmRemove}>Desfazer amizade</button>

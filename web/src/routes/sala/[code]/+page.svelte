@@ -9,7 +9,7 @@
 	import FeedbackButton from '$lib/components/FeedbackButton.svelte';
 	import PlayerCard from '$lib/components/PlayerCard.svelte';
 	import { flip } from 'svelte/animate';
-	import { scale } from 'svelte/transition';
+	import { fade, fly, scale } from 'svelte/transition';
 	import { haptic, ms, sound } from '$lib/feel.svelte';
 	import { connectRoom, type RoomSocket } from '$lib/room-socket';
 	import { session } from '$lib/session.svelte';
@@ -61,9 +61,11 @@
 	// Switching between the lobby and a match swaps the whole screen: start the new one
 	// from the top (the lobby's start button sits at the bottom of a long page).
 	let inMatch: boolean | null = null;
+	let lobbySince = 0;
 	$effect(() => {
 		const now = !!match;
 		if (inMatch !== null && now !== inMatch) window.scrollTo({ top: 0 });
+		if (inMatch && !now) lobbySince = performance.now();
 		inMatch = now;
 	});
 
@@ -158,6 +160,8 @@
 	let startError = $state('');
 
 	async function start() {
+		// "Jogar de novo" sits where this button appears: a second tap on it doesn't start a match.
+		if (lobbySince && performance.now() - lobbySince < 700) return;
 		startError = '';
 		starting = true;
 		try {
@@ -559,8 +563,15 @@
 {/if}
 
 {#if showInvite}
-	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (showInvite = false)}>
-		<div class="sheet-card invite-card" role="dialog" aria-modal="true" aria-labelledby="invite-title" use:dialog={() => (showInvite = false)}>
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (showInvite = false)} transition:fade={{ duration: ms(150) }}>
+		<div
+			class="sheet-card invite-card"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="invite-title"
+			use:dialog={() => (showInvite = false)}
+			in:fly={{ y: 40, duration: ms(220) }}
+		>
 			<h2 id="invite-title">Convidar amigos</h2>
 			{#if friends === null}
 				<p class="muted">Carregando…</p>
@@ -594,8 +605,15 @@
 {/if}
 
 {#if showQR}
-	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (showQR = false)}>
-		<div class="sheet-card" role="dialog" aria-modal="true" aria-label="QR da sala {code}" use:dialog={() => (showQR = false)}>
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (showQR = false)} transition:fade={{ duration: ms(150) }}>
+		<div
+			class="sheet-card"
+			role="dialog"
+			aria-modal="true"
+			aria-label="QR da sala {code}"
+			use:dialog={() => (showQR = false)}
+			in:fly={{ y: 40, duration: ms(220) }}
+		>
 			<img src={qr} alt="QR code que abre a sala {code}" width="280" height="280" />
 			<p class="sheet-code">{code}</p>
 			<p class="muted">Aponte a câmera para entrar na sala.</p>
@@ -696,12 +714,12 @@
 	}
 	.leave-error {
 		position: fixed;
-		left: 50%;
-		top: calc(10px + var(--safe-top));
-		transform: translateX(-50%);
+		/* Centered without a transform: the shake sets one of its own. */
+		inset: calc(10px + var(--safe-top)) 0 auto;
+		margin-inline: auto;
 		z-index: 90;
 		width: min(92vw, 520px);
-		margin: 0;
+		margin-block: 0;
 		background: #3a1214;
 		border: 1px solid var(--brand);
 		color: #fff;
@@ -713,9 +731,9 @@
 	}
 	.toast {
 		position: fixed;
-		left: 50%;
-		top: calc(10px + var(--safe-top));
-		transform: translateX(-50%);
+		/* Centered without a transform: pressing a button sets one of its own. */
+		inset: calc(10px + var(--safe-top)) 0 auto;
+		margin-inline: auto;
 		z-index: 60;
 		width: min(92vw, 520px);
 		text-align: left;
@@ -734,7 +752,7 @@
 	}
 	/* Only read, never in the way of what is under it. */
 	.host-note {
-		margin: 0;
+		margin-block: 0;
 		white-space: normal;
 		text-align: center;
 		cursor: default;
@@ -1037,7 +1055,7 @@
 		color: var(--muted);
 	}
 	.small {
-		height: 40px;
+		height: 44px;
 		padding: 0 12px;
 		font-size: 14px;
 	}

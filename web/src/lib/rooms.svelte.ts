@@ -184,7 +184,9 @@ export async function backToCurrentRoom(): Promise<void> {
 	pending = null;
 	roomSwitch.current = null;
 	roomSwitch.busy = false;
-	if (code) await goto(`/sala/${code}`).catch(() => {});
+	// Asked on the other room's own page: this room takes its place in history, or going back
+	// would land there and ask again.
+	if (code) await goto(`/sala/${code}`, { replaceState: here().startsWith('/sala/') }).catch(() => {});
 	p?.resolve(null);
 }
 

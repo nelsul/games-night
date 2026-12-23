@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Admins only: read what people sent, mark it done or delete it.
 	import { onMount } from 'svelte';
-	import { fly, slide } from 'svelte/transition';
+	import { fade, fly, slide } from 'svelte/transition';
 	import { api, ApiError, type FeedbackItem, type FeedbackKind } from '$lib/api';
 	import { games } from '$lib/games';
 	import { session } from '$lib/session.svelte';
@@ -159,7 +159,7 @@
 </main>
 
 {#if deleting}
-	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (deleting = null)}>
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (deleting = null)} transition:fade={{ duration: ms(150) }}>
 		<div
 			class="sheet-card"
 			role="alertdialog"
@@ -167,6 +167,7 @@
 			aria-labelledby="del-title"
 			aria-describedby="del-text"
 			use:dialog={() => (deleting = null)}
+			in:fly={{ y: 40, duration: ms(220) }}
 		>
 			<h2 id="del-title">Excluir este feedback?</h2>
 			<p id="del-text" class="muted">Ele some de vez, para todos os admins. Não dá para desfazer.</p>
@@ -251,7 +252,7 @@
 		display: flex;
 		align-items: center;
 		gap: 5px;
-		height: 34px;
+		height: 44px;
 		padding: 0 12px;
 		border-radius: 999px;
 		border: 1px solid var(--line-strong);
@@ -337,7 +338,7 @@
 		gap: 8px;
 	}
 	.small {
-		height: 40px;
+		height: 44px;
 		padding: 0 14px;
 		font-size: 14px;
 	}

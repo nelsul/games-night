@@ -337,7 +337,7 @@
 		background: var(--surface);
 	}
 	.picker button {
-		height: 40px;
+		height: 44px;
 		border: none;
 		border-radius: 4px;
 		background: none;

@@ -3,8 +3,10 @@
 	// right, beside them (the page makes room for it), that leaves them usable. It also carries
 	// the room's feedback button, which every match reaches through its chat button.
 	import { tick } from 'svelte';
+	import { fade, fly } from 'svelte/transition';
 	import { api, ApiError, type ChatMessage } from '$lib/api';
 	import { dialog } from '$lib/dialog';
+	import { ms } from '$lib/feel.svelte';
 	import Avatar from './Avatar.svelte';
 	import FeedbackButton from './FeedbackButton.svelte';
 	import Icon from './Icon.svelte';
@@ -138,6 +140,7 @@
 	style:top={view ? `${view.top}px` : null}
 	style:height={view ? `${view.height}px` : null}
 	onclick={(e) => e.target === e.currentTarget && onclose()}
+	transition:fade={{ duration: wide ? 0 : ms(150) }}
 >
 	<div
 		class="sheet"
@@ -146,6 +149,7 @@
 		aria-modal={wide ? undefined : 'true'}
 		aria-labelledby="chat-title"
 		use:dialog={{ close: onclose, modal: !wide }}
+		in:fly={{ y: 40, duration: wide ? 0 : ms(220) }}
 	>
 		<header>
 			<h2 id="chat-title">Chat da sala</h2>

@@ -32,6 +32,22 @@
 	box-sizing: border-box;
 }
 
+/* Two quick taps never zoom the page (Safari would, and lose the second tap). Pinching and
+   scrolling still work, and whatever sets a touch-action of its own (boards, viewers) keeps it:
+   the browser allows only what both do. Controls say it too, for browsers that only look at
+   the element touched. */
+html,
+a,
+button,
+input,
+select,
+textarea,
+label,
+summary,
+[role='button'] {
+	touch-action: manipulation;
+}
+
 html,
 body {
 	margin: 0;

@@ -1,7 +1,7 @@
 <script lang="ts">
 	// A full-screen look at the exchange's photos and videos: swipe or use the arrows, Esc
 	// closes. Follows an item by id, so the album refreshing underneath doesn't jump it.
-	import { fade } from 'svelte/transition';
+	import { fade, fly } from 'svelte/transition';
 	import { ApiError, type SantaMedia } from '$lib/api';
 	import { dialog } from '$lib/dialog';
 	import { ms } from '$lib/feel.svelte';
@@ -140,6 +140,7 @@
 				aria-labelledby="del-title"
 				aria-describedby="del-text"
 				use:dialog={() => (confirming = false)}
+				transition:fly={{ y: 40, duration: ms(220) }}
 			>
 				<h2 id="del-title">Apagar {item.kind === 'video' ? 'este vídeo' : 'esta foto'}?</h2>
 				<p id="del-text" class="muted">Some do álbum para todo mundo, também no app Albums.</p>
