@@ -1,5 +1,8 @@
 <script lang="ts">
-	// The secret badge: hidden until you hold it, so nobody peeks at your phone.
+	// The secret badge: hidden until you hold it, so nobody peeks at your phone. Open or closed,
+	// its frame looks the same for both teams: only who reads it up close learns the role.
+	import { onDestroy } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import Dev from './art/Dev.svelte';
 	import Hacker from './art/Hacker.svelte';
 	import Security from './art/Security.svelte';
@@ -18,6 +21,42 @@
 	const info = $derived(roleInfo[match.me.role]);
 	const Art = $derived(art[info.art]);
 	let open = $state(false);
+	const low = new MediaQuery('(max-height: 700px)');
+
+	// A mouse opens it at once. A finger may be starting to scroll the page: the badge waits for
+	// it to rest a moment, and a drag before that scrolls and shows nothing.
+	const REST = 150;
+	const DRAG = 8;
+	let resting: { timer: ReturnType<typeof setTimeout>; x: number; y: number } | null = null;
+
+	function show() {
+		resting = null;
+		open = true;
+		sound('reveal');
+		haptic('select');
+	}
+	function hide() {
+		if (resting) clearTimeout(resting.timer);
+		resting = null;
+		open = false;
+	}
+	function press(e: PointerEvent) {
+		hide();
+		if (e.pointerType === 'mouse') show();
+		else resting = { timer: setTimeout(show, REST), x: e.clientX, y: e.clientY };
+	}
+	function move(e: PointerEvent) {
+		if (resting && Math.hypot(e.clientX - resting.x, e.clientY - resting.y) > DRAG) hide();
+	}
+	onDestroy(hide);
+
+	// While the badge is open a finger that slips doesn't scroll the page (which would close it).
+	// Svelte's own touch handlers are passive and can't stop a scroll.
+	function holdStill(node: HTMLElement) {
+		const stop = (e: TouchEvent) => open && e.cancelable && e.preventDefault();
+		node.addEventListener('touchmove', stop, { passive: false });
+		return { destroy: () => node.removeEventListener('touchmove', stop) };
+	}
 
 	const asLabel: Record<string, string> = {
 		hacker: 'hacker',
@@ -35,47 +74,44 @@
 	);
 </script>
 
-<div class="badge" class:hackers={info.team === 'hackers'} class:open>
+<div class="badge">
 	<div class="strip"><span>CUDIA · ACESSO</span><span>{open ? 'segure' : ''}</span></div>
 	<button
 		type="button"
 		class="hold"
-		onpointerdown={() => {
-			open = true;
-			sound('reveal');
-			haptic('select');
-		}}
-		onpointerup={() => (open = false)}
-		onpointerleave={() => (open = false)}
-		onpointercancel={() => (open = false)}
+		use:holdStill
+		onpointerdown={press}
+		onpointermove={move}
+		onpointerup={hide}
+		onpointerleave={hide}
+		onpointercancel={hide}
 		onkeydown={(e) => (e.key === ' ' || e.key === 'Enter') && (open = true)}
-		onkeyup={() => (open = false)}
+		onkeyup={hide}
+		onblur={hide}
 		oncontextmenu={(e) => e.preventDefault()}
 		aria-label="Segure para ver seu crachá"
 	>
 		{#if open}
 			<span class="role">
-				<Art size={96} />
+				<Art size={low.current ? 56 : 96} />
 				<span class="who">
 					<span class="muted small">Você é</span>
 					<strong>{info.name}</strong>
 					<span class="team">{info.team === 'devs' ? 'Time Devs' : 'Time Hackers'}</span>
 				</span>
 			</span>
-			<span class="text">{info.text}</span>
+			<!-- The names come before the text: they are what a badge is opened for. -->
 			{#if match.me.knows.length}
 				<span class="knows">
 					<span class="muted small">{knowsTitle}</span>
 					{#each match.me.knows as k (k.id)}
 						<span class="chip"
-							>{people[k.id]?.name ?? '?'}{#if match.me.role !== 'product_owner' && k.as !== 'hacker'}
-								<em> · {asLabel[k.as]}</em>{/if}</span
+							><span class="n">{people[k.id]?.name ?? '?'}</span>{#if match.me.role !== 'product_owner' && k.as !== 'hacker'}<em>{asLabel[k.as]}</em>{/if}</span
 						>
 					{/each}
 				</span>
-			{:else if match.me.role === 'freelancer'}
-				<span class="muted small">Você não sabe quem são os outros hackers.</span>
 			{/if}
+			<span class="text">{info.text}</span>
 		{:else}
 			<span class="closed">
 				<span class="lock" aria-hidden="true">
@@ -107,14 +143,6 @@
 		font-weight: 700;
 		color: var(--bd-muted);
 	}
-	.open.hackers .strip {
-		background: #2a1215;
-		color: #ffa198;
-	}
-	.open:not(.hackers) .strip {
-		background: #12261e;
-		color: #8bd5a0;
-	}
 	.hold {
 		width: 100%;
 		min-height: 240px;
@@ -126,7 +154,7 @@
 		gap: 14px;
 		text-align: left;
 		cursor: pointer;
-		touch-action: none;
+		touch-action: pan-y;
 		user-select: none;
 		-webkit-user-select: none;
 		-webkit-touch-callout: none;
@@ -183,12 +211,6 @@
 		font-size: 26px;
 		line-height: 1.1;
 	}
-	.hackers .who strong {
-		color: var(--bd-red);
-	}
-	.badge:not(.hackers) .who strong {
-		color: var(--bd-green);
-	}
 	.team {
 		font-size: 12px;
 		font-weight: 600;
@@ -205,23 +227,80 @@
 		gap: 6px;
 		align-items: center;
 		border-top: 1px solid var(--bd-line);
-		padding-top: 12px;
+		border-bottom: 1px solid var(--bd-line);
+		padding: 12px 0;
 	}
 	.knows .small {
 		width: 100%;
 	}
 	.chip {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 8px;
+		min-width: 0;
+		max-width: 100%;
 		padding: 6px 12px;
-		border-radius: 999px;
+		border-radius: 14px;
 		background: #21262d;
 		font-family: var(--mono);
 		font-size: 14px;
 	}
+	.n {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 	.chip em {
+		flex: none;
+		font-size: 12px;
 		font-style: normal;
 		color: var(--bd-muted);
 	}
 	.small {
 		font-size: 13px;
+	}
+	/* A short phone (an iPhone SE in Safari): role, names and text all fit above the button. */
+	@media (max-height: 700px) {
+		.strip {
+			padding: 6px 14px;
+		}
+		.hold {
+			min-height: 200px;
+			padding: 10px 14px;
+			gap: 8px;
+		}
+		.who {
+			gap: 1px;
+		}
+		.who strong {
+			font-size: 21px;
+		}
+		.knows {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			padding: 8px 0;
+		}
+		.knows .small {
+			grid-column: 1 / -1;
+		}
+		.chip {
+			flex-direction: column;
+			gap: 0;
+			padding: 4px 10px;
+			border-radius: 10px;
+			font-size: 13px;
+			line-height: 1.3;
+		}
+		.n {
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+		.chip em {
+			font-size: 11px;
+		}
+		.text {
+			font-size: 13px;
+			line-height: 1.35;
+		}
 	}
 </style>
