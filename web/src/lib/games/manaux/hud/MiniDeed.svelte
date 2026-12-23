@@ -1,7 +1,7 @@
 <script lang="ts">
 	// A space as a small horizontal deed: its color, name, group and price, with what it
 	// charges. Tapping it opens the full deed.
-	import { money, type MatchView } from '../types';
+	import { inflated, money, type MatchView } from '../types';
 
 	let { match, space, label = '', onopen }: { match: MatchView; space: number; label?: string; onopen?: () => void } = $props();
 
@@ -12,13 +12,13 @@
 	const kind = $derived(sp.kind === 'prop' ? `Grupo ${match.groups[sp.group].name}` : sp.kind === 'inst' ? 'Instituto' : 'Transporte');
 	const rentLine = $derived.by(() => {
 		if (sp.kind === 'prop' && sp.rent) {
-			const base = sp.rent[0];
+			const base = inflated(sp.rent[0], match.inflation);
 			const now = sp.river ? (match.cheia ? base / 2 : base * 2) : base;
 			const river = sp.river ? ` (${match.cheia ? 'cheia: metade' : 'vazante: dobro'})` : '';
-			return `Aluguel agora ${money(now)}${river} · prédio ${money(sp.rent[4])}`;
+			return `Aluguel agora ${money(now)}${river} · prédio ${money(inflated(sp.rent[4], match.inflation))}`;
 		}
-		if (sp.kind === 'inst') return 'Aluguel R$ 4 mil por ponto dos dados · R$ 10 mil com os dois';
-		if (sp.kind === 'boat') return `Aluguel de ${money(25_000)} a ${money(200_000)}, conforme quantos transportes o dono tem${sp.river ? (match.cheia ? '; na cheia, o dobro' : '; na vazante, metade') : ''}`;
+		if (sp.kind === 'inst') return `Aluguel ${money(inflated(4000, match.inflation))} por ponto dos dados · ${money(inflated(10_000, match.inflation))} com os dois`;
+		if (sp.kind === 'boat') return `Aluguel de ${money(inflated(25_000, match.inflation))} a ${money(inflated(200_000, match.inflation))}, conforme quantos transportes o dono tem${sp.river ? (match.cheia ? '; na cheia, o dobro' : '; na vazante, metade') : ''}`;
 		return '';
 	});
 </script>

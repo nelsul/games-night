@@ -183,6 +183,7 @@ export interface Look {
 	own: string; // owner's seat color, '' when the bank has it
 	char: string; // owner's character
 	mort: boolean;
+	built: boolean; // something stands on it, next to the color band
 	embargo: boolean;
 	icon: string;
 	iconColor: string;
@@ -231,6 +232,7 @@ export function lookOf(match: MatchView, i: number, colors: Record<string, strin
 		own: owner ? (colors[owner] ?? '#f2c230') : '',
 		char: owner ? (match.players.find((p) => p.id === owner)?.char ?? '') : '',
 		mort: !!match.mortgaged[i],
+		built: sp.kind === 'prop' && match.level[i] > 0,
 		embargo: !!match.embargo && sp.kind === 'prop' && sp.group === match.embargo.group,
 		icon: r.side === 'corner' || sp.kind === 'prop' ? '' : icon,
 		iconColor,
@@ -272,7 +274,7 @@ export function paintSpace(ctx: Ctx, strip: Strip, i: number, l: Look, s: number
 
 	if (r.side === 'corner') paintCorner(ctx, l, w, h, s);
 	else if (l.kind === 'prop') paintProp(ctx, r.side, l, w, h, s);
-	else paintSpecial(ctx, l, w, h, s);
+	else paintSpecial(ctx, r.side, l, w, h, s);
 
 	if (l.embargo) {
 		ctx.save();
@@ -312,23 +314,23 @@ function paintCorner(ctx: Ctx, l: Look, w: number, h: number, s: number) {
 }
 
 /** The name, maybe "≈ beira-rio", and the price or the owner's plate, top to bottom in
- * a box (x, y, w, h), like the CSS column with space between. */
-function paintText(ctx: Ctx, l: Look, x: number, y: number, w: number, h: number, s: number, pad: [number, number, number]) {
+ * a box (x, y, w, h), like the CSS column with space between (tight: with none). */
+function paintText(ctx: Ctx, l: Look, x: number, y: number, w: number, h: number, s: number, pad: [number, number, number], plate: Plate, tight = false) {
 	const [top, side, bottom] = pad;
 	const iw = w - 2 * side;
 	ctx.font = `800 14px ${SANS}`;
 	const names = wrap(ctx, l.name, iw);
 	ctx.fillStyle = '#1b2420';
-	names.forEach((t, k) => ctx.fillText(t, x + w / 2, y + top + 11.5 + k * 15.1));
+	names.forEach((t, k) => ctx.fillText(t, x + w / 2, y + top + 11.5 + k * 15.1, iw));
 	const nameEnd = y + top + names.length * 15.1;
-	const end = y + h - bottom;
-	const plateH = l.own ? platePaint(ctx, l, x + side, end, iw, s, false) : 0;
+	const plateH = l.own ? platePaint(ctx, l, x + side, 0, iw, s, plate, false) : 0;
+	const end = tight ? nameEnd + (l.river ? 16 : 4) + plateH : y + h - bottom;
 	if (!l.own) {
 		ctx.font = `700 13px ${SANS}`;
 		ctx.fillStyle = '#4a5650';
 		const subs = wrap(ctx, l.sub, iw);
 		subs.forEach((t, k) => ctx.fillText(t, x + w / 2, end - 4 - (subs.length - 1 - k) * 15));
-	} else platePaint(ctx, l, x + side, end, iw, s, true);
+	} else platePaint(ctx, l, x + side, end, iw, s, plate, true);
 	if (l.river) {
 		const restTop = l.own ? end - plateH : end - 18;
 		ctx.font = `800 10px ${SANS}`;
@@ -337,12 +339,20 @@ function paintText(ctx: Ctx, l: Look, x: number, y: number, w: number, h: number
 	}
 }
 
+/** How the owner's plate is laid out: the character over the rent, beside it (spaces on the
+ * left and right are wide and short), or left out where something is built and the space is
+ * narrow (the color and the roof still tell whose it is). */
+type Plate = 'over' | 'beside' | 'none';
+
 /** The owner's plate (their color, character and what it charges), ending at y. Returns
  * its height; paints only when draw is set. */
-function platePaint(ctx: Ctx, l: Look, x: number, bottom: number, w: number, s: number, draw: boolean) {
-	ctx.font = `800 12px ${SANS}`;
-	const lines = wrap(ctx, l.sub, w - 8);
-	const h = 3 + 27.5 + 1 + lines.length * 13.2 + 5;
+function platePaint(ctx: Ctx, l: Look, x: number, bottom: number, w: number, s: number, plate: Plate, draw: boolean) {
+	const beside = plate === 'beside';
+	const pic = beside ? 26 : 0; // the character's column
+	ctx.font = `800 ${beside ? 11.5 : 12}px ${SANS}`;
+	const lines = wrap(ctx, l.sub, w - 8 - pic);
+	const text = lines.length * 13.2;
+	const h = beside ? Math.max(27.5, text) + 7 : 3 + (plate === 'over' ? 28.5 : 0) + text + 5;
 	if (!draw) return h;
 	const y = bottom - h;
 	ctx.fillStyle = l.own;
@@ -351,9 +361,17 @@ function platePaint(ctx: Ctx, l: Look, x: number, bottom: number, w: number, s: 
 	ctx.fillStyle = 'rgba(0,0,0,0.18)';
 	ctx.fillRect(x + 4, bottom - 2, w - 8, 2);
 	const img = l.char ? got(charSvg(l.char, 22), 22 * s, 27.5 * s) : null;
-	if (img) ctx.drawImage(img, x + w / 2 - 11, y + 3, 22, 27.5);
 	ctx.fillStyle = '#0b1311';
-	lines.forEach((t, k) => ctx.fillText(t, x + w / 2, y + 3 + 27.5 + 1 + 10.5 + k * 13.2));
+	if (beside) {
+		const tw = Math.min(w - 8 - pic, Math.max(...lines.map((t) => ctx.measureText(t).width)));
+		const left = x + (w - pic - tw) / 2;
+		if (img) ctx.drawImage(img, left, y + (h - 1 - 27.5) / 2, 22, 27.5);
+		lines.forEach((t, k) => ctx.fillText(t, left + pic + tw / 2, y + (h - 1 - text) / 2 + 10.5 + k * 13.2, w - 8 - pic));
+		return h;
+	}
+	if (img && plate === 'over') ctx.drawImage(img, x + w / 2 - 11, y + 3, 22, 27.5);
+	const from = y + 3 + (plate === 'over' ? 28.5 : 0) + 10.5;
+	lines.forEach((t, k) => ctx.fillText(t, x + w / 2, from + k * 13.2, w - 8));
 	return h;
 }
 
@@ -377,32 +395,59 @@ function paintProp(ctx: Ctx, side: string, l: Look, w: number, h: number, s: num
 	ctx.restore();
 	const box = across ? { x: 0, y: side === 'top' ? 0 : 26, w, h: h - 26 } : { x: side === 'left' ? 0 : 24, y: 0, w: w - 24, h };
 	if (l.mort) stripes(ctx, box.x, box.y, box.w, box.h);
-	paintText(ctx, l, box.x, box.y, box.w, box.h, s, across ? [8, 5, 12] : [6, 8, 10]);
+	// What is built stands next to the band: the writing keeps clear of it.
+	if (l.built && !across) {
+		box.w -= 41;
+		if (side === 'right') box.x += 41;
+	}
+	// On the far side it rises over the space: there the rent goes right under the name.
+	const far = l.built && side === 'top';
+	const pad: [number, number, number] = !across ? [6, l.built ? 5 : 8, 10] : [l.built && !far ? 44 : 8, 5, 12];
+	paintText(ctx, l, box.x, box.y, box.w, box.h, s, pad, !across ? 'beside' : l.built ? 'none' : 'over', far);
 }
 
-function paintSpecial(ctx: Ctx, l: Look, w: number, h: number, s: number) {
+function paintSpecial(ctx: Ctx, side: string, l: Look, w: number, h: number, s: number) {
 	ctx.fillStyle = l.own ? mix(l.own, '#e7dfcc', 0.42) : '#e7dfcc';
 	ctx.fillRect(0, 0, w, h);
 	if (l.mort) stripes(ctx, 0, 0, w, h);
+	const icon = got(iconSvg(l.icon), 30 * s, 30 * s);
+	const badge = (x: number, y: number, d: number) => {
+		ctx.fillStyle = l.iconColor;
+		ctx.beginPath();
+		ctx.arc(x, y, d / 2, 0, Math.PI * 2);
+		ctx.fill();
+		const p = (d * 30) / 42;
+		if (icon) ctx.drawImage(icon, x - p / 2, y - p / 2, p, p);
+	};
 	ctx.font = `800 14px ${SANS}`;
+	// Owned, on the left or right: the icon beside the name, or the rent wouldn't fit.
+	if (l.own && (side === 'left' || side === 'right')) {
+		const d = 34;
+		const names = wrap(ctx, l.name, w - 10 - d - 6);
+		const nw = Math.max(...names.map((t) => ctx.measureText(t).width));
+		const plateH = platePaint(ctx, l, 5, 0, w - 10, s, 'beside', false);
+		const y = (h - (d + 5 + plateH)) / 2;
+		const left = (w - d - 6 - nw) / 2;
+		badge(left + d / 2, y + d / 2, d);
+		ctx.fillStyle = '#1b2420';
+		ctx.font = `800 14px ${SANS}`;
+		names.forEach((t, k) => ctx.fillText(t, left + d + 6 + nw / 2, y + d / 2 + 4.5 + (k - (names.length - 1) / 2) * 15.1));
+		platePaint(ctx, l, 5, y + d + 5 + plateH, w - 10, s, 'beside', true);
+		return;
+	}
 	const names = wrap(ctx, l.name, w - 10);
 	ctx.font = `700 13px ${SANS}`;
 	const subs = wrap(ctx, l.sub, w - 10);
-	const plateH = l.own ? platePaint(ctx, l, 5, 0, w - 10, s, false) : subs.length * 15;
+	const plateH = l.own ? platePaint(ctx, l, 5, 0, w - 10, s, 'over', false) : subs.length * 15;
 	const total = 42 + 5 + names.length * 15.1 + 5 + plateH;
 	let y = (h - total) / 2;
-	ctx.fillStyle = l.iconColor;
-	ctx.beginPath();
-	ctx.arc(w / 2, y + 21, 21, 0, Math.PI * 2);
-	ctx.fill();
-	const icon = got(iconSvg(l.icon), 30 * s, 30 * s);
-	if (icon) ctx.drawImage(icon, w / 2 - 15, y + 6, 30, 30);
+	badge(w / 2, y + 21, 42);
 	y += 42 + 5;
 	ctx.fillStyle = '#1b2420';
 	ctx.font = `800 14px ${SANS}`;
 	names.forEach((t, k) => ctx.fillText(t, w / 2, y + 11.5 + k * 15.1));
 	y += names.length * 15.1 + 5;
-	if (l.own) platePaint(ctx, l, 5, y + plateH, w - 10, s, true);
+	if (l.own) platePaint(ctx, l, 5, y + plateH, w - 10, s, 'over', true);
 	else {
 		ctx.fillStyle = '#4a5650';
 		ctx.font = `700 13px ${SANS}`;

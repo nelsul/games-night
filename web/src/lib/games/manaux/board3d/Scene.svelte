@@ -62,6 +62,7 @@
 	let {
 		match,
 		colors,
+		mySeat,
 		selected,
 		at,
 		dice,
@@ -75,6 +76,7 @@
 	}: {
 		match: MatchView;
 		colors: Record<string, string>;
+		mySeat: number;
 		selected: number;
 		at: Record<string, number>;
 		dice: { seq: number; values: number[] };
@@ -467,6 +469,28 @@
 		const s = Math.max(0.4, 1 - (h - DIE / 2) / 260);
 		d.shadow.scale.setScalar(s);
 	}
+	// The camera as it will be when the dice land, to see where on screen that is.
+	const probe = new PerspectiveCamera();
+	const seen = new Vector3();
+	/** (x, y) moved, if it must be, to where a pair of dice lying along side is all in view:
+	 * under the pills and the news, over the dock, inside both edges. */
+	function inView(goal: Cam, x: number, y: number, side: [number, number]): [number, number] {
+		const { width: w, height: h } = size.current;
+		if (!w || !h) return [x, y];
+		place(probe, goal, w, h, focusY);
+		const at = (px: number, py: number): [number, number] => {
+			seen.set(wx(px), 0, wz(py)).project(probe);
+			return [((seen.x + 1) / 2) * w, ((1 - seen.y) / 2) * h];
+		};
+		const [sx, sy] = at(x, y);
+		const [ex, ey] = at(x + side[0] * 40, y + side[1] * 40);
+		const die = DIE * 0.75 * goal.z;
+		const [mx, my] = [Math.abs(ex - sx) + die + 6, Math.abs(ey - sy) + die];
+		const within = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+		const [nx, ny] = [within(sx, mx, w - mx), within(sy, (h > 340 ? 108 : 78) + my, h - 16 - my)];
+		if (nx === sx && ny === sy) return [x, y];
+		return pick(probe, nx, ny, w, h) ?? [x, y];
+	}
 	/** The dice fly in from the viewer's side, bounce twice and land on the server's
 	 * values near where the camera is heading, within PACE.roll; then they go back to the
 	 * map. */
@@ -489,6 +513,7 @@
 			const flip = -ny * side[0] + nx * side[1] < 0 ? -1 : 1;
 			side = [(flip * -ny) / n, (flip * nx) / n];
 		}
+		[lx, ly] = inView(goal, lx, ly, side);
 		dieObjs.forEach((d, k) => {
 			stop(d.anim);
 			const v = values[k] || 1;
@@ -611,7 +636,7 @@
 				const fig = new Mesh(figureGeo, figureMat(pl.char));
 				fig.position.y = 2;
 				group.add(base, fig);
-				const [x, y] = pawnAt(spot, k);
+				const [x, y] = pawnAt(spot, k, match.players.length, mySeat);
 				put(group, x, y);
 				root.add(group);
 				p = { group, fig, base, x, y, spot, anim: null, char: pl.char, color };
@@ -629,7 +654,7 @@
 				p.base.material = baseMat(color);
 				changed = true;
 			}
-			const [tx, ty] = pawnAt(spot, k);
+			const [tx, ty] = pawnAt(spot, k, match.players.length, mySeat);
 			if (tx !== p.x || ty !== p.y) hop(p, tx, ty, spot !== p.spot);
 			p.spot = spot;
 		});

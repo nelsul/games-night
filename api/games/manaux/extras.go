@@ -110,7 +110,7 @@ func (s *State) deposit(me *Player, amount int) error {
 // withdraw takes amount out of the cofrinho (everything when amount is 0).
 func (s *State) withdraw(me *Player, amount int) error {
 	if s.Phase != PhaseRoll && s.Phase != PhaseDone && s.Phase != PhaseDebt && s.Phase != PhaseBuy {
-		return ruleErr("O cofrinho abre na sua vez, fora de leilões e da escolha de cartas.")
+		return ruleErr("O cofrinho abre na sua vez, fora da escolha de cartas.")
 	}
 	if me.Cofre == 0 {
 		return ruleErr("O cofrinho está vazio.")

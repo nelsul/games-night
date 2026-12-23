@@ -104,3 +104,43 @@ func TestBotsStretchForTheirGroup(t *testing.T) {
 		t.Fatalf("too dear: %+v", a)
 	}
 }
+
+// With few rounds left a dear group never pays back what closing it costs: bots leave it,
+// and still trade for the cheap ones.
+func TestBotsDontRuinThemselvesForDearGroupsLate(t *testing.T) {
+	offerFor := func(round int, mine []int, theirs int) *Action {
+		s := started(t, 3)
+		s.Round = round
+		owns(s, "p0", mine...)
+		owns(s, "p1", theirs)
+		if a := botOffer(s, &s.Players[0]); a != nil && slices.Contains(a.GetSpaces, theirs) {
+			return a
+		}
+		return nil
+	}
+	luxo, norte := []int{37}, []int{6, 8}
+	if offerFor(3, luxo, 39) == nil {
+		t.Fatal("early, with cash, Luxo is worth an offer")
+	}
+	if a := offerFor(12, luxo, 39); a != nil {
+		t.Fatalf("8 rounds to go: %+v", a)
+	}
+	if offerFor(12, norte, 9) == nil {
+		t.Fatal("cheap groups are still worth it late")
+	}
+}
+
+// Constructions on a group are one step: the bot goes on until it moves to something else.
+func TestBotsBuildAGroupInOneStep(t *testing.T) {
+	s := started(t, 3)
+	owns(s, "p0", 1, 3)
+	a := BotAction(s, "p0", rng(1))
+	n := 0
+	for ; a != nil; n++ {
+		must(t, s, "p0", *a)
+		a = sameGroupBuild(s, "p0", *a, rng(1))
+	}
+	if n < 2 || s.Level[1] == 0 || s.Level[3] == 0 {
+		t.Fatalf("%d constructions, levels %d and %d", n, s.Level[1], s.Level[3])
+	}
+}

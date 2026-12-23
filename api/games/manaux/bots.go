@@ -12,7 +12,11 @@ import (
 // other side's too), build while keeping a cushion against the rents out there, and
 // accept a trade when it is worth more to them than it costs, counting the groups it
 // makes or hands over.
-func BotAction(s *State, bot string, rng *rand.Rand) *Action {
+func BotAction(s *State, bot string, rng *rand.Rand) *Action { return botAction(s, bot, rng, false) }
+
+// botAction is BotAction; with standIn it plays for a person who is away (standin.go), and
+// leaves out what only they should decide: bets, savings and trade offers.
+func botAction(s *State, bot string, rng *rand.Rand, standIn bool) *Action {
 	me := s.player(bot)
 	if me == nil || me.Out || s.Phase == PhaseOver {
 		return nil
@@ -61,11 +65,13 @@ func BotAction(s *State, bot string, rng *rand.Rand) *Action {
 			}
 			return &Action{Type: "roll"}
 		}
-		if a := botManage(s, me); a != nil {
+		if a := botManage(s, me, standIn); a != nil {
 			return a
 		}
-		if a := botMoney(s, me, rng); a != nil {
-			return a
+		if !standIn {
+			if a := botMoney(s, me, rng); a != nil {
+				return a
+			}
 		}
 		return &Action{Type: "roll"}
 	case PhaseBuy:
@@ -115,7 +121,7 @@ func BotAction(s *State, bot string, rng *rand.Rand) *Action {
 		}
 		return &Action{Type: "bankrupt"}
 	case PhaseDone:
-		if a := botManage(s, me); a != nil {
+		if a := botManage(s, me, standIn); a != nil {
 			return a
 		}
 		return &Action{Type: "end"}
@@ -124,7 +130,7 @@ func BotAction(s *State, bot string, rng *rand.Rand) *Action {
 }
 
 // botManage builds, plays a kept card, proposes a trade or pays a mortgage back.
-func botManage(s *State, me *Player) *Action {
+func botManage(s *State, me *Player, standIn bool) *Action {
 	v := ViewFor(s, me.ID)
 	// Build while what is left covers about half the worst rent it could land on.
 	if len(v.Mine.Build) > 0 {
@@ -147,8 +153,10 @@ func botManage(s *State, me *Player) *Action {
 			}
 		}
 	}
-	if a := botOffer(s, me); a != nil {
-		return a
+	if !standIn {
+		if a := botOffer(s, me); a != nil {
+			return a
+		}
 	}
 	// Pay mortgages back when rich, the spaces of a full group first (so it can build).
 	best := -1
@@ -314,6 +322,14 @@ func botAccepts(s *State, me *Player, t *Trade) bool {
 	return gain >= margin(t.GiveSpaces, t.GetSpaces, t.GiveMoney+t.GetMoney)
 }
 
+// The groups from Centro-Oeste on are dear: a bot only trades for one with at least
+// dearRounds rounds still to come. (In simulations of 12 rounds, whoever closed one first
+// won 3% to 9% of the matches.)
+const (
+	dearGroup  = 4
+	dearRounds = 12
+)
+
 func askKey(from, to string, space int) string {
 	return from + ">" + to + ":" + strconv.Itoa(space)
 }
@@ -321,7 +337,9 @@ func askKey(from, to string, space int) string {
 // botOffer proposes the best trade that completes one of the bot's groups: where it
 // misses spaces that one other player has, it offers money, or one of its own spaces
 // (best one that completes a group for them) plus money, as little as the other side
-// would take. Not the same offer to the same player twice in three rounds.
+// would take. Not the same offer to the same player twice in three rounds. Near the end
+// (always, in a short match) it leaves the dear groups alone: there is no time for their
+// rents to pay back what closing them costs.
 func botOffer(s *State, me *Player) *Action {
 	if s.Trade != nil || s.Round < 2 {
 		return nil
@@ -329,7 +347,7 @@ func botOffer(s *State, me *Player) *Action {
 	var best *Action
 	bestGain := 0
 	for g := range Groups {
-		if s.groupBuilt(g) {
+		if s.groupBuilt(g) || (g >= dearGroup && s.MaxRounds-s.Round < dearRounds) {
 			continue
 		}
 		var missing []int

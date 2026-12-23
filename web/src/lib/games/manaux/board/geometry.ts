@@ -98,25 +98,56 @@ const PAWN_ROW = BUILT + LEAN_REACH + 7; // 120
 const ROW_GAP = 34;
 const COLUMN_GAP = 30;
 
-/** Where pawn k stands on space i. On the sides, three to a row in the outer part of the
- * space, clear of whatever is built there; on a corner, around the middle. */
-export function pawnAt(i: number, k: number): [number, number] {
+/** Where the pawn of seat k (of n) stands on space i. On the bottom and top, three to a row
+ * in the outer part of the space; on the left and right, two to a row from the space's lower
+ * edge up, since a pawn leans back over what is above it on screen: higher, it would seem to
+ * stand on the next space. On a corner, around the middle. The viewer's own pawn (seat mine,
+ * -1 when they don't play) takes the place in front, so nobody hides it. */
+export function pawnAt(i: number, k: number, n = 1, mine = -1): [number, number] {
 	const r = rect(i);
-	const u = ((k % 3) - 1) * COLUMN_GAP; // across the space
-	const row = Math.floor(k / 3);
+	const sideways = r.side === 'left' || r.side === 'right';
+	// The front place is in the last row where rows go toward the viewer.
+	const front = mine < 0 ? -1 : r.side === 'corner' || r.side === 'bottom' ? (n > 3 ? n - 1 : mine) : 0;
+	const slot = k === mine ? front : k === front ? mine : k;
+	if (sideways) {
+		const v = PAWN_ROW + (slot % 2) * ROW_GAP;
+		return [r.side === 'left' ? r.x + r.w - v : r.x + v, r.y + r.h - 18 - Math.floor(slot / 2) * 28];
+	}
+	const u = ((slot % 3) - 1) * COLUMN_GAP; // across the space
+	const row = Math.floor(slot / 3);
 	if (r.side === 'corner') {
 		const [x, y] = center(i);
 		return [x + u, y + (row - 0.5) * ROW_GAP];
 	}
 	const v = PAWN_ROW + row * ROW_GAP; // depth from the inner edge
-	switch (r.side) {
-		case 'bottom':
-			return [r.x + r.w / 2 + u, r.y + v];
-		case 'top':
-			return [r.x + r.w / 2 - u, r.y + r.h - v];
-		case 'left':
-			return [r.x + r.w - v, r.y + r.h / 2 + u];
-		default:
-			return [r.x + v, r.y + r.h / 2 - u];
+	return r.side === 'bottom' ? [r.x + r.w / 2 + u, r.y + v] : [r.x + r.w / 2 - u, r.y + r.h - v];
+}
+
+// ---------- the camera's view of the whole board ----------
+
+/** How far the eye is, in board pixels, on both boards. */
+export const PERSP = 1700;
+
+/** The view that fits the whole board between the pills above it and the buttons below, on
+ * a stage w × h whose point focusY (0..1 from the top) the camera looks at: the zoom, and
+ * how far toward the viewer from the board's middle to look. The near half takes more of the
+ * screen than the far one, so looking at the middle would waste a short stage. */
+export function fitView(w: number, h: number, tilt: number, focusY: number): { z: number; near: number } {
+	const t = (tilt * Math.PI) / 180;
+	const half = SIZE / 2;
+	const top = Math.min(100, h * 0.3);
+	const bottom = h - (h > 380 ? 66 : 20);
+	/** On screen at zoom 1, down from the point looked at: a point v toward the viewer. */
+	const down = (v: number) => (PERSP * v * Math.cos(t)) / (PERSP - v * Math.sin(t));
+	let [lo, hi, near, z] = [-half, half, 0, 1];
+	for (let k = 0; k < 24; k++) {
+		near = (lo + hi) / 2;
+		const [a, b] = [down(-half - near), down(half - near)];
+		const wide = ((SIZE + 30) * PERSP) / (PERSP - (half - near) * Math.sin(t));
+		z = Math.min(w / wide, (bottom - top) / (b - a));
+		// Too low on the stage: look nearer, and the board goes up.
+		if (focusY * h + (z * (a + b)) / 2 > (top + bottom) / 2) lo = near;
+		else hi = near;
 	}
+	return { z, near };
 }

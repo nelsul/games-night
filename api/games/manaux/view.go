@@ -23,6 +23,10 @@ type PlayerView struct {
 	Cofre     int  `json:"cofre"`
 	CofreLock int  `json:"cofre_lock"`
 	Bet       bool `json:"bet"`
+	// Place is where they finished (1 is the winner), once the match is over: the
+	// same places the history and the ranking keep, except for a match the host ended,
+	// which isn't ranked and is only ordered here.
+	Place int `json:"place,omitempty"`
 }
 
 // Mine is what the viewer can do with their own spaces right now.
@@ -52,7 +56,7 @@ type View struct {
 	// unowned spaces.
 	Rent      []int          `json:"rent"`
 	Dice      [2]int         `json:"dice"`
-	Again     bool           `json:"again"`
+	Again     bool           `json:"again"` // rolled doubles: this roll is the second (or third) of the turn
 	Pending   int            `json:"pending"`
 	Choice    []string       `json:"choice,omitempty"`
 	Debt      *Debt          `json:"debt,omitempty"`
@@ -72,6 +76,10 @@ type View struct {
 
 	// Refund is what selling one construction on each space gives back (0 when none).
 	Refund []int `json:"refund"`
+
+	// Cover is who the viewer could play for, as the host, once the table has been still
+	// long enough (standin.go).
+	Cover *CoverView `json:"cover,omitempty"`
 }
 
 // Static is the part of the rules that never changes during a match: the board, groups,
@@ -116,7 +124,7 @@ func ViewFor(s *State, me string) View {
 	v := View{
 		Phase: s.Phase, Round: s.Round, MaxRounds: s.MaxRounds, Turn: s.Players[s.Turn].ID,
 		Owner: slices.Clone(s.Owner), Level: slices.Clone(s.Level), Mortgaged: slices.Clone(s.Mortgaged),
-		Dice: s.Dice, Again: s.Again, Pending: s.Pending, Debt: s.Debt, Trade: s.Trade,
+		Dice: s.Dice, Again: s.Phase == PhaseRoll && s.Doubles > 0, Pending: s.Pending, Debt: s.Debt, Trade: s.Trade,
 		Pot: s.Pot, Cheia: s.Cheia(), RiverIn: 3 - (s.Round-1)%3, Embargo: s.Embargo, Discount: s.Discount,
 		Winner: s.Winner, Events: append([]Event{}, s.Events...), DeckSizes: map[string]int{},
 		Leader: s.leader(), Last: s.last(), Inflation: s.Infl(),
@@ -128,8 +136,12 @@ func ViewFor(s *State, me string) View {
 	for d, cards := range s.Decks {
 		v.DeckSizes[d] = len(cards)
 	}
+	var places map[string]int
+	if s.Phase == PhaseOver {
+		places = s.places()
+	}
 	for _, p := range s.Players {
-		pv := PlayerView{ID: p.ID, Char: p.Char, Cash: p.Cash, At: p.At, InJail: p.InJail, JailTries: p.JailTries, HandCount: len(p.Hand), Out: p.Out, Cofre: p.Cofre, CofreLock: p.CofreLock, Bet: p.Bet}
+		pv := PlayerView{Place: places[p.ID], ID: p.ID, Char: p.Char, Cash: p.Cash, At: p.At, InJail: p.InJail, JailTries: p.JailTries, HandCount: len(p.Hand), Out: p.Out, Cofre: p.Cofre, CofreLock: p.CofreLock, Bet: p.Bet}
 		if !p.Out {
 			pv.Worth, pv.Rank, pv.Behind = s.Worth(p.ID), s.Rank(p.ID), s.Behind(p.ID)
 		}

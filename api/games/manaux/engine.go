@@ -20,11 +20,17 @@ const (
 	MinPlayers    = 2
 	MaxPlayers    = 6
 	DefaultRounds = 20
-	keepEvents    = 60
+	// The match keeps its newest keepEvents events whole; older ones without the pawns'
+	// steps, up to keepStory in all, so the history goes further back.
+	keepEvents = 60
+	keepStory  = 160
 )
 
 // RoundChoices are the match lengths the host can pick.
-var RoundChoices = []int{12, 20, 30}
+var RoundChoices = []int{ShortRounds, 20, 30}
+
+// ShortRounds is the shortest match, where opening the rounds weighs the most (LateBonus).
+const ShortRounds = 12
 
 // Phases.
 const (
@@ -155,6 +161,9 @@ type State struct {
 	// Bots are the players the hub plays (it says so to BotStepPaced), so lock screens
 	// never wait on them.
 	Bots []string `json:"bots,omitempty"`
+	// Cover is who the host has just played for (standin.go): the rest of that turn needs
+	// no new wait. It clears when the turn passes or that player moves again.
+	Cover string `json:"cover,omitempty"`
 }
 
 // Action is what a player sends.
@@ -171,6 +180,8 @@ type Action struct {
 	GiveSpaces []int  `json:"give_spaces,omitempty"`
 	GetMoney   int    `json:"get_money,omitempty"`
 	GetSpaces  []int  `json:"get_spaces,omitempty"`
+	// Seq is the moment a "cover" was asked for (CoverView.Seq).
+	Seq int `json:"seq,omitempty"`
 }
 
 // ---------- setup ----------
@@ -195,6 +206,13 @@ func Setup(players []string, rounds int, rng *rand.Rand, now time.Time) (*State,
 	}
 	s.First = rng.IntN(len(players))
 	s.Turn = s.First
+	// In a short match whoever opens buys first and keeps the edge: the later someone
+	// plays in the round, the more they start with.
+	if s.MaxRounds == ShortRounds {
+		for i := range s.Players {
+			s.Players[i].Cash += (i - s.First + len(players)) % len(players) * LateBonus
+		}
+	}
 	for _, c := range Cards {
 		s.Decks[c.Deck] = append(s.Decks[c.Deck], c.ID)
 	}
@@ -210,8 +228,14 @@ func (s *State) log(e Event) {
 	s.Seq++
 	e.Seq = s.Seq
 	s.Events = append(s.Events, e)
-	if len(s.Events) > keepEvents {
-		s.Events = s.Events[len(s.Events)-keepEvents:]
+	// The event that just stopped being one of the newest: a pawn's step isn't kept.
+	if old := len(s.Events) - keepEvents - 1; old >= 0 {
+		if t := s.Events[old].Type; t == "move" || t == "land" {
+			s.Events = slices.Delete(s.Events, old, old+1)
+		}
+	}
+	if len(s.Events) > keepStory {
+		s.Events = s.Events[len(s.Events)-keepStory:]
 	}
 }
 
@@ -608,6 +632,7 @@ func (s *State) beginTurn() {
 	s.Again = false
 	s.Discount = false
 	s.Pending = -1
+	s.Cover = ""
 	if s.Embargo != nil && s.Embargo.By == s.cur().ID {
 		s.Embargo = nil
 	}
@@ -1282,7 +1307,7 @@ func Apply(s *State, id string, a Action, rng *rand.Rand) error {
 		}
 		i := s.Pending
 		if me.Cash < Board[i].Price {
-			return ruleErr("Você não tem dinheiro para comprar. Mande para leilão.")
+			return ruleErr("Você não tem dinheiro para comprar. Levante dinheiro ou deixe com o banco.")
 		}
 		me.Cash -= Board[i].Price
 		s.Owner[i] = id
@@ -1364,7 +1389,7 @@ func (s *State) manage(me *Player, a Action) error {
 		}
 	default:
 		if s.Phase != PhaseRoll && s.Phase != PhaseDone && s.Phase != PhaseDebt && s.Phase != PhaseBuy {
-			return ruleErr("Venda e hipoteque na sua vez, fora de leilões e da escolha de cartas.")
+			return ruleErr("Venda e hipoteque na sua vez, fora da escolha de cartas.")
 		}
 	}
 	switch a.Type {

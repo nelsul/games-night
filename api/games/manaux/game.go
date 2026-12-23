@@ -101,8 +101,19 @@ func (*Game) Act(ctx context.Context, tx pgx.Tx, roomID, userID string, raw json
 			return ruleErr("Só o host pode terminar a partida.")
 		}
 		err = Finish(&m.state)
+	} else if a.Type == "cover" {
+		if !games.IsHost(ctx, userID) {
+			return ruleErr("Só o host pode jogar por quem sumiu.")
+		}
+		if err := m.state.sameMoment(a.Seq); err != nil {
+			return err
+		}
+		err = StandIn(&m.state, userID, now.Sub(m.updated), newRng())
 	} else {
 		err = Apply(&m.state, userID, a, newRng())
+		if m.state.Cover == userID {
+			m.state.Cover = "" // they are back
+		}
 	}
 	if err != nil {
 		return err
@@ -135,12 +146,32 @@ func (*Game) BotStepPaced(ctx context.Context, tx pgx.Tx, roomID string, bots []
 			continue
 		}
 		before := m.state.Seq
-		if err := Apply(&m.state, bot, *a, rng); err != nil {
-			return false, 0, fmt.Errorf("bot %s %s: %w", bot, a.Type, err)
+		// Constructions on one group go up together: one by one, they'd hold the table for
+		// a couple of seconds each.
+		for next := a; next != nil; {
+			a = next
+			if err := Apply(&m.state, bot, *a, rng); err != nil {
+				return false, 0, fmt.Errorf("bot %s %s: %w", bot, a.Type, err)
+			}
+			if err := m.save(ctx, tx, bot, *a); err != nil {
+				return false, 0, err
+			}
+			next = sameGroupBuild(&m.state, bot, *a, rng)
 		}
-		return true, showTime(m.state.since(before)), m.save(ctx, tx, bot, *a)
+		return true, showTime(m.state.since(before)), nil
 	}
 	return false, 0, nil
+}
+
+// sameGroupBuild is the bot's next construction when it is on the group it just built on.
+func sameGroupBuild(s *State, bot string, last Action, rng *rand.Rand) *Action {
+	if last.Type != "build" {
+		return nil
+	}
+	if a := BotAction(s, bot, rng); a != nil && a.Type == "build" && Board[a.Space].Group == Board[last.Space].Group {
+		return a
+	}
+	return nil
 }
 
 var errNoMatch = ruleErr("Não há partida nessa sala.")
@@ -148,14 +179,15 @@ var errNoMatch = ruleErr("Não há partida nessa sala.")
 type match struct {
 	id      string
 	version int
+	updated time.Time // the last move, by anyone
 	state   State
 }
 
 func load(ctx context.Context, tx pgx.Tx, roomID string) (*match, error) {
 	var m match
 	var state []byte
-	err := tx.QueryRow(ctx, `SELECT id, version, state FROM manaux.matches WHERE room_id = $1 AND closed_at IS NULL FOR UPDATE`, roomID).
-		Scan(&m.id, &m.version, &state)
+	err := tx.QueryRow(ctx, `SELECT id, version, updated_at, state FROM manaux.matches WHERE room_id = $1 AND closed_at IS NULL FOR UPDATE`, roomID).
+		Scan(&m.id, &m.version, &m.updated, &state)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errNoMatch
 	} else if err != nil {
@@ -176,34 +208,46 @@ func (m *match) save(ctx context.Context, tx pgx.Tx, userID string, a Action) er
 	if _, err := tx.Exec(ctx, `UPDATE manaux.matches SET state = $2, version = version + 1, updated_at = now() WHERE id = $1`, m.id, next); err != nil {
 		return err
 	}
+	m.version++
 	action, _ := json.Marshal(a)
-	_, err = tx.Exec(ctx, `INSERT INTO manaux.actions (match_id, seq, user_id, action) VALUES ($1, $2, $3, $4)`, m.id, m.version+1, userID, action)
+	_, err = tx.Exec(ctx, `INSERT INTO manaux.actions (match_id, seq, user_id, action) VALUES ($1, $2, $3, $4)`, m.id, m.version, userID, action)
 	return err
 }
 
 func (*Game) View(ctx context.Context, q games.Querier, roomID, userID string) (any, error) {
-	s, err := current(ctx, q, roomID)
+	s, updated, err := currentSince(ctx, q, roomID)
 	if s == nil || err != nil {
 		return nil, err
 	}
-	return ViewFor(s, userID), nil
+	v := ViewFor(s, userID)
+	if s.player(userID) != nil {
+		v.Cover = coverFor(s, userID, time.Since(updated))
+	}
+	return v, nil
 }
 
 // current reads the room's match without locking it; nil when there is none.
 func current(ctx context.Context, q games.Querier, roomID string) (*State, error) {
+	s, _, err := currentSince(ctx, q, roomID)
+	return s, err
+}
+
+// currentSince is current, and when the last move was.
+func currentSince(ctx context.Context, q games.Querier, roomID string) (*State, time.Time, error) {
 	var state []byte
-	err := q.QueryRow(ctx, `SELECT state FROM manaux.matches WHERE room_id = $1 AND closed_at IS NULL`, roomID).Scan(&state)
+	var updated time.Time
+	err := q.QueryRow(ctx, `SELECT state, updated_at FROM manaux.matches WHERE room_id = $1 AND closed_at IS NULL`, roomID).Scan(&state, &updated)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
+		return nil, updated, nil
 	} else if err != nil {
-		return nil, err
+		return nil, updated, err
 	}
 	var s State
 	if err := json.Unmarshal(state, &s); err != nil {
-		return nil, err
+		return nil, updated, err
 	}
 	s.upgrade()
-	return &s, nil
+	return &s, updated, nil
 }
 
 // noteBots remembers which players are bots; it is saved with the bot's next move.

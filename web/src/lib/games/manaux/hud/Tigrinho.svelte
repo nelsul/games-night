@@ -1,6 +1,16 @@
 <script lang="ts" module>
+	import { reducedMotion } from '$lib/feel.svelte';
+
 	// The last stake, so the next bet starts from it.
 	let lastStake = 50_000;
+
+	// The reels turn at least SPIN, stop GAP apart and rest a moment before the result shows.
+	const SPIN = 750;
+	const GAP = 450;
+	const REST = 300;
+	/** From the bet's result arriving to it showing here, at most: the rest of the screen
+	 * waits that long to tell it. */
+	export const REELS_MS = reducedMotion ? REST : SPIN + 2 * GAP + REST;
 </script>
 
 <script lang="ts">
@@ -10,7 +20,7 @@
 	import { onDestroy } from 'svelte';
 	import { fly, scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
-	import { haptic, ms, reducedMotion, sound } from '$lib/feel.svelte';
+	import { haptic, ms, sound } from '$lib/feel.svelte';
 	import { coin, tiger, type Mood } from '../art/extras';
 	import { money, type GameEvent, type MatchView } from '../types';
 	import Foot from './Foot.svelte';
@@ -90,8 +100,8 @@
 		if (!e || e.seq <= seenSeq || step !== 'spin') return;
 		seenSeq = e.seq;
 		result = e;
-		const wait = reducedMotion ? 0 : Math.max(0, 750 - (performance.now() - startedAt));
-		const gap = reducedMotion ? 0 : 450;
+		const wait = reducedMotion ? 0 : Math.max(0, SPIN - (performance.now() - startedAt));
+		const gap = reducedMotion ? 0 : GAP;
 		[0, 1, 2].forEach((i) => {
 			timers.push(
 				setTimeout(() => {
@@ -111,7 +121,7 @@
 					sound(won ? 'win' : 'lose');
 					haptic(won ? 'success' : 'warning');
 				},
-				wait + 2 * gap + 300
+				wait + 2 * gap + REST
 			)
 		);
 	});

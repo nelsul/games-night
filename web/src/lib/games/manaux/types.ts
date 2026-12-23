@@ -44,6 +44,8 @@ export interface PlayerView {
 	cofre_lock: number;
 	/** Already played the Tigrinho this turn. */
 	bet: boolean;
+	/** Where they finished (1 is the winner), once the match is over. */
+	place?: number;
 }
 
 export interface Debt {
@@ -116,6 +118,8 @@ export interface MatchView {
 	last: string;
 	/** What selling one construction on each space gives back. */
 	refund: number[];
+	/** Who the host could play for once the table has been still for wait_ms more. */
+	cover?: { why: 'pick' | 'trade' | 'turn'; who: string[]; wait_ms: number; seq: number };
 	board: Space[];
 	groups: Group[];
 	levels: string[];

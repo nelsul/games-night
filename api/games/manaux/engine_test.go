@@ -493,6 +493,29 @@ func TestDoublesRollAgainAndThreeSendToJail(t *testing.T) {
 	}
 }
 
+// The screen says a roll comes from a double ("Dupla! Jogar de novo"): once the landing is
+// resolved, not on the turn's first roll, and not after the turn passes.
+func TestViewTellsARollEarnedByADouble(t *testing.T) {
+	s := started(t, 2)
+	if ViewFor(s, "p0").Again {
+		t.Fatal("the first roll of a turn")
+	}
+	s.Doubles, s.Again = 1, true
+	landOn(s, 1)
+	if ViewFor(s, "p0").Again {
+		t.Fatal("still deciding on the space")
+	}
+	must(t, s, "p0", Action{Type: "skip"})
+	if s.Phase != PhaseRoll || !ViewFor(s, "p0").Again {
+		t.Fatalf("phase %s: the double's roll", s.Phase)
+	}
+	s.Again, s.Phase = false, PhaseDone
+	must(t, s, "p0", Action{Type: "end"})
+	if ViewFor(s, "p1").Again {
+		t.Fatal("the next player's first roll")
+	}
+}
+
 // Bots play whole matches without breaking a rule, and every match ends.
 func TestBotsPlayWholeMatches(t *testing.T) {
 	for seed := uint64(1); seed <= 30; seed++ {

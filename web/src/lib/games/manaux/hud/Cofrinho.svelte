@@ -34,7 +34,7 @@
 	const turns = $derived(match.extras.cofre_lock);
 	const myTurn = $derived(match.turn === me);
 	const canSave = $derived(myTurn && match.phase === 'roll');
-	const canTake = $derived(myTurn && cofre > 0 && lock === 0 && (match.phase === 'roll' || match.phase === 'done' || match.phase === 'debt'));
+	const canTake = $derived(myTurn && cofre > 0 && lock === 0 && (match.phase === 'roll' || match.phase === 'done' || match.phase === 'debt' || match.phase === 'buy'));
 	// Locked, the cofrinho still opens to pay a debt, and the bank keeps a fee.
 	const canBreak = $derived(myTurn && cofre > 0 && lock > 0 && match.phase === 'debt');
 	const fee = $derived(Math.floor((cofre * match.extras.cofre_fee) / 100));
@@ -56,10 +56,19 @@
 	const after = $derived(grow(cofre + (canSave ? amount : 0), turns));
 
 	let drops = $state(0);
-	// Right after a withdrawal the save button moves to where the finger is: hold it a moment.
+	// Right after a deposit or a withdrawal another button comes to where the finger is: hold
+	// it a moment, or a second tap would do more than was asked.
 	let cooling = $state(false);
+	function cool() {
+		cooling = true;
+		setTimeout(() => (cooling = false), 1200);
+	}
+	let saved = $state(0); // what was just put away: the sheet says so and offers the way back
 	async function save() {
-		if (await send({ type: 'deposit', amount })) {
+		const v = amount;
+		if (await send({ type: 'deposit', amount: v })) {
+			saved = v;
+			cool();
 			drops++;
 			sound('push');
 			haptic('success');
@@ -69,8 +78,7 @@
 		if (await send({ type: 'withdraw', amount: v })) {
 			sound('reveal');
 			haptic('success');
-			cooling = true;
-			setTimeout(() => (cooling = false), 1200);
+			cool();
 		}
 	}
 </script>
@@ -126,7 +134,15 @@
 		</button>
 	{/if}
 
-	{#if canSave && cash < match.extras.min_deposit}
+	{#if saved}
+		<p class="ok" role="status">Guardado: {money(saved)}. Rende {rate}% a cada vez sua.</p>
+		<Foot>
+			<div class="take">
+				{#if canSave && cash >= match.extras.min_deposit}<button class="btn ghost" disabled={busy || cooling} onclick={() => (saved = 0)}>Guardar mais</button>{/if}
+				<button class="btn pink" disabled={cooling} onclick={onclose}>Voltar ao jogo</button>
+			</div>
+		</Foot>
+	{:else if canSave && cash < match.extras.min_deposit}
 		<p class="note">Sem dinheiro para guardar: o mínimo é {money(match.extras.min_deposit)}.</p>
 	{:else if canSave}
 		<div class="save" in:fly={{ y: 8, duration: ms(200) }}>
@@ -149,14 +165,14 @@
 				aria-label="Quanto guardar"
 			/>
 			<p class="proj">Quando liberar, o cofrinho terá <b>{money(after)}</b>.</p>
-		</div>
-		<!-- The warnings go with the button, so they are seen whenever it is. -->
-		<Foot>
 			{#if cofre > 0}
 				<p class="warn">Guardar trava de novo tudo: os {money(cofre)} que já estão aí também ficam presos por {turns} vezes.</p>
 			{/if}
+		</div>
+		<!-- One short warning at most goes with the button: more would cover the amounts. -->
+		<Foot>
 			{#if cash - amount < LOW}
-				<p class="warn">Vai sobrar só {money(cash - amount)} na mão. Um aluguel pode te deixar devendo.</p>
+				<p class="warn">Vai sobrar só {money(cash - amount)} na mão: um aluguel te deixa devendo.</p>
 			{/if}
 			<button class="btn" class:pink={!canTake} class:ghost={canTake} disabled={busy || cooling} onclick={save}>Guardar {money(amount)}</button>
 		</Foot>
@@ -278,14 +294,17 @@
 		font-size: 24px;
 		color: #ffb3cc;
 	}
+	/* All in one line, so the slider under them stays clear of the button on a short phone. */
 	.chips {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 110px);
 		gap: 6px;
 	}
 	.chips button {
 		min-height: 44px;
-		padding: 0 12px;
+		padding: 0 4px;
+		white-space: nowrap;
 		border-radius: 999px;
 		border: 1px solid #5a3346;
 		background: #1f1418;
@@ -317,6 +336,7 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
+		height: auto;
 		white-space: normal;
 		line-height: 1.2;
 		min-height: 50px;
@@ -365,6 +385,13 @@
 		font-size: 13px;
 		line-height: 1.35;
 		color: #ffcf8a;
+	}
+	.ok {
+		margin: 0;
+		text-align: center;
+		font-size: 15px;
+		font-weight: 700;
+		color: #8fe3ac;
 	}
 	.note {
 		margin: 0;
