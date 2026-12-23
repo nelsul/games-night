@@ -116,7 +116,10 @@ type GearDef struct {
 	ID   string
 	Name string
 	Text string
-	Slot Slot
+	// Short names the piece in the tag the table shows while it adds to the total. Only the
+	// pieces that change what the table is worth have one.
+	Short string
+	Slot  Slot
 	// Rare armor only comes from guardians.
 	Rare bool
 }
@@ -124,8 +127,8 @@ type GearDef struct {
 var gearList = []GearDef{
 	{ID: gearHelm, Slot: SlotHead, Name: "Elmo de ferro", Text: "Você começa cada turno com 2 de escudo."},
 	{ID: gearHood, Slot: SlotHead, Name: "Capuz da sorte", Text: "O primeiro estouro de cada combate é perdoado: o dado repetido sai da mesa e o turno continua."},
-	{ID: gearHorns, Slot: SlotHead, Name: "Elmo de chifres", Text: "Depois de estourar, o seu próximo turno dá 8 de dano a mais."},
-	{ID: gearCrown, Slot: SlotHead, Rare: true, Name: "Coroa enferrujada", Text: "Parar com 4 dados ou mais na mesa dobra o dano."},
+	{ID: gearHorns, Slot: SlotHead, Name: "Elmo de chifres", Short: "Chifres", Text: "Depois de estourar, o seu próximo turno dá 12 de dano a mais."},
+	{ID: gearCrown, Slot: SlotHead, Rare: true, Name: "Coroa enferrujada", Short: "Coroa", Text: "Parar com 4 dados ou mais na mesa dobra o dano."},
 
 	{ID: gearCloak, Slot: SlotBody, Name: "Manto estrelado", Text: "Vencer um combate cura 3 de vida."},
 	{ID: gearMail, Slot: SlotBody, Name: "Cota de malha", Text: "Ao estourar, o escudo que estava na mesa ainda vale."},
@@ -133,14 +136,14 @@ var gearList = []GearDef{
 	{ID: gearPlate, Slot: SlotBody, Rare: true, Name: "Couraça do paladino", Text: "O escudo que sobra não some no fim do turno."},
 	{ID: gearScales, Slot: SlotBody, Rare: true, Name: "Escamas de dragão", Text: "12 de vida máxima a mais enquanto você vestir. Ao achar, cura 12."},
 
-	{ID: gearEdge, Slot: SlotHands, Name: "Manoplas afiadas", Text: "Cada dado de ataque na mesa vale 1 a mais."},
-	{ID: gearThief, Slot: SlotHands, Name: "Luvas de larápio", Text: "Cada 1 ou 2 na mesa vale 3 a mais."},
-	{ID: gearTwins, Slot: SlotHands, Name: "Braçadeiras gêmeas", Text: "Parar com exatamente 2 dados na mesa dá 4 de dano a mais."},
+	{ID: gearEdge, Slot: SlotHands, Name: "Manoplas afiadas", Short: "Afiadas", Text: "Cada dado de ataque na mesa vale 1 a mais."},
+	{ID: gearThief, Slot: SlotHands, Name: "Luvas de larápio", Short: "Larápio", Text: "Cada 1 ou 2 na mesa vale 3 a mais."},
+	{ID: gearTwins, Slot: SlotHands, Name: "Braçadeiras gêmeas", Short: "Gêmeas", Text: "Parar com exatamente 2 dados na mesa dá 4 de dano a mais."},
 	{ID: gearLuck, Slot: SlotHands, Rare: true, Name: "Luvas da sorte", Text: "Uma vez por turno, um dado que repetiria um valor rola de novo sozinho."},
-	{ID: gearGold, Slot: SlotHands, Rare: true, Name: "Manoplas douradas", Text: "Cada 6 na mesa vale 12."},
+	{ID: gearGold, Slot: SlotHands, Rare: true, Name: "Manoplas douradas", Short: "Douradas", Text: "Cada 6 na mesa vale 12."},
 
-	{ID: gearRun, Slot: SlotFeet, Name: "Botas de corrida", Text: "O primeiro dado de cada turno vale 2 a mais."},
-	{ID: gearClimb, Slot: SlotFeet, Name: "Botas de escalar", Text: "Parar com 3 valores seguidos na mesa (como 2, 3 e 4) dá 8 de dano a mais."},
+	{ID: gearRun, Slot: SlotFeet, Name: "Botas de corrida", Short: "Corrida", Text: "O primeiro dado de cada turno vale 2 a mais."},
+	{ID: gearClimb, Slot: SlotFeet, Name: "Botas de escalar", Short: "Escalar", Text: "Parar com 3 valores seguidos na mesa (como 2, 3 e 4) dá 8 de dano a mais."},
 	{ID: gearLeagues, Slot: SlotFeet, Rare: true, Name: "Botas de sete léguas", Text: "Sua mão tem 6 dados em vez de 5."},
 }
 

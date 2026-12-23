@@ -6,14 +6,14 @@ The rules live in `api/games/poco/engine.go` and everything a run is made of (he
 
 ## A turn
 
-1. The hero draws **5 dice** from the bag. The enemy shows what it will do after the hero's turn.
+1. The hero draws **5 dice** from the bag, a new hand every turn. The enemy shows what it will do after the hero's turn.
 2. The player rolls the dice of the hand **one at a time**, in any order. A rolled die goes to the table with the value it landed on.
 3. The player may **stop** at any time. The table then pays out: attack dice add their value to the damage, shield dice to the shield, and the enemy acts (its attack is reduced by the shield).
 4. Rolling a value that is **already on the table** busts the turn ("estourou"): the table is lost and the enemy still acts.
 
 A blank face (shown as `·`) is worth nothing and never repeats. Stones are values an enemy blocked for one turn: they count as already on the table. Shield is lost at the end of the turn. Dice played go to a discard pile and come back when the bag runs out.
 
-Every die shows its six faces, and the ones that would bust right now are struck in red, so the risk of each roll is in plain sight. Nothing is hidden from the player except the order of the dice still in the bag.
+Every die shows its six faces, and the ones that would bust right now are struck in red, so the risk of each roll is in plain sight. Under the table the player reads what stopping now would do: the damage, the shield, the healing, the life the enemy's turn would take (or that the hit wins, or that the hero falls), and what each piece of armor is adding. Nothing is hidden from the player except the order of the dice still in the bag.
 
 ## Heroes
 
@@ -25,7 +25,7 @@ Every die shows its six faces, and the ones that would bust right now are struck
 
 ## Armor
 
-Four slots: **elmo**, **peitoral**, **luvas** and **botas**, one piece each. A piece changes a rule in the hero's favor while it is worn, and the hero is drawn more armored the more pieces they wear (one, two or three, all four). A new piece for a slot already in use can be worn at once or kept in the pack; what is worn can be changed **between fights**, never in the middle of one. Rare pieces only come from guardians.
+Four slots: **elmo**, **peitoral**, **luvas** and **botas**, one piece each. A piece changes a rule in the hero's favor while it is worn, and the hero is drawn more armored the more pieces they wear (one, two or three, all four). Elmo de chifres gives 12 of damage on the turn after a bust. A new piece for a slot already in use can be worn at once or kept in the pack; what is worn can be changed **between fights**, never in the middle of one. Rare pieces only come from guardians.
 
 ## The well
 
@@ -36,6 +36,8 @@ Enemies repeat a fixed pattern of intents: hit, block values with stones, throw 
 ## Ending and score
 
 The run ends when the Dragão falls or the hero's life reaches zero. Each enemy beaten is worth 100 points; reaching the bottom adds 200 plus 5 per point of life left. Hard mode (a lobby option: enemies have a tenth more life and hit for 1 more) multiplies the score by 1.5.
+
+The best hit of a run ("Maior golpe", and the 30 that "Pancada" asks for) is the life a hit took: damage past the enemy's last point doesn't count.
 
 A run isn't ranked: the match history keeps whether the hero reached the bottom and the score.
 

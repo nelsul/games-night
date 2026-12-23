@@ -153,6 +153,63 @@ func TestStop(t *testing.T) {
 	}
 }
 
+// A hit counts for the best one only by the life it took: what goes past the creature's
+// last point doesn't earn "Pancada".
+func TestBestHitIsLifeTaken(t *testing.T) {
+	big := func(hp int) *State {
+		s := fight(t, "dragao")
+		for range 3 {
+			s.Table = append(s.Table, Placed{Die: s.addDie("besta"), Value: 11})
+		}
+		s.Enemy.HP = hp
+		act(t, s, Action{Type: "stop"})
+		return s
+	}
+	if s := big(20); s.Stats.BestHit != 20 || slices.Contains(s.earned(), achBigHit) {
+		t.Fatalf("33 of damage on 20 of life: best hit %d, earned %v", s.Stats.BestHit, s.earned())
+	}
+	if s := big(40); s.Stats.BestHit != 33 || !slices.Contains(s.earned(), achBigHit) {
+		t.Fatalf("33 of damage on 40 of life: best hit %d, earned %v", s.Stats.BestHit, s.earned())
+	}
+}
+
+// The view says what stopping now would cost, and it is what stopping then does.
+func TestFallout(t *testing.T) {
+	for _, c := range []struct {
+		name         string
+		foe, hp      int // life of the creature and of the hero
+		block        int
+		vals         []int // negative: a shield die
+		lost         int
+		kills, falls bool
+	}{
+		{"nothing on the table", 24, 40, 0, nil, 10, false, false},
+		{"shield on the table and shield from before", 24, 40, 2, []int{3, -4}, 4, false, false},
+		{"all of it blocked", 24, 40, 6, []int{-6}, 0, false, false},
+		{"the hit beats the creature first", 3, 4, 0, []int{3}, 0, true, false},
+		{"the creature beats the hero", 24, 4, 2, []int{3, -4}, 4, false, true},
+		{"one point of life left", 24, 5, 2, []int{3, -4}, 4, false, false},
+	} {
+		s := fight(t, "lobo")
+		s.Enemy.HP, s.Enemy.Step, s.HP, s.Block = c.foe, 1, c.hp, c.block
+		for _, v := range c.vals {
+			kind := dieSword
+			if v < 0 {
+				kind, v = dieShield, -v
+			}
+			s.Table = append(s.Table, Placed{Die: s.addDie(kind), Value: v})
+		}
+		got := ViewOf(s).Tally
+		if got.Lost != c.lost || got.Kills != c.kills || got.Falls != c.falls {
+			t.Errorf("%s: %+v", c.name, got)
+		}
+		act(t, s, Action{Type: "stop"})
+		if s.HP != c.hp-c.lost || (s.Phase == PhaseReward) != c.kills || (s.Phase == PhaseOver) != c.falls {
+			t.Errorf("%s: after stopping, life %d in phase %s", c.name, s.HP, s.Phase)
+		}
+	}
+}
+
 func TestShell(t *testing.T) {
 	s := fight(t, "armadura", "maca")
 	act(t, s, Action{Type: "roll", Die: s.Hand[0]})
@@ -200,19 +257,21 @@ func TestCharms(t *testing.T) {
 		vals   []int // negative: a shield die
 		damage int
 		shield int
+		tags   int
+		bonus  int // 0 for the crown, which doubles
 	}{
-		{"", []int{2, 6, -3}, 8, 3},
-		{gearEdge, []int{2, 6, -3}, 10, 3},
-		{gearThief, []int{2, 6, -1}, 11, 4},
-		{gearRun, []int{2, 6, -3}, 10, 3},
-		{gearRun, []int{-3, 6}, 6, 5},
-		{gearTwins, []int{2, 6}, 12, 0},
-		{gearTwins, []int{2, 6, 1}, 9, 0},
-		{gearGold, []int{6, -6}, 12, 12},
-		{gearClimb, []int{2, -3, 4}, 14, 3},
-		{gearClimb, []int{2, -3, 5}, 7, 3},
-		{gearCrown, []int{1, 2, 3, 4}, 20, 0},
-		{gearCrown, []int{1, 2, 3}, 6, 0},
+		{"", []int{2, 6, -3}, 8, 3, 0, 0},
+		{gearEdge, []int{2, 6, -3}, 10, 3, 1, 2},
+		{gearThief, []int{2, 6, -1}, 11, 4, 1, 6},
+		{gearRun, []int{2, 6, -3}, 10, 3, 1, 2},
+		{gearRun, []int{-3, 6}, 6, 5, 1, 2},
+		{gearTwins, []int{2, 6}, 12, 0, 1, 4},
+		{gearTwins, []int{2, 6, 1}, 9, 0, 0, 0},
+		{gearGold, []int{6, -6}, 12, 12, 1, 12},
+		{gearClimb, []int{2, -3, 4}, 14, 3, 1, 8},
+		{gearClimb, []int{2, -3, 5}, 7, 3, 0, 0},
+		{gearCrown, []int{1, 2, 3, 4}, 20, 0, 1, 0},
+		{gearCrown, []int{1, 2, 3}, 6, 0, 0, 0},
 	} {
 		s := fight(t, "goblin")
 		if c.charm != "" {
@@ -221,6 +280,11 @@ func TestCharms(t *testing.T) {
 		table(s, c.vals...)
 		if d, sh, _ := s.Tally(); d != c.damage || sh != c.shield {
 			t.Errorf("%s with %v: %d damage and %d shield; want %d and %d", c.charm, c.vals, d, sh, c.damage, c.shield)
+		}
+		// The tag on the table explains the difference the armor makes.
+		b := ViewOf(s).Tally.Bonuses
+		if len(b) != c.tags || (c.tags == 1 && (b[0].Gear != c.charm || b[0].Short == "" || b[0].Amount != c.bonus)) {
+			t.Errorf("%s with %v: bonuses %+v", c.charm, c.vals, b)
 		}
 	}
 
@@ -262,7 +326,7 @@ func TestCharms(t *testing.T) {
 		}
 		brick := slices.IndexFunc(s.Hand, func(id int) bool { return s.def(id).ID == "maca" })
 		act(t, s, Action{Type: "roll", Die: s.Hand[brick]})
-		if d, _, _ := s.Tally(); d != 5+8 {
+		if d, _, _ := s.Tally(); d != 5+12 {
 			t.Fatalf("revenge turn deals %d", d)
 		}
 		act(t, s, Action{Type: "stop"})

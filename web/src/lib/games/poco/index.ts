@@ -23,7 +23,8 @@ export const info: GameInfo = {
 	howTo: [
 		'Escolha quem desce: o Cavaleiro, a Arqueira ou o Mago. Cada um tem sua vida, seus dados e uma peça de armadura.',
 		'No seu turno, toque num dado da mão para rolar. Ele vai para a mesa com o valor que saiu.',
-		'Pare quando quiser: dados de ataque viram dano no inimigo, dados de escudo seguram o golpe que ele já avisou que vai dar.',
+		'Pare quando quiser: dados de ataque viram dano no inimigo, dados de escudo seguram o golpe que ele já avisou que vai dar. O escudo que sobra some no fim do turno, e a cada turno você recebe outra mão.',
+		'Cada inimigo repete sempre a mesma sequência de jogadas: depois de uma volta, você já sabe o que vem.',
 		'Se sair um valor que já está na mesa, o turno estoura: você perde tudo o que estava na mesa e o inimigo ainda ataca. Cada dado mostra as faces que tem, e quais delas estourariam agora.',
 		'Depois de cada inimigo, escolha um prêmio: um dado novo, uma peça de armadura, um pouco de vida ou jogar fora um dado fraco. Elmo, peitoral, luvas e botas: cada peça muda uma regra a seu favor, e você troca o que veste entre um combate e outro.',
 		'Os andares 3, 6 e 9 têm guardiões, que dão armaduras raras. A descida acaba com o Dragão vencido ou quando a sua vida chega a zero. Cada inimigo vencido vale 100 pontos; chegar ao fundo dá bônus pela vida que sobrou.'

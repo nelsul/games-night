@@ -97,6 +97,20 @@ export interface GameEvent {
 	values?: number[];
 }
 
+/** What stopping now would do. */
+export interface Tally {
+	damage: number;
+	shield: number;
+	heal: number;
+	/** The life the enemy's turn would then take. */
+	lost: number;
+	/** The hit beats the enemy, who never gets that turn; or that turn beats the hero. */
+	kills: boolean;
+	falls: boolean;
+	/** What the armor adds to these numbers; an amount of 0 is the damage doubled. */
+	bonuses: { gear: string; name: string; short: string; amount: number }[];
+}
+
 export interface Stats {
 	cleared: number;
 	turns: number;
@@ -123,7 +137,7 @@ export interface MatchView {
 	hand: Die[];
 	table: Die[];
 	stones: number[];
-	tally: { damage: number; shield: number; heal: number };
+	tally: Tally;
 	left: number;
 	used: number;
 	bag: Die[];
@@ -134,7 +148,6 @@ export interface MatchView {
 	can_toss: boolean;
 	hood_ready: boolean;
 	luck_ready: boolean;
-	revenge: boolean;
 	won: boolean;
 	score: number;
 	stats: Stats;
@@ -154,3 +167,6 @@ export const kindName: Record<Kind, string> = {
 	cura: 'Cura',
 	entulho: 'Entulho'
 };
+
+/** A die's name in the hand, where six of them leave room for one short word. */
+export const handName = (d: Die) => (d.def === 'escudo-torre' ? 'Torre' : d.name);

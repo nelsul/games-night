@@ -26,18 +26,20 @@
 	import { api, ApiError, type Room } from '$lib/api';
 	import { dialog } from '$lib/dialog';
 	import Icon from '$lib/components/Icon.svelte';
-	import { kindName, type Die, type Gear, type MatchView, type Option } from './types';
+	import { handName, kindName, type Die, type Gear, type MatchView, type Option } from './types';
 
 	let {
 		room,
 		match,
 		onroom,
-		onleave
+		onleave,
+		onmoment
 	}: {
 		room: Room;
 		match: MatchView;
 		onroom: (r: Room) => void;
 		onleave: () => void;
+		onmoment?: (on: boolean) => void;
 	} = $props();
 
 	// `shown` is what is on screen: the server's view, or a step on the way to it while the
@@ -52,17 +54,29 @@
 	let sheet = $state<'' | 'bag' | 'toss' | 'help' | 'quit' | 'gear' | 'foe' | 'swap'>('');
 	// The reward a sheet is asking about: which die to throw away, or whether to wear a piece.
 	let pending = $state(0);
+	let tossing = $state(''); // the kind of die picked to be thrown away
 
 	// What the events light up for a moment.
 	let rolling = $state(0); // the die that is tumbling
 	let deadDie = $state(0); // the die that repeated a value
+	let clash = $state(0); // the value it repeated: the one it hit is marked too
 	let bust = $state(false);
 	let foeHurt = $state(false);
 	let foeLunge = $state(false);
 	let foeGone = $state(false);
 	let meHurt = $state(false);
 	let meLunge = $state(false);
+	let meDown = $state(false); // the hero falls
+	let slain = $state(false); // the dragon falls
+	// The turn is being played out (the blows): the table's numbers and the button wait.
+	let resolving = $state(false);
 	let note = $state('');
+	// The way down to a floor, over the whole screen.
+	type Way = { floor: number; layer: string; boss: { id: string; name: string } | null };
+	let way = $state<Way | null>(null);
+	let sinking = $state(false); // the floor above goes up and away
+	let arriving = $state(false); // the new one comes up from below
+	let points = $state(untrack(() => match.score)); // the score as it counts up
 	type Float = { id: number; where: 'foe' | 'me'; text: string; tone: 'bad' | 'good' | 'info' };
 	let floats = $state<Float[]>([]);
 	let floatSeq = 0;
@@ -71,9 +85,81 @@
 	const foe = $derived(shown.enemy);
 	const floors = $derived(Array.from({ length: shown.floors }, (_, i) => i + 1));
 	// Values already on the table, as dice or as stones: the faces that would bust.
-	const taken = $derived(new Set([...shown.stones, ...shown.table.map((d) => d.value)].filter((v) => v > 0)));
+	// A die still in the air isn't one of them, or the hand would tell what it is about to land on.
+	const taken = $derived(new Set([...shown.stones, ...shown.table.filter((d) => d.id !== rolling).map((d) => d.value)].filter((v) => v > 0)));
 
-	const pause = (n: number) => new Promise<void>((r) => setTimeout(r, reducedMotion ? n / 2 : n));
+	const wait = (n: number) => new Promise<void>((r) => setTimeout(r, n));
+	const pause = (n: number) => wait(reducedMotion ? n / 2 : n);
+	// A screen, a sheet or a list that just appeared puts its buttons right under the finger that
+	// brought it: for a moment every tap is taken as the second one of a pair, and dropped (guard).
+	const NEWBORN = 600;
+	let bornAt = performance.now();
+	let turnAt = 0;
+	const born = () => (bornAt = performance.now());
+	function guard(e: MouseEvent) {
+		const at = e.target instanceof Element ? e.target : null;
+		// The scenes have a rule of their own (skip).
+		if (performance.now() - bornAt >= NEWBORN || !at?.closest('.po') || at.closest('.way, .tap')) return;
+		e.preventDefault();
+		e.stopPropagation();
+	}
+	$effect(() => {
+		void sheet;
+		born();
+	});
+
+	// Scenes: the way down, the hero's fall, the dragon's. A tap anywhere skips the rest of
+	// one, but not the second tap of the pair that started it.
+	const AGAIN = 400;
+	let scene = $state(false);
+	let sceneAt = 0;
+	let skipped = false;
+	let cut: (() => void) | null = null;
+	function hold(n: number) {
+		if (!scene) {
+			scene = true;
+			skipped = false;
+			sceneAt = performance.now();
+		}
+		if (skipped) return Promise.resolve();
+		return new Promise<void>((done) => {
+			const timer = setTimeout(() => cut?.(), reducedMotion ? n / 2 : n);
+			cut = () => {
+				clearTimeout(timer);
+				cut = null;
+				done();
+			};
+		});
+	}
+	function skip() {
+		if (performance.now() - sceneAt < AGAIN) return;
+		skipped = true;
+		cut?.();
+	}
+
+	// The end: nothing covers it, the achievements included, until the points have counted up.
+	let counting = $state(false);
+	const finale = $derived((match.phase === 'over' && shown.phase !== 'over') || counting);
+	$effect(() => onmoment?.(finale));
+	let countFrame = 0;
+	function countUp(total: number) {
+		cancelAnimationFrame(countFrame);
+		if (reducedMotion || !total) {
+			points = total;
+			return;
+		}
+		points = 0;
+		counting = true;
+		const from = performance.now();
+		const step = (now: number) => {
+			const t = Math.min(1, Math.max(0, now - from - 250) / 900);
+			points = Math.round(total * cubicOut(t));
+			if (t < 1) countFrame = requestAnimationFrame(step);
+			else counting = false;
+		};
+		countFrame = requestAnimationFrame(step);
+	}
+	$effect(() => () => cancelAnimationFrame(countFrame));
 	// Die.svelte's tumble: how long it takes, and when in it the die hits the table.
 	const TUMBLE = 820;
 	const LANDS = 640;
@@ -85,8 +171,10 @@
 	}
 
 	function clearFx() {
-		rolling = deadDie = 0;
-		bust = foeHurt = foeLunge = foeGone = meHurt = meLunge = false;
+		rolling = deadDie = clash = 0;
+		bust = foeHurt = foeLunge = foeGone = meHurt = meLunge = meDown = slain = resolving = false;
+		sinking = arriving = scene = false;
+		way = null;
 		note = '';
 	}
 
@@ -111,14 +199,20 @@
 		runId++;
 		playing = false;
 		clearFx();
+		cancelAnimationFrame(countFrame);
+		counting = false;
 		shown = next;
+		points = next.score;
+		born();
 	}
 
 	async function play(next: MatchView) {
 		const run = ++runId;
+		const from = shown.phase;
 		playing = true;
 		for (const e of next.events) {
 			const last = shown.table[shown.table.length - 1];
+			if (shown.phase === 'fight' && e.type !== 'roll' && e.type !== 'reroll' && e.type !== 'forgiven') resolving = true;
 			switch (e.type) {
 				case 'roll': {
 					const i = shown.hand.findIndex((d) => d.id === e.die);
@@ -139,36 +233,44 @@
 				case 'reroll':
 					if (!last) break;
 					deadDie = last.id;
+					clash = last.value;
+					shown.luck_ready = false;
 					note = 'Luvas da sorte: esse dado rola de novo';
 					sfx.charm();
 					await pause(650);
-					deadDie = 0;
+					deadDie = clash = 0;
 					last.value = e.value ?? 0;
 					rolling = last.id;
 					sfx.roll();
 					await pause(TUMBLE + 90);
 					rolling = 0;
+					note = '';
 					break;
 				case 'forgiven':
 					if (!last) break;
 					deadDie = last.id;
+					clash = last.value;
+					shown.hood_ready = false;
 					note = 'Capuz da sorte: esse não contou';
 					sfx.charm();
 					haptic('select');
 					await pause(900);
 					shown.table.pop();
-					deadDie = 0;
+					deadDie = clash = 0;
+					note = '';
 					break;
 				case 'bust':
-					if (last) deadDie = last.id;
+					if (last) {
+						deadDie = last.id;
+						clash = last.value;
+					}
 					bust = true;
 					sfx.bust();
 					haptic('warning');
 					await pause(1100);
 					bust = false;
-					deadDie = 0;
+					deadDie = clash = 0;
 					shown.table = [];
-					shown.tally = { damage: 0, shield: 0, heal: 0 };
 					break;
 				case 'shield':
 					shown.block += e.amount ?? 0;
@@ -196,6 +298,18 @@
 					foeHurt = meLunge = false;
 					break;
 				case 'kill':
+					if (next.won) {
+						// The dragon doesn't go like the others: it shakes the well, then comes down.
+						slain = true;
+						sfx.growl();
+						haptic('warning');
+						await hold(950);
+						if (run !== runId) return;
+						sfx.kill();
+						haptic('thud');
+						await hold(850);
+						break;
+					}
 					foeGone = true;
 					sfx.kill();
 					haptic('success');
@@ -205,6 +319,7 @@
 					foeLunge = true;
 					sfx.whoosh();
 					await pause(240);
+					shown.table = [];
 					shown.block = Math.max(0, shown.block - (e.value ?? 0));
 					if (e.amount) {
 						shown.hp = Math.max(0, shown.hp - e.amount);
@@ -217,7 +332,7 @@
 						sfx.block();
 						haptic('tap');
 					}
-					await pause(620);
+					await pause(shown.hp ? 620 : 380);
 					foeLunge = meHurt = false;
 					break;
 				case 'thorns':
@@ -246,13 +361,31 @@
 					sfx.stones();
 					await pause(320);
 					break;
-				case 'floor':
+				case 'floor': {
+					// Down to the next floor, always the last thing an action does. The new fight is
+					// put on screen behind the scene.
+					const boss = next.enemy?.guardian ? { id: next.enemy.id, name: next.enemy.name } : null;
 					sfx.stairs();
+					sinking = true;
+					way = { floor: next.floor, layer: next.layer, boss };
+					await hold(280);
+					if (run !== runId) return;
+					shown = next;
+					sinking = false;
+					window.scrollTo({ top: 0 });
+					if (boss) {
+						sfx.growl();
+						haptic('thud');
+					}
+					await hold(boss ? 1300 : 480);
+					if (run !== runId) return;
 					break;
+				}
 				case 'dead':
+					meDown = true;
 					sfx.lose();
 					haptic('warning');
-					await pause(500);
+					await hold(1000);
 					break;
 				case 'won':
 					sfx.win();
@@ -261,9 +394,24 @@
 			}
 			if (run !== runId) return;
 		}
+		const turned = resolving;
 		clearFx();
 		shown = next;
 		playing = false;
+		if (turned) turnAt = performance.now();
+		if (next.phase === 'over') countUp(next.score);
+		// Another screen, or the same rewards with the armor changed.
+		if (next.phase !== from || from === 'reward') born();
+		if (next.phase === 'fight' && from !== 'fight') {
+			arriving = true;
+			setTimeout(() => (arriving = false), 450);
+		}
+	}
+
+	function stop() {
+		// With nothing on the table this ends the turn at once: not on a tap left over from the last one.
+		if (!shown.table.length && performance.now() - turnAt < NEWBORN) return;
+		act({ type: 'stop' });
 	}
 
 	async function act(action: Record<string, unknown>) {
@@ -284,6 +432,7 @@
 		if (o.type === 'toss' || (o.type === 'gear' && o.replaces)) {
 			// One more question first: which die goes, or whether the new piece goes on now.
 			pending = i;
+			tossing = '';
 			sheet = o.type === 'toss' ? 'toss' : 'swap';
 			return;
 		}
@@ -292,7 +441,9 @@
 		act({ type: 'pick', choice: i });
 	}
 
-	function toss(d: Die) {
+	function toss() {
+		const d = shown.bag.find((o) => o.def === tossing);
+		if (!d) return;
 		sheet = '';
 		act({ type: 'pick', choice: pending, die: d.id });
 	}
@@ -380,7 +531,16 @@
 		return () => document.removeEventListener('visibilitychange', onhide);
 	});
 
+	// Smaller dice on a short phone: five of them and a stone still share one row.
+	let tall = $state(800);
+	const short = $derived(tall <= 640);
+	const dieSize = $derived(short ? 44 : 54);
+	const endSize = $derived(short ? 80 : 116);
+	// The horned helm may hit with nothing on the table: that is stopping, not giving the turn away.
+	const pays = $derived(shown.table.length > 0 || shown.tally.damage > 0);
+
 	const bagGroups = $derived(grouped(shown.bag));
+	const wears = (id: string) => shown.worn.some((w) => w.gear?.id === id);
 
 	const rollLabel = (d: Die) =>
 		`${d.name}, ${kindName[d.kind].toLowerCase()}, faces ${d.faces.map((f) => (f === 0 ? 'lisa' : f)).join(', ')}. ` +
@@ -412,7 +572,7 @@
 {/snippet}
 
 {#snippet offerCard(o: Option, i: number)}
-	<button class="offer" class:rare={o.gear?.rare} disabled={locked} onclick={() => choose(o, i)} in:fly={{ y: 18, duration: ms(260), delay: ms(80 * i), easing: cubicOut }}>
+	<button class="offer" class:rare={o.gear?.rare} class:wait={busy} disabled={locked} onclick={() => choose(o, i)} in:fly={{ y: 18, duration: ms(260), delay: ms(80 * i), easing: cubicOut }}>
 		{#if o.type === 'die' && o.die}
 			<DieTile kind={o.die.kind} def={o.die.def} size={52} />
 			<span class="offer-text">
@@ -447,9 +607,14 @@
 	</button>
 {/snippet}
 
-<svelte:window onpointerdown={wake} />
+<!-- A piece of armor that forgives a repeat: whether it still has it to give. -->
+{#snippet charm(id: string, ready: boolean, short: string, label: string)}
+	<span class="perk" class:spent={!ready} role="img" aria-label={label}><GearIcon {id} size={16} />{short}</span>
+{/snippet}
 
-<div class="po" class:shake={bust}>
+<svelte:window onpointerdown={wake} onclickcapture={guard} bind:innerHeight={tall} />
+
+<div class="po" class:shake={bust} class:sinking class:arriving>
 	<header class="bar">
 		<a href="/" aria-label="Voltar ao início"><Icon name="back" /></a>
 		<Title size={30} />
@@ -481,10 +646,10 @@
 	{#if shown.phase === 'hero'}
 		<section class="pick" in:fade={{ duration: ms(200) }}>
 			<h2>Quem desce o poço?</h2>
-			<p class="lead">Cada herói leva os seus dados e já veste uma peça de armadura.</p>
+			<p class="lead">Cada um leva seus dados e já veste uma peça.</p>
 			<div class="offers">
 				{#each shown.heroes as h, i (h.id)}
-					<button class="offer hero-card" disabled={locked} onclick={() => act({ type: 'pick', choice: i })} in:fly={{ y: 18, duration: ms(260), delay: ms(80 * i), easing: cubicOut }}>
+					<button class="offer hero-card" class:wait={busy} disabled={locked} onclick={() => act({ type: 'pick', choice: i })} in:fly={{ y: 18, duration: ms(260), delay: ms(80 * i), easing: cubicOut }}>
 						<span class="hero-fig">
 							<Hero hero={h.id} size={104} label={h.name} />
 						</span>
@@ -494,7 +659,7 @@
 							<small>{h.text}</small>
 							<span class="kit">
 								{#each grouped(h.dice) as g (g.die.def)}
-									<span><DieTile kind={g.die.kind} def={g.die.def} size={24} />{g.count} {g.die.name}</span>
+									<span><DieTile kind={g.die.kind} def={g.die.def} size={24} />{g.count} {g.die.name}{g.count > 1 ? 's' : ''}</span>
 								{/each}
 							</span>
 						</span>
@@ -504,8 +669,8 @@
 			<p class="tip">Lá embaixo: role um dado por vez e pare quando quiser. Valor repetido na mesa estoura o turno.</p>
 		</section>
 	{:else if shown.phase === 'fight' && foe}
-		<section class="stage" aria-label="Combate">
-			<div class="side me" class:hurt={meHurt} class:lunge={meLunge}>
+		<section class="stage" class:quake={slain} class:dusk={meDown} aria-label="Combate">
+			<div class="side me" class:hurt={meHurt} class:lunge={meLunge} class:down={meDown}>
 				<div class="plate">
 					<p class="who">
 						<b>{shown.hero_name}</b>
@@ -516,7 +681,7 @@
 				<button class="figure" onclick={() => (sheet = 'gear')} aria-label="Ver a sua armadura">{@render heroFig(0)}</button>
 				{#each floats.filter((f) => f.where === 'me') as f (f.id)}<span class="float {f.tone}" aria-hidden="true">{f.text}</span>{/each}
 			</div>
-			<div class="side foe" class:boss={foe.guardian} class:hurt={foeHurt} class:lunge={foeLunge} class:gone={foeGone}>
+			<div class="side foe" class:boss={foe.guardian} class:hurt={foeHurt} class:lunge={foeLunge} class:gone={foeGone} class:slain>
 				<div class="plate">
 					<p class="who">
 						<b>{foe.name}</b>
@@ -536,35 +701,62 @@
 		<p class="intent">
 			<span>{foe.guardian ? 'O guardião vai' : 'Vai'}</span>
 			{#if foe.intent.atk}<b class="atk">bater {foe.intent.atk}</b>{/if}
-			{#if foe.intent.stones}<b>pôr {foe.intent.stones} {foe.intent.stones > 1 ? 'pedras' : 'pedra'} na mesa</b>{/if}
-			{#if foe.intent.junk}<b>jogar entulho na sua bolsa</b>{/if}
+			{#if foe.intent.stones}<b>pôr {foe.intent.stones} {foe.intent.stones > 1 ? 'pedras' : 'pedra'}{short ? '' : ' na mesa'}</b>{/if}
+			{#if foe.intent.junk}<b>jogar entulho{short ? '' : ' na sua bolsa'}</b>{/if}
 			{#if foe.intent.heal}<b>recuperar {foe.intent.heal}</b>{/if}
-			{#if foe.intent.rage}<b>ficar mais bravo (+{foe.intent.rage})</b>{/if}
+			{#if foe.intent.rage}<b>ficar {short ? '' : 'mais '}bravo (+{foe.intent.rage})</b>{/if}
 		</p>
 
 		<section class="table" class:bust aria-label="Mesa">
 			<div class="slots">
 				{#each shown.stones as v (`s${v}`)}
-					<span class="stone" role="img" aria-label="Pedra no {v}: esse valor já conta como repetido" in:scale={{ duration: ms(240), easing: backOut }}>{v}</span>
+					<span class="stone" class:hit={clash === v} role="img" aria-label="Pedra no {v}: esse valor já conta como repetido" in:scale={{ duration: ms(240), easing: backOut }}>{v}</span>
 				{/each}
 				{#each shown.table as d (d.id)}
-					<span class="slot" animate:flip={{ duration: ms(200) }} out:fly={{ y: -50, duration: ms(260) }} role="img" aria-label="{d.name}: {d.value === 0 ? 'face lisa' : d.value}">
-						<DieTile kind={d.kind} value={d.value} faces={d.faces} size={54} tumbling={rolling === d.id} dead={deadDie === d.id} />
+					<span class="slot" animate:flip={{ duration: ms(200) }} out:fly={{ y: -50, duration: ms(260) }} role="img" aria-label="{d.name}: {rolling === d.id ? 'rolando' : d.value === 0 ? 'face lisa' : d.value}">
+						<DieTile kind={d.kind} value={d.value} faces={d.faces} size={dieSize} tumbling={rolling === d.id} dead={deadDie === d.id || (clash > 0 && d.value === clash)} />
 					</span>
 				{/each}
 				{#if !shown.table.length && !shown.stones.length && !playing}
 					<p class="hint">Toque num dado para rolar. Se sair um valor que já está na mesa, o turno estoura.</p>
 				{/if}
 			</div>
-			{#if bust}<p class="boom" role="status" in:scale={{ start: 1.6, duration: ms(260), easing: backOut }}>Estourou!</p>{/if}
-			{#if note}<p class="note" role="status" in:fly={{ y: 8, duration: ms(180) }}>{note}</p>{/if}
-			<p class="tally" aria-live="polite">
-				<span>Se parar agora</span>
-				<b class="atk" aria-label="{shown.tally.damage} de dano"><KindIcon kind="ataque" size={15} />{shown.tally.damage}</b>
-				<b class="def" aria-label="{shown.tally.shield} de escudo"><KindIcon kind="escudo" size={15} />{shown.tally.shield}</b>
-				{#if shown.tally.heal}<b class="heal" aria-label="{shown.tally.heal} de cura"><KindIcon kind="cura" size={15} />{shown.tally.heal}</b>{/if}
-				{#if shown.revenge}<em>Revanche</em>{/if}
-			</p>
+			<!-- Under the dice, never over them: what stopping is worth, or what just happened. -->
+			<div class="foot">
+				<div class="sums" class:off={resolving || !!note}>
+					<p class="tally" aria-live="polite">
+						<span>Se parar agora</span>
+						<b class="atk" aria-label="{shown.tally.damage} de dano"><KindIcon kind="ataque" size={15} />{shown.tally.damage}</b>
+						<b class="def" aria-label="{shown.tally.shield} de escudo"><KindIcon kind="escudo" size={15} />{shown.tally.shield}</b>
+						{#if shown.tally.heal}<b class="heal" aria-label="{shown.tally.heal} de cura"><KindIcon kind="cura" size={15} />{shown.tally.heal}</b>{/if}
+						{#if shown.tally.kills}
+							<em class="kills">e vence</em>
+						{:else if shown.tally.falls}
+							<em class="falls">você cai</em>
+						{:else}
+							<em>perde {shown.tally.lost}{shown.tally.heal ? '' : ' de vida'}</em>
+						{/if}
+					</p>
+					<p class="perks">
+						{#if wears('capuz-da-sorte')}
+							{@render charm('capuz-da-sorte', shown.hood_ready, shown.hood_ready ? 'Capuz pronto' : 'Capuz gasto', shown.hood_ready ? 'Capuz da sorte: ainda perdoa um estouro neste combate' : 'Capuz da sorte: já perdoou um estouro neste combate')}
+						{/if}
+						{#if wears('luvas-da-sorte')}
+							{@render charm('luvas-da-sorte', shown.luck_ready, shown.luck_ready ? 'Luvas prontas' : 'Luvas gastas', shown.luck_ready ? 'Luvas da sorte: ainda rolam de novo um dado neste turno' : 'Luvas da sorte: já rolaram um dado de novo neste turno')}
+						{/if}
+						{#each shown.tally.bonuses as b (b.gear)}
+							<span class="perk plus" role="img" aria-label="{b.name}: {b.amount ? `mais ${b.amount}` : 'dano em dobro'}" in:scale={{ start: 0.7, duration: ms(200), easing: backOut }}>
+								<GearIcon id={b.gear} size={16} />{b.short} {b.amount ? `+${b.amount}` : '×2'}
+							</span>
+						{/each}
+					</p>
+				</div>
+				{#if bust}
+					<p class="boom" role="status" in:scale={{ start: 1.6, duration: ms(260), easing: backOut }}>Estourou!</p>
+				{:else if note}
+					<p class="note" role="status" in:fly={{ y: 8, duration: ms(180) }}><span>{note}</span></p>
+				{/if}
+			</div>
 		</section>
 
 		<section class="hand" aria-label="Sua mão">
@@ -580,7 +772,7 @@
 					in:fly={{ y: 30, duration: ms(240), easing: cubicOut }}
 				>
 					<DieTile kind={d.kind} def={d.def} size={48} />
-					<span class="hd-name">{d.name}</span>
+					<span class="hd-name">{handName(d)}</span>
 					{#if d.kind !== 'entulho'}{@render faces(d, true)}{/if}
 				</button>
 			{/each}
@@ -590,8 +782,8 @@
 		<div class="actions">
 			<button class="bag" onclick={() => (sheet = 'bag')}><b>Bolsa</b><small>{shown.left} para sair</small></button>
 			<button class="bag" onclick={() => (sheet = 'gear')}><b>Armadura</b><small>{wornCount} de {shown.worn.length}</small></button>
-			<button class="stop" disabled={locked} onclick={() => act({ type: 'stop' })}>
-				{shown.table.length ? 'Parar' : 'Passar'}
+			<button class="stop" class:pass={!pays} class:wait={resolving} disabled={locked} onclick={stop}>
+				{pays ? 'Parar' : 'Passar'}
 			</button>
 		</div>
 	{:else if shown.phase === 'reward'}
@@ -619,8 +811,8 @@
 	{:else if shown.phase === 'over'}
 		<section class="over" class:won={shown.won} in:fade={{ duration: ms(300) }}>
 			<div class="duel" aria-hidden="true">
-				<span class:fallen={!shown.won}>{@render heroFig(116)}</span>
-				{#if foe}<span class:fallen={shown.won}><Creature id={foe.id} size={116} /></span>{/if}
+				<span class:fallen={!shown.won}>{@render heroFig(endSize)}</span>
+				{#if foe}<span class:fallen={shown.won}><Creature id={foe.id} size={endSize} /></span>{/if}
 			</div>
 			<h2>{shown.won ? 'Você chegou ao fundo do poço!' : `Você caiu no andar ${shown.floor}`}</h2>
 			<p class="lead">
@@ -630,7 +822,7 @@
 					{foe.name} levou a melhor. O poço continua lá.
 				{/if}
 			</p>
-			<p class="score"><b>{shown.score}</b> pontos{#if shown.hard}<small> · modo difícil</small>{/if}</p>
+			<p class="score" aria-label="{shown.score} pontos"><b style="min-width: {String(shown.score).length * 0.56}em">{points}</b> pontos{#if shown.hard}<small>&nbsp;· modo difícil</small>{/if}</p>
 			<dl class="stats">
 				<div><dt>Inimigos vencidos</dt><dd>{shown.stats.cleared} de {shown.floors}</dd></div>
 				<div><dt>Turnos</dt><dd>{shown.stats.turns}</dd></div>
@@ -643,6 +835,17 @@
 			<button class="stop block" disabled={busy} onclick={again}>Descer de novo</button>
 			<button class="ghost block" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
 		</section>
+	{/if}
+
+	{#if way}
+		<button class="way" class:boss={way.boss} onclick={skip} aria-label="Andar {way.floor}, {way.boss ? `guardião: ${way.boss.name}` : way.layer}. Toque para pular" in:fade={{ duration: ms(240) }} out:fade={{ duration: ms(260) }}>
+			<span class="wall" aria-hidden="true"></span>
+			{#if way.boss}<span class="way-fig" aria-hidden="true"><Creature id={way.boss.id} size={170} /></span>{/if}
+			<span class="way-floor">Andar {way.floor}{way.boss ? ' · Guardião' : ''}</span>
+			<b>{way.boss ? way.boss.name : way.layer}</b>
+		</button>
+	{:else if scene}
+		<button class="tap" onclick={skip} aria-label="Pular"></button>
 	{/if}
 
 	{#if error}<p class="error" role="alert" in:fly={{ y: 8, duration: ms(200) }}>{error}</p>{/if}
@@ -666,6 +869,8 @@
 						<li><b>Pare</b> quando quiser: ataque vira dano no inimigo, escudo segura o golpe que ele avisou.</li>
 						<li>Saiu um valor que <b>já está na mesa</b>? O turno <b>estoura</b>: você perde a mesa e o inimigo ainda age.</li>
 						<li>As faces de cada dado aparecem embaixo dele. As riscadas em vermelho estourariam agora.</li>
+						<li>O escudo só segura <b>este</b> golpe: o que sobra some no fim do turno. A mão também muda: a cada turno você recebe outra.</li>
+						<li>Cada inimigo repete sempre a mesma sequência de jogadas: dá para se preparar para a próxima.</li>
 						<li>Face lisa (·) não vale nada, mas também nunca repete. Pedras são valores que o inimigo travou.</li>
 						<li>Depois de cada inimigo você escolhe um prêmio. <b>Armadura</b> se veste: uma peça por lugar, e dá para trocar entre um combate e outro.</li>
 						<li>São 9 andares; os guardiões ficam no 3, no 6 e no 9.</li>
@@ -673,7 +878,7 @@
 					<button class="ghost block" onclick={() => (sheet = '')}>Entendi</button>
 				{:else if sheet === 'foe' && foe}
 					<h2 id="po-sheet-title">{foe.name}</h2>
-					<div class="doll"><Creature id={foe.id} size={150} label={foe.name} /></div>
+					<div class="doll"><Creature id={foe.id} size={short ? 100 : 150} label={foe.name} /></div>
 					<p class="small">{foe.text}</p>
 					{#if foe.shell}<p class="small">Casco {foe.shell}: cada golpe seu tira {foe.shell} a menos.</p>{/if}
 					{#if foe.rage}<p class="small">Está batendo {foe.rage} a mais do que no começo.</p>{/if}
@@ -691,12 +896,28 @@
 						</ul>
 					{/if}
 					<p class="small">A peça que não ficar no corpo vai para a mochila. Dá para trocar de novo depois do próximo combate.</p>
-					<button class="stop block" onclick={() => takeGear(false)}>Vestir a nova</button>
-					<button class="ghost block" onclick={() => takeGear(true)}>Guardar na mochila</button>
-					<button class="link" onclick={() => (sheet = '')}>Voltar</button>
+					<div class="sheet-foot">
+						<button class="stop block" onclick={() => takeGear(false)}>Vestir a nova</button>
+						<button class="ghost block" onclick={() => takeGear(true)}>Guardar na mochila</button>
+						<button class="link" onclick={() => (sheet = '')}>Voltar</button>
+					</div>
 				{:else if sheet === 'gear'}
 					<h2 id="po-sheet-title">Sua armadura</h2>
-					<div class="doll">{@render heroFig(160)}</div>
+					<div class="doll">{@render heroFig(short ? 84 : 160)}</div>
+					<!-- What can be changed comes first: under four pieces nobody would find it. -->
+					{#if shown.pack.length}
+						<h3>Na mochila</h3>
+						<ul class="list">
+							{#each shown.pack as g (g.id)}
+								<li>
+									{@render gearRow(g)}
+									<button class="wear" disabled={!shown.can_wear || locked} onclick={() => (sfx.equip(), act({ type: 'wear', item: g.id }))}>Vestir</button>
+								</li>
+							{/each}
+						</ul>
+						{#if !shown.can_wear}<p class="small">Você troca de armadura entre um combate e outro.</p>{/if}
+						<h3>No corpo</h3>
+					{/if}
 					<ul class="list">
 						{#each shown.worn as w (w.slot)}
 							<li class:empty={!w.gear}>
@@ -709,18 +930,6 @@
 							</li>
 						{/each}
 					</ul>
-					{#if shown.pack.length}
-						<h3>Na mochila</h3>
-						<ul class="list">
-							{#each shown.pack as g (g.id)}
-								<li>
-									{@render gearRow(g)}
-									<button class="wear" disabled={!shown.can_wear || locked} onclick={() => (sfx.equip(), act({ type: 'wear', item: g.id }))}>Vestir</button>
-								</li>
-							{/each}
-						</ul>
-						{#if !shown.can_wear}<p class="small">Você troca de armadura entre um combate e outro.</p>{/if}
-					{/if}
 					<button class="ghost block" onclick={() => (sheet = '')}>Fechar</button>
 				{:else}
 					<h2 id="po-sheet-title">{sheet === 'toss' ? 'Qual dado sai da bolsa?' : 'Sua bolsa'}</h2>
@@ -734,7 +943,7 @@
 								<li>
 									<DieTile kind={g.die.kind} def={g.die.def} size={40} />
 									<span class="txt">
-										<b>{g.die.name}{#if g.count > 1}<i> ×{g.count}</i>{/if}</b>
+										<b>{g.die.name}{#if g.count > 1}<i>&nbsp;×{g.count}</i>{/if}</b>
 										<small>{kindName[g.die.kind]}. {g.die.text}</small>
 										{#if g.die.kind !== 'entulho'}{@render faces(g.die, false)}{/if}
 									</span>
@@ -743,18 +952,21 @@
 						</ul>
 						<button class="ghost block" onclick={() => (sheet = '')}>Fechar</button>
 					{:else}
-						<p class="small">O dado some da bolsa para o resto da descida.</p>
+						<p class="small">Escolha um: ele some da bolsa para o resto da descida.</p>
 						<ul class="list">
-							{#each shown.bag as d (d.id)}
+							{#each bagGroups as g (g.die.def)}
 								<li>
-									<button class="toss-row" onclick={() => toss(d)}>
-										<DieTile kind={d.kind} def={d.def} size={40} />
-										<span class="txt"><b>{d.name}</b><small>{kindName[d.kind]}</small>{@render faces(d, false)}</span>
+									<button class="toss-row" class:on={tossing === g.die.def} aria-pressed={tossing === g.die.def} onclick={() => ((tossing = g.die.def), sfx.tap())}>
+										<DieTile kind={g.die.kind} def={g.die.def} size={40} />
+										<span class="txt"><b>{g.die.name}{#if g.count > 1}<i>&nbsp;×{g.count}</i>{/if}</b><small>{kindName[g.die.kind]}</small>{@render faces(g.die, false)}</span>
 									</button>
 								</li>
 							{/each}
 						</ul>
-						<button class="ghost block" onclick={() => (sheet = '')}>Voltar</button>
+						<div class="sheet-foot">
+							<button class="stop block" disabled={!tossing} onclick={toss}>Jogar fora</button>
+							<button class="ghost block" onclick={() => (sheet = '')}>Voltar</button>
+						</div>
 					{/if}
 				{/if}
 			</div>
@@ -953,6 +1165,7 @@
 	/* What is inside is a sprite, sized as a share of the figure's height (art/Sprite.svelte). */
 	.figure > span {
 		display: grid;
+		grid-template-rows: 100%;
 		height: 100%;
 		align-items: end;
 	}
@@ -968,6 +1181,42 @@
 	.foe.gone .figure {
 		opacity: 0;
 		transform: translateY(18px) rotate(12deg) scale(0.9);
+	}
+	/* The hero falls on their back: down by half their height, up by half their width. */
+	.me.down .figure {
+		transform: translateY(50%) rotate(-84deg) translateX(50%);
+		filter: grayscale(0.8) brightness(0.75);
+		transition: transform 0.6s cubic-bezier(0.55, 0, 0.8, 0.5), filter 0.8s;
+	}
+	/* The dragon shakes, burning brighter, then comes down (1.8 s: see play). */
+	.foe.slain .figure {
+		transform-origin: 50% 100%;
+		animation: slain 1.8s both;
+	}
+	.foe.slain .life,
+	.foe.slain .who {
+		opacity: 0.4;
+		transition: opacity 0.6s;
+	}
+	/* The torch's light over the whole stage: it flares for the dragon, goes low for the hero. */
+	.stage::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		opacity: 0;
+	}
+	.stage.quake {
+		animation: quake 0.95s linear;
+	}
+	.stage.quake::after {
+		background: radial-gradient(70% 90% at 72% 65%, rgba(255, 190, 80, 0.75), transparent 75%);
+		animation: flare 1.8s both;
+	}
+	.stage.dusk::after {
+		background: #0a0504;
+		opacity: 0.5;
+		transition: opacity 0.9s;
 	}
 	.shield {
 		flex: none;
@@ -1093,6 +1342,10 @@
 		font-family: 'Lilita One', var(--display);
 		font-size: 24px;
 	}
+	.stone.hit {
+		background: linear-gradient(160deg, #ff5d5d, #a82525);
+		color: #fff;
+	}
 	.hint {
 		max-width: 30ch;
 		text-align: center;
@@ -1100,38 +1353,54 @@
 		line-height: 1.35;
 		color: var(--dim);
 	}
-	.boom {
+	/* Under the dice: the numbers, or a word about what just happened in their place. */
+	.foot {
+		position: relative;
+		min-height: 44px;
+		display: grid;
+	}
+	.sums {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		transition: opacity 0.15s;
+	}
+	.sums.off {
+		opacity: 0;
+	}
+	.boom,
+	.note {
 		position: absolute;
 		inset: 0;
 		display: grid;
 		place-items: center;
 		pointer-events: none;
+	}
+	.boom {
 		font-family: var(--title);
-		font-size: 54px;
+		font-size: 44px;
+		line-height: 1;
 		color: #fff;
 		text-shadow:
 			0 3px 0 #a82525,
 			0 0 24px rgba(255, 80, 80, 0.8);
-		transform: rotate(-6deg);
+		transform: rotate(-3deg);
 	}
-	.note {
-		position: absolute;
-		left: 50%;
-		top: 6px;
-		transform: translateX(-50%);
-		padding: 3px 12px;
+	.note span {
+		padding: 5px 14px;
 		border-radius: 999px;
 		background: var(--gold);
 		color: #1b1410;
 		font-size: 13px;
 		font-weight: 700;
-		white-space: nowrap;
 	}
 	.tally {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: center;
-		gap: 10px;
+		gap: 0 10px;
+		line-height: 22px;
 		font-size: 13px;
 		color: var(--dim);
 	}
@@ -1154,7 +1423,49 @@
 	.tally em {
 		font-style: normal;
 		font-weight: 700;
+		color: var(--ink);
+	}
+	.tally em.kills {
+		color: var(--good);
+	}
+	.tally em.falls {
+		padding: 0 9px;
+		border-radius: 999px;
+		background: var(--bad);
+		color: #2a0707;
+		font-weight: 800;
+	}
+	.perks {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 4px 6px;
+		min-height: 20px;
+	}
+	.perk {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		height: 20px;
+		padding: 0 8px 0 5px;
+		border-radius: 999px;
+		border: 1px solid var(--gold);
+		font-size: 11.5px;
+		font-weight: 700;
 		color: var(--gold);
+		white-space: nowrap;
+	}
+	.perk.plus {
+		background: color-mix(in srgb, var(--gold) 16%, transparent);
+	}
+	.perk.spent {
+		border-color: var(--edge);
+		border-style: dashed;
+		color: var(--dim);
+	}
+	.perk.spent :global(img) {
+		filter: grayscale(1);
+		opacity: 0.5;
 	}
 
 	/* ---- The hand ---- */
@@ -1287,7 +1598,19 @@
 		font-family: var(--title) !important;
 		font-size: 26px !important;
 		letter-spacing: 0.02em;
-		transition: transform 0.12s;
+		transition: transform 0.12s, opacity 0.2s;
+	}
+	/* Giving the turn away isn't what the button is for. */
+	.stop.pass {
+		border: 1px solid var(--edge);
+		background: var(--stone-2);
+		box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+		color: var(--ink) !important;
+	}
+	/* Not every locked moment: the button shouldn't blink with each roll. */
+	.stop.wait,
+	.sheet-foot .stop:disabled {
+		opacity: 0.4;
 	}
 	.stop:active:not(:disabled) {
 		transform: translateY(3px);
@@ -1386,7 +1709,7 @@
 	.offer:active:not(:disabled) {
 		transform: scale(0.98);
 	}
-	.offer:disabled {
+	.offer.wait {
 		opacity: 0.6;
 	}
 	.hero-fig {
@@ -1527,6 +1850,7 @@
 		justify-content: center;
 		gap: 34px;
 		width: 100%;
+		min-height: 136px;
 		padding: 8px 0 4px;
 		border-radius: 16px;
 		background: radial-gradient(60% 80% at 50% 40%, rgba(255, 170, 70, 0.2), transparent 70%);
@@ -1537,10 +1861,12 @@
 	.duel .fallen {
 		opacity: 0.45;
 		filter: grayscale(0.8);
-		transform: rotate(-80deg) translateX(-22px);
+		/* On the ground: down by half their height, up by half their width. */
+		transform: translateY(50%) rotate(-84deg) translateX(50%);
 	}
+	/* The dragon is as long as it is tall: a little smaller, or it reaches the title. */
 	.duel span:last-child.fallen {
-		transform: rotate(80deg) translateX(22px);
+		transform: translateY(50%) rotate(80deg) translateX(-50%) scale(0.8);
 	}
 	.over.won h2 {
 		color: var(--gold);
@@ -1556,6 +1882,8 @@
 		line-height: 1;
 		color: var(--ink);
 		margin-right: 6px;
+		display: inline-block;
+		text-align: right;
 	}
 	.stats {
 		width: 100%;
@@ -1679,6 +2007,21 @@
 		border: 1px solid var(--edge);
 		background: var(--stone);
 	}
+	.toss-row.on {
+		border-color: var(--gold);
+		background: color-mix(in srgb, var(--gold) 14%, var(--stone));
+	}
+	/* The button stays in sight under a long bag. */
+	.sheet-foot {
+		position: sticky;
+		bottom: calc(-16px - var(--safe-bottom));
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		margin: 0 -16px calc(-16px - var(--safe-bottom));
+		padding: 10px 16px calc(16px + var(--safe-bottom));
+		background: #241c16;
+	}
 	.wear {
 		flex: none;
 		align-self: center;
@@ -1692,6 +2035,155 @@
 	}
 	.wear:disabled {
 		opacity: 0.4;
+	}
+
+	/* ---- The way down ---- */
+	.way,
+	.tap {
+		position: fixed;
+		inset: 0;
+		z-index: 20;
+		max-width: 520px;
+		margin: 0 auto;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: none;
+	}
+	.way {
+		overflow: hidden;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		background: #120d0a;
+	}
+	/* The well's wall, going up past whoever goes down. */
+	.wall {
+		position: absolute;
+		inset: 0 0 -92px;
+		background:
+			repeating-linear-gradient(0deg, transparent 0 43px, rgba(0, 0, 0, 0.45) 43px 46px),
+			repeating-linear-gradient(90deg, transparent 0 88px, rgba(0, 0, 0, 0.3) 88px 92px),
+			#30251b;
+		mask-image: radial-gradient(75% 60% at 50% 46%, #000 20%, transparent 100%);
+		animation: wall 0.36s linear infinite;
+	}
+	.way-floor,
+	.way b,
+	.way-fig {
+		position: relative;
+		animation: come 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+	}
+	.way-floor {
+		font-size: 15px;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--gold);
+		animation-delay: 0.08s;
+	}
+	.way b {
+		font-family: var(--title);
+		font-weight: 400;
+		font-size: 44px;
+		line-height: 1;
+		animation-delay: 0.14s;
+	}
+	.way.boss b {
+		font-size: 56px;
+		color: #ff8f7a;
+	}
+	.way.boss .wall {
+		background-color: #3a1d16;
+	}
+	.way-fig {
+		margin-bottom: 10px;
+		filter: drop-shadow(0 0 26px rgba(255, 90, 50, 0.6));
+		animation: loom 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+	}
+	.sinking > :is(section, .actions, .intent) {
+		opacity: 0;
+		transform: translateY(-46px);
+		transition: transform 0.28s ease-in, opacity 0.28s;
+	}
+	.arriving > :is(section, .actions, .intent) {
+		animation: come 0.4s cubic-bezier(0.2, 0.9, 0.3, 1);
+	}
+	@keyframes wall {
+		to {
+			transform: translateY(-92px);
+		}
+	}
+	@keyframes come {
+		from {
+			opacity: 0;
+			transform: translateY(38px);
+		}
+	}
+	@keyframes loom {
+		from {
+			opacity: 0;
+			transform: translateY(30px) scale(0.7);
+		}
+	}
+	@keyframes slain {
+		0% {
+			transform: none;
+			filter: none;
+		}
+		6%,
+		18%,
+		30%,
+		42% {
+			transform: translateX(-5px) rotate(-2deg);
+		}
+		12%,
+		24%,
+		36%,
+		48% {
+			transform: translateX(5px) rotate(2deg);
+		}
+		50% {
+			transform: none;
+			filter: brightness(2.4) saturate(0.6);
+			opacity: 1;
+		}
+		62% {
+			filter: brightness(1.4) saturate(0.6);
+		}
+		88% {
+			opacity: 1;
+		}
+		100% {
+			transform: translate(-34px, 10px) rotate(64deg);
+			filter: grayscale(0.8) brightness(0.7);
+			opacity: 0;
+		}
+	}
+	@keyframes quake {
+		10%,
+		30%,
+		50%,
+		70%,
+		90% {
+			transform: translate(-3px, 2px);
+		}
+		20%,
+		40%,
+		60%,
+		80% {
+			transform: translate(3px, -2px);
+		}
+	}
+	@keyframes flare {
+		50% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+		}
 	}
 
 	.shake {
@@ -1731,10 +2223,25 @@
 		}
 		100% {
 			opacity: 0;
-			transform: translate(-50%, -30px);
+			transform: translate(-50%, var(--up, -30px));
 		}
 	}
 
+	/* A narrow phone: three tags in a row, and a whole name under each of six dice. */
+	@media (max-width: 389px) {
+		.perk {
+			gap: 3px;
+			padding: 0 6px 0 4px;
+			font-size: 11px;
+		}
+		.perks {
+			column-gap: 5px;
+		}
+		.hd-name {
+			font-size: 10.5px;
+			letter-spacing: -0.02em;
+		}
+	}
 	/* A short phone: smaller figures, so the hand and the button stay on screen. */
 	@media (max-height: 640px) {
 		.po {
@@ -1745,11 +2252,71 @@
 		}
 		.table {
 			min-height: 84px;
-			padding: 6px 10px;
+			padding: 6px 8px;
 			gap: 4px;
 		}
 		.slots {
 			min-height: 46px;
+			gap: 5px;
+		}
+		.stone {
+			width: 34px;
+			height: 34px;
+			font-size: 19px;
+		}
+		.foot {
+			min-height: 42px;
+		}
+		.sums {
+			gap: 2px;
+		}
+		.boom {
+			font-size: 38px;
+		}
+		.hd {
+			gap: 3px;
+			padding: 5px 2px 4px;
+		}
+		.stop,
+		.bag {
+			min-height: 50px;
+		}
+		/* Beside the figure, under the life it changes: there is no room to rise over it. */
+		.float {
+			top: 64px;
+			--up: -4px;
+		}
+		.sheet-card {
+			gap: 9px;
+			padding-top: 14px;
+		}
+		.sheet-foot {
+			gap: 4px;
+			padding-top: 6px;
+		}
+		.sheet-foot .link {
+			margin: -4px 0 -8px;
+		}
+		.doll {
+			padding: 6px 16px 4px;
+		}
+		/* The end: "Descer de novo" without scrolling. */
+		.over {
+			gap: 8px;
+			padding-top: 0;
+		}
+		.over h2 {
+			font-size: 28px;
+		}
+		.duel {
+			min-height: 94px;
+			padding: 4px 0 0;
+		}
+		.score b {
+			font-size: 38px;
+		}
+		.stats div {
+			padding: 6px 12px;
 		}
 		.hint {
 			font-size: 13px;
@@ -1777,11 +2344,29 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.shake,
-		.side.hurt .figure {
+		.side.hurt .figure,
+		.foe.slain .figure,
+		.stage.quake,
+		.stage.quake::after,
+		.wall,
+		.way-floor,
+		.way b,
+		.way-fig,
+		.arriving > :is(section, .actions, .intent) {
 			animation: none;
 		}
-		.figure {
+		.figure,
+		.me.down .figure,
+		.stage.dusk::after,
+		.sinking > :is(section, .actions, .intent) {
 			transition: none;
+		}
+		.sinking > :is(section, .actions, .intent) {
+			transform: none;
+		}
+		.foe.slain .figure {
+			opacity: 0.35;
+			filter: grayscale(0.8);
 		}
 	}
 </style>
