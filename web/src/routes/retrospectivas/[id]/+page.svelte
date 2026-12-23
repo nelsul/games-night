@@ -7,9 +7,10 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, untrack } from 'svelte';
+	import { fade, fly } from 'svelte/transition';
 	import { api, ApiError, type Retro, type RetroAward, type RetroFriend, type RetroMember } from '$lib/api';
 	import { dialog } from '$lib/dialog';
-	import { haptic, sound } from '$lib/feel.svelte';
+	import { haptic, ms, sound } from '$lib/feel.svelte';
 	import { inbox, refreshInbox } from '$lib/inbox.svelte';
 	import { inviteURL } from '$lib/invite-links';
 	import { shareSheet } from '$lib/native';
@@ -47,6 +48,9 @@
 	);
 	const onStage = $derived(retro?.stage_award_id ? (retro.awards.find((a) => a.id === retro?.stage_award_id) ?? null) : null);
 	const ranking = $derived(retro && status === 'done' ? podium(retro) : []);
+	// First to third place, with everyone who shares one. Someone alone in first stands in the middle.
+	const onPodium = $derived(ranking.filter((r) => r.place <= 3));
+	const soloFirst = $derived(ranking.length > 1 && ranking[1].place > 1);
 	const byId = $derived(new Map(retro?.members.map((m) => [m.id, m]) ?? []));
 
 	// Set when leaving the page on purpose (left, declined, deleted): a reload racing the
@@ -616,23 +620,22 @@
 			<div class="cols">
 				<div class="main">
 					{#if status === 'open'}
-						{#if isHost}
+						{#if isHost && retro.members.length < retro.min_members}
+							<!-- What can be done now comes first: closing the room takes this place once it's possible. -->
+							<section class="card action next" aria-labelledby="call-title">
+								<div>
+									<h2 id="call-title">Chame a galera</h2>
+									<p class="muted">Com mais gente na sala, dá para votar. Vá criando os prêmios.</p>
+								</div>
+								<button class="btn btn-primary small" onclick={openInvite}><Icon name="userplus" size={18} />Convidar</button>
+							</section>
+						{:else if isHost && !retro.awards.length}
+							<p class="card waiting">Crie pelo menos um prêmio. Depois você fecha a sala e a votação começa.</p>
+						{:else if isHost}
 							<section class="card action" aria-labelledby="close-title">
 								<h2 id="close-title"><Icon name="lock" size={20} />Fechar a sala</h2>
 								<p class="muted">Quando todo mundo tiver entrado e criado os prêmios, feche a sala: aí começa a votação.</p>
-								<button
-									class="btn btn-primary btn-block"
-									onclick={askClose}
-									disabled={retro.members.length < retro.min_members || !retro.awards.length}
-									aria-describedby="close-hint"
-								>
-									Fechar e abrir a votação
-								</button>
-								{#if retro.members.length < retro.min_members}
-									<p id="close-hint" class="hint">Chame pelo menos mais uma pessoa</p>
-								{:else if !retro.awards.length}
-									<p id="close-hint" class="hint">Crie pelo menos um prêmio</p>
-								{/if}
+								<button class="btn btn-primary btn-block" onclick={askClose}>Fechar e abrir a votação</button>
 							</section>
 						{:else}
 							<p class="card waiting">
@@ -792,9 +795,10 @@
 							<p class="muted">{retro.awards.length === 1 ? '1 prêmio entregue' : `${retro.awards.length} prêmios entregues`} · {people(retro.members.length)}</p>
 							{#if ranking.length}
 								<ol class="podium" aria-label="Quem mais levou prêmios">
-									{#each ranking.slice(0, 3) as r, i (r.user.id)}
-										<li class="place-{i + 1}">
-											<Avatar user={r.user} size={i === 0 ? 64 : 52} radius={i === 0 ? 32 : 26} />
+									{#each onPodium as r, i (r.user.id)}
+										{@const top = r.place === 1}
+										<li class:top style="--i: {i}; order: {soloFirst && i < 2 ? 1 - i : i}">
+											<Avatar user={r.user} size={top ? 64 : 52} radius={top ? 32 : 26} />
 											<strong>{r.user.id === me ? 'Você' : r.user.name.split(' ')[0]}</strong>
 											<span class="muted small">{r.wins === 1 ? '1 prêmio' : `${r.wins} prêmios`}</span>
 										</li>
@@ -885,8 +889,15 @@
 {/if}
 
 {#if showInvite && retro}
-	<div class="sheet" role="presentation">
-		<div class="sheet-card invite-card" role="dialog" aria-modal="true" aria-labelledby="invite-title" use:dialog={() => (showInvite = false)}>
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (showInvite = false)} transition:fade={{ duration: ms(150) }}>
+		<div
+			class="sheet-card invite-card"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="invite-title"
+			use:dialog={() => (showInvite = false)}
+			in:fly={{ y: 40, duration: ms(220) }}
+		>
 			<h2 id="invite-title">Convidar amigos</h2>
 			{#if friends === null}
 				<p class="muted">Carregando…</p>
@@ -924,8 +935,15 @@
 {/if}
 
 {#if renaming && retro}
-	<div class="sheet" role="presentation">
-		<div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="rename-title" use:dialog={() => (renaming = false)}>
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && !renameBusy && (renaming = false)} transition:fade={{ duration: ms(150) }}>
+		<div
+			class="sheet-card"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="rename-title"
+			use:dialog={() => (renaming = false)}
+			in:fly={{ y: 40, duration: ms(220) }}
+		>
 			<h2 id="rename-title">Renomear retrospectiva</h2>
 			<form class="rename" onsubmit={rename}>
 				<div class="field">
@@ -941,7 +959,7 @@
 {/if}
 
 {#if confirm}
-	<div class="sheet" role="presentation">
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && !confirmBusy && (confirm = null)} transition:fade={{ duration: ms(150) }}>
 		<div
 			class="sheet-card"
 			role="alertdialog"
@@ -951,6 +969,7 @@
 			use:dialog={() => {
 				if (!confirmBusy) confirm = null;
 			}}
+			in:fly={{ y: 40, duration: ms(220) }}
 		>
 			<h2 id="confirm-title">{confirm.title}</h2>
 			<p id="confirm-text" class="muted">{confirm.text}</p>
@@ -1119,6 +1138,19 @@
 		border-left: 3px solid var(--gold);
 		background: linear-gradient(100deg, rgba(227, 179, 65, 0.1), var(--surface) 70%);
 	}
+	.next {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.next p {
+		margin-top: 2px;
+		font-size: 14px;
+	}
+	.next .btn {
+		flex-shrink: 0;
+	}
 	.hint {
 		font-size: 13px;
 		color: var(--muted);
@@ -1203,9 +1235,9 @@
 		gap: 6px;
 	}
 	.chip {
-		min-height: 36px;
-		padding: 0 12px 0 9px;
-		border-radius: 18px;
+		min-height: 44px;
+		padding: 0 14px 0 11px;
+		border-radius: 22px;
 		border: 1px dashed var(--line-strong);
 		background: none;
 		color: var(--text-2);
@@ -1499,9 +1531,10 @@
 		margin: 14px 0 0;
 		padding: 0;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: flex-end;
 		justify-content: center;
-		gap: 18px;
+		gap: 14px 18px;
 	}
 	.podium li {
 		min-width: 0;
@@ -1511,6 +1544,7 @@
 		align-items: center;
 		gap: 3px;
 		animation: arrive 0.5s ease-out both;
+		animation-delay: calc(min(var(--i), 12) * 0.12s);
 	}
 	.podium strong {
 		max-width: 100%;
@@ -1523,21 +1557,10 @@
 		border-radius: 50%;
 		box-shadow: 0 0 0 2px var(--line-strong);
 	}
-	.podium .place-1 {
-		order: 2;
-	}
-	.podium .place-1 :global(.av) {
+	.podium .top :global(.av) {
 		box-shadow:
 			0 0 0 3px var(--gold),
 			0 0 22px rgba(227, 179, 65, 0.5);
-	}
-	.podium .place-2 {
-		order: 1;
-		animation-delay: 0.12s;
-	}
-	.podium .place-3 {
-		order: 3;
-		animation-delay: 0.24s;
 	}
 
 	/* ---- Members ---- */

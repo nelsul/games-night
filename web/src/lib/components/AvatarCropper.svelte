@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { fade, fly } from 'svelte/transition';
+	import { ms } from '$lib/feel.svelte';
 	import { AVATAR_SIZE, encodeCanvas, loadPhoto } from '$lib/image';
 	import Icon from './Icon.svelte';
 
@@ -190,8 +192,8 @@
 	}
 </script>
 
-<div class="backdrop" role="dialog" aria-modal="true" aria-labelledby="crop-title">
-	<div class="sheet">
+<div class="backdrop" role="dialog" aria-modal="true" aria-labelledby="crop-title" transition:fade={{ duration: ms(150) }}>
+	<div class="sheet" in:fly={{ y: 40, duration: ms(220) }}>
 		<h2 id="crop-title">Ajustar foto</h2>
 		<p class="muted">Arraste para posicionar e use o zoom. O que estiver no quadro vira sua foto.</p>
 

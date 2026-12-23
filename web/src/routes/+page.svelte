@@ -90,6 +90,8 @@
 	// On a desktop screen the billboard puts the art beside the text, with a bigger title.
 	let width = $state(0);
 	const desktop = $derived(width >= 900);
+	// Smaller where the slide is narrow, so the longest one-line title still fits it.
+	const titleSize = $derived(Math.round(desktop ? Math.min(72, width * 0.07) : Math.min(60, (Math.max(width, 320) - 64) * 0.193)));
 
 	let rooms = $state<RoomSummary[]>([]);
 	let error = $state('');
@@ -343,7 +345,7 @@
 						>
 							<a href="/jogos/{g.info.id}" aria-label="Ver o {g.info.name}" class="art"><g.KeyArt /></a>
 							<div class="info">
-								<span class="bb-title"><g.Title size={desktop ? 72 : undefined} /></span>
+								<span class="bb-title"><g.Title size={titleSize} /></span>
 								<span class="tags">{g.info.tags} · {g.info.players}</span>
 								<p class="synopsis">{g.info.synopsis}</p>
 								<div class="actions">
@@ -418,7 +420,7 @@
 				<span class="tile-body">
 					<strong>Amigo oculto</strong>
 					{#if upcoming}
-						<span class="tile-text">{upcoming.name} · {statusLine(upcoming)}</span>
+						<span class="tile-text">{statusLine(upcoming)} · {upcoming.name}</span>
 					{:else}
 						<span class="tile-text">Sorteie com os amigos e guarde as fotos da troca</span>
 					{/if}
@@ -429,7 +431,7 @@
 				<span class="tile-body">
 					<strong>Retrospectivas</strong>
 					{#if retroNow}
-						<span class="tile-text">{retroNow.name} · {retroStatusLine(retroNow)}</span>
+						<span class="tile-text">{retroStatusLine(retroNow)} · {retroNow.name}</span>
 					{:else}
 						<span class="tile-text">Criem prêmios, votem e revelem quem levou cada um</span>
 					{/if}
@@ -630,6 +632,8 @@
 	}
 	.slide {
 		flex: 0 0 100%;
+		/* Never wider than the track, whatever is in it: titles shrink to the slide instead. */
+		min-width: 0;
 		scroll-snap-align: start;
 		scroll-snap-stop: always;
 		background: #1b0b0e;

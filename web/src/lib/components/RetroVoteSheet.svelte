@@ -1,9 +1,11 @@
 <script lang="ts">
 	// Voting in a retrospective, one award at a time: the award on top, every member below, a
 	// tap to vote. After a first vote in an award the sheet moves on by itself to the next one
-	// still without a vote, so voting in all of them is one tap each. Tapping my choice again
-	// takes the vote back. Votes are secret: nobody else sees them, before or after the reveal.
+	// still without a vote, so voting in all of them is one tap each. Tapping my choice again does
+	// nothing (a double tap would lose the vote): a button of its own takes it back. Votes are
+	// secret: nobody else sees them, before or after the reveal.
 	import { untrack } from 'svelte';
+	import { fade, fly } from 'svelte/transition';
 	import { api, ApiError, type Retro } from '$lib/api';
 	import { dialog } from '$lib/dialog';
 	import { haptic, ms, sound } from '$lib/feel.svelte';
@@ -36,7 +38,7 @@
 	const voted = $derived(retro.awards.filter((a) => a.my_vote).length);
 	const allDone = $derived(voted === total);
 
-	let busy = $state('');
+	let busy = $state(false);
 	let error = $state('');
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -55,26 +57,28 @@
 		return -1;
 	}
 
-	async function vote(userId: string) {
-		if (busy || !award) return;
+	/** Votes for someone in the award shown; null takes my vote back. */
+	async function vote(userId: string | null) {
+		if (busy || !award || award.my_vote === (userId ?? '')) return;
 		clearTimeout(timer);
 		const here = at;
 		const first = !award.my_vote;
-		const taking = award.my_vote === userId;
 		error = '';
-		busy = userId;
+		busy = true;
 		try {
-			onupdate(await api.put<Retro>(`/retrospectives/${retro.id}/awards/${award.id}/vote`, { user_id: taking ? null : userId }));
-			if (taking) return;
+			onupdate(await api.put<Retro>(`/retrospectives/${retro.id}/awards/${award.id}/vote`, { user_id: userId }));
+			if (!userId) return;
 			haptic('select');
 			sound('vote');
 			// Only a first vote moves on: changing one stays, to look at it.
 			if (!first) return;
 			const next = nextOpen(here);
 			if (next >= 0) {
+				// Time to see the choice, and for a second tap to land here instead of on the next
+				// award: it stays with reduced motion too.
 				timer = setTimeout(() => {
 					if (at === here) at = next;
-				}, ms(520));
+				}, 520);
 			} else {
 				haptic('success');
 			}
@@ -82,15 +86,15 @@
 			if (err instanceof ApiError && (err.status === 409 || err.status === 404)) onstale();
 			error = err instanceof ApiError ? err.message : 'Algo deu errado.';
 		} finally {
-			busy = '';
+			busy = false;
 		}
 	}
 
 	$effect(() => () => clearTimeout(timer));
 </script>
 
-<div class="sheet" role="presentation">
-	<div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="vote-title" use:dialog={onclose}>
+<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()} transition:fade={{ duration: ms(150) }}>
+	<div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="vote-title" use:dialog={onclose} in:fly={{ y: 40, duration: ms(220) }}>
 		<div class="top">
 			<span class="count">Prêmio {at + 1} de {total}</span>
 			<button class="x" onclick={onclose} aria-label="Fechar a votação"><Icon name="close" size={22} /></button>
@@ -105,13 +109,16 @@
 			{#key award.id}
 				<div class="award">
 					<h2 id="vote-title">{award.title}</h2>
-					<p class="muted">{award.my_vote ? 'Toque em outra pessoa para trocar o voto.' : 'Quem leva? Toque para votar.'}</p>
+					<div class="how">
+						<p class="muted">{award.my_vote ? 'Toque em outra pessoa para trocar.' : 'Quem leva? Toque para votar.'}</p>
+						<button class="undo" class:none={!award.my_vote} onclick={() => vote(null)} disabled={busy || !award.my_vote}>Tirar meu voto</button>
+					</div>
 				</div>
 				<ul class="people">
 					{#each retro.members as m (m.id)}
 						{@const chosen = award.my_vote === m.id}
 						<li>
-							<button class:chosen onclick={() => vote(m.id)} disabled={!!busy} aria-pressed={chosen}>
+							<button class:chosen onclick={() => vote(m.id)} disabled={busy} aria-pressed={chosen}>
 								<span class="pic">
 									<Avatar user={m} size={56} radius={28} />
 									{#if chosen}<span class="tick" aria-hidden="true"><Icon name="check" size={14} /></span>{/if}
@@ -223,8 +230,32 @@
 		line-height: 1;
 		overflow-wrap: anywhere;
 	}
+	.how {
+		min-height: 44px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
 	.award p {
 		font-size: 14px;
+	}
+	.undo {
+		min-height: 44px;
+		padding: 0;
+		flex-shrink: 0;
+		border: none;
+		background: none;
+		color: var(--text-2);
+		font-size: 14px;
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+	/* Its place is kept, so nothing moves under the finger when the vote lands. */
+	.undo.none {
+		visibility: hidden;
 	}
 	.people {
 		list-style: none;

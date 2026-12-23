@@ -23,7 +23,7 @@
 			<span class="badge" aria-hidden="true"><Icon name={a.unlocked_at ? 'trophy' : 'medal'} size={compact ? 18 : 22} /></span>
 			<span class="text">
 				<strong>
-					{a.name}{#if showGame && a.game}<span class="game"> · {gameName(a.game)}</span>{/if}
+					{a.name}{#if showGame && a.game}<span class="game">{' · '}{gameName(a.game)}</span>{/if}
 				</strong>
 				{#if !compact || !a.unlocked_at}<span class="desc">{a.description}</span>{/if}
 				{#if a.unlocked_at}

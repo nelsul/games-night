@@ -2,9 +2,10 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, tick, untrack } from 'svelte';
+	import { fade, fly } from 'svelte/transition';
 	import { api, ApiError, type SantaFriend, type SecretSanta, type SecretSantaMember } from '$lib/api';
 	import { dialog } from '$lib/dialog';
-	import { haptic, sound } from '$lib/feel.svelte';
+	import { haptic, ms, sound } from '$lib/feel.svelte';
 	import { inbox, refreshInbox } from '$lib/inbox.svelte';
 	import { inviteURL } from '$lib/invite-links';
 	import { shareSheet } from '$lib/native';
@@ -516,21 +517,20 @@
 					{/if}
 				</section>
 				{/if}
+			{:else if isOrganizer && group.members.length < 3}
+				<!-- Too few people to draw: calling them comes first, and the draw takes this place later. -->
+				<section class="card next" aria-labelledby="call-title">
+					<div>
+						<h2 id="call-title">Chame a galera</h2>
+						<p class="muted">Com pelo menos 3 pessoas, dá para sortear.</p>
+					</div>
+					<button class="btn btn-primary small" onclick={openInvite}><Icon name="userplus" size={18} />Convidar</button>
+				</section>
 			{:else if isOrganizer}
 				<section class="card" aria-labelledby="draw-title">
 					<h2 id="draw-title">Sorteio</h2>
 					<p class="muted">Quando todo mundo entrar, sorteie. Cada pessoa vai ver só quem tirou, até a revelação no dia da troca.</p>
-					<button
-						class="btn btn-primary btn-block"
-						onclick={askDraw}
-						disabled={group.members.length < 3}
-						aria-describedby={group.members.length < 3 ? 'draw-hint' : undefined}
-					>
-						<Icon name="gift" size={18} />Sortear
-					</button>
-					{#if group.members.length < 3}
-						<p id="draw-hint" class="hint">Precisa de pelo menos 3 pessoas</p>
-					{/if}
+					<button class="btn btn-primary btn-block" onclick={askDraw}><Icon name="gift" size={18} />Sortear</button>
 				</section>
 			{:else}
 				<p class="card waiting">Esperando {group.organizer.name} fazer o sorteio.</p>
@@ -628,8 +628,15 @@
 </main>
 
 {#if showInvite && group}
-	<div class="sheet" role="presentation">
-		<div class="sheet-card invite-card" role="dialog" aria-modal="true" aria-labelledby="invite-title" use:dialog={() => (showInvite = false)}>
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (showInvite = false)} transition:fade={{ duration: ms(150) }}>
+		<div
+			class="sheet-card invite-card"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="invite-title"
+			use:dialog={() => (showInvite = false)}
+			in:fly={{ y: 40, duration: ms(220) }}
+		>
 			<h2 id="invite-title">Convidar amigos</h2>
 			{#if friends === null}
 				<p class="muted">Carregando…</p>
@@ -669,8 +676,15 @@
 {/if}
 
 {#if editing && group}
-	<div class="sheet" role="presentation">
-		<div class="sheet-card edit-card" role="dialog" aria-modal="true" aria-labelledby="edit-title" use:dialog={() => (editing = false)}>
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && (editing = false)} transition:fade={{ duration: ms(150) }}>
+		<div
+			class="sheet-card edit-card"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="edit-title"
+			use:dialog={() => (editing = false)}
+			in:fly={{ y: 40, duration: ms(220) }}
+		>
 			<h2 id="edit-title">Editar amigo oculto</h2>
 			<SecretSantaForm
 				initial={{ name: group.name, exchange_on: group.exchange_on, budget: group.budget, note: group.note }}
@@ -685,7 +699,7 @@
 {/if}
 
 {#if confirm}
-	<div class="sheet" role="presentation">
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && !confirmBusy && (confirm = null)} transition:fade={{ duration: ms(150) }}>
 		<div
 			class="sheet-card"
 			role="alertdialog"
@@ -695,6 +709,7 @@
 			use:dialog={() => {
 				if (!confirmBusy) confirm = null;
 			}}
+			in:fly={{ y: 40, duration: ms(220) }}
 		>
 			<h2 id="confirm-title">{confirm.title}</h2>
 			<p id="confirm-text" class="muted">{confirm.text}</p>
@@ -801,6 +816,19 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
+	}
+	.next {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.next p {
+		margin-top: 2px;
+		font-size: 14px;
+	}
+	.next .btn {
+		flex-shrink: 0;
 	}
 	.hint {
 		font-size: 13px;

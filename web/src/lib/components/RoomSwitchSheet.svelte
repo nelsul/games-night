@@ -3,7 +3,7 @@
 	// (enterRoom in lib/rooms.svelte.ts). Lives once, in the root layout. Someone in several rooms
 	// from before the rule hears that switching leaves all of them, by code. The host of a match
 	// being played there can end it from here; anyone else waits for the host.
-	import { fly } from 'svelte/transition';
+	import { fade, fly } from 'svelte/transition';
 	import { afterNavigate } from '$app/navigation';
 	import { dialog } from '$lib/dialog';
 	import { ms } from '$lib/feel.svelte';
@@ -27,7 +27,7 @@
 	{@const c = roomSwitch.current}
 	{@const all = [c, ...roomSwitch.others]}
 	{@const warning = staleWarning(all)}
-	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && keepCurrentRoom()}>
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && keepCurrentRoom()} transition:fade={{ duration: ms(150) }}>
 		<div
 			class="sheet-card"
 			role="dialog"

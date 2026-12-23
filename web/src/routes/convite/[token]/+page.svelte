@@ -23,7 +23,9 @@
 	const token = $derived(page.params.token ?? '');
 	// On desktop the invite is a card in the middle of the screen, with taller art.
 	let width = $state(0);
-	const artHeight = $derived(width >= 900 ? 280 : 220);
+	// On a short phone the art gives way to what the invite says. Read again only when the width
+	// changes: Safari's bars change the height while the page scrolls.
+	const artHeight = $derived(width >= 900 ? 280 : Math.round(Math.min(220, Math.max(130, window.innerHeight - 400))));
 	const here = $derived(`/convite/${token}`);
 
 	let preview = $state<InvitePreview | null>(null);
@@ -163,7 +165,7 @@
 				{#if mod}
 					<mod.KeyArt height={artHeight} />
 				{:else}
-					<div class="gift" class:gold={isRetro} aria-hidden="true"><Icon name={isRetro ? 'trophy' : 'gift'} size={64} /></div>
+					<div class="gift" class:gold={isRetro} style="--art: {artHeight}px" aria-hidden="true"><Icon name={isRetro ? 'trophy' : 'gift'} size={64} /></div>
 				{/if}
 				<span class="logo"><Logo size={24} /></span>
 			</div>
@@ -232,33 +234,38 @@
 					</p>
 					<a class="btn btn-primary btn-block" href="/sala/{current.code}"><Icon name="play" size={18} />Voltar para a sala {current.code}</a>
 				{:else if signedIn}
-					{#if current && held.length > 1}
-						<p class="muted small">
-							Você está nas salas <strong>{codeList(held)}</strong>. Agora é uma sala por vez: entrando nesta, você sai de todas.
-						</p>
-					{:else if current}
-						<p class="muted small">
-							Você está na sala <strong class="code">{current.code}</strong> ({current.game.name}). É uma sala por vez: entrando nesta,
-							você sai de lá.
-						</p>
-					{/if}
-					{#if warning}<p class="warning" role="note">{warning}</p>{/if}
-					{#if error}<p class="error" role="alert">{error}</p>{/if}
-					<button class="btn btn-primary btn-block" onclick={() => accept(!!current)} disabled={busy}>
-						{#if isRoom}<Icon name="play" size={18} />{busy
-								? 'Entrando…'
-								: !current
-									? 'Entrar na sala'
-									: held.length > 1
-										? 'Sair de todas e entrar'
-										: `Sair da ${current.code} e entrar`}
-						{:else}<Icon name={isRetro ? 'trophy' : 'gift'} size={18} />{busy ? 'Entrando…' : 'Participar'}{/if}
-					</button>
+					<!-- The way in is always on screen, with what it costs to take it. -->
+					<div class="dock">
+						{#if current && held.length > 1}
+							<p class="muted small">
+								Você está nas salas <strong>{codeList(held)}</strong>. Agora é uma sala por vez: entrando nesta, você sai de todas.
+							</p>
+						{:else if current}
+							<p class="muted small">
+								Você está na sala <strong class="code">{current.code}</strong> ({current.game.name}). É uma sala por vez: entrando nesta,
+								você sai de lá.
+							</p>
+						{/if}
+						{#if warning}<p class="warning" role="note">{warning}</p>{/if}
+						{#if error}<p class="error" role="alert">{error}</p>{/if}
+						<button class="btn btn-primary btn-block" onclick={() => accept(!!current)} disabled={busy}>
+							{#if isRoom}<Icon name="play" size={18} />{busy
+									? 'Entrando…'
+									: !current
+										? 'Entrar na sala'
+										: held.length > 1
+											? 'Sair de todas e entrar'
+											: `Sair da ${current.code} e entrar`}
+							{:else}<Icon name={isRetro ? 'trophy' : 'gift'} size={18} />{busy ? 'Entrando…' : 'Participar'}{/if}
+						</button>
+					</div>
 					{#if current}<a class="btn btn-ghost btn-block" href="/sala/{current.code}">Voltar para a sala {current.code}</a>{/if}
 				{:else}
-					<button class="btn btn-primary btn-block" onclick={signUp}>
-						{isRoom ? 'Criar conta e entrar na sala' : 'Criar conta e participar'}
-					</button>
+					<div class="dock">
+						<button class="btn btn-primary btn-block" onclick={signUp}>
+							{isRoom ? 'Criar conta e entrar na sala' : 'Criar conta e participar'}
+						</button>
+					</div>
 					<p class="muted small">
 						É rapidinho: só seu e-mail, sem senha. Já tem conta no Games Night ou no Cotinha? Use o mesmo e-mail e você entra
 						direto.
@@ -301,7 +308,7 @@
 		position: relative;
 	}
 	.gift {
-		height: 200px;
+		height: var(--art);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -406,6 +413,19 @@
 		font-size: 14px;
 		line-height: 1.45;
 	}
+	/* Stuck to the bottom of the screen while the invite is taller than it, like the lobby's. */
+	.dock {
+		position: sticky;
+		bottom: 0;
+		z-index: 1;
+		margin: 0 -16px;
+		padding: 10px 16px calc(10px + var(--safe-bottom));
+		background: var(--bg);
+		box-shadow: 0 -8px 8px var(--bg);
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
 	.waiting {
 		display: flex;
 		align-items: center;
@@ -451,14 +471,18 @@
 			box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
 			padding-bottom: 28px;
 		}
-		.gift {
-			height: 240px;
-		}
 		.logo {
 			top: 12px;
 		}
 		.body {
 			padding: 20px 28px 0;
+		}
+		.dock {
+			position: static;
+			margin: 0;
+			padding: 0;
+			background: none;
+			box-shadow: none;
 		}
 		.closed,
 		.warning {

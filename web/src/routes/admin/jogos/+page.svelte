@@ -3,7 +3,7 @@
 	// and its page stays open, but nobody can create a room for it or start a match (the server
 	// refuses: api/maintenance.go). Matches already being played finish as usual.
 	import { onMount } from 'svelte';
-	import { fly } from 'svelte/transition';
+	import { fade, fly } from 'svelte/transition';
 	import { api, ApiError, type AdminGame } from '$lib/api';
 	import { dialog } from '$lib/dialog';
 	import { haptic, ms } from '$lib/feel.svelte';
@@ -149,7 +149,7 @@
 </main>
 
 {#if editing}
-	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && close()}>
+	<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && close()} transition:fade={{ duration: ms(150) }}>
 		<div
 			class="sheet-card"
 			role="dialog"

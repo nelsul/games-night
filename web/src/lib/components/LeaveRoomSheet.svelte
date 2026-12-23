@@ -2,7 +2,7 @@
 	// "Sair da sala?": the confirmation before leaving a room, from the lobby, the home page or
 	// Salas. The server may refuse (a match being played): the reason shows here. The host of a
 	// match being played ends it first, from here.
-	import { fly } from 'svelte/transition';
+	import { fade, fly } from 'svelte/transition';
 	import { api, ApiError, type RoomStatus } from '$lib/api';
 	import { dialog } from '$lib/dialog';
 	import { ms } from '$lib/feel.svelte';
@@ -71,7 +71,7 @@
 	}
 </script>
 
-<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && close()}>
+<div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && close()} transition:fade={{ duration: ms(150) }}>
 	<div
 		class="sheet-card"
 		role="dialog"

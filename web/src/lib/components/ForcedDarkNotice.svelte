@@ -81,7 +81,7 @@
 	}
 	button {
 		align-self: flex-end;
-		height: 36px;
+		height: 44px;
 		padding: 0 16px;
 		border-radius: 999px;
 		border: none;

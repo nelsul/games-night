@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Someone's card, opened by tapping them in a room: who they are and, if you
 	// aren't friends yet, a button to ask.
-	import { fly } from 'svelte/transition';
+	import { fade, fly } from 'svelte/transition';
 	import { accounts, api, ApiError, type UserWithRelation } from '$lib/api';
 	import { refreshInbox } from '$lib/inbox.svelte';
 	import { dialog } from '$lib/dialog';
@@ -51,7 +51,7 @@
 	}
 </script>
 
-<div class="backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
+<div class="backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()} transition:fade={{ duration: ms(150) }}>
 	<div class="card" role="dialog" aria-modal="true" aria-labelledby="player-name" use:dialog={onclose} in:fly={{ y: 40, duration: ms(220) }}>
 		<button class="close" onclick={onclose} aria-label="Fechar"><Icon name="close" size={20} /></button>
 		{#if error && !user}

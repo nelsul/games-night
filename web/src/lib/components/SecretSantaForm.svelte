@@ -151,9 +151,11 @@
 		line-height: 1.4;
 		font-family: inherit;
 	}
-	/* Safari draws an empty date input shorter than the others. */
+	/* Safari draws an empty date input shorter than the others, and a date at the top of a box
+	   this tall unless it is centered. */
 	input[type='date'] {
-		display: block;
+		display: flex;
+		align-items: center;
 		min-width: 0;
 		-webkit-appearance: none;
 		appearance: none;

@@ -5,10 +5,11 @@
 	// on the winner: a flash, the trophy, confetti and how the votes went. Only the host moves
 	// it; the page refetches the retrospective on each poke of its socket and this follows.
 	// Someone who opens the page on an award already revealed sees the winner without the spin.
-	import { onDestroy, untrack } from 'svelte';
+	import { flushSync, onDestroy, tick, untrack } from 'svelte';
+	import { fade } from 'svelte/transition';
 	import { api, ApiError, type PublicUser, type Retro, type RetroAward } from '$lib/api';
 	import { dialog } from '$lib/dialog';
-	import { haptic, reducedMotion, sound } from '$lib/feel.svelte';
+	import { haptic, ms, reducedMotion, sound } from '$lib/feel.svelte';
 	import { nameList, votes } from '$lib/retro';
 	import Avatar from './Avatar.svelte';
 	import Confetti from './Confetti.svelte';
@@ -69,10 +70,15 @@
 	const isRevealed = $derived(award.revealed);
 
 	const winners = $derived(award.winners);
+	// On a tie, up to four faces and "+2" in one row, on a small phone too.
+	const TIE_GAP = 14;
+	const tieFace = $derived.by(() => {
+		const n = Math.min(4, winners.length);
+		const extra = winners.length > 4 ? TIE_GAP + 28 : 0;
+		return Math.floor(Math.min(slot * 0.62, (across - extra - TIE_GAP * (n - 1)) / n));
+	});
 	const iWon = $derived(winners.some((u) => u.id === me));
 	const top = $derived(award.results[0]?.votes ?? 0);
-	const results = $derived(award.results.slice(0, 5));
-	const more = $derived(award.results.length - results.length);
 	const shown = $derived(retro.awards.filter((a) => a.revealed).length);
 	const left = $derived(retro.awards.length - shown);
 	const position = $derived(isRevealed ? shown : shown + 1);
@@ -80,10 +86,71 @@
 
 	// The frame's size follows the screen's height, so the whole stage fits a short phone.
 	let slot = $state(140);
+	let across = $state(343); // what the stage's column has to itself
 	function measure() {
+		across = Math.min(520, window.innerWidth - 32);
 		slot = Math.round(Math.min(176, Math.max(100, window.innerHeight * 0.2)));
 	}
 	measure();
+
+	// How many of the voted fit under the winner: the rest are counted ("e mais 2 com voto"),
+	// never cut off. The controls are always on screen; if even one row doesn't fit (a phone on
+	// its side), what is between them and the top scrolls.
+	const MAX_ROWS = 5;
+	const ROW_GAP = 6; // .results' gap
+	const MORE = 16; // .more's height
+	let rows = $state(MAX_ROWS);
+	const results = $derived(award.results.slice(0, rows));
+	const more = $derived(award.results.length - results.length);
+	let tall = $state(false);
+	let scroller = $state<HTMLElement>();
+	let body = $state<HTMLElement>();
+	let ballot = $state<HTMLElement>();
+	let lights = $state<HTMLElement>();
+
+	function fit() {
+		if (!scroller || !body) return;
+		const n = award.results.length;
+		const row = ballot?.querySelector('li')?.offsetHeight ?? 0;
+		const rest = body.offsetHeight - (ballot?.offsetHeight ?? 0);
+		const need = (k: number) => rest + (ballot ? k * (row + ROW_GAP) - ROW_GAP + (k < n ? MORE + ROW_GAP : 0) : 0);
+		let k = Math.min(n, MAX_ROWS);
+		while (k > 1 && need(k) > scroller.clientHeight) k--;
+		rows = Math.max(1, k);
+		tall = need(k) > scroller.clientHeight;
+	}
+	$effect(() => {
+		void [phase, award, slot, error];
+		untrack(fit);
+	});
+
+	/** How fast the spotlights sweep, from where they are (a new duration in CSS would make them jump). */
+	function sweep(rate: number) {
+		for (const beam of lights?.querySelectorAll('.beam') ?? []) for (const a of beam.getAnimations()) a.updatePlaybackRate(rate);
+	}
+
+	/**
+	 * Makes a change that moves what is on stage (the winner's name and the votes come in under
+	 * the photo), and everything glides to its new place, lights included, instead of jumping.
+	 */
+	function glide(change: () => void) {
+		if (reducedMotion || !body || !lights) return change();
+		const box = body;
+		const parts = [...box.querySelectorAll<HTMLElement>('.title, .lead, .frame-wrap')];
+		const beams = [...lights.querySelectorAll<HTMLElement>('.beam')];
+		const top = (el: HTMLElement) => box.offsetTop + el.offsetTop;
+		const tops = parts.map(top);
+		const angles = beams.map((el) => getComputedStyle(el).transform);
+		change();
+		flushSync();
+		const timing = { duration: 550, easing: 'cubic-bezier(0.2, 0.9, 0.2, 1)' };
+		parts.forEach((el, i) => {
+			const from = tops[i] - top(el);
+			// translate, not transform: these have animations of their own on that.
+			if (from) el.animate({ translate: [`0 ${from}px`, '0 0'] }, timing);
+		});
+		beams.forEach((el, i) => el.animate({ transform: [angles[i], getComputedStyle(el).transform] }, timing));
+	}
 
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	function stop() {
@@ -114,9 +181,11 @@
 	function land() {
 		stop();
 		const w = untrack(() => award.winners);
-		face = w[0] ?? null;
-		phase = 'winner';
-		landed = true;
+		glide(() => {
+			face = w[0] ?? null;
+			phase = 'winner';
+			landed = true;
+		});
 		if (w.length) {
 			flash = true;
 			setTimeout(() => (flash = false), 700);
@@ -134,6 +203,7 @@
 		phase = 'rolling';
 		onrolled?.(untrack(() => award.id));
 		if (reducedMotion) return land();
+		sweep(6);
 		sound('drumroll');
 		const target = untrack(() => award.winners[0]) ?? null;
 		let delay = FIRST;
@@ -185,10 +255,15 @@
 		const root = document.documentElement;
 		const was = root.style.overflow;
 		root.style.overflow = 'hidden';
-		window.addEventListener('resize', measure);
+		const onResize = () => {
+			measure();
+			tick().then(fit);
+		};
+		window.addEventListener('resize', onResize);
+		document.fonts?.ready.then(fit);
 		return () => {
 			root.style.overflow = was;
-			window.removeEventListener('resize', measure);
+			window.removeEventListener('resize', onResize);
 		};
 	});
 
@@ -246,8 +321,10 @@
 	aria-labelledby="stage-title"
 	style="--slot: {slot}px"
 	use:dialog={isHost ? undefined : onhide}
+	out:fade={{ duration: ms(250) }}
+	onoutrostart={stop}
 >
-	<div class="lights" aria-hidden="true">
+	<div class="lights" aria-hidden="true" bind:this={lights}>
 		<span class="beam left"></span>
 		<span class="beam right"></span>
 		<span class="floor"></span>
@@ -263,80 +340,87 @@
 		{/if}
 	</header>
 
-	<div class="body">
-		{#key awardId}
-			<h2 id="stage-title" class="title">{award.title}</h2>
-		{/key}
-		<p class="lead">
-			{lead}{#if phase !== 'winner'}<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>{/if}
-		</p>
+	<div class="scroll" class:tall bind:this={scroller}>
+		<div class="body" bind:this={body}>
+			{#key awardId}
+				<h2 id="stage-title" class="title" class:long={award.title.length > 28}>{award.title}</h2>
+			{/key}
+			<p class="lead">
+				{lead}{#if phase !== 'winner'}<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>{/if}
+			</p>
 
-		<div class="frame-wrap">
-			{#if phase === 'winner' && winners.length}<span class="rays" aria-hidden="true"></span>{/if}
-			{#if phase === 'winner' && winners.length > 1}
-				<div class="tie">
-					{#each winners.slice(0, 4) as u (u.id)}
-						<span class="frame small"><Avatar user={u} size={Math.round(slot * 0.62)} radius={Math.round(slot * 0.31)} /></span>
-					{/each}
-					{#if winners.length > 4}<span class="extra">+{winners.length - 4}</span>{/if}
-				</div>
-			{:else}
-				<div class="frame">
-					{#if phase === 'winner' && !winners.length}
-						<span class="nobody"><Icon name="trophy" size={Math.round(slot * 0.42)} /></span>
-					{:else if face}
-						{#key face.id}
-							<span class="face"><Avatar user={face} size={slot} radius={Math.round(slot / 2)} /></span>
-						{/key}
-					{:else}
-						<span class="unknown">?</span>
-					{/if}
-				</div>
-			{/if}
+			<div class="frame-wrap">
+				{#if phase === 'winner' && winners.length}<span class="rays" aria-hidden="true"></span>{/if}
+				{#if phase === 'winner' && winners.length > 1}
+					<div class="tie" style="--face: {tieFace}px; gap: {TIE_GAP}px">
+						{#each winners.slice(0, 4) as u (u.id)}
+							<span class="frame small"><Avatar user={u} size={tieFace} radius={Math.round(tieFace / 2)} /></span>
+						{/each}
+						{#if winners.length > 4}<span class="extra">+{winners.length - 4}</span>{/if}
+					</div>
+				{:else}
+					<div class="frame">
+						{#if phase === 'winner' && !winners.length}
+							<span class="nobody"><Icon name="trophy" size={Math.round(slot * 0.42)} /></span>
+						{:else if face}
+							{#key face.id}
+								<span class="face"><Avatar user={face} size={slot} radius={Math.round(slot / 2)} /></span>
+							{/key}
+						{:else}
+							<span class="unknown">?</span>
+						{/if}
+					</div>
+				{/if}
+				{#if phase === 'winner' && winners.length}
+					<span class="cup" aria-hidden="true"><Icon name="trophy" size={Math.round(slot * (winners.length > 1 ? 0.19 : 0.26))} /></span>
+				{/if}
+			</div>
+
 			{#if phase === 'winner' && winners.length}
-				<span class="cup" aria-hidden="true"><Icon name="trophy" size={Math.round(slot * 0.26)} /></span>
+				<p class="name" class:long={winnerName.length > 24}>{winnerName}</p>
+				<p class="tally">{winners.length > 1 ? `${votes(top)} cada · ${award.votes} no total` : `${top} de ${votes(award.votes)}`}</p>
+				{#if award.results.length > 1}
+					<div class="ballot" bind:this={ballot}>
+						<ol class="results" aria-label="Como foi a votação">
+							{#each results as r, i (r.user.id)}
+								<li class:top={r.votes === top} style="--i: {i}">
+									<Avatar user={r.user} size={24} radius={12} />
+									<span class="who">{r.user.id === me ? 'Você' : r.user.name}</span>
+									<span class="track"><span class="fill" style="width: {(r.votes / top) * 100}%"></span></span>
+									<span class="n">{r.votes}</span>
+								</li>
+							{/each}
+						</ol>
+						{#if more > 0}<p class="more">e mais {more} com voto</p>{/if}
+					</div>
+				{/if}
+			{:else if phase === 'winner'}
+				<p class="name none">Fica para a próxima</p>
 			{/if}
+			<p class="sr-only" aria-live="assertive">{announce}</p>
 		</div>
-
-		{#if phase === 'winner' && winners.length}
-			<p class="name">{winnerName}</p>
-			<p class="tally">{winners.length > 1 ? `${votes(top)} cada · ${award.votes} no total` : `${top} de ${votes(award.votes)}`}</p>
-			{#if results.length > 1}
-				<ol class="results" aria-label="Como foi a votação">
-					{#each results as r, i (r.user.id)}
-						<li class:top={r.votes === top} style="--i: {i}">
-							<Avatar user={r.user} size={28} radius={14} />
-							<span class="who">{r.user.id === me ? 'Você' : r.user.name}</span>
-							<span class="track"><span class="fill" style="width: {(r.votes / top) * 100}%"></span></span>
-							<span class="n">{r.votes}</span>
-						</li>
-					{/each}
-				</ol>
-				{#if more > 0}<p class="more">e mais {more} com voto</p>{/if}
-			{/if}
-		{:else if phase === 'winner'}
-			<p class="name none">Fica para a próxima</p>
-		{/if}
-		<p class="sr-only" aria-live="assertive">{announce}</p>
 	</div>
 
 	<footer class="controls">
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 		{#if isHost}
-			{#if phase === 'suspense'}
-				<button class="btn gold big" onclick={() => move('show')} disabled={busy}><Icon name="star" size={20} />Revelar</button>
-				<button class="btn btn-ghost" onclick={() => move('close')} disabled={busy}>Escolher outro prêmio</button>
-			{:else if phase === 'rolling'}
-				<button class="btn gold big" disabled>Revelando…</button>
+			<!-- Two rows in every phase, so nothing moves when "Revelar" is tapped. -->
+			{#if phase !== 'winner'}
+				<button class="btn gold big" onclick={() => move('show')} disabled={busy || phase === 'rolling'}>
+					{#if phase === 'rolling'}Revelando…{:else}<Icon name="star" size={20} />Revelar{/if}
+				</button>
+				<button class="btn btn-ghost second" class:gone={phase === 'rolling'} onclick={() => move('close')} disabled={busy || phase === 'rolling'}
+					>Escolher outro prêmio</button
+				>
 			{:else}
 				<button class="btn btn-primary big" onclick={() => move('close')} disabled={busy}>
 					{#if left > 0}Próximo prêmio<Icon name="next" size={20} />{:else}<Icon name="check" size={20} />Encerrar a premiação{/if}
 				</button>
-				<p class="wait">{left > 0 ? `${left === 1 ? 'Falta' : 'Faltam'} ${left}` : 'Foi o último prêmio'}</p>
+				<p class="wait second">{left > 0 ? `${left === 1 ? 'Falta' : 'Faltam'} ${left}` : 'Foi o último prêmio'}</p>
 			{/if}
 		{:else if phase === 'winner'}
-			<p class="wait">{left > 0 ? `${hostName} escolhe o próximo prêmio` : 'Foi o último prêmio'}</p>
-			<button class="btn btn-ghost" onclick={onhide}>Ver a lista</button>
+			<p class="wait late">{left > 0 ? `${hostName} escolhe o próximo prêmio` : 'Foi o último prêmio'}</p>
+			<button class="btn btn-ghost late" onclick={onhide}>Ver a lista</button>
 		{:else}
 			<p class="wait"><span class="live" aria-hidden="true"></span>{phase === 'rolling' ? 'Revelando…' : `${hostName} vai revelar a qualquer momento`}</p>
 		{/if}
@@ -357,8 +441,7 @@
 		z-index: 60;
 		display: flex;
 		flex-direction: column;
-		overflow: hidden auto;
-		overscroll-behavior: contain;
+		overflow: hidden;
 		background:
 			radial-gradient(90% 55% at 50% 42%, rgba(227, 179, 65, 0.16), transparent 70%),
 			radial-gradient(120% 60% at 50% 110%, rgba(229, 56, 59, 0.16), transparent 70%), #0a0a0c;
@@ -400,26 +483,14 @@
 		right: -22%;
 		animation: sweep-right 6.5s ease-in-out infinite alternate;
 	}
-	.rolling .beam.left {
-		animation-duration: 0.9s;
-	}
-	.rolling .beam.right {
-		animation-duration: 1.1s;
-	}
-	/* The winner is in: both lights come to rest on the frame. */
+	/* The winner is in: both lights come to rest on the frame (glide() takes them there). */
 	.winner .beam.left {
 		animation: none;
 		transform: rotate(-24deg);
-		transition:
-			transform 0.5s cubic-bezier(0.2, 0.9, 0.2, 1),
-			opacity 0.6s ease;
 	}
 	.winner .beam.right {
 		animation: none;
 		transform: rotate(24deg);
-		transition:
-			transform 0.5s cubic-bezier(0.2, 0.9, 0.2, 1),
-			opacity 0.6s ease;
 	}
 	.empty .beam {
 		opacity: 0.25;
@@ -477,12 +548,30 @@
 	}
 
 	/* ---- Middle ---- */
+	.scroll {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	/* Only when it doesn't fit: a scroller clips the rays around the photo. */
+	.scroll.tall {
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		margin: 0 -16px;
+		padding: 0 16px;
+		-webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
+		mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
+	}
+	.tall .body {
+		padding-bottom: 28px;
+	}
 	.body {
 		position: relative;
-		flex: 1;
+		flex-shrink: 0;
 		width: 100%;
 		max-width: 520px;
-		margin: 0 auto;
+		margin: auto;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -505,6 +594,11 @@
 		color: transparent;
 		filter: drop-shadow(0 2px 14px rgba(227, 179, 65, 0.35));
 		animation: title-in 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+	}
+	.title.long,
+	.name.long {
+		font-size: clamp(26px, 7.5vw, 40px);
+		text-wrap: balance;
 	}
 	.lead {
 		font-size: 15px;
@@ -587,17 +681,18 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		flex-wrap: wrap;
-		gap: 14px;
 	}
 	.frame.small {
-		width: calc(var(--slot) * 0.62);
-		height: calc(var(--slot) * 0.62);
+		width: var(--face);
+		height: var(--face);
 	}
 	.extra {
 		font-family: var(--display);
 		font-size: 28px;
 		color: var(--gold-2);
+	}
+	.frame-wrap:has(.tie) {
+		min-height: 0;
 	}
 	.rays {
 		position: absolute;
@@ -631,6 +726,12 @@
 		box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
 		animation: cup-in 0.7s cubic-bezier(0.3, 1.5, 0.4, 1) 0.35s both;
 	}
+	/* On a tie it sits between the faces, under them, instead of over one. */
+	.tie ~ .cup {
+		width: calc(var(--slot) * 0.32);
+		height: calc(var(--slot) * 0.32);
+		margin: calc(var(--slot) * -0.24) 0 0 calc(var(--slot) * -0.16);
+	}
 	.name {
 		font-family: var(--display);
 		font-size: clamp(34px, 10vw, 56px);
@@ -650,19 +751,26 @@
 		color: var(--gold-2);
 		animation: rise 0.5s ease-out 0.4s both;
 	}
-	.results {
-		list-style: none;
+	.ballot {
 		width: 100%;
 		max-width: 360px;
-		margin: 8px 0 0;
+		margin-top: 8px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.results {
+		list-style: none;
+		margin: 0;
 		padding: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
 	}
 	.results li {
+		height: 28px;
 		display: grid;
-		grid-template-columns: 28px minmax(0, 0.9fr) minmax(0, 1.1fr) 22px;
+		grid-template-columns: 24px minmax(0, 0.9fr) minmax(0, 1.1fr) 22px;
 		align-items: center;
 		gap: 8px;
 		font-size: 14px;
@@ -704,7 +812,9 @@
 		text-align: right;
 	}
 	.more {
+		height: 16px;
 		font-size: 12px;
+		line-height: 16px;
 		color: var(--muted);
 	}
 
@@ -725,6 +835,15 @@
 	.big {
 		height: 56px;
 		font-size: 18px;
+	}
+	.controls .second {
+		height: 44px;
+	}
+	.gone {
+		visibility: hidden;
+	}
+	.late {
+		animation: rise 0.45s ease-out both;
 	}
 	.gold {
 		background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 60%, #c9962a);
@@ -912,9 +1031,21 @@
 			gap: 6px;
 			padding-bottom: 8px;
 		}
-		.results li:nth-child(n + 4),
-		.more {
-			display: none;
+		.title.long,
+		.name.long {
+			font-size: 26px;
+		}
+		.name {
+			margin-top: 2px;
+		}
+		.results li {
+			height: 24px;
+		}
+		.ballot {
+			margin-top: 2px;
+		}
+		.stage {
+			padding-bottom: calc(10px + var(--safe-bottom));
 		}
 		.big {
 			height: 52px;

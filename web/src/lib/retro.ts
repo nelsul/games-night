@@ -60,8 +60,8 @@ export function winnerVotes(a: RetroAward): string {
 	return `${top} de ${votes(a.votes)}`;
 }
 
-/** How many awards each member won, most first; ties share the award. */
-export function podium(retro: Retro): { user: PublicUser; wins: number }[] {
+/** How many awards each member won, most first. Ties share the award, and the place: 1, 1, 3. */
+export function podium(retro: Retro): { user: PublicUser; wins: number; place: number }[] {
 	const wins = new Map<string, { user: PublicUser; wins: number }>();
 	for (const a of retro.awards) {
 		if (!a.revealed) continue;
@@ -71,5 +71,6 @@ export function podium(retro: Retro): { user: PublicUser; wins: number }[] {
 			wins.set(u.id, w);
 		}
 	}
-	return [...wins.values()].sort((x, y) => y.wins - x.wins || x.user.name.localeCompare(y.user.name, 'pt-BR'));
+	const list = [...wins.values()].sort((x, y) => y.wins - x.wins || x.user.name.localeCompare(y.user.name, 'pt-BR'));
+	return list.map((w) => ({ ...w, place: 1 + list.filter((o) => o.wins > w.wins).length }));
 }
