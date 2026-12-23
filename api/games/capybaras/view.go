@@ -103,6 +103,16 @@ func ViewFor(s *State, p string, now time.Time) View {
 			}
 		}
 	}
-	v.Me.CanNope = s.Pending != nil && s.alive(p) && s.holds(p, Nope) >= 0
+	v.Me.CanNope = s.canNope(p)
 	return v
+}
+
+// canNope tells whether to offer p a Nem Vem now: they hold one, and it wouldn't undo
+// what they just did (their own card, or the Nem Vem they played last).
+func (s *State) canNope(p string) bool {
+	pd := s.Pending
+	if pd == nil || !s.alive(p) || s.holds(p, Nope) < 0 {
+		return false
+	}
+	return pd.Noper != p && (pd.Player != p || pd.Canceled())
 }

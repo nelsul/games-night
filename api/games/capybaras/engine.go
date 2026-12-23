@@ -64,6 +64,7 @@ type Pending struct {
 	Target   string    `json:"target,omitempty"`
 	Ask      string    `json:"ask,omitempty"` // the kind asked for with a trio
 	Nopes    int       `json:"nopes"`
+	Noper    string    `json:"noper,omitempty"` // who played the last Nem Vem
 	Deadline time.Time `json:"deadline"`
 }
 
@@ -120,15 +121,16 @@ func (e *RuleError) Error() string { return e.Msg }
 
 func ruleErr(msg string) error { return &RuleError{Msg: msg} }
 
-// deckCounts is how many of each card go in, scaled up for big tables.
+// deckCounts is how many of each card go in. Tables of 6 or more play with half as many
+// again (not double: whoever the first Jaguar eats would sit through too long a match).
 func deckCounts(players int) (counts map[string]int, extraDives int) {
-	f := 1
+	four, five := 4, 5
 	if players > 5 {
-		f = 2
+		four, five = 6, 8
 	}
-	counts = map[string]int{Nope: 5 * f, Current: 4 * f, Nap: 4 * f, Peek: 5 * f, Swirl: 4 * f, Cuddle: 4 * f}
+	counts = map[string]int{Nope: five, Current: four, Nap: four, Peek: five, Swirl: four, Cuddle: four}
 	for _, c := range Capys {
-		counts[c] = 4 * f
+		counts[c] = four
 	}
 	switch {
 	case players <= 3:
@@ -268,6 +270,9 @@ type Action struct {
 	Target string `json:"target,omitempty"`
 	Ask    string `json:"ask,omitempty"`
 	Index  int    `json:"index,omitempty"`
+	// Deadline, on a Nem Vem, is the deadline the player saw. It changes with every card
+	// and every Nem Vem, so it tells which state of the table they were answering.
+	Deadline *time.Time `json:"deadline,omitempty"`
 }
 
 // Apply checks an action against the rules and applies it. On error nothing changes.
@@ -383,6 +388,13 @@ func (s *State) nope(p string, a Action, now time.Time) error {
 		return ruleErr("Tarde demais: a carta já fez efeito.")
 	case !s.alive(p):
 		return ruleErr("A onça já te pegou. Agora é só torcer.")
+	case a.Deadline != nil && !a.Deadline.Equal(s.Pending.Deadline):
+		// Someone answered first: this Nem Vem would now do the opposite of what its
+		// player wanted, so it stays in their hand.
+		if s.Pending.Canceled() {
+			return ruleErr("Alguém já cancelou. Seu Nem Vem continua na mão.")
+		}
+		return ruleErr("A mesa mudou antes. Seu Nem Vem continua na mão.")
 	}
 	ids := a.Cards
 	if len(ids) == 0 {
@@ -400,6 +412,7 @@ func (s *State) nope(p string, a Action, now time.Time) error {
 	c := s.take(p, ids)
 	s.Discard = append(s.Discard, c...)
 	s.Pending.Nopes++
+	s.Pending.Noper = p
 	s.Pending.Deadline = now.Add(ReactWindow)
 	s.log(Event{Type: "nope", Player: p, Target: s.Pending.Player, OK: s.Pending.Canceled()})
 	return nil

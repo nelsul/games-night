@@ -26,7 +26,7 @@ export const info: GameInfo = {
 	synopsis:
 		'As capivaras estão de boa na lagoa, mas tem onça escondida no monte de cartas. Na sua vez, jogue cartas para se proteger e atrapalhar os outros, e depois compre uma. Comprou a onça sem um Mergulho na mão? Virou janta. A última capivara de pé vence.',
 	howTo: [
-		'Cada pessoa começa com 7 cartas e um Mergulho. No monte estão as onças: uma a menos que o número de capivaras.',
+		'Cada pessoa começa com 7 cartas e um Mergulho. No monte estão as onças: uma a menos que o número de capivaras. Com 6 pessoas ou mais, o baralho é maior.',
 		'Na sua vez, jogue quantas cartas quiser (ou nenhuma) e termine comprando uma carta do monte.',
 		'Comprou uma Onça? Se tiver um Mergulho, você se salva e esconde a onça de volta no monte, onde quiser, sem ninguém ver. Se não tiver, está fora.',
 		'Correnteza, Soneca, Binóculo e Redemoinho ajudam a fugir da onça, e o Cafuné pede uma carta a alguém. Pares de capivaras iguais roubam cartas, trincas pedem a carta que você quiser.',
@@ -53,7 +53,7 @@ const game: GameModule = {
 	Match,
 	screenshots: [
 		{ src: '/games/capybaras/screens/mesa.jpg', caption: 'A mesa: o monte, as onças que faltam e a sua mão' },
-		{ src: '/games/capybaras/screens/jogada.jpg', caption: 'Escolha a carta e em quem jogar' },
+		{ src: '/games/capybaras/screens/jogada.jpg', caption: 'Escolha as cartas e em quem jogar' },
 		{ src: '/games/capybaras/screens/nemvem.jpg', caption: 'Três segundos para alguém gritar Nem Vem' },
 		{ src: '/games/capybaras/screens/binoculo.jpg', caption: 'O Binóculo mostra o topo do monte, só para você' },
 		{ src: '/games/capybaras/screens/esconder.jpg', caption: 'Escapou da onça? Esconda ela onde quiser' },

@@ -21,8 +21,8 @@
 	<rect width="358" height="290" fill="url(#sky{id})" />
 	<circle cx="270" cy="92" r="40" fill="#fff1c1" opacity="0.9" />
 	<!-- bushes with the jaguar -->
-	<path d="M0 150q30-40 70-20q30-30 70 0q20-20 50 0v40H0z" fill="#1f5c40" />
-	<path d="M210 150q30-36 70-16q30-24 78 4v32H210z" fill="#1f5c40" />
+	<path d="M0 150q30-40 70-20q30-30 70 0q20-20 50 0q20 12 30 40H0z" fill="#1f5c40" />
+	<path d="M186 170q8-14 24-20q30-36 70-16q30-24 78 4v32z" fill="#1f5c40" />
 	<ellipse cx="322" cy="150" rx="6" ry="3.5" fill="#ffe14d" />
 	<ellipse cx="340" cy="150" rx="6" ry="3.5" fill="#ffe14d" />
 	<ellipse cx="322" cy="150" rx="1.6" ry="3" fill="#1a1a1a" />

@@ -13,6 +13,8 @@
 		const word = node.querySelector<HTMLElement>('.name');
 		let room = 0;
 		let frame = 0;
+		// The word's width over its font size: only another font changes it.
+		let shape = 0;
 		const measure = () => {
 			if (!word) return;
 			node.style.width = '';
@@ -25,19 +27,24 @@
 			}
 			node.style.width = `${full}px`;
 			room = node.getBoundingClientRect().width;
-			node.style.fontSize = room < full - 0.5 ? `${(px * room) / full}px` : `${px}px`;
+			const fitted = room < full - 0.5 ? (px * room) / full : px;
+			node.style.fontSize = `${fitted}px`;
+			shape = word.getBoundingClientRect().width / fitted;
 		};
-		// Only a new width matters, and the next frame applies it (changing the size inside
+		// Only a new width (the container's or the word's) matters, and the next frame applies it (changing the size inside
 		// the observer's callback would trip its loop limit).
 		const resized = () => {
-			if (Math.abs(node.getBoundingClientRect().width - room) < 0.5) return;
+			const now = word ? word.getBoundingClientRect().width / parseFloat(node.style.fontSize) : shape;
+			if (Math.abs(node.getBoundingClientRect().width - room) < 0.5 && Math.abs(now - shape) < 0.02) return;
 			cancelAnimationFrame(frame);
 			frame = requestAnimationFrame(measure);
 		};
 		const observer = new ResizeObserver(resized);
 		measure();
 		observer.observe(node);
-		// The word's width changes once Lilita One arrives.
+		// The word's width changes once Lilita One arrives. Not every browser says so with the
+		// event below, so the word is watched too.
+		if (word) observer.observe(word);
 		document.fonts?.addEventListener('loadingdone', measure);
 		return {
 			update(next: number) {
