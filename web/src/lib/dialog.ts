@@ -51,7 +51,11 @@ let deafUntil = 0;
 let lastTap: { x: number; y: number } | null = null;
 let first: { x: number; y: number } | null = null; // the last tap before the sheet came or went
 
-function changed(ms: number) {
+/**
+ * What is under the finger is about to change: for ms, a tap in the same place as the last one
+ * does nothing. Sheets say it by themselves; a screen that swaps whole can say it too.
+ */
+export function changed(ms: number) {
 	first = lastTap;
 	deafUntil = Math.max(deafUntil, performance.now() + ms);
 }
@@ -66,6 +70,8 @@ if (typeof window !== 'undefined') {
 			if (first && performance.now() < deafUntil && Math.hypot(at.x - first.x, at.y - first.y) < SAME_PLACE) {
 				e.preventDefault();
 				e.stopImmediatePropagation();
+				// Still tapping: one more right after this one is dropped as well.
+				deafUntil = Math.max(deafUntil, performance.now() + 350);
 				return;
 			}
 			lastTap = at;
