@@ -62,18 +62,23 @@
 	// Switching between the lobby and a match swaps the whole screen: start the new one
 	// from the top (the lobby's start button sits at the bottom of a long page).
 	let inMatch: boolean | null = null;
-	// "Jogar de novo" sits where something of the lobby appears: a second quick tap on it does
-	// nothing there.
+	// "Jogar de novo", and an invite's "Entrar na sala", sit where something of the lobby appears
+	// ("Começar partida"): a second quick tap on them does nothing there.
 	let settling = $state(false);
 	let settleTimer: ReturnType<typeof setTimeout> | undefined;
+	function settle() {
+		settling = true;
+		clearTimeout(settleTimer);
+		settleTimer = setTimeout(() => (settling = false), 700);
+	}
+	const arrived = $derived(room?.code);
+	$effect.pre(() => {
+		if (arrived) settle();
+	});
 	$effect(() => {
 		const now = !!match;
 		if (inMatch !== null && now !== inMatch) window.scrollTo({ top: 0 });
-		if (inMatch && !now) {
-			settling = true;
-			clearTimeout(settleTimer);
-			settleTimer = setTimeout(() => (settling = false), 700);
-		}
+		if (inMatch && !now) settle();
 		inMatch = now;
 	});
 
