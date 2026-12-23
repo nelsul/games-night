@@ -231,7 +231,8 @@ export async function playNative<R extends Record<string, unknown>>(
 	let handle: PluginListenerHandle | undefined;
 	try {
 		if (onEvent) handle = await box.p.addListener('nativeGameEvent', (e) => e.game === game && onEvent(e.event));
-		const { result } = await box.p.playNative({ game, config });
+		// A plain copy: what's inside a $state is a Proxy, which crosses the bridge empty.
+		const { result } = await box.p.playNative({ game, config: JSON.parse(JSON.stringify(config)) });
 		return result as R;
 	} catch {
 		return null;
