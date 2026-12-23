@@ -99,7 +99,7 @@
 				5
 			],
 			"weapon": "arco_de_teixo",
-			"outfit": "roupa_de_estrada",
+			"outfit": "gibao_acolchoado",
 			"trinket": "",
 			"pack": [
 				"pao_de_viagem",
@@ -138,7 +138,7 @@
 				3
 			],
 			"weapon": "cartilha_de_feiticos",
-			"outfit": "roupa_de_estrada",
+			"outfit": "gibao_acolchoado",
 			"trinket": "",
 			"pack": [
 				"pao_de_viagem",
@@ -201,12 +201,12 @@
 			"about": "Vende panela, linha e novidade de vila em vila. Conhece todo mundo e deve um favor a metade.",
 			"line": "Não tenho, mas sei quem tem.",
 			"attr": [
-				62,
-				68,
-				50,
-				58,
+				66,
+				74,
+				46,
+				54,
 				60,
-				62
+				60
 			],
 			"life": 25,
 			"brasa": 2,
