@@ -48,12 +48,21 @@
 		}
 	}
 
+	// Skipped with a double tap: one tap too many would fall on what comes out from under it (the
+	// end's "Jogar de novo", say), so taps do nothing for a moment more.
+	let catching = $state(false);
+	let catchTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => () => clearTimeout(catchTimer));
+
 	let lastTap = 0;
 	function tap() {
 		const now = Date.now();
 		if (now - lastTap < 400) {
 			lastTap = 0;
 			announcer.next();
+			catching = true;
+			clearTimeout(catchTimer);
+			catchTimer = setTimeout(() => (catching = false), 700);
 		} else {
 			lastTap = now;
 		}
@@ -61,6 +70,8 @@
 </script>
 
 <svelte:window onkeydown={onKey} />
+
+{#if catching && !item}<div class="catch" aria-hidden="true"></div>{/if}
 
 {#if item}
 	<button
@@ -98,6 +109,11 @@
 {/if}
 
 <style>
+	.catch {
+		position: fixed;
+		inset: 0;
+		z-index: 70;
+	}
 	.announce {
 		position: fixed;
 		inset: 0;
