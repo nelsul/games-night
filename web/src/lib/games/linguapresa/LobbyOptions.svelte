@@ -10,6 +10,7 @@
 	const laps = $derived(opts.laps || 1);
 	const seconds = $derived(opts.seconds || 60);
 	const hint = $derived(modeChoices.find((m) => m.id === mode)?.hint ?? '');
+	const uneven = $derived(mode === 'two' && room.players.length % 2 !== 0);
 	let error = $state('');
 	let busy = $state(false);
 
@@ -47,6 +48,7 @@
 				<button type="button" role="radio" aria-checked={laps === n} class:on={laps === n} disabled={!isHost || busy} onclick={() => save({ laps: n })}>{n} {n === 1 ? 'volta' : 'voltas'}</button>
 			{/each}
 		</div>
+		{#if uneven}<p class="hint">Com número ímpar de pessoas, alguém do time menor narra mais vezes.</p>{/if}
 	</div>
 
 	<div class="group">

@@ -7,7 +7,7 @@
 	import { onDestroy } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { flip } from 'svelte/animate';
-	import { fade, fly, scale } from 'svelte/transition';
+	import { fly, scale, type TransitionConfig } from 'svelte/transition';
 	import { cubicOut, backOut } from 'svelte/easing';
 	import Title from './Title.svelte';
 	import { feel, haptic, ms, saveFeel, sound } from '$lib/feel.svelte';
@@ -17,7 +17,7 @@
 	import Announcements from '$lib/components/Announcements.svelte';
 	import { Announcer } from '$lib/announcer.svelte';
 	import { dialog } from '$lib/dialog';
-	import { teamColors, teamNames, type MatchView } from './types';
+	import { teamColors, teamNames, type MatchView, type Outcome } from './types';
 
 	let {
 		room,
@@ -45,6 +45,9 @@
 	const people = $derived(Object.fromEntries(room.players.map((p) => [p.id, p])));
 	const name = (id: string) => people[id]?.name ?? 'Alguém';
 	const first = (id: string) => name(id).split(' ')[0];
+	/** A bot narrating gives no clues (BotAction in bots.go): nobody has anything to guess or watch for. */
+	const botTurn = $derived(match.role !== 'narrator' && (people[match.narrator]?.is_bot ?? false));
+	const botText = $derived(`${first(match.narrator)} é um bot: não dá dicas, só passa a vez.`);
 	const color = (t: number) => teamColors[t % teamColors.length];
 	// Big tables (more than 4 teams, or teams of 5+) and short screens (an iPhone SE, a
 	// phone in Safari) get a shorter scoreboard, so the card stays on screen above the
@@ -54,19 +57,28 @@
 	const teamName = (t: number) => teamNames[t % teamNames.length];
 
 	let error = $state('');
+	let errorTimer: ReturnType<typeof setTimeout> | undefined;
 	let busy = $state(false);
 	let confirmStop = $state(false);
 
-	async function send(action: Record<string, unknown>, quiet = false) {
-		if (!quiet) error = '';
+	// An error is about the tap that was just made: it goes away by itself, and with the phase.
+	function fail(err: unknown) {
+		error = err instanceof ApiError ? err.message : 'Algo deu errado.';
+		haptic('warning');
+		clearTimeout(errorTimer);
+		errorTimer = setTimeout(() => (error = ''), 4000);
+	}
+
+	// silent: 'all' errors, or only the 'rules' ones, for what anyone may do and someone else
+	// just did (moving the table on): the server's "no" then only means it's already done.
+	async function send(action: Record<string, unknown>, silent?: 'all' | 'rules') {
+		if (silent !== 'all') error = '';
 		busy = true;
 		try {
 			onroom(await api.post<Room>(`/rooms/${room.code}/action`, action));
 		} catch (err) {
-			if (!quiet) {
-				error = err instanceof ApiError ? err.message : 'Algo deu errado.';
-				haptic('warning');
-			}
+			const rule = err instanceof ApiError && err.status === 400;
+			if (silent !== 'all' && !(silent === 'rules' && rule)) fail(err);
 		} finally {
 			busy = false;
 		}
@@ -77,8 +89,54 @@
 		try {
 			onroom(await api.post<Room>(`/rooms/${room.code}/stop`));
 		} catch (err) {
-			error = err instanceof ApiError ? err.message : 'Algo deu errado.';
+			fail(err);
 		}
+	}
+
+	// ---- Taps meant for what was there a moment ago ----
+	// People tap fast here, and the next card (or the end of the turn) comes up right under the
+	// finger. A tap that lands before anyone could have read what's on screen does nothing.
+	const CARD_GUARD = 600;
+	const PHASE_GUARD = 1000;
+	const cardSeq = $derived(match.card_seq);
+	const moment = $derived(match.phase + ':' + match.turn);
+	let cardAt = 0;
+	let momentAt = 0;
+	/** The small link waiting for its second tap (see twice). */
+	let armed = $state<'finish' | 'skip_turn' | null>(null);
+	$effect.pre(() => {
+		void cardSeq;
+		cardAt = performance.now();
+	});
+	$effect.pre(() => {
+		void moment;
+		momentAt = performance.now();
+		error = '';
+		armed = null;
+	});
+	const settled = () => performance.now() - momentAt >= PHASE_GUARD;
+
+	function play(type: 'hit' | 'skip' | 'buzz') {
+		if (performance.now() - cardAt < CARD_GUARD) return;
+		send({ type, seq: match.card_seq });
+	}
+
+	// ---- Small links that ask for a second tap ----
+	let armedAt = 0;
+	let armedTimer: ReturnType<typeof setTimeout> | undefined;
+	function twice(type: 'finish' | 'skip_turn') {
+		const t = performance.now();
+		if (armed === type) {
+			if (t - armedAt < 400) return; // a double tap isn't a yes
+			armed = null;
+			send({ type }, 'rules');
+			return;
+		}
+		armed = type;
+		armedAt = t;
+		haptic('tap');
+		clearTimeout(armedTimer);
+		armedTimer = setTimeout(() => (armed = null), 4000);
 	}
 
 	function toggleSound() {
@@ -91,13 +149,16 @@
 	let deadline = 0;
 	let readDeadline = 0;
 	let buzzDeadline = 0;
+	let skipDeadline = 0;
 	let now = $state(performance.now());
-	$effect(() => {
-		// Every snapshot restarts the count from what the server says is left.
+	$effect.pre(() => {
+		// Every snapshot restarts the count from what the server says is left, before anything
+		// is drawn with the old one.
 		const t = performance.now();
 		deadline = t + match.remaining_ms;
 		readDeadline = t + (match.reading_ms ?? 0);
 		buzzDeadline = t + (match.buzz_wait_ms ?? 0);
+		skipDeadline = t + (match.skip_wait_ms ?? 0);
 		now = t;
 	});
 	const tick = setInterval(() => (now = performance.now()), 200);
@@ -110,6 +171,8 @@
 	const clockLeft = $derived(Math.min(left, match.seconds * 1000));
 	const secondsLeft = $derived(Math.ceil(clockLeft / 1000));
 	const share = $derived(match.seconds ? clockLeft / (match.seconds * 1000) : 0);
+	// The narrator never started (their phone died, say): the host may pass over the turn.
+	const canSkipTurn = $derived(isHost && match.phase === 'ready' && match.role !== 'narrator' && now >= skipDeadline);
 
 	// ---- Fixing the score (host only) ----
 	let fixing = $state(false);
@@ -118,50 +181,92 @@
 	// wins; the rest are told it is already over, which is fine.
 	let askedAt = 0;
 	$effect(() => {
-		if (match.phase !== 'turn' || left > 0) return;
+		// Reads the clock itself, not what's left (which stays at 0), so a request that failed
+		// is made again.
+		if (match.phase !== 'turn' || now < deadline) return;
 		const t = performance.now();
 		if (t - askedAt < 2000) return;
 		askedAt = t;
-		send({ type: 'time_up' }, true);
+		send({ type: 'time_up' }, 'all');
 	});
+
+	// The narrator looks at their team, not at the phone: the clock starting and the last
+	// seconds are heard (and felt).
+	let wasReading = false;
+	const LAST_SECONDS = 5;
+	let ticked = 0;
+	$effect(() => {
+		if (match.phase !== 'turn') {
+			wasReading = false;
+			ticked = LAST_SECONDS + 1;
+			return;
+		}
+		if (wasReading && !reading) {
+			sound('turn');
+			haptic('tap');
+		}
+		wasReading = reading;
+		// Each second once: a snapshot may put the count back a little.
+		if (!reading && secondsLeft > 0 && secondsLeft < ticked) {
+			sound('tick');
+			haptic('tap');
+			ticked = secondsLeft;
+		}
+	});
+	/** The end of a turn: an alarm clock's three beeps, the same for everyone. */
+	function alarm() {
+		sound('vote');
+		for (const at of [220, 440]) setTimeout(() => sound('vote'), at);
+		haptic('warning');
+	}
 
 	// ---- What just happened ----
 	const announcer = new Announcer(() => match.phase);
 	let prevTurn = -1;
 	let prevPhase = '';
-	let prevPlayed = 0;
+	let prevPlayed = -1;
 	$effect(() => {
 		const phase = match.phase;
 		const turn = match.turn;
 		if (phase === 'ready' && turn !== prevTurn) {
 			const t = match.active_team;
+			const who = first(match.narrator);
 			announcer.push({
 				phase: 'ready',
 				kicker: `Turno ${turn + 1} de ${match.turns}`,
 				title: `Vez do time ${teamName(t)}`,
-				text: `${match.narrator === me ? 'Você narra' : `${first(match.narrator)} narra`}. Os outros times ficam de olho nas palavras proibidas.`,
+				text: botTurn ? botText : {
+					narrator: 'Você narra: dê as dicas em voz alta.',
+					mate: `Você adivinha: escute ${who} e diga a palavra em voz alta.`,
+					watcher: `Você é fiscal: ${who} narra, e você aperta "Proibida!" se ouvir uma palavra proibida.`
+				}[match.role],
 				tone: color(t),
-				faces: [match.narrator]
+				faces: [match.narrator],
+				hold: 3000
 			});
 			sound('turn');
 			haptic('tap');
 		}
 		// The clock is running: nothing may cover the card or the buzzer.
-		if (phase === 'turn' && prevPhase !== 'turn') announcer.next();
-		if (phase === 'summary' && prevPhase === 'turn') {
-			sound(match.played.some((p) => p.outcome === 'hit') ? 'reveal' : 'lose');
+		if (phase === 'turn' && prevPhase !== 'turn') {
+			announcer.clear();
+			fixing = false;
 		}
-		if (phase === 'over' && prevPhase !== 'over') {
-			sound('win');
-			haptic('success');
+		if (phase === 'summary' && prevPhase === 'turn') alarm();
+		if (phase === 'over' && prevPhase && prevPhase !== 'over') {
+			announcer.clear();
+			sound(iWon ? 'win' : draw ? 'reveal' : 'lose');
+			haptic(iWon ? 'success' : 'tap');
 		}
 		prevTurn = turn;
 		prevPhase = phase;
 	});
 	$effect(() => {
 		const n = match.phase === 'turn' ? match.played.length : 0;
-		if (n > prevPlayed) {
+		// Not on the first look: after a reload those cards are old news.
+		if (prevPlayed >= 0 && n > prevPlayed) {
 			const last = match.played[n - 1];
+			mark(last.outcome);
 			if (last.outcome === 'hit') sound('select');
 			else if (last.outcome === 'buzz') {
 				sound('rollback');
@@ -170,7 +275,46 @@
 		}
 		prevPlayed = n;
 	});
-	onDestroy(() => clearInterval(tick));
+	onDestroy(() => {
+		clearInterval(tick);
+		clearTimeout(errorTimer);
+		clearTimeout(armedTimer);
+		clearTimeout(stampTimer);
+	});
+
+	// How the last card went, stamped over the clock for a moment (never over the new card,
+	// which the narrator is already reading).
+	const STAMP = 900;
+	const stampText: Partial<Record<Outcome, string>> = { hit: '+1', buzz: 'Proibida! −1', skip: 'Pulou' };
+	let stamp = $state<{ n: number; outcome: Outcome } | null>(null);
+	let stampCount = 0;
+	let stampTimer: ReturnType<typeof setTimeout> | undefined;
+	function mark(outcome: Outcome) {
+		stamp = { n: ++stampCount, outcome };
+		clearTimeout(stampTimer);
+		stampTimer = setTimeout(() => (stamp = null), STAMP);
+	}
+
+	/** The old card leaves by how it went: up to the score, shaken off the table, or aside. */
+	function leave(_: Element): TransitionConfig {
+		const how = match.played.at(-1)?.outcome;
+		if (how === 'buzz') {
+			return {
+				duration: motion(440),
+				css: (_t, u) => {
+					const fall = Math.max(0, (u - 0.55) / 0.45);
+					const shake = Math.sin(u * 40) * 9 * (1 - fall);
+					return `transform: translate(${shake}px, ${fall * 70}px) rotate(${fall * -7}deg); opacity: ${1 - fall}`;
+				}
+			};
+		}
+		const to = how === 'hit' ? (u: number) => `translateY(${u * -70}px) scale(${1 - u * 0.15})` : (u: number) => `translateX(${u * -90}px)`;
+		return { duration: motion(240), easing: cubicOut, css: (t, u) => `transform: ${to(u)}; opacity: ${t}` };
+	}
+	/** Out of the layout and over the new card while it leaves, so there is never an empty frame. */
+	function leaving(e: CustomEvent & { currentTarget: HTMLElement }) {
+		e.currentTarget.classList.add('gone', match.played.at(-1)?.outcome ?? 'skip');
+	}
 
 	const turnScore = $derived(
 		match.played.reduce((n, p) => n + (p.outcome === 'hit' ? 1 : p.outcome === 'buzz' ? -1 : 0), 0)
@@ -178,9 +322,19 @@
 	const ranking = $derived(
 		match.teams.map((t, i) => ({ ...t, i })).sort((a, b) => b.score - a.score)
 	);
-	const iWon = $derived(match.winners?.includes(match.my_team) ?? false);
+	/** Teams with the same points share the place, as on the server (outcomeOf in results.go). */
+	const place = (score: number) => 1 + match.teams.filter((t) => t.score > score).length;
+	/** Every team tied: nobody wins. */
+	const draw = $derived(match.winners?.length === match.teams.length);
+	const iWon = $derived(!draw && (match.winners?.includes(match.my_team) ?? false));
+	const list = new Intl.ListFormat('pt-BR');
+	const ending = $derived.by(() => {
+		const w = (match.winners ?? []).map(teamName);
+		if (draw && w.length > 2) return 'Todos os times empataram';
+		return w.length > 1 ? `Empate entre ${list.format(w)}` : `Time ${w[0] ?? ''} ganhou`;
+	});
 	const nextTeam = $derived((match.turn + 1) % match.teams.length);
-	const outcomeLabel = { hit: 'Acertou', buzz: 'Proibida', skip: 'Pulou' } as const;
+	const outcomeLabel: Record<Outcome, string> = { hit: 'Acertou', buzz: 'Proibida', skip: 'Pulou', time: 'Tempo', finish: 'Encerrou' };
 </script>
 
 <div class="lp">
@@ -198,7 +352,7 @@
 	</header>
 
 	<!-- The scoreboard: every team, the one playing is lit up -->
-	<section class="board" class:many={match.teams.length > 4} class:compact class:turn={match.phase === 'turn'} aria-label="Placar">
+	<section class="board" class:crowd={match.teams.length > 2} class:many={match.teams.length > 4} class:compact class:turn={match.phase === 'turn'} aria-label="Placar">
 		{#each match.teams as t, i (i)}
 			<div class="team" class:active={i === match.active_team} class:mine={i === match.my_team} style="--c:{color(i)}">
 				<div class="team-top">
@@ -224,6 +378,8 @@
 		<p class="turnline small center">
 			Turno {match.turn + 1} de {match.turns}
 			{#if isHost}· <button class="link fix-toggle" onclick={() => (fixing = !fixing)}>{fixing ? 'Pronto' : 'Ajustar placar'}</button>{/if}
+			<!-- During a turn an error shows here: below the buttons a short phone would hide it. -->
+			{#if error && match.phase === 'turn'}<span class="oops" role="alert">{error}</span>{/if}
 		</p>
 		{#if isHost && fixing}
 			<!-- The host can undo a mistake: a buzz that shouldn't count, a hit marked late. -->
@@ -248,26 +404,33 @@
 					{#if match.role === 'narrator'}
 						<h1>Você narra</h1>
 						<p>
-							Você vai ver uma palavra e cinco proibidas. Faça seu time falar a palavra, sem dizer nenhuma delas, e pule só se travar (até 3 vezes).
+							Você vai ver uma palavra e cinco proibidas. Faça seu time falar a palavra, sem dizer nenhuma delas (nem um pedaço da palavra), e pule só se travar (até 3 vezes).
 						</p>
 						<button class="btn primary block big" onclick={() => send({ type: 'start' })} disabled={busy}>Começar o turno de {match.seconds}s</button>
 						<p class="small center">Só aperte quando o seu time estiver pronto para ouvir.</p>
+					{:else if botTurn}
+						<h1>{first(match.narrator)} passa a vez</h1>
+						<p>{botText} Este turno acaba em poucos segundos.</p>
+						{@render skipTurn()}
 					{:else if match.role === 'mate'}
 						<h1>{first(match.narrator)} vai narrar</h1>
 						<p>Você não vê a carta. Escute as dicas e diga a palavra em voz alta, o mais rápido que puder.</p>
 						<p class="small center">Esperando {first(match.narrator)} começar.</p>
+						{@render skipTurn()}
 					{:else}
 						<h1>Você é fiscal</h1>
 						<p>
 							{first(match.narrator)} vai narrar para o time {teamName(match.active_team)}. Você verá a carta: se ouvir uma palavra proibida, aperte "Proibida!".
 						</p>
 						<p class="small center">Esperando {first(match.narrator)} começar.</p>
+						{@render skipTurn()}
 					{/if}
 				</section>
 			{:else if match.phase === 'turn'}
 				{#if reading}
 					<p class="reading" style="--c:{color(match.active_team)}" role="status">
 						{#if match.role === 'narrator'}Leia a carta: o relógio começa em <b>{readSeconds}</b>
+						{:else if botTurn}{first(match.narrator)} está passando a vez
 						{:else if match.role === 'mate'}Prepare-se: {first(match.narrator)} está lendo a carta · <b>{readSeconds}</b>
 						{:else}{first(match.narrator)} está lendo a carta · <b>{readSeconds}</b>{/if}
 					</p>
@@ -277,54 +440,75 @@
 					<span class="clock-bar"><i style="width:{share * 100}%"></i></span>
 				</div>
 
-				{#if match.card}
-					{#key match.card_seq}
-						<section class="card" in:fly={{ x: 60, duration: motion(260), easing: cubicOut }} aria-label="Carta">
-							<span class="card-word" class:long={match.card.word.split(' ').some((w) => w.length > 10)}>{match.card.word}</span>
-							<ul class="taboo" aria-label="Palavras proibidas">
-								{#each match.card.taboo as w (w)}
-									<li>{w}</li>
-								{/each}
-							</ul>
+				<div class="stage">
+					{#if match.card}
+						{#key match.card_seq}
+							<section
+								class="card"
+								in:fly={{ x: 60, duration: motion(260), easing: cubicOut }}
+								out:leave
+								onoutrostart={leaving}
+								aria-label="Carta"
+							>
+								<span class="card-word" class:long={match.card.word.split(' ').some((w) => w.length > 10)}>{match.card.word}</span>
+								<ul class="taboo" aria-label="Palavras proibidas">
+									{#each match.card.taboo as w (w)}
+										<li>{w}</li>
+									{/each}
+								</ul>
+							</section>
+						{/key}
+					{:else}
+						<section class="panel guess">
+							{#if botTurn}
+								<h2>Só um instante</h2>
+								<p>{botText}</p>
+							{:else}
+								<h2>Adivinhe!</h2>
+								<p>Você não vê a carta. Fale em voz alta o que {first(match.narrator)} está descrevendo.</p>
+							{/if}
 						</section>
-					{/key}
-				{/if}
+					{/if}
+					<div class="stamp-spot" role="status">
+						{#if stamp}{#key stamp.n}<span class="stamp {stamp.outcome}">{stampText[stamp.outcome]}</span>{/key}{/if}
+					</div>
+				</div>
 
 				<!-- The turn's buttons stay at the bottom of the screen while the clock runs, even
 				     where the card doesn't fit above them (a short phone, Safari's toolbar). -->
 				{#if match.role === 'narrator'}
 					<div class="dock">
 						<div class="actions">
-							<button class="btn skip" onclick={() => send({ type: 'skip', seq: match.card_seq })} disabled={busy || match.skips_left === 0}>
+							<button class="btn skip" onclick={() => play('skip')} disabled={busy || match.skips_left === 0}>
 								Pular ({match.skips_left})
 							</button>
-							<button class="btn hit" onclick={() => send({ type: 'hit', seq: match.card_seq })} disabled={busy || reading}>
+							<button class="btn hit" onclick={() => play('hit')} disabled={busy || reading}>
 								<Icon name="check" size={22} />Acertou
 							</button>
 						</div>
 					</div>
 					<p class="small center">
-						Quando o seu time disser a palavra, <span class="touch">toque</span><span class="mouse">clique</span> em Acertou. Não diga as proibidas.
+						Quando o seu time disser a palavra, <span class="touch">toque</span><span class="mouse">clique</span> em Acertou. Não diga as proibidas, nem um pedaço da palavra.
 					</p>
+					<button class="link" onclick={() => twice('finish')}>
+						{armed === 'finish' ? 'Confirmar: encerrar o turno' : 'Encerrar turno'}
+					</button>
 				{:else if match.role === 'watcher'}
 					<div class="dock">
-						<button class="btn buzz block" onclick={() => send({ type: 'buzz', seq: match.card_seq })} disabled={busy || reading || buzzSeconds > 0}>
+						<button class="btn buzz block" onclick={() => play('buzz')} disabled={busy || reading || buzzSeconds > 0}>
 							{buzzSeconds > 0 ? `Proibida! · ${buzzSeconds}` : 'Proibida!'}
 						</button>
 					</div>
-					<p class="small center">{first(match.narrator)} disse uma palavra proibida (ou a própria palavra)? Aperte.</p>
-				{:else}
-					<section class="panel guess">
-						<h2>Adivinhe!</h2>
-						<p>Você não vê a carta. Fale em voz alta o que {first(match.narrator)} está descrevendo.</p>
-					</section>
+					<p class="small center">
+						{botTurn ? botText : `${first(match.narrator)} disse uma proibida, a própria palavra ou um pedaço dela? Aperte.`}
+					</p>
 				{/if}
 
 				{#if match.played.length}
 					<ul class="played" aria-label="Cartas deste turno">
 						{#each match.played.slice().reverse() as p, i (match.played.length - i)}
 							<li class={p.outcome} animate:flip={{ duration: motion(200) }} in:fly={{ y: -10, duration: motion(220) }}>
-								<span class="tag">{outcomeLabel[p.outcome]}</span>{p.word}
+								<span class="tag">{outcomeLabel[p.outcome]}</span><span class="word">{p.word}</span>
 							</li>
 						{/each}
 					</ul>
@@ -336,8 +520,8 @@
 					{#if match.played.length}
 						<ul class="played full">
 							{#each match.played as p, i (i)}
-								<li class={p.outcome} in:fly={{ y: 10, duration: motion(220), delay: motion(60 * i) }}>
-									<span class="tag">{outcomeLabel[p.outcome]}</span>{p.word}
+								<li class={p.outcome} in:fly|global={{ y: 10, duration: motion(220), delay: motion(120 + 60 * i) }}>
+									<span class="tag">{outcomeLabel[p.outcome]}</span><span class="word">{p.word}</span>
 								</li>
 							{/each}
 						</ul>
@@ -346,23 +530,20 @@
 					{/if}
 					<!-- A good turn makes a long list: the button stays on screen below it. -->
 					<div class="dock">
-						<button class="btn primary block big" onclick={() => send({ type: 'next' })} disabled={busy}>
+						{#if error}<p class="error" role="alert">{error}</p>{/if}
+						<button class="btn primary block big" onclick={() => settled() && send({ type: 'next' }, 'rules')} disabled={busy}>
 							{match.turn + 1 >= match.turns ? 'Ver o resultado' : `Próximo turno: time ${teamName(nextTeam)}`}
 						</button>
 					</div>
 				</section>
 			{:else}
 				<section class="panel hero over" style="--c:{color(match.winners?.[0] ?? 0)}">
-					<span class="kicker">{iWon ? 'Vitória!' : 'Fim de jogo'}</span>
-					<h1>
-						{match.winners && match.winners.length > 1
-							? `Empate entre ${match.winners.map((w) => teamName(w)).join(' e ')}`
-							: `Time ${teamName(match.winners?.[0] ?? 0)} ganhou`}
-					</h1>
+					<span class="kicker">{draw ? 'Empate!' : iWon ? 'Vitória!' : 'Fim de jogo'}</span>
+					<h1>{ending}</h1>
 					<ol class="rank" class:tight={match.teams.length > 4}>
 						{#each ranking as t, k (t.i)}
-							<li style="--c:{color(t.i)}" class:win={match.winners?.includes(t.i)} in:fly={{ y: 14, duration: motion(260), delay: motion(120 * k) }}>
-								<span class="pos">{k + 1}</span>
+							<li style="--c:{color(t.i)}" class:win={!draw && match.winners?.includes(t.i)} in:fly|global={{ y: 14, duration: motion(260), delay: motion(120 + 120 * k) }}>
+								<span class="pos">{place(t.score)}</span>
 								<span class="rank-team">
 									<strong>Time {teamName(t.i)}</strong>
 									<span class="rank-faces">{t.players.map((p) => first(p)).join(', ')}</span>
@@ -372,22 +553,30 @@
 						{/each}
 					</ol>
 					{#if isHost}
-						<button class="btn primary block" onclick={stop}>Jogar de novo</button>
+						<button class="btn primary block" onclick={() => settled() && stop()}>Jogar de novo</button>
 					{:else}
 						<p class="small center">Esperando o host começar outra partida.</p>
 					{/if}
-					<button class="btn ghost block" onclick={onleave}><Icon name="door" size={18} />Sair da sala</button>
+					<button class="btn ghost block" onclick={() => settled() && onleave()}><Icon name="door" size={18} />Sair da sala</button>
 				</section>
 			{/if}
 		</div>
 	{/key}
 
-	{#if error}<p class="error" role="alert" in:fly={{ y: 8, duration: motion(200) }}>{error}</p>{/if}
+	{#if error && match.phase !== 'turn' && match.phase !== 'summary'}<p class="error" role="alert" in:fly={{ y: 8, duration: motion(200) }}>{error}</p>{/if}
 
 	{#if isHost && match.phase !== 'over'}
 		<button class="link" onclick={() => (confirmStop = true)}>Encerrar partida</button>
 	{/if}
 </div>
+
+{#snippet skipTurn()}
+	{#if canSkipTurn}
+		<button class="link" onclick={() => twice('skip_turn')} disabled={busy}>
+			{armed === 'skip_turn' ? 'Confirmar: pular a vez' : `Pular a vez de ${first(match.narrator)}`}
+		</button>
+	{/if}
+{/snippet}
 
 <Announcements {announcer} {people} />
 
@@ -523,8 +712,13 @@
 		grid-area: score;
 		font-size: 22px;
 	}
-	/* Up to 8 pairs: two rows of four, smaller and without the "seu time" tag (the
-	   ring marks it). */
+	.board.compact .team-top {
+		gap: 4px;
+	}
+	.board.compact .you {
+		letter-spacing: 0;
+	}
+	/* Up to 8 pairs: two rows of four. */
 	.board.many {
 		grid-auto-flow: row;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -534,21 +728,22 @@
 		padding: 8px 6px;
 		gap: 4px;
 	}
-	.board.many .team-top {
+	/* Three teams or more: smaller names, and a ring instead of the "seu time" tag. */
+	.board.crowd .team-top {
 		font-size: 12px;
 		gap: 4px;
 	}
-	.board.many .dot {
+	.board.crowd .dot {
 		width: 7px;
 		height: 7px;
 	}
-	.board.many .you {
+	.board.crowd .you {
 		display: none;
 	}
-	.board.many .team.mine {
+	.board.crowd .team.mine {
 		box-shadow: inset 0 0 0 1px #fff6;
 	}
-	.board.many .team.mine.active {
+	.board.crowd .team.mine.active {
 		box-shadow: inset 0 0 0 1px #fff6, 0 8px 22px #0006;
 	}
 	.team-top strong {
@@ -603,7 +798,24 @@
 		color: var(--c);
 	}
 	.turnline {
+		position: relative;
 		margin: -4px 0 0;
+	}
+
+	.oops {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		z-index: 3;
+		transform: translate(-50%, -50%);
+		width: max-content;
+		max-width: 100%;
+		padding: 6px 14px;
+		border-radius: 999px;
+		background: #4a1430;
+		border: 1px solid #ff8a8a;
+		color: #ffd0d0;
+		font-weight: 600;
 	}
 
 	/* ---- panels ---- */
@@ -688,6 +900,101 @@
 	}
 
 	/* ---- the card ---- */
+	.stage {
+		position: relative;
+	}
+	.card:global(.gone) {
+		position: absolute;
+		inset: 0 0 auto;
+		z-index: 1;
+		pointer-events: none;
+	}
+	.card:global(.gone.buzz) {
+		border-color: #e23d3d;
+	}
+	.card:global(.gone.buzz) .card-word {
+		background: #e23d3d;
+	}
+	/* How the last card went, in the clock's place: just above the card, never on it. */
+	.stamp-spot {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: calc(100% + 2px);
+		z-index: 3;
+		display: grid;
+		justify-items: center;
+		pointer-events: none;
+	}
+	.stamp {
+		padding: 6px 18px 4px;
+		border-radius: 12px;
+		border: 3px solid #1f1038;
+		font-family: var(--display);
+		font-size: 34px;
+		line-height: 1;
+		letter-spacing: 1px;
+		text-transform: uppercase;
+		white-space: nowrap;
+		transform: rotate(-3deg);
+		animation: stamp 0.9s ease-out both;
+	}
+	.stamp.hit {
+		background: #4fcf7e;
+		color: #06240f;
+	}
+	.stamp.buzz {
+		background: #e23d3d;
+		color: #fff;
+		animation-name: stamp-shake;
+	}
+	.stamp.skip {
+		background: #5a3a8a;
+		color: #f3f7ff;
+		font-size: 26px;
+	}
+	@keyframes stamp {
+		0% {
+			opacity: 0;
+			transform: rotate(-3deg) scale(1.7);
+		}
+		18%,
+		80% {
+			opacity: 1;
+			transform: rotate(-3deg);
+		}
+		100% {
+			opacity: 0;
+			transform: rotate(-3deg) translateY(-10px);
+		}
+	}
+	@keyframes stamp-shake {
+		0% {
+			opacity: 0;
+			transform: rotate(-3deg) scale(1.7);
+		}
+		16% {
+			opacity: 1;
+			transform: rotate(-3deg);
+		}
+		24%,
+		40% {
+			transform: rotate(-3deg) translateX(-8px);
+		}
+		32%,
+		48% {
+			transform: rotate(-3deg) translateX(8px);
+		}
+		56%,
+		85% {
+			opacity: 1;
+			transform: rotate(-3deg);
+		}
+		100% {
+			opacity: 0;
+			transform: rotate(-3deg);
+		}
+	}
 	.card {
 		background: #fff4e0;
 		color: #3a1a22;
@@ -897,11 +1204,13 @@
 		background: #e23d3d;
 		color: #fff;
 	}
-	.played li.buzz {
+	.played li.buzz .word {
 		text-decoration: line-through;
 		text-decoration-color: #e23d3d88;
 	}
-	.played li.skip {
+	.played li.skip,
+	.played li.time,
+	.played li.finish {
 		opacity: 0.75;
 	}
 
@@ -944,6 +1253,14 @@
 		border-radius: 12px;
 		background: #2a1850;
 	}
+	/* Two columns: the name gets a line of its own, so both buttons can be big enough. */
+	.fix.many li {
+		flex-wrap: wrap;
+		justify-content: space-between;
+	}
+	.fix.many .fix-name {
+		flex: 1 0 100%;
+	}
 	.fix-name {
 		flex: 1;
 		min-width: 0;
@@ -956,8 +1273,8 @@
 		white-space: nowrap;
 	}
 	.fix-btn {
-		width: 34px;
-		height: 34px;
+		width: 44px;
+		height: 44px;
 		border-radius: 10px;
 		border: 1px solid #ffffff33;
 		background: #ffffff14;
@@ -995,6 +1312,16 @@
 		border-color: var(--c);
 		background: color-mix(in srgb, var(--c) 18%, #1f1038);
 	}
+	/* The winner takes a bow once every team is on the board. */
+	.rank li.win {
+		animation: bow 0.7s ease-in-out 0.6s 2;
+	}
+	@keyframes bow {
+		50% {
+			transform: scale(1.035);
+			box-shadow: 0 0 26px color-mix(in srgb, var(--c) 60%, transparent);
+		}
+	}
 	.pos {
 		font-family: var(--display);
 		font-size: 26px;
@@ -1029,6 +1356,21 @@
 		font-family: var(--display);
 		font-size: 36px;
 		color: var(--c);
+	}
+
+	/* Four teams side by side on a phone: every name fits whole, next to a score of two
+	   digits. The score has the team's color, so the dot can go. */
+	@media (max-width: 430px) {
+		.board.crowd:has(.team:nth-child(4)) .team {
+			padding-inline: 5px;
+		}
+		.board.crowd:has(.team:nth-child(4)) .team-top {
+			font-size: 11px;
+			letter-spacing: -0.3px;
+		}
+		.board.crowd:has(.team:nth-child(4)) .dot {
+			display: none;
+		}
 	}
 
 	/* ---- short screens ----
@@ -1176,7 +1518,9 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.clock.low .clock-n {
+		.clock.low .clock-n,
+		.stamp,
+		.rank li.win {
 			animation: none;
 		}
 	}

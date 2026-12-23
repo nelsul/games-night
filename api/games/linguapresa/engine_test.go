@@ -297,19 +297,81 @@ func TestBotsPlayATurnWithoutScoring(t *testing.T) {
 
 func TestBotWaitsBeforeStarting(t *testing.T) {
 	s := newMatch(t, 4, Options{})
-	start := Action{Type: "start"}
-	if got := botPause(s, start, t0.Add(time.Second)); got != readyPause-time.Second {
-		t.Fatalf("pause after 1s = %v, want %v", got, readyPause-time.Second)
+	want := readyPause - hubPause
+	if got := startWait(s, t0.Add(time.Second)); got != want-time.Second {
+		t.Fatalf("wait after 1s = %v, want %v", got, want-time.Second)
 	}
-	if got := botPause(s, start, t0.Add(readyPause+time.Second)); got != 0 {
-		t.Fatalf("pause after the wait = %v, want 0", got)
+	if got := startWait(s, t0.Add(readyPause)); got != 0 {
+		t.Fatalf("wait once the announcement was read = %v, want 0", got)
 	}
 	// A new turn restarts the wait from the moment it became ready.
 	s.Phase = PhaseSummary
 	later := t0.Add(time.Minute)
 	do(t, s, "a", Action{Type: "next"}, later)
-	if got := botPause(s, start, later); got != readyPause {
-		t.Fatalf("pause at the start of turn 2 = %v, want %v", got, readyPause)
+	if got := startWait(s, later); got != want {
+		t.Fatalf("wait at the start of turn 2 = %v, want %v", got, want)
+	}
+}
+
+func TestSkipTurnWhenTheNarratorIsGone(t *testing.T) {
+	s := newMatch(t, 4, Options{})
+	if err := SkipTurn(s, t0.Add(SkipAfter-time.Second)); err == nil || s.Turn != 0 {
+		t.Fatalf("too early: %v, turn %d", err, s.Turn)
+	}
+	if v := ViewFor(s, "a", t0.Add(SkipAfter-time.Second)); v.SkipWaitM != 1000 {
+		t.Fatalf("skip wait = %d ms, want 1000", v.SkipWaitM)
+	}
+	at := t0.Add(SkipAfter)
+	if v := ViewFor(s, "a", at); v.SkipWaitM != 0 {
+		t.Fatalf("skip wait = %d ms, want 0", v.SkipWaitM)
+	}
+	if err := SkipTurn(s, at); err != nil {
+		t.Fatal(err)
+	}
+	if s.Turn != 1 || s.Phase != PhaseReady {
+		t.Fatalf("turn %d phase %s after a skip", s.Turn, s.Phase)
+	}
+	// The wait starts over: a second tap doesn't skip the next team too.
+	if err := SkipTurn(s, at.Add(time.Second)); err == nil || s.Turn != 1 {
+		t.Fatalf("twice: %v, turn %d", err, s.Turn)
+	}
+	// Once the clock runs, the turn ends by itself.
+	do(t, s, s.Narrator(), Action{Type: "start"}, at)
+	if err := SkipTurn(s, at.Add(2*SkipAfter)); err == nil || s.Phase != PhaseTurn {
+		t.Fatalf("mid-turn: %v, phase %s", err, s.Phase)
+	}
+	// Skipping the last turn ends the match.
+	s.Turn, s.Phase, s.ReadyAt = s.Turns-1, PhaseReady, at
+	if err := SkipTurn(s, at.Add(SkipAfter)); err != nil || s.Phase != PhaseOver {
+		t.Fatalf("last turn: %v, phase %s", err, s.Phase)
+	}
+	if err := SkipTurn(s, at.Add(3*SkipAfter)); err == nil {
+		t.Fatal("no skipping after the match")
+	}
+}
+
+func TestTheCardInPlayIsShownWhenTheTurnEnds(t *testing.T) {
+	for _, c := range []struct {
+		action, outcome string
+		at              time.Time
+	}{
+		{"time_up", OutcomeTime, t0.Add(ReadTime + 60*time.Second)},
+		{"finish", OutcomeFinish, t0.Add(ReadTime + 5*time.Second)},
+	} {
+		s := newMatch(t, 4, Options{})
+		n := startTurn(t, s)
+		do(t, s, n, Action{Type: "hit", Seq: s.CardSeq}, t0.Add(ReadTime+time.Second))
+		word := cards[s.Card].Word
+		do(t, s, n, Action{Type: c.action}, c.at)
+		for _, p := range s.Players { // the narrator's team too
+			v := ViewFor(s, p, c.at)
+			if len(v.Played) != 2 || v.Played[1] != (PlayedView{Word: word, Outcome: c.outcome}) {
+				t.Fatalf("%s: %s sees %+v, want %q as %q", c.action, p, v.Played, word, c.outcome)
+			}
+		}
+		if got := s.Teams[s.ActiveTeam()].Score; got != 1 {
+			t.Fatalf("%s: score = %d, want 1: the last card is worth nothing", c.action, got)
+		}
 	}
 }
 
