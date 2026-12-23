@@ -7,7 +7,7 @@
 	import { fade, fly, scale } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
 	import { ms } from '$lib/feel.svelte';
-	import { MIN_HOLD, type Announcement, type Announcer } from '$lib/announcer.svelte';
+	import { HOLD, MIN_HOLD, type Announcement, type Announcer } from '$lib/announcer.svelte';
 	import type { PublicUser } from '$lib/api';
 	import Avatar from './Avatar.svelte';
 
@@ -24,7 +24,7 @@
 	} = $props();
 
 	const item = $derived(announcer.current);
-	const hold = $derived(Math.max(MIN_HOLD, item?.hold ?? MIN_HOLD));
+	const hold = $derived(Math.max(MIN_HOLD, item?.hold ?? HOLD));
 
 	// One timer per announcement: reading item makes each new one start its full time,
 	// even when it lasts as long as the one before.
