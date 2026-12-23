@@ -50,9 +50,24 @@ Buttons by meaning: `ctx-gold` confirms, `ctx-danger` doubts or ends, `ctx-block
   tappable.
 - Body and numbers: the hub's font; numbers are tabular.
 
+## The card of the moment
+
+Under the seats there is always one card, and the hand comes right under it. It shows what
+just happened (who doubted whom, the card that was shown, the one that fell), then what is
+happening now. When the table is waiting on this player it goes straight to the question,
+with the buttons, and the result stays above it as one small line. The action tiles only
+show on the player's own turn, between the card and the hand.
+
+Choices that can't be undone are picked and then confirmed (losing a card, the Diplomacy),
+and every button is dead for half a second after the table moves on, while it fades in.
+
 ## Shape and motion
 
 - Radii: 6 / 10 / 16 px (`--r-sm`, `--r-md`, `--r-lg`). Corners stay modest: cut paper,
   not bubbles.
 - Pressing drops a raised thing by its edge in 80 ms. Cards turn over in 3D; sheets rise
   from the bottom. All durations go through `ms()`, so reduced motion is respected.
+- What happens to a lord shows on their seat: coins fly to and from it while the number
+  counts, a lost card turns over, and the seat shakes when it is hit. The flying coins stay
+  home with light graphics. How long each result stays is in `moments.ts` and in the
+  server's `pace.go` (the bots wait for it): change both together.

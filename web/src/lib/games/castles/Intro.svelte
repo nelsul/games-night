@@ -23,7 +23,7 @@
 		},
 		{
 			title: 'Duvidar e bloquear',
-			text: 'Depois de cada ação, qualquer um pode duvidar. Quem estiver errado perde uma carta. Algumas ações também podem ser bloqueadas por outro personagem.',
+			text: 'Quando alguém afirma ser um personagem, qualquer um pode duvidar. Quem estiver errado perde uma carta. Algumas ações também podem ser bloqueadas por outro personagem.',
 			art: 'guardian'
 		},
 		{

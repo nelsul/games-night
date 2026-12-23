@@ -108,3 +108,71 @@ func TestBotGuessSkipsCharactersAllInSight(t *testing.T) {
 		}
 	}
 }
+
+// guesses is how often botGuess names r for p1's cards, out of n tries.
+func guesses(s *State, r Role, n int) int {
+	k := 0
+	for seed := range uint64(n) {
+		if botGuess(s, "p0", "p1", rand.New(rand.NewPCG(seed, 1))) == r {
+			k++
+		}
+	}
+	return k
+}
+
+func TestBotGuessForgetsAProvedCard(t *testing.T) {
+	s := setup(t, 3, DefaultOptions())
+	deal(s, "p0", Guardian, Herald)
+	s.Events = []Event{{Seq: 1, Type: "declare", Player: "p1", Kind: Tax, Role: Baron}}
+	claimed := guesses(s, Baron, 1000)
+	s.Events = append(s.Events, Event{Seq: 2, Type: "proved", Player: "p1", Role: Baron})
+	if proved := guesses(s, Baron, 1000); proved > claimed*3/4 {
+		t.Fatalf("the shown Baron went back into the deck: guessed %d times, %d before", proved, claimed)
+	}
+}
+
+func TestBotGuessExclusionsLastWhileTheCardsDo(t *testing.T) {
+	s := setup(t, 3, DefaultOptions())
+	deal(s, "p0", Guardian, Herald)
+	s.Events = []Event{{Seq: 1, Type: "siege", Player: "p2", Target: "p1", Role: Knight}}
+	if n := guesses(s, Knight, 200); n != 0 {
+		t.Fatalf("p1 was shown not to have the Knight, guessed %d times", n)
+	}
+	s.Events = append(s.Events, Event{Seq: 2, Type: "exchange", Player: "p1"})
+	if guesses(s, Knight, 200) == 0 {
+		t.Fatal("p1 changed cards: it may have the Knight now")
+	}
+	s.Events = []Event{{Seq: 1, Type: "challenge", Player: "p2", Target: "p1", Role: Baron, OK: true}}
+	if n := guesses(s, Baron, 200); n != 0 {
+		t.Fatalf("p1 was caught without the Baron, guessed %d times", n)
+	}
+}
+
+// A full table may doubt a claim more than a small one, but not once per lord.
+func TestAFullTableDoubtsNoMoreEagerly(t *testing.T) {
+	rate := func(n int) float64 {
+		doubted := 0
+		const tries = 4000
+		for seed := range uint64(tries) {
+			s, err := Setup(players(n), DefaultOptions(), rand.New(rand.NewPCG(seed, 3)), t0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p := s.Current()
+			if err := Apply(s, p, Action{Type: Tax}, t0, rng()); err != nil {
+				t.Fatal(err)
+			}
+			r := rand.New(rand.NewPCG(seed, 4))
+			for _, x := range s.Waiting() {
+				if botDoubts(s, x, r) {
+					doubted++
+					break
+				}
+			}
+		}
+		return float64(doubted) / tries
+	}
+	if small, full := rate(3), rate(7); full > 2*small {
+		t.Fatalf("7 lords doubt %.0f%% of the claims, 3 lords %.0f%%", 100*full, 100*small)
+	}
+}

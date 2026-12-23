@@ -101,17 +101,34 @@ func (*Game) Act(ctx context.Context, tx pgx.Tx, roomID, userID string, raw json
 	return m.save(ctx, tx, userID, a)
 }
 
-// BotStep lets one bot that has something to say act. Bots are tried in random order.
+var _ games.BotPacer = (*Game)(nil)
+
+func (g *Game) BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (bool, error) {
+	acted, _, err := g.BotStepPaced(ctx, tx, roomID, bots, now)
+	return acted, err
+}
+
+// BotStepPaced lets one bot that has something to say act. Bots are tried in random order.
+//
+// The bots keep the table's pace (botWait). While they hold back it reports a step with
+// nothing in it, which has the hub ask again: a bot that isn't asked again never plays.
 //
 // Most of the time a reaction window only waits for bots to pass. Passing one bot per
 // step would hold the table for a couple of seconds per bot, so when no bot wants to
 // do anything else, every bot that passes does it in this one step.
-func (*Game) BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (bool, error) {
+func (*Game) BotStepPaced(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (bool, time.Duration, error) {
 	m, err := load(ctx, tx, roomID)
 	if errors.Is(err, errNoMatch) {
-		return false, nil
+		return false, 0, nil
 	} else if err != nil {
-		return false, err
+		return false, 0, err
+	}
+	if wait := botWait(&m.state, bots, now); wait > 0 && botsMayAct(&m.state, bots) {
+		// In a window the hub asks again at its own pace, in case the people answer sooner.
+		if len(m.state.Waiting()) > 0 {
+			return true, showPause(&m.state, now), nil
+		}
+		return true, max(0, wait-hubPause), nil
 	}
 	rng := newRng()
 	order := slices.Clone(bots)
@@ -120,9 +137,26 @@ func (*Game) BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []strin
 		return m.save(ctx, tx, bot, a)
 	})
 	if err != nil {
-		return false, err
+		return false, 0, err
 	}
-	return acted, nil
+	return acted, showPause(&m.state, now), nil
+}
+
+// botsMayAct reports whether the table is waiting on any bot.
+func botsMayAct(s *State, bots []string) bool {
+	return slices.ContainsFunc(bots, func(b string) bool {
+		switch s.Phase {
+		case PhaseTurn:
+			return s.Current() == b
+		case PhaseChallenge, PhaseBlock, PhaseBlockChallenge:
+			return s.eligible(b)
+		case PhaseLose:
+			return len(s.Losses) > 0 && s.Losses[0].Player == b
+		case PhaseExchange:
+			return s.Pending != nil && s.Pending.Actor == b
+		}
+		return false
+	})
 }
 
 // botStep is BotStep without the database: it applies one bot's action, or all the

@@ -32,7 +32,7 @@ Actions anyone may take, claiming no character:
 4. If someone blocked, everyone but the blocker may **doubt the block**.
 5. The action happens, unless it was stopped.
 
-Each window closes as soon as everyone who may react passes, or when its timer (host option: 10, 20 or 30 seconds, or no limit) runs out; any phone asks the server to close it then. When two people doubt at once, the first to reach the server counts.
+Each window closes as soon as everyone who may react passes, or when its timer (host option: 10, 20 or 30 seconds, or no limit) runs out; any phone asks the server to close it then, again and again until it does. An answer names the moment it was given to (`step` in the view and the action), and the server refuses it if the table has moved on, so a second tap never answers a question nobody read. When two people doubt at once, the first to reach the server counts.
 
 **Doubting.** If the claimer really has the character, they show it, shuffle it back into the deck and draw a new card; the doubter loses a card. If not, the claimer loses a card and their action (or block) fails. A lord with two cards picks which one to lose; with one, it goes at once.
 
@@ -60,7 +60,7 @@ With the option off, the Siege is the classic one: the target picks which card t
 
 ## Beginner help
 
-- **Walkthrough**: four short steps the first time a phone joins a match, again from the `?` button.
+- **Walkthrough**: four short steps in the first match a phone sees, on that player's first turn (which has no timer, so no window runs out behind it), again from the `?` button.
 - **Floating tips**: a balloon pointing at the part of the screen that matters the first time each moment comes up (your turn, you can be ambushed, someone claimed a character, a card must be lost, the Siege unlocks, and so on). Each shows once per phone; a player can turn them off, and the host can turn them off for the table.
 - **Guess notes**: tapping a rival's face-down card spins it and lets a player note which character they think it is (a `?` until they do; never required). Notes stay on that phone: the server never sees them. When a card is lost, the note that matches it goes; when one is proved and shuffled back, its note is cleared. In the Siege, the guess grid marks the characters the player noted for the target.
 - **Reference**: the `?` button lists every character with its action and block, and the rules in force.
@@ -84,4 +84,6 @@ With the option off, the Siege is the classic one: the target picks which card t
 
 ## Bots
 
-The host can fill seats with bots. They only use what their seat could know: their own cards, fallen cards, coins and the table's story. They mostly tell the truth, bluff now and then, doubt claims the open cards make unlikely, and weigh a Siege guess by what the target claimed before. When a window only waits on bots passing, they all pass in one step so the table doesn't wait.
+The host can fill seats with bots. They only use what their seat could know: their own cards, fallen cards, coins and the table's story. They mostly tell the truth, bluff now and then, doubt claims the open cards make unlikely (less eagerly the more lords there are to doubt: the chance is divided by the square root of how many may), and weigh a Siege guess by what the target claimed or was caught without, until those cards change. When a window only waits on bots passing, they all pass in one step so the table doesn't wait.
+
+They keep the table's pace (`api/games/castles/pace.go`): no bot moves until the screens had time to show the last result, and while a person may still answer a window every bot waits 4 seconds before answering it.

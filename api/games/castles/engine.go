@@ -185,8 +185,10 @@ type State struct {
 	NextID         int               `json:"next_id"`
 	Winner         string            `json:"winner,omitempty"`
 	PhaseStartedAt time.Time         `json:"phase_started_at"`
-	Out            []string          `json:"out"`   // who lost their last card, in order
-	Stats          map[string]Tally  `json:"stats"` // what each lord did that the table saw
+	Step           int               `json:"step"`       // counts the moments someone may answer (see Action.Step)
+	ShowUntil      time.Time         `json:"show_until"` // when the screens finish showing the last result (pace.go)
+	Out            []string          `json:"out"`        // who lost their last card, in order
+	Stats          map[string]Tally  `json:"stats"`      // what each lord did that the table saw
 }
 
 // Tally is what one lord did in a match, all of it public: the table saw every claim,
@@ -267,6 +269,7 @@ func hasDup(xs []string) bool {
 func (s *State) enter(phase string, now time.Time) {
 	s.Phase = phase
 	s.PhaseStartedAt = now
+	s.Step++
 }
 
 func (s *State) log(e Event) {
@@ -318,6 +321,9 @@ type Action struct {
 	Claim  Role   `json:"claim,omitempty"` // the character a block claims
 	Card   int    `json:"card,omitempty"`  // the card that falls (lose)
 	Cards  []int  `json:"cards,omitempty"` // the cards the Herald keeps (keep)
+	// Step is the moment the player was looking at (View.Step): a tap that arrives after
+	// the table moved on answers nothing. Pages from before it existed leave it out.
+	Step int `json:"step,omitempty"`
 }
 
 // Apply checks an action against the rules and applies it. On error the state is
@@ -329,6 +335,20 @@ func Apply(s *State, p string, a Action, now time.Time, rng *rand.Rand) error {
 	if s.Phase == PhaseOver {
 		return ruleErr("A partida acabou.")
 	}
+	if a.Step != 0 && a.Step != s.Step {
+		return ruleErr("A mesa já andou. Veja o que está acontecendo agora.")
+	}
+	seq := s.Seq
+	if err := s.apply(p, a, now, rng); err != nil {
+		return err
+	}
+	if show := showTime(s.since(seq)); show > 0 {
+		s.ShowUntil = now.Add(show)
+	}
+	return nil
+}
+
+func (s *State) apply(p string, a Action, now time.Time, rng *rand.Rand) error {
 	switch a.Type {
 	case Income, Aid, Tax, Ambush, Steal, Exchange, Siege:
 		return s.declare(p, a, now)
