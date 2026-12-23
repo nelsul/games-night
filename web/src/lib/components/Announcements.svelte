@@ -26,6 +26,9 @@
 	const item = $derived(announcer.current);
 	const hold = $derived(Math.max(MIN_HOLD, item?.hold ?? HOLD));
 
+	// The longest word decides how big the title can be and still fit a phone's width.
+	const longest = $derived(Math.max(1, ...(item?.title ?? '').split(/\s+/).map((w) => w.length)));
+
 	// One timer per announcement: reading item makes each new one start its full time,
 	// even when it lasts as long as the one before.
 	$effect(() => {
@@ -84,7 +87,7 @@
 					{/each}
 				</span>
 			{/if}
-			<strong class="title" in:scale={{ start: 0.7, duration: ms(360), delay: ms(120), easing: backOut }}>{item.title}</strong>
+			<strong class="title" style="--longest: {longest}" in:scale={{ start: 0.7, duration: ms(360), delay: ms(120), easing: backOut }}>{item.title}</strong>
 			{#if item.text}<span class="text" in:fly={{ y: 12, duration: ms(260), delay: ms(260) }}>{item.text}</span>{/if}
 			<span class="hint" aria-hidden="true"
 				><span class="toque">Toque duas vezes para pular</span><span class="clique">Clique duas vezes ou aperte Esc para pular</span></span
@@ -156,7 +159,10 @@
 	}
 	.title {
 		position: relative;
-		font-size: clamp(32px, 10vw, 50px);
+		max-width: 100%;
+		/* A heavy capital is about 0.72em wide. */
+		font-size: min(clamp(32px, 10vw, 50px), calc((100vw - 48px) / (var(--longest) * 0.72)));
+		overflow-wrap: anywhere;
 		line-height: 1.05;
 		font-weight: 800;
 		letter-spacing: -0.5px;
