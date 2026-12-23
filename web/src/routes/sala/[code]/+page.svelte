@@ -5,6 +5,7 @@
 	import QRCode from 'qrcode';
 	import { api, ApiError, type ChatMessage, type InvitableFriend, type Room } from '$lib/api';
 	import RoomChat from '$lib/components/RoomChat.svelte';
+	import HowToSheet from '$lib/components/HowToSheet.svelte';
 	import LeaveRoomSheet from '$lib/components/LeaveRoomSheet.svelte';
 	import FeedbackButton from '$lib/components/FeedbackButton.svelte';
 	import PlayerCard from '$lib/components/PlayerCard.svelte';
@@ -357,6 +358,7 @@
 		}
 	}
 
+	let showRules = $state(false);
 	let leaveError = $state('');
 	// The "Sair da sala?" sheet, for the room (and its lock-screen view) it was opened in.
 	let leaving = $state.raw<{ code: string; live: LiveMatch | null } | null>(null);
@@ -446,7 +448,10 @@
 				<span>{code}</span>
 				<Icon name="qr" size={20} />
 			</button>
-			<p class="online"><span class="pulse" aria-hidden="true"></span>{onlineCount} de {room.players.length} online agora</p>
+			<div class="under">
+				<p class="online"><span class="pulse" aria-hidden="true"></span>{onlineCount} de {room.players.length} online agora</p>
+				{#if game}<button class="rules" onclick={() => (showRules = true)}><Icon name="book" size={16} />Como jogar</button>{/if}
+			</div>
 			{#if !connected}<p class="reconnecting" role="status">Reconectando…</p>{/if}
 		</div>
 
@@ -602,6 +607,10 @@
 			<button class="btn btn-primary btn-block" onclick={() => (showInvite = false)}>Pronto</button>
 		</div>
 	</div>
+{/if}
+
+{#if showRules && game && room && !match}
+	<HowToSheet name={room.game.name} steps={game.info.howTo} onclose={() => (showRules = false)} />
 {/if}
 
 {#if showQR}
@@ -796,6 +805,27 @@
 		font-size: 30px;
 		letter-spacing: 6px;
 		padding-top: 4px;
+	}
+	.under {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		margin: -6px 0;
+	}
+	.rules {
+		min-height: 44px;
+		padding: 0;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		border: none;
+		background: none;
+		color: var(--text-2);
+		font-size: 13px;
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
 	}
 	.online {
 		margin: 0;
