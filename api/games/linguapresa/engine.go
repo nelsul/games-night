@@ -22,6 +22,9 @@ const (
 	// BuzzCooldown is how long "Proibida!" stays off after a buzz, so a table tapping at
 	// once costs one point, not one per tap.
 	BuzzCooldown = 5 * time.Second
+	// SkipAfter is how long the table waits for a narrator to start before the host may
+	// skip the turn.
+	SkipAfter = 60 * time.Second
 )
 
 // Phases of a match.
@@ -37,6 +40,10 @@ const (
 	OutcomeHit  = "hit"
 	OutcomeBuzz = "buzz"
 	OutcomeSkip = "skip"
+	// Still on the table when the turn ended, worth nothing: the clock ran out, or the
+	// narrator ended the turn.
+	OutcomeTime   = "time"
+	OutcomeFinish = "finish"
 )
 
 // RuleError is a broken rule; its message is shown to players (Portuguese).
@@ -126,12 +133,12 @@ type State struct {
 	// BuzzOpenAt is when "Proibida!" works again after the last buzz.
 	BuzzOpenAt time.Time `json:"buzz_open_at"`
 	Played     []Played  `json:"played"`   // the current (or last) turn
-	ReadyAt    time.Time `json:"ready_at"` // when the current turn became ready, so bots can wait
+	ReadyAt    time.Time `json:"ready_at"` // when the current turn became ready, for the bots' wait and SkipAfter
 }
 
 // Action is what a player sends.
 type Action struct {
-	Type  string `json:"type"` // start | hit | skip | buzz | time_up | finish | next | score
+	Type  string `json:"type"` // start | hit | skip | buzz | time_up | finish | next, and the host's score and skip_turn
 	Seq   int    `json:"seq,omitempty"`
 	Team  int    `json:"team,omitempty"`  // score: which team
 	Delta int    `json:"delta,omitempty"` // score: +1 or -1
@@ -240,9 +247,36 @@ func (s *State) record(outcome string) {
 	s.Played = append(s.Played, Played{Card: s.Card, Outcome: outcome})
 }
 
-func (s *State) endTurn() {
+// endTurn closes the turn and records the card still in play, so everyone (the team that was
+// guessing too) finds out what it was.
+func (s *State) endTurn(outcome string) {
+	s.record(outcome)
 	s.Phase = PhaseSummary
 	s.Card = -1
+}
+
+// nextTurn moves on to the next team, or ends the match after the last turn.
+func (s *State) nextTurn(now time.Time) {
+	s.Turn++
+	if s.Turn >= s.Turns {
+		s.Phase = PhaseOver
+	} else {
+		s.Phase = PhaseReady
+		s.ReadyAt = now
+	}
+}
+
+// SkipTurn passes over a turn whose narrator never starts it (their phone died, say). Only
+// the room's host may ask for it, which game.go checks (the engine doesn't know who that is).
+func SkipTurn(s *State, now time.Time) error {
+	if s.Phase != PhaseReady {
+		return ruleErr("Só dá para pular a vez antes de o turno começar.")
+	}
+	if now.Sub(s.ReadyAt) < SkipAfter {
+		return ruleErr("Só dá para pular a vez depois de 60 segundos esperando quem narra.")
+	}
+	s.nextTurn(now)
+	return nil
 }
 
 // Apply runs one player's action.
@@ -317,7 +351,7 @@ func Apply(s *State, user string, a Action, now time.Time, rng *rand.Rand) error
 		if now.Before(s.EndsAt) {
 			return ruleErr("Ainda tem tempo.")
 		}
-		s.endTurn()
+		s.endTurn(OutcomeTime)
 		return nil
 	case "finish":
 		if s.Phase != PhaseTurn {
@@ -326,19 +360,13 @@ func Apply(s *State, user string, a Action, now time.Time, rng *rand.Rand) error
 		if user != s.Narrator() {
 			return ruleErr("Só quem narra encerra o turno.")
 		}
-		s.endTurn()
+		s.endTurn(OutcomeFinish)
 		return nil
 	case "next":
 		if s.Phase != PhaseSummary {
 			return ruleErr("O turno ainda não acabou.")
 		}
-		s.Turn++
-		if s.Turn >= s.Turns {
-			s.Phase = PhaseOver
-		} else {
-			s.Phase = PhaseReady
-			s.ReadyAt = now
-		}
+		s.nextTurn(now)
 		return nil
 	}
 	return ruleErr("Ação desconhecida.")

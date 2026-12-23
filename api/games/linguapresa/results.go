@@ -140,7 +140,7 @@ func replay(s *State, log []logged) history {
 			if t := l.Action.Team; t >= 0 && t < len(h.score) {
 				h.score[t] += l.Action.Delta
 			}
-		case "next": // the table moves on, after any fix to the turn's score
+		case "next", "skip_turn": // the table moves on, after any fix to the turn's score
 			for i := range h.score {
 				h.behind[i] = max(h.behind[i], bestOther(h.score, i)-h.score[i])
 			}

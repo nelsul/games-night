@@ -32,15 +32,24 @@ func BotAction(s *State, bot string, now time.Time, rng *rand.Rand) *Action {
 	return nil
 }
 
-// botPause is how much longer a bot waits before an action, so people can follow it:
-// the announcement of the turn is read before the clock starts, and each card stays a
-// moment before the bot moves on.
-func botPause(s *State, a Action, now time.Time) time.Duration {
+// hubPause is the least the hub itself waits before every bot move (playBots in api/bots.go).
+const hubPause = 900 * time.Millisecond
+
+// startWait is how much longer a bot narrator leaves the turn's announcement up before it
+// starts, on top of the hub's own pause; 0 when it can start now.
+func startWait(s *State, now time.Time) time.Duration {
+	return max(0, readyPause-now.Sub(s.ReadyAt)-hubPause)
+}
+
+// showCard is how long a bot leaves each card on the table before it moves on, on top of the
+// hub's own pause, so people can follow it.
+const showCard = 1500 * time.Millisecond
+
+// botPause is how long the table looks at what a bot just did before a bot moves again.
+func botPause(a Action) time.Duration {
 	switch a.Type {
-	case "start":
-		return max(0, readyPause-now.Sub(s.ReadyAt))
-	case "skip", "finish":
-		return 1500 * time.Millisecond
+	case "start", "skip":
+		return showCard
 	}
 	return 0
 }

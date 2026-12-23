@@ -9,9 +9,13 @@ export interface Card {
 	taboo: string[];
 }
 
+/** How a card ended. time and finish: it was still in play when the clock ran out, or when
+ *  the narrator ended the turn. */
+export type Outcome = 'hit' | 'buzz' | 'skip' | 'time' | 'finish';
+
 export interface Played {
 	word: string;
-	outcome: 'hit' | 'buzz' | 'skip';
+	outcome: Outcome;
 }
 
 export interface MatchView {
@@ -33,6 +37,8 @@ export interface MatchView {
 	reading_ms: number;
 	/** How long until "Proibida!" works again after the last buzz. */
 	buzz_wait_ms: number;
+	/** Before a turn starts: how long until the host may skip it. */
+	skip_wait_ms: number;
 	/** Only the narrator and the other teams get the card. */
 	card?: Card;
 	card_seq: number;

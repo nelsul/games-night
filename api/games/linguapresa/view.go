@@ -34,6 +34,7 @@ type MatchView struct {
 	RemainingM int64        `json:"remaining_ms"` // while the clock runs, reading time included
 	ReadingM   int64        `json:"reading_ms"`   // reading time left at the start of a turn
 	BuzzWaitM  int64        `json:"buzz_wait_ms"` // until "Proibida!" works again
+	SkipWaitM  int64        `json:"skip_wait_ms"` // before a turn starts: until the host may skip it
 	Card       *CardView    `json:"card,omitempty"`
 	CardSeq    int          `json:"card_seq"`
 	SkipsLeft  int          `json:"skips_left"`
@@ -74,6 +75,9 @@ func ViewFor(s *State, user string, now time.Time) *MatchView {
 	}
 	for _, p := range s.Played {
 		v.Played = append(v.Played, PlayedView{Word: cards[p.Card].Word, Outcome: p.Outcome})
+	}
+	if s.Phase == PhaseReady {
+		v.SkipWaitM = max(s.ReadyAt.Add(SkipAfter).Sub(now).Milliseconds(), 0)
 	}
 	if s.Phase == PhaseTurn {
 		v.RemainingM = max(s.EndsAt.Sub(now).Milliseconds(), 0)

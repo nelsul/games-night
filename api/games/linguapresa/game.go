@@ -92,12 +92,18 @@ func (*Game) Act(ctx context.Context, tx pgx.Tx, roomID, userID string, raw json
 	if err != nil {
 		return err
 	}
-	if a.Type == "score" {
+	switch a.Type {
+	case "score":
 		if !games.IsHost(ctx, userID) {
 			return ruleErr("Só o host da sala ajusta o placar.")
 		}
 		err = Adjust(&m.state, a.Team, a.Delta)
-	} else {
+	case "skip_turn":
+		if !games.IsHost(ctx, userID) {
+			return ruleErr("Só o host da sala pode pular a vez.")
+		}
+		err = SkipTurn(&m.state, now)
+	default:
 		err = Apply(&m.state, userID, a, now, newRng())
 	}
 	if err != nil {
@@ -106,13 +112,23 @@ func (*Game) Act(ctx context.Context, tx pgx.Tx, roomID, userID string, raw json
 	return m.save(ctx, tx, userID, a)
 }
 
+var _ games.BotPacer = (*Game)(nil)
+
 // BotStep lets one bot that has something to do act, in random order.
-func (*Game) BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (bool, error) {
+func (g *Game) BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (bool, error) {
+	acted, _, err := g.BotStepPaced(ctx, tx, roomID, bots, now)
+	return acted, err
+}
+
+// BotStepPaced is BotStep that also says how long the hub should wait before the next one.
+// The waiting is always the hub's, never done here: this runs with the match's row locked, and
+// a tap from anyone at the table would have to wait too.
+func (*Game) BotStepPaced(ctx context.Context, tx pgx.Tx, roomID string, bots []string, now time.Time) (bool, time.Duration, error) {
 	m, err := load(ctx, tx, roomID)
 	if errors.Is(err, errNoMatch) {
-		return false, nil
+		return false, 0, nil
 	} else if err != nil {
-		return false, err
+		return false, 0, err
 	}
 	rng := newRng()
 	order := slices.Clone(bots)
@@ -122,20 +138,19 @@ func (*Game) BotStep(ctx context.Context, tx pgx.Tx, roomID string, bots []strin
 		if a == nil {
 			continue
 		}
-		if wait := botPause(&m.state, *a, now); wait > 0 {
-			select {
-			case <-time.After(wait):
-				now = now.Add(wait)
-			case <-ctx.Done():
-				return false, ctx.Err()
+		if a.Type == "start" {
+			if wait := startWait(&m.state, now); wait > 0 {
+				// Nothing changed yet, but saying a bot acted is what makes the hub come back
+				// after the wait.
+				return true, wait, nil
 			}
 		}
 		if err := Apply(&m.state, bot, *a, now, rng); err != nil {
-			return false, fmt.Errorf("bot %s %s: %w", bot, a.Type, err)
+			return false, 0, fmt.Errorf("bot %s %s: %w", bot, a.Type, err)
 		}
-		return true, m.save(ctx, tx, bot, *a)
+		return true, botPause(*a), m.save(ctx, tx, bot, *a)
 	}
-	return false, nil
+	return false, 0, nil
 }
 
 var errNoMatch = ruleErr("Não há partida nessa sala.")
