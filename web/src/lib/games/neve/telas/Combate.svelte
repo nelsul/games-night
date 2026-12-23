@@ -8,7 +8,9 @@
 	import Item from '../art/Item.svelte';
 	import Retrato from '../art/Retrato.svelte';
 	import { atLeast, glyphOf, heroName, inName, item, statusDef } from '../dados';
+	import { graficos, guarda, luta, pedido } from '../graficos.svelte';
 	import { foeKey, heroKey, useJogo } from '../jogo.svelte';
+	import { pintada } from '../art/pintadas';
 	import Tempo from '../mapa/Tempo.svelte';
 	import Brasas from '../partes/Brasas.svelte';
 	import CartaoInimigo from '../partes/CartaoInimigo.svelte';
@@ -43,6 +45,34 @@
 	let allyAim = $state('');
 
 	let scene = $state<HTMLElement>();
+	// The fight in 3D: one canvas for the whole field. If the phone takes it back, the flat stage
+	// goes on and this one is tried again, twice; if it is too much for the device, it isn't.
+	let telao = $state<HTMLCanvasElement>();
+	let whole = $state(true);
+	let losses = 0;
+	const mode = $derived(luta());
+	const deep = $derived(whole && (mode === 'cena' || mode === 'volume'));
+	function onlost(why: 'gone' | 'none' | 'slow') {
+		whole = false;
+		if (why === 'slow') guarda({ lutaLenta: true });
+		if (why === 'gone' && ++losses < 3) setTimeout(() => (whole = true), 1500 * losses);
+	}
+	// Asked for by hand, it is tried again.
+	$effect(() => {
+		if (!pedido.luta) return;
+		losses = 0;
+		whole = true;
+	});
+	/** Where the painted ground of each land ends, as a part of the picture. */
+	const ENDS = [0.62, 0.515, 0.535, 0.63];
+	const where = $derived.by(() => {
+		const id = f.tower ? 'combate/torre' : `combate/${f.region}`;
+		const winter = v.season === 'neve';
+		const src = ((winter && pintada(`cena/${id}_neve`)) || pintada(`cena/${id}`))?.src;
+		// The day is as old as the steps that were walked.
+		const [left, all] = [fighters.reduce((n, h) => n + (h.done ? 0 : h.steps), 0), fighters.reduce((n, h) => n + h.max_steps, 0)];
+		return src ? { src, end: f.tower ? 0.79 : ENDS[f.region], region: f.tower ? 3 : f.region, winter, late: f.tower || !all ? 0.3 : 1 - Math.min(1, left / all) } : undefined;
+	});
 	/** The panel stays as tall as the actions were while something plays, so the stage never jumps. */
 	let height = $state(0);
 	let tall = $state(0);
@@ -184,12 +214,12 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="fight" onclickcapture={early}>
 	<div class="field">
-		<div class="back"><div class="scene" bind:this={scene}><Cena id={f.tower ? 'combate/torre' : `combate/${f.region}`} winter={v.season === 'neve'} />{#if v.season === 'neve' || v.season === 'geada'}<Tempo season={v.season} />{/if}</div></div>
+		<div class="back"><div class="scene" bind:this={scene}><div class="flat"><Cena id={f.tower ? 'combate/torre' : `combate/${f.region}`} winter={v.season === 'neve'} /></div>{#if deep && where}{#key mode}<canvas bind:this={telao} aria-hidden="true"></canvas>{/key}{/if}{#if v.season === 'neve' || v.season === 'geada'}<Tempo season={v.season} />{/if}</div></div>
 		<Fila />
 		<div class="foes">
 			{#each stage as e (e.id)}<CartaoInimigo foe={e} aimed={aimed.includes(foeKey(e.id))} open={mine && asks === 'inimigo' && !outOf(e)} out={mine && outOf(e)} onpick={() => onfoe(e)} />{/each}
 		</div>
-		<Palco heroes={fighters} foes={f.foes} shown={stage} acting={f.acting ?? ''} near={f.tower} behind={scene} {aimed} threat={jogo.act_?.on} out={(e) => mine && outOf(e)} {onhero} {onfoe} />
+		<Palco heroes={fighters} foes={f.foes} shown={stage} acting={f.acting ?? ''} near={f.tower} behind={scene} telao={deep && where ? telao : undefined} place={where} {onlost} {aimed} threat={jogo.act_?.on} out={(e) => mine && outOf(e)} {onhero} {onfoe} />
 		<div class="heroes">
 			{#each fighters as h (h.id)}
 				{@const down = h.hp <= 0 && !jogo.falling.includes(h.id)}
@@ -306,12 +336,22 @@
 	.back {
 		position: absolute;
 		inset: 42px 0 0;
-		opacity: 0.8;
 		overflow: hidden;
 	}
 	.scene {
+		position: relative;
 		height: 100%;
 		will-change: transform;
+	}
+	.flat {
+		height: 100%;
+		opacity: 0.8;
+	}
+	.scene canvas {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
 	}
 	.foes,
 	.heroes {

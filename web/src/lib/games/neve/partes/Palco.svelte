@@ -7,15 +7,20 @@
 	// and take blows. Where each one stands is still the page's: the canvas reads it from the
 	// buttons, which are there to be touched. Without the canvas (light graphics, less motion asked
 	// for, no WebGL2), or until a picture arrives, the still pictures show in the same places.
+	//
+	// In 3D (../graficos.svelte.ts) the canvas is the whole field's (`telao`) and draws the ground
+	// and the scene behind too (../animacao/cena3d.ts). What is touched and what floats over the
+	// heads follows the figures as the camera moves.
 	import { untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
-	import { feel, reducedMotion } from '$lib/feel.svelte';
-	import { utensilios, type Tranco } from '../animacao/animador';
+	import { utensilios, type Lugar, type Tranco } from '../animacao/animador';
 	import { corpo } from '../animacao/corpos';
-	import { Malha, RETO, type Pintura, type Recorte } from '../animacao/malha';
+	import { Cena3D, PARADA, type Camera, type Lugares, type Luz } from '../animacao/cena3d';
+	import { Malha, RETO, type Dobra, type Pintura, type Recorte } from '../animacao/malha';
 	import Figura from '../art/Figura.svelte';
 	import { pintada } from '../art/pintadas';
 	import { folha, quadro, quadroDe, type Familia, type Quadro } from '../art/poses';
+	import { graficos, luta, vigia } from '../graficos.svelte';
 	import { foeKey, gestureOf, heroKey, useJogo } from '../jogo.svelte';
 	import type { Foe, Hero } from '../types';
 	import { hovers, mirrored, sizeOf, spot, type Spot } from './palco';
@@ -30,6 +35,9 @@
 		threat = [],
 		out,
 		behind,
+		telao,
+		place: where,
+		onlost,
 		onhero,
 		onfoe
 	}: {
@@ -46,6 +54,12 @@
 		out: (e: Foe) => boolean;
 		/** The scene behind, which moves with the stage when a blow lands. */
 		behind?: HTMLElement;
+		/** The canvas of the whole field, when the fight is in 3D. */
+		telao?: HTMLCanvasElement;
+		/** The scene in 3D: its picture, where its ground ends, and how late in the day it is (0 to 1). */
+		place?: { src: string; end: number; region: number; winter: boolean; late: number };
+		/** The canvas of the field can't go on: the flat one takes over, for a while or for good. */
+		onlost?: (why: 'gone' | 'none' | 'slow') => void;
 		onhero: (h: Hero) => void;
 		onfoe: (e: Foe) => void;
 	} = $props();
@@ -110,6 +124,8 @@
 	const UNDER = 34;
 	let ground: HTMLElement;
 	let malha = $state.raw<Malha | null>(null);
+	/** The same, outside the page's state: while one is taken down, that still tells how it was. */
+	let owner: Malha | null = null;
 	/** The pictures that are ready to be drawn. The others still show as pictures. */
 	let ready = $state.raw(new Map<string, Pintura>());
 	/** The same, of the sheets of poses, by whose they are. */
@@ -127,7 +143,7 @@
 	/** The canvas has them: painted, arrived, and with a picture for how they are. */
 	const drawn = (a: Alguem) => ready.has(a.art) && !(a.down && !a.fallen);
 
-	const wants = $derived(!reducedMotion && feel.graphics !== 'leve');
+	const wants = $derived(luta() !== 'parada' && !telao);
 	// The heart of the last fight comes from under the mantle: its pictures arrive before it does.
 	const next = $derived(foes.some((e) => e.def === 'invernia') ? ['inimigo/coracao_da_invernia'] : []);
 	const arts = $derived([...new Set([...heroes.flatMap((h) => [`heroi/${h.id}`, `heroi/${h.id}/caido`, ...(familyOf(h) ? [`heroi/${h.id}/outras`] : [])]), ...foes.map((e) => `inimigo/${e.def}`), ...next])].filter((k) => pintada(k) || folha(k)).join(' '));
@@ -136,41 +152,71 @@
 	let losses = 0;
 
 	const canvas: Attachment<HTMLCanvasElement> = (node) => {
-		let m: Malha;
 		try {
-			m = new Malha(node);
+			return start(node, new Malha(node));
 		} catch {
-			return; // The still pictures stay.
+			// The still pictures stay.
 		}
+	};
+	$effect(() => {
+		if (!telao) return;
+		const node = telao;
+		return untrack(() => {
+			try {
+				return start(node, new Cena3D(node, luta() === 'volume'));
+			} catch {
+				onlost?.('none');
+			}
+		});
+	});
+
+	function start(node: HTMLCanvasElement, m: Malha) {
+		const c3 = m instanceof Cena3D ? m : null;
 		const kit = utensilios(m);
 		let last = 0;
 		let frame = 0;
+		const watch = vigia(() => graficos.luta === 'auto' && onlost?.('slow'));
 		const stop = () => {
 			cancelAnimationFrame(frame);
+			from = null;
+			asked = 0;
+			// The other canvas may already be drawing, when one takes the other's place.
+			if (owner !== m) return;
+			owner = null;
 			anim.on = false;
 			anim.clear();
 			malha = null;
 			ready = new Map();
 			sheets.clear();
+			for (const a of [...spots.values(), ...heads.values()]) for (const what of ['translate', 'scale']) a.style.removeProperty(what);
+			cam = PARADA;
 			for (const s of shadows.values()) for (const what of ['translate', 'scale', 'opacity']) s.style.removeProperty(what);
 		};
 		const loop = (now: number) => {
 			frame = requestAnimationFrame(loop);
 			// Breathing is fine at half the frames, and the phone stays cool.
-			if (!anim.busy && now - last < 30) return;
-			anim.tick(last ? Math.min(now - last, 50) : 0);
+			if (!anim.busy && !moving && now - last < 30) return;
+			const step = last ? now - last : 0;
+			// At rest a frame comes each 33 ms, and in a blow each 16: longer than 40 is a slow device.
+			if (c3 && step) watch(step);
+			anim.tick(Math.min(step, 50));
 			last = now;
-			paint(m, kit, now / 1000);
+			paint(m, kit, now / 1000, c3, Math.min(step, 50) / 1000);
 		};
 		// The phone took the canvas back (it slept, or ran short of memory).
 		const lost = (e: Event) => {
 			e.preventDefault();
 			stop();
+			if (c3) return onlost?.('gone');
 			gl = false;
 			if (++losses < 3) setTimeout(() => (gl = true), 1200 * losses);
 		};
 		node.addEventListener('webglcontextlost', lost);
-		malha = m;
+		malha = owner = m;
+		// Another canvas' pictures are of no use here.
+		ready = new Map();
+		sheets.clear();
+		pieces = {};
 		anim.on = true;
 		frame = requestAnimationFrame(loop);
 		return () => {
@@ -178,7 +224,7 @@
 			stop();
 			m.free();
 		};
-	};
+	}
 
 	$effect(() => {
 		const m = malha;
@@ -218,12 +264,98 @@
 		return ((a.side === 'heroi' ? q[2] - q[4] : q[4]) * tall) / f.tall;
 	}
 
+	// ---- The scene in 3D ----
+
+	/** Small paintings of its own: the place, a tuft of grass, a fire. */
+	let pieces = $state.raw<Record<string, Pintura>>({});
+	const grass = $derived(where && where.region !== 3 ? pintada(`mapa/terreno/campo${where.winter ? '_inverno' : ''}`)?.src : undefined);
+	$effect(() => {
+		const m = malha;
+		if (!(m instanceof Cena3D) || !where) return;
+		for (const src of [where.src, grass, pintada('mapa/fogueira')?.src]) {
+			if (!src || untrack(() => pieces[src])) continue;
+			(src === where.src ? m.loadPlace(src, Math.max(telao?.clientWidth ?? 0, telao?.clientHeight ?? 0)) : m.load(src)).then(
+				(p) => {
+					if (malha === m) pieces = { ...pieces, [src]: p };
+				},
+				() => {}
+			);
+		}
+		return () => {
+			if (malha !== m) pieces = {};
+		};
+	});
+	/** Where grass stands, in parts of the stage, and how large: at the back and on the corners. */
+	const TUFTS = [[0.03, 0.62, 0.15], [0.3, 0.57, 0.12], [0.52, 0.6, 0.13], [0.72, 0.565, 0.11], [0.97, 0.63, 0.16], [0.44, 0.86, 0.17], [-0.03, 1.1, 0.3], [0.5, 1.16, 0.26], [1.04, 1.08, 0.3]];
+	const heads = new Map<string, HTMLElement>();
+	/** The camera now, where a finger asks it to be, and whether it is on its way. */
+	let cam: Camera = PARADA;
+	let asked = 0;
+	let moving = false;
+	let jab: { at: number; k: Tranco } | null = null;
+
+	/** Follows the blows: a little behind whoever winds up, closer, and a jolt when it lands. */
+	function camera(t: number, dt: number, W: number, H: number): Camera {
+		const side = !graficos.camera ? 0 : all.some((a) => a.side === 'heroi' && anim.doing(a.key, 'empunha', 'tensiona', 'solta', 'tiro', 'golpe', 'desfere', 'arremessa')) ? -1 : all.some((a) => a.side === 'inimigo' && anim.doing(a.key, 'prepara', 'bote', 'espalha')) ? 1 : 0;
+		const low = H <= 190;
+		const idle = graficos.camera ? Math.sin(t * 0.42) * 1.5 : 0;
+		const to: Camera = { az: asked + (asked ? 0 : side * 7 + idle), el: side && !asked ? -1 : 0, near: side && !low ? 0.09 : 0, x: side * W * 0.02, y: 0 };
+		const k = 1 - Math.exp(-dt * (asked ? 12 : 4.2));
+		const next = { ...cam };
+		for (const n of ['az', 'el', 'near', 'x', 'y'] as const) next[n] += (to[n] - cam[n]) * k;
+		moving = !!asked || Math.abs(to.az - next.az) > 0.25 || Math.abs(to.near - next.near) > 0.004;
+		cam = next;
+		const hit = anim.jolted();
+		if (hit) jab = { at: t, k: hit };
+		if (!jab || !graficos.camera) return cam;
+		const s = (t - jab.at) / 0.5;
+		if (s >= 1) {
+			jab = null;
+			return cam;
+		}
+		moving = true;
+		const fade = (1 - s) ** 2;
+		return { ...cam, near: cam.near + jab.k.zoom * fade * 0.8, x: cam.x + Math.sin(s * 34) * jab.k.shake * fade, y: cam.y + Math.cos(s * 27) * jab.k.shake * 0.6 * fade };
+	}
+
+	// A finger (or the mouse) on the empty ground turns the camera; letting go brings it back.
+	let from: { x: number; id: number } | null = null;
+	function peek(e: PointerEvent) {
+		if (!telao) return;
+		if (e.type === 'pointerdown' && e.isPrimary) from = { x: e.clientX, id: e.pointerId };
+		else if (e.type === 'pointermove' && from && !e.buttons) from = null, (asked = 0);
+		else if (e.type === 'pointermove') {
+			if (from?.id !== e.pointerId) return;
+			const d = e.clientX - from.x;
+			if (!asked && Math.abs(d) < 8) return;
+			if (!asked) ground.setPointerCapture(e.pointerId);
+			asked = Math.max(-14, Math.min(14, -d * 0.12)) || 0.01;
+		} else if (e.type !== 'pointermove') {
+			// Turning the camera isn't a tap: it neither chooses anybody nor hurries a blow.
+			if (asked) {
+				const swallow = (c: Event) => (c.stopPropagation(), c.preventDefault());
+				addEventListener('click', swallow, true);
+				setTimeout(() => removeEventListener('click', swallow, true), 60);
+			}
+			from = null;
+			asked = 0;
+		}
+	}
+
 	const wave = (t: number, pace: number, phase = 0) => Math.sin((t * 2 * Math.PI) / pace + phase);
 
 	/** One frame. `t` in seconds. */
-	function paint(m: Malha, kit: ReturnType<typeof utensilios>, t: number) {
+	function paint(m: Malha, kit: ReturnType<typeof utensilios>, t: number, c3: Cena3D | null, dt: number) {
 		const [W, H] = [ground.clientWidth, ground.clientHeight];
-		m.begin(W, H + OVER + UNDER);
+		// Where the stage is in the canvas.
+		let [ox, oy] = [0, OVER];
+		if (c3 && telao) {
+			const [a, b] = [telao.getBoundingClientRect(), ground.getBoundingClientRect()];
+			[ox, oy] = [b.left - a.left, b.top - a.top];
+			m.begin(a.width, a.height);
+		} else m.begin(W, H + OVER + UNDER);
+		/** What the scene in 3D draws under everybody. */
+		const under: (() => void)[] = [];
 		const line: { z: number; draw: () => void }[] = [];
 		const here = new Set<string>();
 		for (const a of all) {
@@ -231,7 +363,7 @@
 			const pic = ready.get(a.art);
 			if (!el || !pic || !drawn(a)) continue;
 			here.add(a.key);
-			const [x, y, w, h] = [el.offsetLeft, el.offsetTop + OVER, el.offsetWidth, el.offsetHeight];
+			const [x, y, w, h] = [el.offsetLeft + ox, el.offsetTop + oy, el.offsetWidth, el.offsetHeight];
 			const flip = mirrored(a.art);
 			const tall = (pic.base - pic.top) * h;
 			const dir = a.side === 'heroi' ? 1 : -1;
@@ -240,7 +372,7 @@
 			// Beaten or gone: until the move that shows it has ended.
 			const alpha = a.gone && !anim.doing(a.key, 'dano', 'perfeito', 'some', 'foge') ? 0 : p.alpha;
 			const shadow = shadows.get(a.key);
-			if (shadow) {
+			if (shadow && !c3) {
 				shadow.style.translate = `${p.dx}px ${p.dy}px`;
 				shadow.style.scale = `${Math.max(0.5, 1 - p.up / (h * 0.5))}`;
 				shadow.style.opacity = `${alpha}`;
@@ -278,16 +410,10 @@
 				const base = (ph + above) / ph;
 				piece = { uv: [px / f.w, py / f.h, pw / f.w, ph / f.h], base, top: base - f.tall / ph, mid: ax / pw };
 			}
-			line.push({
-				z: Number(el.style.zIndex) + (p.away ? 60 : 0),
-				draw: () =>
-					m.draw(
-						piece ? sheet! : pic,
-						bx + p.dx + Math.sin(t * 95) * p.shake * 1.6,
-						by + p.dy - p.up - lift - bob,
-						bw,
-						bh,
-						{
+			const at = anim.places.get(a.key)!;
+			const foot = { x: at.x + p.dx, y: at.y + p.dy };
+			const [px, py] = [bx + p.dx + Math.sin(t * 95) * p.shake * 1.6, by + p.dy - p.up - lift - bob];
+			const bent: Dobra = {
 							...RETO,
 							dir,
 							flip: turned,
@@ -304,18 +430,94 @@
 							flash: p.flash,
 							alpha: alpha * (a.out ? 0.8 : 1),
 							gray: a.down || a.out ? 0.45 : 0
-						},
-						t,
-						piece
-					)
-			});
+						};
+			const what = piece ? sheet! : pic;
+			if (c3) {
+				const wide = Math.min(at.w, tall * 0.8);
+				under.push(() => {
+					const ring = a.now || a.aimed ? 1 : a.threat ? 2 : 0;
+					if (ring && alpha > 0.5) c3.mark(at, Math.min(wide * 0.62, wide * 0.4 + 26), a.threat ? [0.54, 0.24, 0.21] : a.side === 'heroi' && a.aimed ? [0.21, 0.39, 0.3] : [0.66, 0.31, 0.12], 0.95, ring);
+					c3.shadow(what, px, py, bw, bh, bent, t, piece, foot, 0.8 + late * 0.7, hearth(c3, ox, oy, W, H));
+					c3.mark(foot, wide * 0.46 * Math.max(0.55, 1 - (p.up + lift) / (h * 0.7)), [0.17, 0.13, 0.2], 0.34 * alpha);
+				});
+			}
+			line.push({ z: Number(el.style.zIndex) + (p.away ? 60 : 0), draw: () => m.draw(what, px, py, bw, bh, bent, t, piece, foot) });
 		}
 		for (const k of anim.places.keys()) if (!here.has(k)) anim.places.delete(k);
+		if (c3) stageIn3D(c3, under, [ox, oy, W, H], t, dt);
 		for (const l of line.sort((a, b) => a.z - b.z)) l.draw();
 		anim.drawRest(m, kit);
+		if (c3) return follow(c3, ox, W);
 
 		const jolt = anim.jolted();
 		if (jolt) shake(jolt);
+	}
+
+	/** How late it is: the light goes gold, then blue, and somebody has lit a fire. */
+	const late = $derived(where?.late ?? 0);
+	const HOURS: [number, [number, number, number]][] = [[0, [1, 1, 1]], [0.55, [1.02, 0.97, 0.88]], [0.8, [0.98, 0.82, 0.72]], [1, [0.6, 0.64, 0.86]]];
+	const hour = $derived.by((): [number, number, number] => {
+		const i = Math.max(1, HOURS.findIndex(([at]) => late <= at));
+		const [[a, from], [b, to]] = [HOURS[i - 1], HOURS[i]];
+		const k = (late - a) / (b - a);
+		return [0, 1, 2].map((n) => from[n] + (to[n] - from[n]) * k) as [number, number, number];
+	});
+
+	/** Where the fire is, at night: on the ground, however little of it a low stage shows. */
+	const hearth = (c3: Cena3D, left: number, top: number, width: number, height: number) => (late > 0.9 ? { x: left + width * 0.5, y: Math.max(top + height * 0.72, c3.end + 9) } : null);
+
+	function stageIn3D(c3: Cena3D, under: (() => void)[], [left, top, width, height]: number[], t: number, dt: number) {
+		const s: Lugares = { left, top, width, height, end: where?.end ?? 0.6, back: Math.min(...[...anim.places.values()].map((p) => p.y), top + height * 0.9) };
+		const fire = hearth(c3, left, top, width, height);
+		const flicker = 1 + 0.07 * Math.sin(t * 12.7) + 0.05 * Math.sin(t * 7.3);
+		const lamps: (Luz | null)[] = [fire && { x: fire.x, y: fire.y - height * 0.12, foot: fire, color: [1, 0.56, 0.24], k: 0.95 * flicker }, anim.glow()];
+		const c = { ...camera(t, dt, width, height) };
+		c3.look(s, c, hour, lamps);
+		// Everybody stays in the picture, as much as they were with the camera at rest: it steps
+		// back if they don't fit, then goes to the side.
+		const all = [...anim.places.values()];
+		const sides = (at: (p: Lugar) => { x: number; k: number }) => all.reduce(([a, b], p) => ((q) => [Math.min(a, q.x - (p.w / 2) * q.k), Math.max(b, q.x + (p.w / 2) * q.k)])(at(p)), [Infinity, -Infinity]);
+		const [a0, b0] = sides((p) => ({ x: p.x, k: 1 }));
+		const [from, to] = [Math.min(left + 4, a0), Math.max(left + width - 4, b0)];
+		for (let i = 0; all.length && i < 2; i++) {
+			const [a, b] = sides((p) => c3.seen(p));
+			if (b - a > to - from) c.near -= 1 - (to - from) / (b - a);
+			else if (a < from) c.x -= from - a;
+			else if (b > to) c.x += b - to;
+			else break;
+			c3.look(s, c, hour, lamps);
+		}
+		// Turned, the ground on one side comes down: nobody's feet go under the cards.
+		const sunk = Math.max(0, ...all.map((p) => c3.seen(p).y - Math.max(p.y, top + height - 6)));
+		if (sunk > 0.5) c3.look(s, { ...c, y: c.y + sunk }, hour, lamps);
+		const place = where && pieces[where.src];
+		if (place) c3.scenery(place);
+		const tuft = grass && pieces[grass];
+		const green: [number, number, number] = where?.region === 2 && !where.winter ? [0.78, 0.92, 0.62] : [1, 1, 1];
+		const tufts = (front: boolean) => {
+			if (tuft && height > 190) for (const [x, y, k] of TUFTS) if (y > 1 === front) c3.stand(tuft, { x: left + x * width, y: Math.max(top + y * height, c3.end + 6 + k * 20) }, k * Math.min(width, height), green, 0.6, t);
+		};
+		tufts(false);
+		for (const u of under) u();
+		const burn = pieces[pintada('mapa/fogueira')?.src ?? ''];
+		if (fire && burn) c3.stand(burn, fire, Math.min(width, height) * 0.2, [1 / hour[0], 1 / hour[1], 1 / hour[2]]);
+		tufts(true);
+	}
+
+	/** What is touched, and what floats over the heads, goes where the camera shows each one. */
+	function follow(c3: Cena3D, ox: number, W: number) {
+		for (const [key, p] of anim.places) {
+			const s = c3.seen(p);
+			const [dx, dy] = [Math.round((s.x - p.x) * 2) / 2, Math.round((s.y - p.y) * 2) / 2];
+			const [spot, head] = [spots.get(key), heads.get(key)];
+			if (spot) {
+				spot.style.translate = `${dx}px ${dy}px`;
+				spot.style.scale = s.k.toFixed(2);
+			}
+			// What is written stays in the stage (its CSS keeps it 46 px from the edges at rest).
+			const inside = (x: number) => Math.max(46, Math.min(W - 46, x));
+			if (head) head.style.translate = `${inside(s.x - ox) - inside(p.x - ox)}px ${dy - p.h * (s.k - 1)}px`;
+		}
 	}
 
 	/** The stage and the scene behind it jump together, around whoever took the blow. The browser
@@ -334,11 +536,12 @@
 	}
 </script>
 
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="palco">
-	<div class="ground" bind:this={ground} style="--top: {top}; --crowd: {crowd}; --depth: {near ? 0.5 : 1}">
+	<div class="ground" class:deep={!!telao && !!malha} onpointerdown={peek} onpointermove={peek} onpointerup={peek} onpointercancel={peek} bind:this={ground} style="--top: {top}; --crowd: {crowd}; --depth: {near ? 0.5 : 1}">
 		<div class="floor">
 			{#each all as a (a.key)}
-				<span class="who {a.side === 'heroi' ? 'hero' : 'foe'}" class:gone={a.gone && !drawn(a)} class:down={a.down} class:fallen={a.fallen} class:painted={!!pintada(a.art)} class:up={a.up} class:hover={a.hover} class:now={a.now} class:aimed={a.aimed} class:threat={a.threat} style={a.style}><span class="mark"></span><span class="shadow" {@attach keep(shadows, a.key)}></span></span>
+				<span class="who {a.side === 'heroi' ? 'hero' : 'foe'}" class:gone={a.gone && !drawn(a)} class:down={a.down} class:fallen={a.fallen} class:painted={!!pintada(a.art)} class:up={a.up} class:hover={a.hover} class:now={a.now} class:aimed={a.aimed} class:threat={a.threat} class:drawn={drawn(a)} style={a.style}><span class="mark"></span><span class="shadow" {@attach keep(shadows, a.key)}></span></span>
 			{/each}
 		</div>
 		{#if wants && gl}<canvas {@attach canvas} style="top: {-OVER}px; height: calc(100% + {OVER + UNDER}px)" aria-hidden="true"></canvas>{/if}
@@ -348,7 +551,7 @@
 			</button>
 		{/each}
 		{#each all as a (a.key)}
-			<span class="who words {a.side === 'heroi' ? 'hero' : 'foe'}" class:up={a.up} style={a.style} aria-hidden="true">
+			<span class="who words {a.side === 'heroi' ? 'hero' : 'foe'}" class:up={a.up} style={a.style} aria-hidden="true" {@attach keep(heads, a.key)}>
 				{#each jogo.floats.filter((x) => x.key === a.key) as x (x.id)}<span class="nv-float {x.tone}" style="--row: {x.row % 3}">{x.text}</span>{/each}
 			</span>
 		{/each}
@@ -421,6 +624,16 @@
 		inset: 0;
 		z-index: 0;
 		pointer-events: none;
+	}
+	/* The scene in 3D brings its own shadows and marks, on its own ground. */
+	.deep .floor .drawn {
+		display: none;
+	}
+	.deep {
+		touch-action: pan-y;
+	}
+	.deep > button.who {
+		transform-origin: bottom;
 	}
 	canvas {
 		position: absolute;
