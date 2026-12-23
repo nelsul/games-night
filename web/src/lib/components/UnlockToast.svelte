@@ -10,6 +10,7 @@
 	import { backOut } from 'svelte/easing';
 	import { haptic, ms } from '$lib/feel.svelte';
 	import { gameName, markAchievementsSeen, unseenAchievements, type Achievement } from '$lib/history';
+	import { stageClosed } from '$lib/native';
 	import Icon from './Icon.svelte';
 
 	let { when = true, hold = false, after = 0 }: { when?: boolean; hold?: boolean; after?: number } = $props();
@@ -24,10 +25,12 @@
 	let alive = true;
 
 	// Shown only to someone looking: a hidden page (the app in the background, another tab) waits
-	// until it is visible again, or nobody would ever see the toast that marked them as told.
-	function visible(): Promise<void> {
-		if (document.visibilityState === 'visible') return Promise.resolve();
-		return new Promise((resolve) => {
+	// until it is visible again, or nobody would ever see the toast that marked them as told. So
+	// does a page behind a native game's stage.
+	async function visible(): Promise<void> {
+		await stageClosed();
+		if (document.visibilityState === 'visible') return;
+		await new Promise<void>((resolve) => {
 			const on = () => {
 				if (document.visibilityState !== 'visible') return;
 				document.removeEventListener('visibilitychange', on);

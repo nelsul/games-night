@@ -6,12 +6,22 @@
 	import { ms } from '$lib/feel.svelte';
 
 	let { name, steps, onclose }: { name: string; steps: string[]; onclose: () => void } = $props();
+
+	// While there are more steps below, the list fades at the foot.
+	let list = $state<HTMLOListElement>();
+	let more = $state(false);
+	const look = () => {
+		more = !!list && list.scrollTop + list.clientHeight < list.scrollHeight - 4;
+	};
+	$effect(look);
 </script>
+
+<svelte:window onresize={look} />
 
 <div class="sheet" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()} transition:fade={{ duration: ms(150) }}>
 	<div class="card" role="dialog" aria-modal="true" aria-labelledby="how-title" use:dialog={onclose} in:fly={{ y: 40, duration: ms(220) }}>
 		<h2 id="how-title">Como jogar {name}</h2>
-		<ol>
+		<ol bind:this={list} onscroll={look} class:more>
 			{#each steps as step, i (i)}
 				<li><span class="num" aria-hidden="true">{i + 1}</span><span>{step}</span></li>
 			{/each}
@@ -58,6 +68,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
+	}
+	ol.more {
+		-webkit-mask-image: linear-gradient(#000 calc(100% - 56px), transparent);
+		mask-image: linear-gradient(#000 calc(100% - 56px), transparent);
 	}
 	li {
 		display: flex;
