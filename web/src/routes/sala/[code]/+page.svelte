@@ -21,7 +21,7 @@
 	import { liveMatch, type LiveMatch } from '$lib/live-match';
 	import { shareSheet } from '$lib/native';
 	import { backInRoom, enterRoom, leaveRoom, leftFromHere, showRoomNote } from '$lib/rooms.svelte';
-	import { dialog } from '$lib/dialog';
+	import { changed, dialog } from '$lib/dialog';
 	import UnlockToast from '$lib/components/UnlockToast.svelte';
 	import MaintenanceNotice from '$lib/components/MaintenanceNotice.svelte';
 
@@ -79,6 +79,8 @@
 		const now = !!match;
 		if (inMatch !== null && now !== inMatch) window.scrollTo({ top: 0 });
 		if (inMatch && !now) settle();
+		// A match's own buttons ("Encerrar partida") come up where "Começar partida" was.
+		if (inMatch === false && now) changed(600);
 		inMatch = now;
 	});
 

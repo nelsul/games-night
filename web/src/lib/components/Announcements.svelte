@@ -33,7 +33,11 @@
 	// even when it lasts as long as the one before.
 	$effect(() => {
 		if (!item) return;
-		const t = setTimeout(announcer.next, hold);
+		const t = setTimeout(() => {
+			// It ran out between the two taps of someone skipping it.
+			if (Date.now() - lastTap < 400) holdTaps();
+			announcer.next();
+		}, hold);
 		return () => clearTimeout(t);
 	});
 
@@ -53,6 +57,11 @@
 	let catching = $state(false);
 	let catchTimer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => () => clearTimeout(catchTimer));
+	function holdTaps() {
+		catching = true;
+		clearTimeout(catchTimer);
+		catchTimer = setTimeout(() => (catching = false), 700);
+	}
 
 	let lastTap = 0;
 	function tap() {
@@ -60,9 +69,7 @@
 		if (now - lastTap < 400) {
 			lastTap = 0;
 			announcer.next();
-			catching = true;
-			clearTimeout(catchTimer);
-			catchTimer = setTimeout(() => (catching = false), 700);
+			holdTaps();
 		} else {
 			lastTap = now;
 		}

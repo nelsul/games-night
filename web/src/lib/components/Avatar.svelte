@@ -1,17 +1,19 @@
 <script lang="ts">
 	// A person's square tile: their photo, or their initial on a color picked from their id.
 	let {
-		user,
+		user: person,
 		size = 40,
 		radius = 4,
 		online
 	}: {
-		user: { id: string; name: string; avatar_url: string; is_bot?: boolean };
+		/** Undefined for someone who isn't in the room any more: a game may still name them. */
+		user: { id: string; name: string; avatar_url: string; is_bot?: boolean } | undefined;
 		size?: number;
 		radius?: number;
 		online?: boolean; // when set, shows a presence dot
 	} = $props();
 
+	const user = $derived(person ?? { id: '', name: '?', avatar_url: '', is_bot: false });
 	const colors = ['#2F80ED', '#7B4FD1', '#E8A317', '#2E9E5B', '#D94F8A', '#1FA3A3', '#C25B2E', '#5B6CF0'];
 	const color = $derived(colors[[...user.id].reduce((n, c) => n + c.charCodeAt(0), 0) % colors.length]);
 	const dark = $derived(color === '#E8A317');
