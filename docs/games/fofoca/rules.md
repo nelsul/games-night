@@ -13,12 +13,14 @@ A team word game for 4 to 12 people, each on their own phone, in the same room. 
 
 ## A turn
 
-1. **Clue.** The playing group's Fonte types one word and a number from 1 to 9. The word has to be a single word (letters and hyphens, 2 to 24 letters), and it can't be, contain or be contained in a word on a closed window (accents and case don't matter; the containment check only counts words with 4+ letters). Once a window is open, its word is free to use.
+1. **Clue.** The playing group's Fonte types one word and a number from 1 to 9. The word has to be a single word (2 to 24 characters, at least 2 of them letters; a hyphen only between letters, as in *beija-flor*), and it can't be, contain or be contained in a word on a closed window. Accents, case and hyphens don't matter. The containment check only counts words with 4+ letters; a shorter window word (*sol*) only bars clues that start with it (*solar*, not *girassol*). Once a window is open, its word is free to use.
 2. **Guesses.** The group's vizinhos (not the Fonte) open windows, one at a time, up to **number + 1**:
    - one of their own neighbors: they may keep going;
    - nobody home, or a neighbor of the other group: the turn ends (the other group's neighbor counts for that group);
    - the síndico: the group loses at once.
 3. **Pass.** After opening at least one window, a vizinho can pass the turn.
+
+**Nobody moves.** After 60 seconds without a move, in either step, the room's host can skip the turn (`skip_turn`): it goes to the other group, as if passed. That keeps the table going when the Fonte, or a group's only vizinho, is gone. There is no other clock.
 
 The group that finds all its neighbors first wins, even if the other group opened the last one by mistake. When the match ends, everyone sees the whole building.
 

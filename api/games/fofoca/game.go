@@ -72,7 +72,15 @@ func (*Game) Act(ctx context.Context, tx pgx.Tx, roomID, userID string, raw json
 	if err != nil {
 		return err
 	}
-	if err := Apply(&m.state, userID, a); err != nil {
+	if a.Type == "skip_turn" {
+		if !games.IsHost(ctx, userID) {
+			return ruleErr("Só o host pode pular a vez.")
+		}
+		err = SkipTurn(&m.state, userID, now.Sub(m.updated))
+	} else {
+		err = Apply(&m.state, userID, a)
+	}
+	if err != nil {
 		return err
 	}
 	return m.save(ctx, tx, userID, a)
@@ -83,14 +91,15 @@ var errNoMatch = ruleErr("Não há partida nessa sala.")
 type match struct {
 	id      string
 	version int
+	updated time.Time // the last move, by anyone
 	state   State
 }
 
 func load(ctx context.Context, tx pgx.Tx, roomID string) (*match, error) {
 	var m match
 	var state []byte
-	err := tx.QueryRow(ctx, `SELECT id, version, state FROM fofoca.matches WHERE room_id = $1 AND closed_at IS NULL FOR UPDATE`, roomID).
-		Scan(&m.id, &m.version, &state)
+	err := tx.QueryRow(ctx, `SELECT id, version, updated_at, state FROM fofoca.matches WHERE room_id = $1 AND closed_at IS NULL FOR UPDATE`, roomID).
+		Scan(&m.id, &m.version, &m.updated, &state)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errNoMatch
 	} else if err != nil {
@@ -115,28 +124,29 @@ func (m *match) save(ctx context.Context, tx pgx.Tx, userID string, a Action) er
 	return err
 }
 
-// current is the room's open match; nil when there is none.
-func current(ctx context.Context, q games.Querier, roomID string) (*State, error) {
+// current is the room's open match and when its last move was; nil when there is none.
+func current(ctx context.Context, q games.Querier, roomID string) (*State, time.Time, error) {
 	var state []byte
-	err := q.QueryRow(ctx, `SELECT state FROM fofoca.matches WHERE room_id = $1 AND closed_at IS NULL`, roomID).Scan(&state)
+	var updated time.Time
+	err := q.QueryRow(ctx, `SELECT state, updated_at FROM fofoca.matches WHERE room_id = $1 AND closed_at IS NULL`, roomID).Scan(&state, &updated)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
+		return nil, updated, nil
 	} else if err != nil {
-		return nil, err
+		return nil, updated, err
 	}
 	var s State
 	if err := json.Unmarshal(state, &s); err != nil {
-		return nil, err
+		return nil, updated, err
 	}
-	return &s, nil
+	return &s, updated, nil
 }
 
 func (*Game) View(ctx context.Context, q games.Querier, roomID, userID string) (any, error) {
-	s, err := current(ctx, q, roomID)
+	s, updated, err := current(ctx, q, roomID)
 	if s == nil || err != nil {
 		return nil, err
 	}
-	return ViewFor(s, userID), nil
+	return ViewFor(s, userID, time.Since(updated)), nil
 }
 
 func (*Game) Over(ctx context.Context, q games.Querier, roomID string) (bool, error) {
@@ -161,7 +171,7 @@ var (
 // Outcome is how the room's open match ended; nil while it's still going or when there is
 // none. The hub calls it as soon as Over reports true, before the match is closed.
 func (*Game) Outcome(ctx context.Context, q games.Querier, roomID string) (*games.Outcome, error) {
-	s, err := current(ctx, q, roomID)
+	s, _, err := current(ctx, q, roomID)
 	if s == nil || err != nil {
 		return nil, err
 	}

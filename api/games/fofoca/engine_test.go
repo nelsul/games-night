@@ -138,6 +138,11 @@ func TestOnlyTheFonteOfThePlayingGroupGivesTheClue(t *testing.T) {
 		{Type: "clue", Word: "duas palavras", Number: 1},
 		{Type: "clue", Word: "a", Number: 1},
 		{Type: "clue", Word: "r2d2", Number: 1},
+		{Type: "clue", Word: "--", Number: 1},
+		{Type: "clue", Word: "a-", Number: 1},
+		{Type: "clue", Word: "-zzqx", Number: 1},
+		{Type: "clue", Word: "zzqx-", Number: 1},
+		{Type: "clue", Word: "zz--qx", Number: 1},
 		{Type: "clue", Word: "zzqx", Number: 0},
 		{Type: "clue", Word: "zzqx", Number: 10},
 	} {
@@ -159,6 +164,77 @@ func TestClueCantGiveAClosedWindowAway(t *testing.T) {
 	// Once the window is open, the word is free to use.
 	s.Windows[1].Open = true
 	must(t, s, fonte(s, s.Turn), Action{Type: "clue", Word: "pão", Number: 1})
+}
+
+func TestClueCantStartWithAShortClosedWord(t *testing.T) {
+	s := setup(t, 4, 2)
+	for i := range s.Windows {
+		s.Windows[i].Word = fmt.Sprintf("xyzw%c", 'a'+i)
+	}
+	s.Windows[0].Word = "sol"
+	s.Windows[1].Word = "avó"
+	for _, w := range []string{"sol", "solar", "SOLAR", "avocado", "avô"} {
+		mustFail(t, s, fonte(s, s.Turn), Action{Type: "clue", Word: w, Number: 1})
+	}
+	err := Apply(s, fonte(s, s.Turn), Action{Type: "clue", Word: "solar", Number: 1})
+	if err == nil || !strings.Contains(err.Error(), "SOL,") {
+		t.Fatalf("the refusal should name the window: %v", err)
+	}
+	// Elsewhere in the word it's a coincidence, and an open window's word is free.
+	for _, w := range []string{"girassol", "solar"} {
+		if w == "solar" {
+			s.Windows[0].Open = true
+		}
+		if _, err := s.checkClue(w); err != nil {
+			t.Fatalf("%s: %v", w, err)
+		}
+	}
+}
+
+func TestCompoundWordsAreClues(t *testing.T) {
+	s := setup(t, 4, 2)
+	for i := range s.Windows {
+		s.Windows[i].Word = fmt.Sprintf("xyzw%c", 'a'+i)
+	}
+	for _, w := range []string{"beija-flor", "pão-de-ló", "Couve-Flor"} {
+		if got, err := s.checkClue(w); err != nil || got != strings.ToLower(w) {
+			t.Errorf("%s: %q, %v", w, got, err)
+		}
+	}
+}
+
+func TestSkipTurnOnceNobodyMoves(t *testing.T) {
+	s := setup(t, 4, 9)
+	g := s.Turn
+	refused := func(idle time.Duration) {
+		t.Helper()
+		before, _ := json.Marshal(s)
+		err := SkipTurn(s, "p0", idle)
+		if after, _ := json.Marshal(s); err == nil || string(before) != string(after) {
+			t.Fatalf("idle %v: %v", idle, err)
+		}
+	}
+	refused(SkipAfter - time.Second)
+	// The Fonte is gone.
+	if err := SkipTurn(s, "p0", SkipAfter); err != nil {
+		t.Fatal(err)
+	}
+	if s.Turn != 1-g || s.Phase != PhaseClue {
+		t.Fatalf("turn %d phase %s", s.Turn, s.Phase)
+	}
+	if e := s.Events[len(s.Events)-1]; e.Type != "skip" || e.Team != g || e.Player != "p0" {
+		t.Fatalf("event %+v", e)
+	}
+	// The vizinho is gone: no window needs to be open.
+	clue(t, s, 2)
+	if err := SkipTurn(s, "p0", 2*SkipAfter); err != nil {
+		t.Fatal(err)
+	}
+	if s.Turn != g || s.Phase != PhaseClue || s.Clue != nil || len(s.Clues) != 1 {
+		t.Fatalf("turn %d phase %s clue %+v", s.Turn, s.Phase, s.Clue)
+	}
+	s.finish(g, "all")
+	refused(2 * SkipAfter)
 }
 
 func TestOpeningOwnWindowsKeepsTheTurnUntilTheNumberPlusOne(t *testing.T) {
@@ -238,6 +314,24 @@ func TestPassNeedsOneWindow(t *testing.T) {
 	mustFail(t, s, vizinho(s, s.Turn), Action{Type: "open", Window: 99})
 }
 
+func TestAMoveMadeBeforeTheLastOneIsRefused(t *testing.T) {
+	s := setup(t, 6, 10)
+	g := s.Turn
+	p := vizinho(s, g)
+	clue(t, s, 3)
+	before := s.Seq
+	must(t, s, p, Action{Type: "open", Window: windowOf(s, TeamOwner(g)), Seq: before})
+	// The second tap of a double "Abrir", or a teammate who hadn't seen the window open.
+	mustFail(t, s, p, Action{Type: "pass", Seq: before})
+	mustFail(t, s, p, Action{Type: "open", Window: windowOf(s, TeamOwner(g)), Seq: before})
+	if v := ViewFor(s, p, 0); v.Events[len(v.Events)-1].Seq != s.Seq {
+		t.Fatalf("the last event a phone sees should be %d", s.Seq)
+	}
+	must(t, s, p, Action{Type: "open", Window: windowOf(s, TeamOwner(g)), Seq: s.Seq})
+	// A page from before seq existed doesn't send it.
+	must(t, s, p, Action{Type: "pass"})
+}
+
 func TestViewHidesTheKeyFromNeighbors(t *testing.T) {
 	s := setup(t, 6, 8)
 	g := s.Turn
@@ -245,7 +339,7 @@ func TestViewHidesTheKeyFromNeighbors(t *testing.T) {
 	opened := windowOf(s, TeamOwner(g))
 	must(t, s, vizinho(s, g), Action{Type: "open", Window: opened})
 	for _, p := range s.Players {
-		v := ViewFor(s, p)
+		v := ViewFor(s, p, 0)
 		known := 0
 		for i, w := range v.Windows {
 			if w.Owner != "" {
@@ -265,12 +359,12 @@ func TestViewHidesTheKeyFromNeighbors(t *testing.T) {
 			t.Fatalf("%s: team %d fonte %v", p, v.MyTeam, v.IsFonte)
 		}
 	}
-	if v := ViewFor(s, "stranger"); v.MyTeam != -1 || v.Windows[0].Owner != "" && !s.Windows[0].Open {
+	if v := ViewFor(s, "stranger", 0); v.MyTeam != -1 || v.Windows[0].Owner != "" && !s.Windows[0].Open {
 		t.Fatal("a stranger sees the key")
 	}
 	// Once it's over, everyone sees the whole building.
 	s.finish(g, "all")
-	for _, w := range ViewFor(s, vizinho(s, 1-g)).Windows {
+	for _, w := range ViewFor(s, vizinho(s, 1-g), 0).Windows {
 		if w.Owner == "" {
 			t.Fatal("key still hidden after the end")
 		}

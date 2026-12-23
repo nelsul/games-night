@@ -31,7 +31,7 @@ export interface Clue {
 
 export interface GameEvent {
 	seq: number;
-	type: 'start' | 'clue' | 'open' | 'pass' | 'win';
+	type: 'start' | 'clue' | 'open' | 'pass' | 'skip' | 'win';
 	team: number;
 	player?: string;
 	word?: string;
@@ -53,7 +53,12 @@ export interface MatchView {
 	/** -1 for someone watching. */
 	my_team: number;
 	is_fonte: boolean;
+	/** Seconds since the last move, when this was sent. */
+	idle: number;
 }
+
+/** Seconds without a move before the host may skip the turn (SkipAfter in engine.go). */
+export const skipAfter = 60;
 
 /** The two groups of neighbors, by position. */
 export const groups = [
