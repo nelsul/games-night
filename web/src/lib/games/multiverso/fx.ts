@@ -1,7 +1,7 @@
 // Little visual effects for CardVerse: bursts of sparks, a streak from an attacker to
 // its target, a ring where a creature lands, and confetti. They are plain elements that
 // animate themselves and remove themselves, so the table never has to know about them.
-// Nothing here runs when the person asked for less motion.
+// Only the damage numbers show, without moving, when the person asked for less motion.
 import { reducedMotion } from '$lib/feel.svelte';
 
 type Point = { x: number; y: number };
@@ -61,6 +61,25 @@ export function ring(at: Point | null, color = '#ffffff', size = 110) {
 		],
 		{ duration: 450, easing: 'ease-out' }
 	);
+}
+
+/** A number that floats up from a point: the damage a creature took. */
+export function floatUp(at: Point | null, text: string, size = 30, color = '#ff5a5a') {
+	if (!at) return;
+	const el = document.createElement('b');
+	el.textContent = text;
+	el.style.cssText = `position:absolute;left:${at.x}px;top:${at.y - size * 0.6}px;translate:-50% 0;font:900 ${size}px/1 system-ui,sans-serif;color:${color};text-shadow:0 3px 0 #000,0 0 12px #000`;
+	layer().appendChild(el);
+	// a small one is about something small: it stays by it, off whatever is above
+	const top = size < 20 ? -6 : -34;
+	const steps = [
+		{ transform: `translateY(${size < 20 ? 4 : 8}px) scale(0.7)`, opacity: 0 },
+		{ transform: `translateY(${size < 20 ? 0 : -4}px) scale(1.2)`, opacity: 1, offset: 0.2 },
+		{ transform: `translateY(${size < 20 ? -1 : -6}px) scale(1)`, opacity: 1, offset: 0.6 },
+		{ transform: `translateY(${top}px) scale(1)`, opacity: 0 }
+	];
+	// the number is information, so it still shows, in place, for who asked for less motion
+	el.animate(reducedMotion ? [{ opacity: 1 }, { opacity: 1 }] : steps, { duration: 1000, easing: 'ease-out' }).onfinish = () => el.remove();
 }
 
 /** A bright streak from one point to another, like a shot or a swipe. */

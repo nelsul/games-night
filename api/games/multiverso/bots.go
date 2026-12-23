@@ -38,7 +38,7 @@ func BotAction(s *State, bot string, env Env) *Action {
 		} else if def.Cost > pl.Energy {
 			continue
 		}
-		at, own, ok := botAim(s, me, def)
+		at, own, ok := botAim(s, me, def, env)
 		if !ok {
 			continue
 		}
@@ -61,10 +61,8 @@ func BotAction(s *State, bot string, env Env) *Action {
 	}
 
 	// A finishing blow beats everything else.
-	for p, foe := range s.Players {
-		if p == me || !foe.Alive || s.allied(me, p) {
-			continue
-		}
+	for _, p := range botFoes(s, me, env) {
+		foe := s.Players[p]
 		if slices.ContainsFunc(foe.Field, func(t *Creature) bool { return t.has(KwProtector) && !t.Hidden }) {
 			continue
 		}
@@ -91,6 +89,19 @@ func BotAction(s *State, bot string, env Env) *Action {
 		}
 	}
 	return &Action{Type: "end"}
+}
+
+// botFoes are the opponents still in the match, in a random order: when two are as good a
+// target, the bot must not always pick the one who sat down first.
+func botFoes(s *State, me int, env Env) []int {
+	var out []int
+	for p, f := range s.Players {
+		if p != me && f.Alive && !s.allied(me, p) {
+			out = append(out, p)
+		}
+	}
+	env.Rng.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
+	return out
 }
 
 // boardValue is how strong the creatures of a player are.
@@ -160,13 +171,13 @@ func botScore(s *State, me int, def *CardDef, at *Aim) float64 {
 
 // botAim picks the targets a card needs: the strongest enemy creature that fits, and one
 // of its own creatures. It says no when the card needs a target that is not there.
-func botAim(s *State, me int, def *CardDef) (*Aim, *int, bool) {
+func botAim(s *State, me int, def *CardDef, env Env) (*Aim, *int, bool) {
 	var at *Aim
 	var own *int
 	if def.AimPlayer {
 		best, bestV := -1, -1.0
-		for p, f := range s.Players {
-			if p != me && f.Alive && !s.allied(me, p) && len(f.Field) > 0 && boardValue(f) > bestV {
+		for _, p := range botFoes(s, me, env) {
+			if f := s.Players[p]; len(f.Field) > 0 && boardValue(f) > bestV {
 				best, bestV = p, boardValue(f)
 			}
 		}
@@ -177,11 +188,8 @@ func botAim(s *State, me int, def *CardDef) (*Aim, *int, bool) {
 	}
 	if def.Aim != nil {
 		best := -1
-		for p, foe := range s.Players {
-			if p == me || !foe.Alive || s.allied(me, p) {
-				continue
-			}
-			for ci, c := range foe.Field {
+		for _, p := range botFoes(s, me, env) {
+			for ci, c := range s.Players[p].Field {
 				if def.Aim(c) && c.power()+c.Hp > best {
 					best = c.power() + c.Hp
 					at = &Aim{Player: p, Creature: ci}
@@ -208,15 +216,16 @@ func botAim(s *State, me int, def *CardDef) (*Aim, *int, bool) {
 	return at, own, true
 }
 
-// botAttack finds an attack worth making with a creature, or nil.
+// botAttack finds an attack worth making with a creature, or nil. When it goes for a player it
+// picks whoever was hit the least since their last turn, and then whoever has more life: little
+// life only decides when it is enough to knock them out (see BotAction). Otherwise every bot would
+// gang up on the first person who got hurt, who could be out before playing twice.
 func botAttack(s *State, me, ci int, c *Creature, env Env) *Action {
 	bet := !s.Quick && !s.Players[me].BetUsed && env.Rng.Float64() < 0.3
 	power := c.power()
 	var face *Action
-	for p, foe := range s.Players {
-		if p == me || !foe.Alive || s.allied(me, p) {
-			continue
-		}
+	for _, p := range botFoes(s, me, env) {
+		foe := s.Players[p]
 		protected := slices.ContainsFunc(foe.Field, func(t *Creature) bool { return t.has(KwProtector) && !t.Hidden })
 		for ti, t := range foe.Field {
 			if t.Hidden || (protected && !t.has(KwProtector)) {
@@ -227,9 +236,15 @@ func botAttack(s *State, me, ci int, c *Creature, env Env) *Action {
 				return &Action{Type: "attack", From: ci, Player: p, Target: ti, Bet: bet}
 			}
 		}
-		if !protected && (face == nil || foe.Hp < s.Players[face.Player].Hp) {
-			face = &Action{Type: "attack", From: ci, Player: p, Target: -1, Bet: bet}
+		if protected {
+			continue
 		}
+		if face != nil {
+			if best := s.Players[face.Player]; foe.Hits > best.Hits || (foe.Hits == best.Hits && foe.Hp <= best.Hp) {
+				continue
+			}
+		}
+		face = &Action{Type: "attack", From: ci, Player: p, Target: -1, Bet: bet}
 	}
 	return face
 }

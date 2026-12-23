@@ -154,22 +154,31 @@ type Player struct {
 	Out int `json:"out,omitempty"`
 	// Kills is how many opponents this player knocked out, and LegendSixes how many sixes they
 	// rolled for the entrance of a legendary of theirs. Both are only for the achievements.
-	Kills       int `json:"kills,omitempty"`
+	Kills int `json:"kills,omitempty"`
+	// Hits is how many attacks went straight at this player since their last turn began, by
+	// anybody: the bots spread theirs around instead of all going for the same person.
+	Hits        int `json:"hits,omitempty"`
 	LegendSixes int `json:"legend_sixes,omitempty"`
 }
 
 // Event is something that happened, so phones can show it (and the dice that were rolled).
 type Event struct {
 	Seq    int    `json:"seq"`
-	Kind   string `json:"kind"` // roll | damage | heal | draw | play | attack | trap | die | crown | out | text
+	Kind   string `json:"kind"` // roll | special | damage | heal | draw | play | attack | trap | die | crown | out | turn | timeup | text
 	Player int    `json:"player"`
-	Value  int    `json:"value,omitempty"`
-	Text   string `json:"text"`
-	// Uid and Uid2 are the creatures the event is about (the one that attacked and the one
-	// that was hit), and Card the card that was played, so phones can animate them.
+	// Value is the die, the points, or (for "attack", and for a "play" aimed at a player) the
+	// player it goes for, plus one.
+	Value int    `json:"value,omitempty"`
+	Text  string `json:"text"`
+	// Uid and Uid2 are the creatures the event is about (the one that attacked or came in, and
+	// the one it goes for), and Card the card that was played, so phones can animate them.
 	Uid  int    `json:"uid,omitempty"`
 	Uid2 int    `json:"uid2,omitempty"`
 	Card string `json:"card,omitempty"`
+	// Tense marks a die rolled when somebody is about to fall: phones make it bigger and slower.
+	Tense bool `json:"tense,omitempty"`
+	// Show is how long phones stay on this event before the next one, in ms (see pace.go).
+	Show int `json:"show,omitempty"`
 }
 
 // State is a whole match, hidden cards included. It never leaves the server as is.
@@ -299,6 +308,18 @@ func (s *State) index(user string) int {
 
 // Apply runs one player's action.
 func Apply(s *State, user string, a Action, env Env) error {
+	seq := s.Seq
+	if err := apply(s, user, a, env); err != nil {
+		return err
+	}
+	// The clock of a new turn starts when phones are done showing how the last one ended.
+	if slices.ContainsFunc(s.Events, func(e Event) bool { return e.Seq > seq && e.Kind == "turn" }) {
+		s.EndsAt = s.EndsAt.Add(ShowTime(s.Events, seq))
+	}
+	return nil
+}
+
+func apply(s *State, user string, a Action, env Env) error {
 	me := s.index(user)
 	if me < 0 {
 		return ruleErr("Você não está nesta partida.")
@@ -353,6 +374,7 @@ func Apply(s *State, user string, a Action, env Env) error {
 		if env.Now.Before(s.EndsAt) {
 			return ruleErr("Ainda tem tempo.")
 		}
+		g.log("timeup", s.Turn, 0, "O tempo de "+g.name(s.Turn)+" acabou.")
 		g.endTurn()
 		g.settle()
 		return nil
@@ -500,7 +522,9 @@ func (g *game) log(kind string, player int, value int, text string) {
 func (g *game) logc(kind string, player, value int, text string, uid, uid2 int, card string) {
 	s := g.s
 	s.Seq++
-	s.Events = append(s.Events, Event{Seq: s.Seq, Kind: kind, Player: player, Value: value, Text: text, Uid: uid, Uid2: uid2, Card: card})
+	e := Event{Seq: s.Seq, Kind: kind, Player: player, Value: value, Text: text, Uid: uid, Uid2: uid2, Card: card, Tense: kind == "roll" && s.tense()}
+	e.Show = showOf(e)
+	s.Events = append(s.Events, e)
 	if len(s.Events) > 40 {
 		s.Events = s.Events[len(s.Events)-40:]
 	}
@@ -555,11 +579,13 @@ func (g *game) beginTurn(p int, first bool) {
 		s.Round++
 		g.updateCrown()
 	}
+	g.log("turn", p, 0, "Vez de "+g.name(p)+".")
 	pl.MaxEnergy = min(pl.MaxEnergy+1, EnergyCap)
 	pl.Energy = pl.MaxEnergy + pl.ExtraEnergy
 	pl.ExtraEnergy = 0
 	pl.BetUsed = false
 	pl.SixThisTurn = false
+	pl.Hits = 0
 	for _, c := range pl.Field {
 		c.Sick = false
 		c.Attacked = false
@@ -580,7 +606,6 @@ func (g *game) beginTurn(p int, first bool) {
 			}
 		}
 	}
-	g.log("text", p, 0, "Vez de "+g.name(p)+".")
 	// the very first player has no draw, to make up for having the first move
 	if !first {
 		g.draw(p, 1+pl.Owed)
@@ -669,9 +694,18 @@ func (g *game) endTurn() {
 	g.beginTurn(g.nextAlive(p), false)
 }
 
-// settle checks whether somebody won, and moves on if the player whose turn it is has
-// just been knocked out.
+// settle checks whether somebody won, and moves on while the player whose turn it is has just
+// been knocked out: the next one can fall too, as their turn begins (an empty deck).
 func (g *game) settle() {
+	s := g.s
+	for g.checkOver(); s.Phase == PhasePlay && !s.Players[s.Turn].Alive; g.checkOver() {
+		g.out = 0 // whoever falls in the next turn lasted longer
+		g.beginTurn(g.nextAlive(s.Turn), false)
+	}
+}
+
+// checkOver ends the match when only one player, or one pair, is left (or nobody).
+func (g *game) checkOver() {
 	s := g.s
 	if s.Phase != PhasePlay {
 		return
@@ -703,19 +737,12 @@ func (g *game) settle() {
 				}
 			}
 		}
-		if s.Phase == PhaseOver {
-			return
-		}
 	} else if alive <= 1 {
 		s.Phase = PhaseOver
 		if last >= 0 {
 			s.Winner = s.Players[last].ID
 			s.Winners = []string{s.Winner}
 		}
-		return
-	}
-	if !s.Players[s.Turn].Alive {
-		g.beginTurn(g.nextAlive(s.Turn), false)
 	}
 }
 
@@ -805,10 +832,11 @@ swap:
 // draw takes cards from the deck; a player with an empty deck is hurt instead.
 func (g *game) draw(p, n int) {
 	pl := &g.s.Players[p]
-	for i := 0; i < n; i++ {
+	for i := 0; i < n && pl.Alive; i++ {
 		if len(pl.Deck) == 0 {
+			// hurt logs the damage: this line only says why
+			g.log("text", p, 0, g.name(p)+" ficou sem cartas no baralho.")
 			g.hurt(p, 1, -1)
-			g.log("damage", p, 1, g.name(p)+" ficou sem cartas e sofreu 1 de dano.")
 			continue
 		}
 		c := pl.Deck[0]
@@ -873,7 +901,7 @@ func (g *game) eliminate(p, src int) {
 	}
 	pl.Field = nil
 	pl.Support = nil
-	g.log("out", p, 0, g.name(p)+" foi eliminado.")
+	g.log("out", p, 0, g.name(p)+" caiu.")
 	if src < 0 || src == p || !s.Arena || !s.Players[src].Alive {
 		return
 	}
@@ -907,6 +935,13 @@ func (g *game) find(uid int) (owner int, c *Creature) {
 }
 
 func (c *Creature) has(kw string) bool { return slices.Contains(eff(c).Keywords, kw) }
+
+// shields says whether a creature has to be attacked before anything else of its owner.
+func (c *Creature) shields() bool { return c.has(KwProtector) && !c.Hidden }
+
+func shieldErr(c *Creature) error {
+	return ruleErr("Ataque primeiro a criatura com Escudo: " + Cards[c.Card].Name + ".")
+}
 
 func (c *Creature) power() int { return max(0, c.Atk+c.Bonus+c.Aura) }
 
@@ -962,6 +997,9 @@ func (g *game) fakeDeath(owner int, c *Creature) bool {
 		pl.Support = slices.Delete(pl.Support, i, i+1)
 		pl.Discard = append(pl.Discard, t.Card)
 		g.logc("trap", owner, 0, def.Name+" foi ativada.", 0, 0, t.Card)
+		if lost := c.Hp - 1; lost > 0 {
+			g.logc("damage", owner, lost, Cards[c.Card].Name+" sofreu "+itoa(lost)+" de dano"+g.because()+".", c.UID, 0, "")
+		}
 		c.Hp = 1
 		g.log("text", owner, 0, Cards[c.Card].Name+" se finge de morto por causa de "+def.Name+" e sobrevive com 1 PV.")
 		return true
@@ -1150,7 +1188,11 @@ func (g *game) playAt(me, hand int, at *Aim, own *int) error {
 			def.OnPlay(g, me, c)
 		}
 	case KindAction:
-		g.logc("play", me, 0, g.name(me)+" usou "+def.Name+".", 0, 0, card)
+		aimed := 0
+		if g.aim != nil {
+			aimed = g.aim.c.UID
+		}
+		g.logc("play", me, g.aimPlayer, g.name(me)+" usou "+def.Name+".", 0, aimed, card)
 		pl.Discard = append(pl.Discard, card)
 		if def.OnPlay != nil {
 			def.OnPlay(g, me, nil)
@@ -1192,7 +1234,9 @@ func (g *game) attack(me, from, target, creature int, bet bool) error {
 	if atk.Lassoed {
 		return ruleErr("Essa criatura está amarrada e não pode atacar neste turno.")
 	}
-	protected := slices.ContainsFunc(foePl.Field, func(c *Creature) bool { return c.has(KwProtector) && !c.Hidden }) && !eff(atk).IgnoresShield
+	// the creature with a shield that has to be attacked first, if any
+	shield := slices.IndexFunc(foePl.Field, (*Creature).shields)
+	protected := shield >= 0 && !eff(atk).IgnoresShield
 	if creature >= 0 {
 		if creature >= len(foePl.Field) {
 			return ruleErr("Essa criatura não existe.")
@@ -1202,10 +1246,10 @@ func (g *game) attack(me, from, target, creature int, bet bool) error {
 			return ruleErr("Essa criatura está fingindo de morta e não pode ser atacada agora.")
 		}
 		if protected && !defender.has(KwProtector) {
-			return ruleErr("Você precisa atacar o Protetor primeiro.")
+			return shieldErr(foePl.Field[shield])
 		}
 	} else if protected {
-		return ruleErr("Você precisa atacar o Protetor primeiro.")
+		return shieldErr(foePl.Field[shield])
 	}
 
 	mod := 0
@@ -1229,6 +1273,7 @@ func (g *game) attack(me, from, target, creature int, bet bool) error {
 	if defender != nil {
 		g.logc("attack", me, target+1, Cards[atk.Card].Name+" ataca "+Cards[defender.Card].Name+".", atk.UID, defender.UID, "")
 	} else {
+		foePl.Hits++
 		g.logc("attack", me, target+1, Cards[atk.Card].Name+" ataca "+g.name(target)+".", atk.UID, 0, "")
 	}
 	defer func() { g.by = 0 }()
