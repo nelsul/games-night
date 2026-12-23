@@ -77,3 +77,16 @@ export const suitOf = (card: number) => suits[card % 4];
 export const cardName = (card: number) => `${rankOf(card)} de ${suitOf(card).id}`;
 /** How strong a card is this round: the manilhas above all the others. */
 export const strength = (card: number, manilha: number) => (Math.floor(card / 4) === manilha ? card + 100 : card);
+
+/**
+ * How long the screen takes to show what an action did, in ms: the same times as ShowTime in
+ * api/games/truco2/game.go, which gives them back to whoever plays next. Change them together.
+ */
+export const showTimes = {
+	/** The winning card stands out, then the cards go to whoever took the turn. */
+	turn: 1800,
+	/** Everyone's result, longer from the fifth player on. */
+	round: (players: number) => 2600 + Math.max(0, players - 4) * 250,
+	/** The cards go round the table and the vira turns over. */
+	deal: 1000
+};

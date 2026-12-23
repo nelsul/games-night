@@ -186,7 +186,7 @@ func TestARound(t *testing.T) {
 
 func TestTimeoutPlaysForWhoeverIsLate(t *testing.T) {
 	s := start(t, 2, 6)
-	late := t0.Add(TurnTime)
+	late := s.Deadline
 	// Anyone at the table may call it, and it acts for the one the table waits on.
 	if err := Apply(s, "bia", Action{Type: "timeout"}, late, rng(3)); err != nil {
 		t.Fatal(err)
@@ -203,6 +203,64 @@ func TestTimeoutPlaysForWhoeverIsLate(t *testing.T) {
 	}
 }
 
+// The clock starts once the screens are done with the last action: whoever opens a round has
+// their whole time after the turn's end, the round's result and the new cards.
+func TestDeadlineWaitsForTheScreens(t *testing.T) {
+	s := start(t, 5, 11)
+	if got := s.Deadline.Sub(t0); got != TurnTime+showDeal {
+		t.Fatalf("the first bet has %v", got)
+	}
+	r := rng(12)
+	now := t0
+	kinds := map[string]bool{}
+	for s.Phase != PhaseOver && s.Round < 3 {
+		now = now.Add(time.Second)
+		if err := Apply(s, s.Current(), *BotAction(s, s.Current()), now, r); err != nil {
+			t.Fatal(err)
+		}
+		want := TurnTime
+		for _, e := range s.Events {
+			kinds[e.Type] = true
+			switch e.Type {
+			case "turn":
+				want += showTurn
+			case "round":
+				want += showRound + showRoundMore // five players: one over four
+			case "deal":
+				want += showDeal
+			}
+		}
+		if got := s.Deadline.Sub(now); got != want {
+			t.Fatalf("after %+v the next player has %v, want %v", s.Events, got, want)
+		}
+	}
+	if !kinds["turn"] || !kinds["round"] || !kinds["deal"] {
+		t.Fatalf("events seen: %v", kinds)
+	}
+}
+
+// A bot bets what its cards should take: all with the best hand, nothing with the worst, and
+// only the round's share of a hand that is longer than the round.
+func TestBotBet(t *testing.T) {
+	s := start(t, 4, 13)
+	s.Vira = card("7", 0)
+	p := s.seat("ana")
+	bet := func(cards ...int) int {
+		p.Cards = cards
+		return BotAction(s, "ana").Bet
+	}
+	if got := bet(card("Q", 0), card("Q", 1), card("Q", 2), card("Q", 3), card("3", 3)); got != 5 {
+		t.Errorf("with the five best cards the bot bets %d", got)
+	}
+	if got := bet(card("4", 0), card("4", 1), card("4", 2), card("5", 0), card("5", 1)); got != 0 {
+		t.Errorf("with the worst cards the bot bets %d", got)
+	}
+	s.Turns, s.TurnsLeft = 2, 2
+	if got := bet(card("Q", 2), card("Q", 3), card("4", 0), card("4", 1)); got != 1 {
+		t.Errorf("with two sure cards of four, in a round of two turns, the bot bets %d", got)
+	}
+}
+
 // Whole matches played by the bots always end, with one winner or a tie of the last ones.
 func TestBotsFinishMatches(t *testing.T) {
 	for n := MinPlayers; n <= MaxPlayers; n++ {
@@ -215,7 +273,7 @@ func TestBotsFinishMatches(t *testing.T) {
 					t.Fatalf("%d players, seed %d: no end", n, seed)
 				}
 				who := s.Current()
-				a := BotAction(s, who, r)
+				a := BotAction(s, who)
 				if a == nil {
 					t.Fatalf("%d players, seed %d: the bot %s has nothing to do in %s", n, seed, who, s.Phase)
 				}

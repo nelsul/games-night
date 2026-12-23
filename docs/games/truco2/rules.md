@@ -1,6 +1,6 @@
 # Truco 2
 
-A card game of bets for 2 to 7 people. Everyone starts with five cards; each round, everyone says how many of its turns they will win (their *blefe*), and whoever misses gets one card fewer from then on. Out of cards, out of the game; the last one with cards wins. A match takes about fifteen minutes.
+A card game of bets for 2 to 7 people. Everyone starts with five cards; each round, everyone says how many of its turns they will win (their *blefe*), and whoever misses gets one card fewer from then on. Out of cards, out of the game; the last one with cards wins. A match takes from about 5 minutes with two people to about 50 with seven.
 
 Truco 2 is the Truco-2 group's game ([github.com/Truco-2](https://github.com/Truco-2)): [truco2-api](https://github.com/Truco-2/truco2-api) by Icaro4fonso and [truco2-client](https://github.com/Truco-2/truco2-client) by RonaldKauan and r-fael. This is that game written again for the hub, with **the original's rules and look**; the code is new. The rules come from the original server (`app/src/modules/match/services/match.service.ts`) and live here in `api/games/truco2/engine.go`.
 
@@ -28,12 +28,12 @@ The match ends when fewer than two players have cards. The one left wins. The or
 
 ## The timer
 
-A player has **30 seconds** to bet or play. After that the table does it for them, at random, as the original did: one of the bets allowed, or any card of their hand. The server keeps the deadline; a phone at the table tells it when the time is up (the action `timeout`), and the server checks its own clock.
+A player has **30 seconds** to bet or play. After that the table does it for them, at random, as the original did: one of the bets allowed, or any card of their hand. If they had a card picked, or only one left, their own phone plays that one instead (and asks the table to play if the server refuses it). The 30 seconds start once the screens are done showing the last action (`ShowTime` in `game.go`), so the end of a turn, a round's result and the new cards don't eat into them. The server keeps the deadline; a phone at the table tells it when the time is up (the action `timeout`), and the server checks its own clock.
 
 ## In the hub
 
 - **Hands never leave the server** for anyone but their owner (`view.go`): the table sees how many cards each one holds, the bets, the turns taken and the cards played.
-- **Bots** can sit at the table (the original had none to play with): a bot bets about as many turns as it has strong cards and plays to take exactly that many (`bots.go`).
+- **Bots** can sit at the table (the original had none to play with): a bot bets as many turns as its cards should take, adding up how likely each is to beat a card it hasn't seen from every rival, and plays to take exactly that many (`bots.go`).
 - **Ranked**: a match has a winner. Five achievements: Blefe certeiro, Mão cheia, Última carta, Limpa a mesa, Zap.
 - **Not brought over** from the original: its own rooms, login and chat (the hub's are used), the 30 seconds of waiting before a match starts, and the fields `littleCorner` and `sky`, which its server never used.
 
@@ -66,10 +66,16 @@ Truco 2's own look, brought up to date. The original (truco2-api and truco2-clie
 
 - **The poster** the hub shows (`KeyArt.svelte`): the table from above, a hand of the original's cards in its middle and the other players' backs round it. Its bottom fades out, because the hub writes the game's name there; the first poster had cards and backs under the name.
 
+**Movement**
+
+- **A new round is dealt:** the cards go out from the middle of the table to every fan and to my hand, then the vira turns over and the manilha lights up in the strip. A card played travels from my hand, or from its player's fan, to the table; the turn's cards go to whoever took it, and their score jumps. With reduced motion asked for, everything is just there.
+- The times are the same on the screen (`showTimes` in `types.ts`) and on the server (`ShowTime` in `game.go`): a turn's end 1.8 s, a round's result 2.6 s plus a quarter of a second for each player over four, a deal 1 s.
+- **My turn calls me** with a sound and a vibration, and again in its last five seconds, so it is noticed with the chat open over the table.
+
 **Made for a phone and a desktop**
 
 - The table takes the height that the strip, the status, the seats and my hand leave, so the hand never falls off the screen (checked at 375×547, 390×844, 960×700, 1280×800 and 1440×900, with tables of three, five and seven).
-- The cards on the table are sized from the table itself, and a table of six or seven plays smaller ones so they fit round the vira. On a phone such a table also shows names without photos, to keep every tag on the screen.
+- The cards on the table are sized from the table itself, and a table of six or seven plays smaller ones so they fit round the vira. Under about 50 px wide a card shows only its rank and suit, large. On a phone such a table also shows names without photos, to keep every tag on the screen.
 - Everything that can be tapped is at least 44 px, and hover styles only exist where there is a mouse.
 
 The menus hold what a match in the hub needs (Como jogar, Força das cartas, Música, Chat, Sair), and Chat opens the hub's chat.
