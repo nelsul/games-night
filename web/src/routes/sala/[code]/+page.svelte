@@ -62,11 +62,18 @@
 	// Switching between the lobby and a match swaps the whole screen: start the new one
 	// from the top (the lobby's start button sits at the bottom of a long page).
 	let inMatch: boolean | null = null;
-	let lobbySince = 0;
+	// "Jogar de novo" sits where something of the lobby appears: a second quick tap on it does
+	// nothing there.
+	let settling = $state(false);
+	let settleTimer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => {
 		const now = !!match;
 		if (inMatch !== null && now !== inMatch) window.scrollTo({ top: 0 });
-		if (inMatch && !now) lobbySince = performance.now();
+		if (inMatch && !now) {
+			settling = true;
+			clearTimeout(settleTimer);
+			settleTimer = setTimeout(() => (settling = false), 700);
+		}
 		inMatch = now;
 	});
 
@@ -115,6 +122,7 @@
 	$effect(() => () => {
 		clearTimeout(momentTimer);
 		clearTimeout(hostTimer);
+		clearTimeout(settleTimer);
 	});
 
 	// A chime when someone (or a bot) arrives in the lobby.
@@ -161,8 +169,6 @@
 	let startError = $state('');
 
 	async function start() {
-		// "Jogar de novo" sits where this button appears: a second tap on it doesn't start a match.
-		if (lobbySince && performance.now() - lobbySince < 700) return;
 		startError = '';
 		starting = true;
 		try {
@@ -412,7 +418,7 @@
 		<main class="page"><p class="muted center">Esse jogo não está disponível nesta versão do site. Atualize a página.</p></main>
 	{/if}
 {:else}
-<main class="page lobby">
+<main class="page lobby" class:settling>
 	<header>
 		<a href="/" aria-label="Voltar ao início"><Icon name="back" /></a>
 		{#if game}<game.Title size={26} />{:else}<span></span>{/if}
@@ -805,6 +811,9 @@
 		font-size: 30px;
 		letter-spacing: 6px;
 		padding-top: 4px;
+	}
+	.settling {
+		pointer-events: none;
 	}
 	.under {
 		display: flex;
