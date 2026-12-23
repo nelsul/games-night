@@ -6,6 +6,7 @@
 	import { games } from '$lib/games';
 	import { matchResult, myMatches, relativeTime, type MatchEntry } from '$lib/history';
 	import Avatar from './Avatar.svelte';
+	import GameArt from './GameArt.svelte';
 	import Icon from './Icon.svelte';
 
 	const SHOWN = 5;
@@ -33,7 +34,7 @@
 				{@const when = relativeTime(m.ended_at)}
 				<a class="card" href="/jogos/{m.game}">
 					<span class="thumb" aria-hidden="true">
-						{#if game}<span class="title"><game.Title size={22} /></span>{:else}<span class="fallback">{m.game}</span>{/if}
+						<GameArt game={m.game} />
 						<span class="when">{when}</span>
 					</span>
 					<span class="bar {result.tone}" aria-hidden="true"></span>
@@ -103,35 +104,17 @@
 		scroll-snap-align: start;
 	}
 	.thumb {
-		height: 84px;
+		height: 132px;
 		background: #1b0b0e;
 		position: relative;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
-	.title {
-		display: flex;
-		justify-content: center;
-		max-width: 100%;
-		padding: 0 8px 18px;
-		text-align: center;
-		overflow: hidden;
-	}
-	.fallback {
-		font-family: var(--display);
-		font-size: 22px;
-		letter-spacing: 1px;
-		padding-bottom: 18px;
-		text-transform: uppercase;
 	}
 	.when {
 		position: absolute;
 		left: 8px;
-		bottom: 6px;
+		top: 8px;
 		font-size: 11px;
 		font-weight: 600;
-		background: rgba(0, 0, 0, 0.6);
+		background: rgba(0, 0, 0, 0.72);
 		padding: 2px 6px;
 		border-radius: 3px;
 	}
