@@ -88,25 +88,27 @@
 		aspect-ratio: 1;
 		display: grid;
 		place-items: center;
-		border-radius: 12px;
-		border: 1px solid var(--nv-ink-2);
-		background: #fffaf0;
+		border-radius: 7px;
+		border: 2px solid #a8813f;
+		background: radial-gradient(circle at 50% 35%, #fffaf0, #e2d0a8);
+		box-shadow: inset 0 0 0 1.5px rgba(43, 31, 26, 0.55), 0 2px 0 rgba(120, 88, 44, 0.5);
 		padding: 0;
 	}
 	.cell.empty {
-		border: 1px dashed var(--nv-line);
-		background: none;
+		border: 2px solid #c6ad7d;
+		background: rgba(92, 66, 40, 0.16);
+		box-shadow: inset 0 3px 6px rgba(72, 48, 26, 0.35);
 	}
 	.cell.bom {
-		border: 3px double var(--nv-ink);
+		border: 3px solid #6f8f6a;
 	}
 	.cell.raro {
-		border: 4px double #4d6f8f;
-		background: #edf2f4;
+		border: 3px solid #4d7fb0;
+		background: radial-gradient(circle at 50% 35%, #fff, #bcd3e6);
 	}
 	.cell.reliquia {
-		border: 3px solid var(--nv-bronze);
-		background: #f7ecd2;
+		border: 3px solid #d9942a;
+		background: radial-gradient(circle at 50% 35%, #fff6d8, #f0c566);
 	}
 	.cell.on {
 		box-shadow: 0 0 0 3px var(--nv-ember);

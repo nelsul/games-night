@@ -12,7 +12,7 @@
 	];
 	const mapas: { id: Mapa; name: string; about: string; img: string }[] = [
 		{ id: 'classico', name: 'Clássico', about: 'O tabuleiro desenhado, visto de cima.', img: 'mapa-classico' },
-		{ id: 'relevo', name: 'Em relevo', about: 'Uma maquete: a neve desce da serra com os dias. Arraste para o lado para girar.', img: 'mapa-relevo' }
+		{ id: 'relevo', name: 'Em relevo', about: 'Uma maquete: a neve desce da serra com os dias. Arraste para o lado, com o mapa inteiro na tela, para girar.', img: 'mapa-relevo' }
 	];
 	/** What the automatic choice gives here, whatever is chosen now. */
 	const autoFight = $derived({ parada: 'figuras paradas', classica: 'clássica', cena: 'cena 3D', volume: 'cena 3D com volume' }[lutaAuto()]);
@@ -67,9 +67,9 @@
 		gap: 12px;
 		min-height: 56px;
 		padding: 6px 12px 6px 6px;
-		border: 1px solid var(--nv-line);
-		border-radius: 14px;
-		background: #fffaf0;
+		border: 1.5px solid #b99a63;
+		border-radius: 7px;
+		background: var(--nv-face);
 		text-align: left;
 	}
 	.set .auto {
@@ -77,7 +77,7 @@
 	}
 	.set .on {
 		border-color: var(--nv-ember);
-		background: #fbe9d3;
+		background: var(--nv-face-on);
 		box-shadow: 0 0 0 1px var(--nv-ember);
 	}
 	.set button:disabled {
@@ -89,16 +89,16 @@
 		width: 96px;
 		height: 67px;
 		object-fit: cover;
-		border-radius: 9px;
+		border-radius: 5px;
 		background: #e6ddcb;
 	}
 	b {
 		display: block;
-		font: 600 18px/1.15 var(--nv-serif);
+		font: 700 20px/1.15 var(--nv-serif);
 	}
 	small {
 		display: block;
-		font-size: 13px;
+		font-size: 15px;
 		line-height: 1.3;
 		color: var(--nv-ink-2);
 	}

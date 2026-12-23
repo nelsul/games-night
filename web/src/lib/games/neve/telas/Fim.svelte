@@ -82,7 +82,7 @@
 	}
 	h2 {
 		margin: 0;
-		font: 600 32px/1.05 var(--nv-serif);
+		font: 700 36px/1 var(--nv-serif);
 	}
 	p {
 		margin: 0;
@@ -128,6 +128,7 @@
 		font-weight: 700;
 	}
 	footer {
+		border-top: 1.5px solid #c9ae7c;
 		display: flex;
 		gap: 8px;
 		padding: 10px 16px calc(12px + var(--safe-bottom));

@@ -37,7 +37,8 @@
 		align-items: center;
 		color: #8a3d35;
 		background: #f7e1d8;
-		border-radius: 6px;
+		border-radius: 4px;
+		box-shadow: 0 0 0 1px rgba(32, 20, 15, 0.55);
 		padding: 1px 2px;
 	}
 	.st.good {
@@ -45,7 +46,7 @@
 		background: #dcebdf;
 	}
 	i {
-		font: 700 11px/1 var(--sans);
+		font: 800 12.5px/1 var(--sans);
 		padding-right: 2px;
 	}
 	ul {
@@ -55,7 +56,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		font-size: 14px;
+		font-size: 16px;
 	}
 	li {
 		display: flex;

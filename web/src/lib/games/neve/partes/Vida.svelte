@@ -14,27 +14,30 @@
 	.vida {
 		position: relative;
 		display: block;
-		height: 16px;
-		border-radius: 8px;
-		border: 1px solid var(--nv-ink-2);
-		background: #fffaf0;
+		height: 17px;
+		border-radius: 4px;
+		border: 1.5px solid #20140f;
+		background: #43312a;
+		box-shadow:
+			0 0 0 1px #b98a42,
+			0 1px 0 1px rgba(20, 12, 9, 0.4);
 		overflow: hidden;
 	}
 	i {
 		position: absolute;
 		inset: 0 auto 0 0;
-		background: #8fbfa8;
+		background: linear-gradient(#8fd0a4, #4f9a72 45%, #37795a);
 		transition: width 0.3s ease-out;
 	}
 	i.lost {
-		background: #e9b9a9;
+		background: #f6d9a0;
 		transition: width 0.7s 0.25s ease-out;
 	}
 	.foe i:not(.lost) {
-		background: #dd9a8c;
+		background: linear-gradient(#ec8a72, #c04a37 45%, #942f25);
 	}
 	.low:not(.foe) i:not(.lost) {
-		background: #e6b067;
+		background: linear-gradient(#ffcf7d, #dc8f35 45%, #b56c1d);
 	}
 	span span {
 		position: absolute;
@@ -43,16 +46,17 @@
 		place-content: center;
 		grid-auto-flow: column;
 		align-items: baseline;
-		font: 700 11px/1 var(--sans);
+		font: 800 13px/1 var(--sans);
 		font-variant-numeric: tabular-nums;
-		color: var(--nv-ink);
+		color: #fff;
+		text-shadow: 0 1px 1px #20140f, 0 0 2px #20140f;
 	}
 	small {
-		font-weight: 500;
-		font-size: 11px;
+		font-weight: 700;
+		font-size: 11.5px;
 	}
 	.small {
-		height: 14px;
+		height: 15px;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		i,

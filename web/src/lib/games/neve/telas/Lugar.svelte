@@ -92,10 +92,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		font-size: 15.5px;
+		font-size: 17.5px;
 	}
 	.lines.mark {
-		font: italic 500 20px/1.35 var(--nv-serif);
+		font: italic 600 22px/1.3 var(--nv-serif);
 	}
 	.rooms {
 		display: flex;
@@ -118,7 +118,7 @@
 		padding: 10px 14px;
 		border-left: 3px solid var(--nv-bronze);
 		background: #fbf4e4;
-		font-size: 15.5px;
+		font-size: 17px;
 	}
 	.tries {
 		display: flex;
@@ -133,10 +133,10 @@
 		justify-content: center;
 		gap: 8px;
 		padding: 2px 6px;
-		border: 1px solid var(--nv-line);
-		border-radius: 12px;
-		background: #fffaf0;
-		font-size: 14px;
+		border: 1.5px solid #b99a63;
+		border-radius: 7px;
+		background: var(--nv-face);
+		font-size: 16px;
 		font-weight: 600;
 		line-height: 1.15;
 		text-align: left;
@@ -147,7 +147,7 @@
 	}
 	.tries small {
 		display: block;
-		font-size: 12.5px;
+		font-size: 14px;
 		font-weight: 500;
 	}
 	.choices {
@@ -161,13 +161,20 @@
 		min-height: 52px;
 		padding: 10px 14px;
 		text-align: left;
-		border: 1.5px solid var(--nv-ink);
-		border-radius: 14px;
-		background: #fffaf0;
-		font-size: 14px;
+		border: 1.5px solid #a8813f;
+		border-radius: 7px;
+		background: var(--nv-face);
+		box-shadow:
+			inset 0 0 0 2.5px var(--nv-face),
+			inset 0 0 0 3.5px rgba(168, 129, 63, 0.4),
+			0 3px 0 rgba(120, 88, 44, 0.55);
+		font-size: 16px;
+	}
+	.choice:active:not(:disabled) {
+		transform: translateY(2px);
 	}
 	.choice b {
-		font: 600 19px/1.15 var(--nv-serif);
+		font: 700 22px/1.05 var(--nv-serif);
 	}
 	.choice:disabled {
 		border-color: var(--nv-line);
@@ -180,7 +187,7 @@
 		align-items: center;
 		gap: 5px;
 		color: var(--nv-ink-2);
-		font-size: 13px;
+		font-size: 15px;
 	}
 	.test strong {
 		margin-left: auto;

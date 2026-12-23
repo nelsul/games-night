@@ -5,26 +5,29 @@
 </script>
 
 <script lang="ts">
-	// The road north: a tall board of hexes, south at the bottom, scrolled with a thumb. Only
-	// what somebody has seen is drawn; the rest is blank paper. Tapping a hex picks it as the
-	// destination; with a keyboard, the arrows walk a cursor and Enter picks.
+	// The road north: a tall board of hexes, south at the bottom, dragged with a finger and
+	// brought near with two (camera.ts). Only what somebody has seen is drawn; the rest is blank
+	// paper. Tapping a hex picks it as the destination; with a keyboard, the arrows walk a cursor,
+	// Enter picks, + and - come near and go far.
 	// Who chose the map in relief sees a model of the same land over it (Relevo.svelte), and this
-	// board stays as what scrolls, and for when the model can't be shown.
-	import { tick, untrack } from 'svelte';
+	// board stays for when the model can't be shown.
+	import { onMount, untrack } from 'svelte';
 	import { reducedMotion } from '$lib/feel.svelte';
+	import Glifo from '../art/Glifo.svelte';
 	import Retrato from '../art/Retrato.svelte';
 	import { pintada } from '../art/pintadas';
 	import { heroName, regions } from '../dados';
 	import { mapa, pedido } from '../graficos.svelte';
 	import { useJogo } from '../jogo.svelte';
 	import type { Hero, Place, Step } from '../types';
+	import { Camera } from './camera';
 	import { center, height, key, next, outline, R, width, W } from './hex';
 	import Marcador from './Marcador.svelte';
 	import Tempo from './Tempo.svelte';
 	import type Relevo from './Relevo.svelte';
 	import Terrenos from './Terrenos.svelte';
 
-	let { target, onpick, ongo, colors, storm = false }: { storm?: boolean; target: { x: number; y: number } | null; onpick: (x: number, y: number) => void; ongo: () => void; colors: Record<string, string> } = $props();
+	let { target, onpick, ongo, colors, storm = false, top = 0, bottom = 0, side = 0 }: { storm?: boolean; /** How much of it is under what floats over the map. */ top?: number; bottom?: number; side?: number; target: { x: number; y: number } | null; onpick: (x: number, y: number) => void; ongo: () => void; colors: Record<string, string> } = $props();
 
 	const jogo = useJogo();
 	const map = $derived(jogo.v.map!);
@@ -76,21 +79,14 @@
 		const c = center(x, y, map.rows);
 		return `left: ${(c.cx / w) * 100}%; top: ${(c.cy / h) * 100}%`;
 	};
-	/** Where a hero's token goes: like pc, but never cut by the edge of the map. */
-	const inside = (o: Hero) => {
-		const c = center(o.x, o.y, map.rows);
-		const n = jogo.v.heroes.filter((b) => b.x === o.x && b.y === o.y).length;
-		const room = 20 + ((n - 1) / 2) * 21;
-		return `left: clamp(${room}px, ${(c.cx / w) * 100}%, calc(100% - ${room}px)); top: ${(c.cy / h) * 100}%`;
-	};
 	/** Heroes on the same hex stand side by side. */
 	function shift(o: Hero): string {
 		const same = jogo.v.heroes.filter((b) => b.x === o.x && b.y === o.y);
 		const i = same.findIndex((b) => b.id === o.id);
 		const n = same.length;
 		const crowd = places.get(key(o.x, o.y)) ? 13 : 0;
-		if (n === 1) return `margin: ${crowd}px 0 0 0`;
-		return `margin: ${(n === 3 && i === 1 ? -9 : 7) + crowd}px 0 0 ${(i - (n - 1) / 2) * 21}px`;
+		const [dx, dy] = n === 1 ? [0, crowd] : [(i - (n - 1) / 2) * 21, (n === 3 && i === 1 ? -9 : 7) + crowd];
+		return `--dx: ${dx}px; --dy: ${dy}px`;
 	}
 
 	// ---- The model ----
@@ -98,9 +94,9 @@
 	/** It couldn't be shown: the drawn board stays for the rest of this visit. */
 	let failed = $state(false);
 	const relief = $derived(!failed && mapa() === 'relevo');
-	/** How tall the scroll is under the model; 0 while the drawn board shows. */
-	let tall = $state(0);
-	let slack = $state({ north: 0, south: 0 });
+	/** The model is there to be seen; the drawn board shows until then. */
+	let ready = $state(false);
+	let model = $state<Relevo>();
 	/** The model takes a moment the first time: past it, the drawn board shows meanwhile. */
 	let late = $state(false);
 	$effect(() => {
@@ -113,7 +109,7 @@
 	});
 	$effect(() => {
 		if (!relief) {
-			tall = 0;
+			ready = false;
 			return;
 		}
 		import('./Relevo.svelte').then(
@@ -121,42 +117,126 @@
 			() => (failed = true)
 		);
 	});
-	const deep = $derived(relief && tall > 0);
-	$effect(() => {
-		// From one to the other, and in a window of another size, the hero stays in sight.
-		void [deep, tall, slack];
-		untrack(() => tick().then(() => current && show(current.x, current.y, false)));
-	});
+	const deep = $derived(relief && ready);
 
-	// ---- Scrolling to the hero ----
+	// ---- Where it is looked at from ----
+	/** Whom the map follows: whoever only watches follows the first of the company. */
+	const eyed = $derived(current ?? jogo.v.heroes[0]);
 	let box = $state<HTMLDivElement>();
 	let sheet = $state<HTMLDivElement>();
+	let frame = $state({ w: 0, h: 0 });
+	/** How large the board is laid out: a pinch only stretches that picture, and it is drawn again,
+	 *  sharp, once the fingers are still. */
+	let laid = $state(1);
+	let settle: ReturnType<typeof setTimeout> | undefined;
+	/** For the buttons: how near it is, and whether whoever is chosen is out of sight. */
+	let near = $state({ least: false, most: false });
+	const fit = $derived(Math.min(frame.w, 640) / w);
+	const camera = new Camera(() => {
+		if (deep) model?.look();
+		else lay();
+		const now = { least: camera.k <= camera.farthest + 0.005, most: camera.k >= camera.nearest - 0.005 };
+		if (now.least !== near.least || now.most !== near.most) near = now;
+	});
+	function lay() {
+		if (!sheet || !frame.w) return;
+		const s = camera.scale;
+		const x = camera.middle - camera.x * s + camera.over.x * 0.35;
+		const y = camera.eye - camera.y * s + camera.over.y * 0.35;
+		sheet.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${(camera.k / laid).toFixed(4)})`;
+		// The faces grow with the land, but less: told from afar, and never over all of it from near.
+		sheet.style.setProperty('--face', ((camera.k ** 0.5 * laid) / camera.k).toFixed(3));
+		sheet.style.setProperty('--coin', (camera.k ** -0.5).toFixed(3));
+		sheet.classList.toggle('afar', camera.k < 0.72);
+		clearTimeout(settle);
+		if (Math.abs(camera.k - laid) > 0.001) settle = setTimeout(() => (laid = camera.k), 160);
+	}
+	$effect(() => {
+		void laid;
+		lay();
+	});
+	$effect(() => {
+		const land = deep && model ? { w, h, ...model.land(frame.w) } : { w, h, fit, flat: 1 };
+		const at = { w: frame.w, h: frame.h, top, bottom, side };
+		if (at.w) untrack(() => camera.size(at, land));
+	});
 	export function show(x: number, y: number, smooth = true) {
-		if (!box || !sheet) return;
 		const c = center(x, y, map.rows);
-		const top = (deep ? slack.north : 0) + (c.cy / h) * sheet.clientHeight - box.clientHeight * 0.58;
-		box.scrollTo({ top, behavior: smooth && !reducedMotion ? 'smooth' : 'instant' });
+		camera.go(c.cx, c.cy, { smooth });
 	}
 	/** Whether a hex is in the lower half of what is showing. */
 	export function low(x: number, y: number): boolean {
-		if (!box || !sheet) return false;
-		return (deep ? slack.north : 0) + (center(x, y, map.rows).cy / h) * sheet.clientHeight - box.scrollTop > box.clientHeight / 2;
+		return center(x, y, map.rows).cy > camera.y;
 	}
-	// A phone turned on its side, a keyboard, another window: the hero stays in sight.
-	$effect(() => {
-		if (!box) return;
-		const watch = new ResizeObserver(() => current && show(current.x, current.y, false));
-		watch.observe(box);
-		return () => watch.disconnect();
+	/** Back to whoever is chosen, as near as at the start; from there, the whole road. */
+	function home() {
+		if (!eyed) return;
+		const c = center(eyed.x, eyed.y, map.rows);
+		camera.go(c.cx, c.cy, { k: 1 });
+	}
+
+	onMount(() => {
+		const node = box!;
+		const watch = new ResizeObserver(() => (frame = { w: node.clientWidth, h: node.clientHeight }));
+		watch.observe(node);
+		// A wheel comes in steps and brings the land near; two fingers on a trackpad drag it. How
+		// a turn of it begins tells one from the other.
+		let last = 0;
+		let steps = false;
+		const wheel = (e: WheelEvent) => {
+			e.preventDefault();
+			const r = node.getBoundingClientRect();
+			const at = { x: e.clientX - r.x, y: e.clientY - r.y };
+			if (e.timeStamp - last > 220) steps = e.deltaMode !== 0 || (!e.deltaX && Math.abs(e.deltaY) >= 60);
+			last = e.timeStamp;
+			if (e.ctrlKey) camera.zoom(Math.exp(-e.deltaY * 0.012), at);
+			else if (steps) camera.zoom(e.deltaY > 0 ? 1 / 1.22 : 1.22, at, true);
+			else camera.move(-e.deltaX, -e.deltaY);
+		};
+		// Safari on a computer tells of a pinch in its own way.
+		let was = 1;
+		const pinch = (e: Event) => {
+			e.preventDefault();
+			const { scale, clientX, clientY } = e as Event & { scale: number; clientX: number; clientY: number };
+			if (e.type === 'gesturechange' && !camera.held) {
+				const r = node.getBoundingClientRect();
+				camera.zoom(scale / was, { x: clientX - r.x, y: clientY - r.y });
+			}
+			was = e.type === 'gesturechange' ? scale : 1;
+		};
+		node.addEventListener('wheel', wheel, { passive: false });
+		for (const k of ['gesturestart', 'gesturechange', 'gestureend']) node.addEventListener(k, pinch, { passive: false });
+		return () => {
+			watch.disconnect();
+			clearTimeout(settle);
+			camera.stop();
+		};
 	});
+	let grabbed = $state(false);
+	function drag(e: PointerEvent) {
+		if (e.pointerType === 'mouse' && !e.buttons) return lift(e);
+		if (!camera.drag(e, box!.getBoundingClientRect())) return;
+		grabbed = true;
+		box!.setPointerCapture(e.pointerId);
+	}
+	function lift(e: PointerEvent) {
+		camera.up(e);
+		grabbed = false;
+	}
+	/** The end of a drag is no tap on what it ends over. */
+	function drop(e: MouseEvent) {
+		if (!camera.drop(e)) return;
+		e.stopPropagation();
+		e.preventDefault();
+	}
 	let seen = '';
 	$effect(() => {
-		if (!box || !current) return;
-		const id = `${current.id}:${current.x},${current.y}`;
+		if (!eyed || !frame.w) return;
+		const id = `${eyed.id}:${eyed.x},${eyed.y}`;
 		const first = !seen;
 		if (id === seen) return;
 		seen = id;
-		const { x, y } = current;
+		const { x, y } = eyed;
 		untrack(() => show(x, y, !first));
 	});
 
@@ -187,7 +267,9 @@
 			// On the hex already chosen, Enter goes there.
 			if (target && target.x === cursor.x && target.y === cursor.y) ongo();
 			else onpick(cursor.x, cursor.y);
-		}
+		} else if (e.key === '+' || e.key === '=') camera.zoom(1.3, undefined, true);
+		else if (e.key === '-') camera.zoom(1 / 1.3, undefined, true);
+		else if (e.key === '0') home();
 	}
 
 	// A tap on one of this person's heroes chooses them, unless they stand where the hero already
@@ -202,23 +284,25 @@
 </script>
 
 {#snippet token(o: Hero)}
-	<button class="token" class:mine={jogo.can(o.id)} class:sel={current?.id === o.id} class:done={o.done} style={deep ? undefined : `${inside(o)}; ${shift(o)}`} tabindex="-1" onclick={() => tap(o)} aria-label="{heroName(o.id)}{o.done ? ', acampou' : ''}">
-		<Retrato id={o.id} size={32} ring={jogo.can(o.id) ? '#a8501f' : '#3b5a7a'} twice={current?.id === o.id} />
+	<button class="token" class:mine={jogo.can(o.id)} class:sel={current?.id === o.id} class:done={o.done} style={deep ? undefined : `${pc(o.x, o.y)}; ${shift(o)}`} tabindex="-1" onclick={() => tap(o)} aria-label="{heroName(o.id)}{o.done ? ', acampou' : ''}">
+		<Retrato id={o.id} size={32} ring={jogo.can(o.id) ? '#c98f45' : '#6f93b8'} twice={current?.id === o.id} />
 	</button>
 {/snippet}
 {#snippet foes(p: Place)}
 	<span class="crowd" class:omen={p.kind === 'pressagio'} style={deep ? undefined : pc(p.x, p.y)} role="img" aria-label={label(p)}>
-		<Retrato tipo="inimigo" id={p.foes![0].def} size={34} ring={p.kind === 'pressagio' ? '#5a4d7a' : '#b5524a'} />
+		<Retrato tipo="inimigo" id={p.foes![0].def} size={34} ring={p.kind === 'pressagio' ? '#a98be0' : '#d0503f'} />
 		{#if p.foes!.length > 1}<i>×{p.foes!.length}</i>{/if}
 		{#if p.quest}<i class="quest">!</i>{/if}
 	</span>
 {/snippet}
 
-<div class="frame" class:deep>
+<!-- Two fingers may land on the buttons too. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div class="frame" class:deep onpointerdown={(e) => camera.down(e)} onpointermove={drag} onpointerup={lift} onpointercancel={lift} onclickcapture={drop}>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-	<div class="box" bind:this={box} tabindex="0" role="application" aria-label="Mapa. Use as setas para andar com o cursor e Enter para escolher." onkeydown={onkey} onblur={() => (cursor = null)}>
-		{#if relief && Model && box}<Model {box} {map} {reach} way={path} {target} {cursor} {crowds} {marks} {onpick} onhero={tap} onready={(n, north, south) => ((tall = n), (slack = { north, south }))} onfail={() => (failed = true)} face={token} crowd={foes} />{/if}
-		<div class="sheet" bind:this={sheet} style="{deep ? `height: ${tall}px; margin: ${slack.north}px 0 ${slack.south}px` : `aspect-ratio: ${w} / ${h}`}; {Object.entries(colors).map(([k, c]) => `--${k}: ${c}`).join(';')}">
+	<div class="box" class:grabbed bind:this={box} tabindex="0" role="application" aria-label="Mapa. Use as setas para andar com o cursor, Enter para escolher, mais e menos para aproximar e afastar." onkeydown={onkey} onblur={() => (cursor = null)}>
+		{#if relief && Model && box}<Model bind:this={model} {box} {camera} {map} {reach} way={path} {target} {cursor} {crowds} {marks} {onpick} onhero={tap} onready={() => (ready = true)} onfail={() => (failed = true)} face={token} crowd={foes} />{/if}
+		<div class="sheet" bind:this={sheet} style="width: {(w * fit * laid).toFixed(1)}px; height: {(h * fit * laid).toFixed(1)}px; {Object.entries(colors).map(([k, c]) => `--${k}: ${c}`).join(';')}">
 			{#if !deep && (!relief || late)}
 			<svg viewBox="0 0 {w} {h}" aria-hidden="true">
 				<Terrenos />
@@ -270,7 +354,7 @@
 			<svg class="costs" viewBox="0 0 {w} {h}" aria-hidden="true">
 				{#each reach.values() as s (key(s.x, s.y))}
 					{@const c = center(s.x, s.y, map.rows)}
-					<g class="cost" transform="translate({(c.cx + W * 0.3).toFixed(1)} {(c.cy + R * 0.42).toFixed(1)})"><circle r="7.6" /><text y="3.9">{s.cost}</text></g>
+					<g class="cost" transform="translate({(c.cx + W * 0.3).toFixed(1)} {(c.cy + R * 0.42).toFixed(1)})"><g class="coin"><circle r="7.6" /><text y="3.9">{s.cost}</text></g></g>
 				{/each}
 			</svg>
 			{#each jogo.v.heroes as o (o.id)}{@render token(o)}{/each}
@@ -278,6 +362,11 @@
 		</div>
 	</div>
 	<Tempo season={jogo.v.season} {storm} />
+	<div class="lens" style="top: {top}px; bottom: {side ? 10 : bottom}px; right: {side + 8}px">
+		<button class="nv-wood" onclick={() => camera.zoom(1.5, undefined, true)} disabled={near.most} aria-label="Aproximar o mapa"><Glifo nome="mais" size={20} /></button>
+		<button class="nv-wood" onclick={() => camera.zoom(1 / 1.5, undefined, true)} disabled={near.least} aria-label="Afastar o mapa"><Glifo nome="menos" size={20} /></button>
+		<button class="nv-wood" onclick={home} disabled={!eyed} aria-label={eyed ? `Voltar a ${heroName(eyed.id)}` : 'Voltar à comitiva'}><Glifo nome="mira" size={20} /></button>
+	</div>
 </div>
 
 <style>
@@ -285,15 +374,19 @@
 		position: relative;
 		width: 100%;
 		height: 100%;
+		touch-action: none;
 		container-type: size;
-		background: #e6ddcb;
+		background: #e6ddcb url(/games/neve/ui/pergaminho.webp) 0 0 / 300px;
 	}
 	.box {
+		position: relative;
 		height: 100%;
-		overflow-y: auto;
-		overflow-x: hidden;
-		overscroll-behavior: contain;
-		scrollbar-width: none;
+		overflow: hidden;
+		cursor: grab;
+	}
+	.box.grabbed,
+	.box.grabbed :global(*) {
+		cursor: grabbing;
 	}
 	/* The board would paint over the box's own ring. */
 	.box:focus-visible {
@@ -308,12 +401,15 @@
 		pointer-events: none;
 	}
 	.sheet {
-		position: relative;
-		width: 100%;
-		max-width: 640px;
-		/* Room on top for the tower, which is taller than the last row. */
-		margin: 26px auto 20px;
-		background: repeating-linear-gradient(115deg, #e6ddcb 0 16px, #e9e1d1 16px 34px);
+		position: absolute;
+		left: 0;
+		top: 0;
+		transform-origin: 0 0;
+		will-change: transform;
+	}
+	/* From far enough to see the whole road, only who and where. */
+	.sheet:global(.afar) .costs {
+		display: none;
 	}
 	svg {
 		position: absolute;
@@ -384,6 +480,9 @@
 	.cost {
 		pointer-events: none;
 	}
+	.coin {
+		transform: scale(var(--coin, 1));
+	}
 	.cost circle {
 		fill: #fffaf0;
 		stroke: rgba(59, 58, 69, 0.5);
@@ -418,7 +517,8 @@
 	.crowd,
 	.token {
 		position: absolute;
-		transform: translate(-50%, -50%);
+		transform: scale(var(--face, 1)) translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px)));
+		transform-origin: 0 0;
 	}
 	/* On the model, each one is where its pin is. */
 	.deep .crowd,
@@ -433,7 +533,6 @@
 		isolation: isolate;
 	}
 	.deep .sheet {
-		max-width: none;
 		background: none;
 		pointer-events: none;
 	}
@@ -442,16 +541,17 @@
 	}
 	.crowd i {
 		position: absolute;
-		right: -9px;
-		top: -6px;
-		padding: 0 4px;
-		height: 17px;
+		right: -10px;
+		top: -8px;
+		padding: 0 5px;
+		height: 18px;
+		box-shadow: 0 0 0 1.5px #20140f;
 		display: grid;
 		place-items: center;
 		border-radius: 8px;
 		background: #8a3d35;
 		color: #fff;
-		font: 700 11.5px/1 var(--sans);
+		font: 800 13px/1 var(--sans);
 	}
 	.crowd i.quest {
 		right: auto;
@@ -470,13 +570,12 @@
 		border-radius: 50%;
 		transition:
 			left 0.17s linear,
-			top 0.17s linear,
-			margin 0.17s;
+			top 0.17s linear;
 	}
 	/* The site's pressed buttons shrink with a transform, which would take this one off its hex
 	   and lose the tap. */
 	.token:not(:disabled):active {
-		transform: translate(-50%, -50%);
+		transform: scale(var(--face, 1)) translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px)));
 	}
 	/* The token is small, but its place to tap isn't. */
 	.token::before {
@@ -489,6 +588,36 @@
 	}
 	.token.done {
 		filter: saturate(0.45) brightness(0.92);
+	}
+	.lens {
+		position: absolute;
+		z-index: 3;
+		/* Over the south, which is behind them already. */
+		display: flex;
+		align-items: flex-end;
+		padding-bottom: 8px;
+		pointer-events: none;
+	}
+	.lens button {
+		width: 44px;
+		height: 44px;
+		display: grid;
+		place-items: center;
+		border: 2px solid #b98a42;
+		border-left-width: 0;
+		padding: 0;
+		box-shadow: inset 0 0 0 1.5px #1a100c, 0 3px 7px rgba(20, 12, 9, 0.45);
+		pointer-events: auto;
+	}
+	.lens button:first-child {
+		border-left-width: 2px;
+		border-radius: 8px 0 0 8px;
+	}
+	.lens button:last-child {
+		border-radius: 0 8px 8px 0;
+	}
+	.lens button:disabled :global(svg) {
+		opacity: 0.35;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.token,

@@ -20,8 +20,8 @@
 		gap: 1px;
 	}
 	.out {
-		filter: grayscale(1);
-		opacity: 0.32;
+		filter: grayscale(1) brightness(var(--nv-out, 1));
+		opacity: 0.45;
 	}
 	.sparks {
 		display: inline-grid;
@@ -34,7 +34,7 @@
 		height: 4px;
 		border-radius: 50%;
 		background: transparent;
-		box-shadow: 0 0 0 1px var(--nv-ink-2);
+		box-shadow: 0 0 0 1px currentColor;
 	}
 	.sparks i.on {
 		background: #f2c14e;

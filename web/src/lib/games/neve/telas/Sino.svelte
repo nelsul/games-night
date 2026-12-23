@@ -13,7 +13,7 @@
 
 <div class="top" class:ringing={jogo.ringing}>
 	<div class="scene"><Torre ringing={jogo.ringing} /></div>
-	<div class="text" inert={jogo.ringing}>
+	<div class="text nv-wood" inert={jogo.ringing}>
 		<h2>O badalo voltou para casa</h2>
 		<p>Lá embaixo, a serra inteira está quieta. {heroName(ringer?.id)} segura a corda.</p>
 		<button class="nv-btn main" disabled={jogo.locked || !mine} onclick={() => jogo.act({ type: 'ring', hero: ringer?.id })}><Glifo nome="sineta" size={20} />{mine ? 'Tocar o Sino' : `${jogo.person(ringer?.owner ?? '')} vai tocar o Sino`}</button>
@@ -42,7 +42,7 @@
 		display: flex;
 		flex-direction: column;
 		width: 100%;
-		max-width: 620px;
+		max-width: 720px;
 		margin: 0 auto;
 	}
 	.scene {
@@ -55,6 +55,7 @@
 	}
 	.text {
 		transition: opacity 0.6s;
+		border-top: 3px solid #b98a42;
 		padding: 18px 20px calc(18px + var(--safe-bottom));
 		display: flex;
 		flex-direction: column;
@@ -63,7 +64,8 @@
 	}
 	h2 {
 		margin: 0;
-		font: 600 30px/1.1 var(--nv-serif);
+		font: 700 32px/1 var(--nv-serif);
+		color: #f8d894;
 	}
 	p {
 		margin: 0;

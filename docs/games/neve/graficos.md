@@ -10,6 +10,16 @@ Each person chooses, on each device, in the game's menu (**Gráficos**). The cho
 
 With the profile's graphics on *leves*, *automático* means still pictures in a fight and the drawn board. Whoever asked their system for less motion always gets still pictures in a fight, and a relief without glides. A choice made here wins over the profile's.
 
+## What the interface is made of
+
+The world (the map, the stage of a fight) takes the whole screen, and what is pressed floats over it. There is no page around it.
+
+- **Wood and brass** is for what is pressed or watched: `.nv-wood` in `Neve.svelte` sets the ground and swaps the color tokens (`--nv-ink`, `--nv-face`…), so whatever is inside it follows. `.nv-plaque` puts a brass frame with cut corners around it.
+- **Paper** is for what is read: the sheets, the loot, the ending. It is the ground when nothing else is said.
+- **Buttons** are nine-slice pictures in `web/static/games/neve/ui/`: ember for the main one, wood or paper for the others (`--nv-side`), grey when they can't be pressed. They go down when pressed.
+- The wood and the paper are drawn by code: `arte/ferramentas/texturas.js`.
+- The map is told how much of it is covered (`top`, `bottom`, `side` in `Mapa.svelte`), so that whoever is chosen stays in the free part.
+
 ## How a fight comes on stage
 
 `partes/Palco.svelte` never shows anybody by halves. The stage stays empty until everybody can be drawn (their picture and all their poses, and in 3D the place too), for 600 ms at most, and then it fades in, in 150 ms. Whoever the canvas can't draw by then shows as a still picture, and fades into the drawn one when it arrives. From one way of drawing to another, the last frame of the old canvas stays as a picture and fades out over the new one. If the phone takes the canvas back, the still pictures take its place at once.
@@ -37,16 +47,26 @@ What is written over the heads takes the first free place above whoever it is ab
 
 Dragging the ground sideways turns the camera up to 14°; letting go brings it back.
 
+## Moving the map
+
+`mapa/camera.ts` says where the map is looked at from, for the drawn board and for the model alike: a place, in the drawing's own units, and how near. Neither of them scrolls.
+
+- One finger (or the mouse) drags it, and it goes on a little when let go. Two fingers, a wheel, a trackpad's pinch, `+` and `-`, or the buttons bring it near and far, always keeping the land under the fingers where it was. The third button (or `0`) goes back to the chosen hero.
+- From 1 (the whole width in sight) it goes to 2.6 times nearer, and as far as the whole road. From afar, the costs of the steps go away.
+- It never shows the land past its edges by more than a margin; its first and last rows come to a comfortable place in what is free of the frame (`top` and `bottom` are what floats over the map).
+- The end of a drag is never a tap, and a tap that trembles less than 9 px is never a drag.
+- A pinch only stretches the drawn board; it is laid out again, sharp, once the fingers are still.
+- When the chosen hero walks, the map follows them, as near as it was.
+
 ## The map in relief
 
 `mapa/maquete.ts` (three.js) and `mapa/Relevo.svelte`, loaded with a dynamic `import()` only by who sees it.
 
-- It stands still in the frame while the page scrolls behind it, and the scroll says which part of the land it looks at. The drawn board stays underneath as what scrolls, so the thumb, the wheel, the keyboard and `show()` work the same in both.
 - **It draws only when something changed:** a scroll, a walk, a choice. At rest it costs nothing.
 - Hexes, woods, villages, the tower: all built in code, one draw call per kind.
 - Snow comes down from the Serra as the First Snow gets near, and is everywhere after it. It is only for show: what a step costs is still in the numbers. Water never gets covered, because nobody can cross it, and roads, roofs and trees are only dusted, so they are still told apart.
 - Faces, costs and ticks are the page's, placed where the camera shows each hex. A tap goes to the hex, or to what stands on it, even under a face; on the heroes' own hex, to the closest face.
-- The scroll goes past both ends of the land (`slack`), because the perspective makes the first rows larger than the frame would leave room for. The first row comes up to 70% of the frame: on day 1 it is nearly all there is to see.
+- Pulled past its sides, it turns a little, and comes back when let go.
 
 ## When it is too much
 

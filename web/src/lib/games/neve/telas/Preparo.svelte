@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Choosing who goes: six neighbors, three places. Alone, one person takes all three.
+	import Cena from '../art/Cena.svelte';
 	import Figura from '../art/Figura.svelte';
 	import Glifo from '../art/Glifo.svelte';
 	import Retrato from '../art/Retrato.svelte';
@@ -33,17 +34,17 @@
 	}
 </script>
 
+<div class="behind" aria-hidden="true"><Cena id="trigal_de_baixo" /></div>
 <div class="scroll">
-	<p class="intro">Três vizinhos levam o badalo até o Sino, antes que a neve feche o caminho. <span class="nv-muted">{levelName[v.difficulty]}: neve no dia {level.snow + 1}, passo fecha no dia {level.close}, {level.candles} Velas.</span></p>
+	<p class="intro"><span class="tale">Três vizinhos levam o badalo até o Sino, antes que a neve feche o caminho.</span>{' '}<span>{levelName[v.difficulty]}: neve no dia {level.snow + 1}, passo fecha no dia {level.close}, {level.candles} Velas.</span></p>
 	<div class="grid">
 		{#each heroes as h (h.id)}
 			{@const owner = taken.get(h.id)}
-			<button class="hero" class:taken={!!owner} onclick={() => look(h.id)} aria-label="{h.name}, {h.craft}{owner ? `, com ${jogo.person(owner)}` : ''}">
+			<button class="hero nv-plaque nv-paper" class:taken={!!owner} onclick={() => look(h.id)} aria-label="{h.name}, {h.craft}{owner ? `, com ${jogo.person(owner)}` : ''}">
 				<span class="fig"><Figura tipo="heroi" id={h.id} height="100%" /></span>
-				<span class="info">
+				<span class="info nv-wood">
 					<b>{h.name}</b><small>{h.craft}</small>
-					<span class="nums"><span><Glifo nome="vigor" size={13} />{h.life}</span><span><Glifo nome="brasa" size={13} />{h.hearth}</span></span>
-					<span class="keys">{#each h.keys as k (k)}<span><Glifo nome={attrIcons[k]} size={13} />{attrs[k]}</span>{/each}</span>
+					<span class="nums"><span><Glifo nome="vigor" size={14} />{h.life}</span><span><Glifo nome="brasa" size={14} />{h.hearth}</span>{#each h.keys as k (k)}<span class="key"><Glifo nome={attrIcons[k]} size={15} label={attrs[k]} /></span>{/each}</span>
 				</span>
 				{#if owner}<span class="who">{jogo.person(owner)}</span>{/if}
 			</button>
@@ -51,12 +52,12 @@
 	</div>
 </div>
 
-<footer class="bar">
+<footer class="bar nv-wood">
 	<div class="places">
 		{#each [0, 1, 2] as i (i)}
 			{@const h = v.heroes[i]}
 			{#if h}
-				<button class="place" onclick={() => look(h.id)} aria-label="{heroDef(h.id).name}, com {jogo.person(h.owner)}"><Retrato id={h.id} size={42} ring={h.owner === jogo.me ? '#a8501f' : '#3b5a7a'} /><small>{jogo.person(h.owner)}</small></button>
+				<button class="place" onclick={() => look(h.id)} aria-label="{heroDef(h.id).name}, com {jogo.person(h.owner)}"><Retrato id={h.id} size={46} ring={h.owner === jogo.me ? '#c98f45' : '#6f93b8'} /><small>{jogo.person(h.owner)}</small></button>
 			{:else}<span class="place"><span class="gap" class:next={i === v.heroes.length}></span><small>{i === v.heroes.length && v.picker ? jogo.person(v.picker) : ''}</small></span>{/if}
 		{/each}
 	</div>
@@ -100,89 +101,119 @@
 {/if}
 
 <style>
+	.behind {
+		position: absolute;
+		inset: 0;
+	}
+	/* The day is about to begin: the land waits in the half light. */
+	.behind::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(rgba(29, 18, 13, 0.78), rgba(29, 18, 13, 0.42) 30%, rgba(29, 18, 13, 0.75));
+	}
 	.scroll {
+		position: relative;
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;
-		padding: 4px 14px 14px;
+		padding: calc(var(--nv-top) + 16px) 12px 14px;
+		display: flex;
+		flex-direction: column;
 	}
 	.intro {
-		margin: 0 auto 12px;
-		max-width: 860px;
-		font-size: 14.5px;
-		line-height: 1.4;
+		margin: 0 auto 14px;
+		max-width: 640px;
+		font-size: 16px;
+		line-height: 1.25;
+		text-align: center;
+		text-wrap: balance;
+		color: #f6e9cd;
+		text-shadow: 0 1px 3px #140c09;
 	}
 	.grid {
+		flex: 1;
 		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 10px;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-auto-rows: minmax(188px, 1fr);
+		gap: 12px 10px;
+		width: 100%;
 		max-width: 860px;
+		max-height: 600px;
 		margin: 0 auto;
 	}
 	.hero {
-		position: relative;
-		display: grid;
-		grid-template-columns: 74px 1fr;
-		gap: 4px;
-		height: 142px;
-		padding: 8px 6px 8px 4px;
-		text-align: left;
-		border: 1px solid var(--nv-line);
-		border-radius: 14px;
-		background: #fffaf0;
-		overflow: hidden;
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		padding: 8px 4px 3px;
+		transition: transform 0.15s;
 	}
-	.hero.taken {
-		background: #ece4d2;
+	.hero:active {
+		transform: translateY(2px) scale(0.985);
+	}
+	.hero.taken .fig {
+		filter: saturate(0.35) opacity(0.6);
 	}
 	.fig {
-		height: 126px;
+		flex: 1;
+		min-height: 0;
+		height: 0;
 		display: grid;
-		place-items: center;
+		place-items: end center;
+		padding-bottom: 3px;
 	}
 	.info {
 		display: flex;
 		flex-direction: column;
-		gap: 3px;
-		min-width: 0;
-		font-size: 12px;
+		align-items: center;
+		gap: 1px;
+		margin: 0 -1px;
+		padding: 4px 2px 6px;
+		border-top: 2.5px solid #b98a42;
+		border-radius: 0 0 6px 6px;
+		text-align: center;
 	}
 	.info b {
-		font: 600 20px/1 var(--nv-serif);
+		font: 700 22px/1 var(--nv-serif);
+		text-shadow: 0 1.5px 0 #140c09;
 	}
 	.info small {
 		color: var(--nv-ink-2);
-		font-size: 12px;
-		line-height: 1.15;
+		font-size: 14px;
+		line-height: 1.1;
 	}
 	.nums {
 		display: flex;
-		gap: 8px;
-		font-weight: 700;
-		margin-top: 3px;
+		align-items: center;
+		gap: 6px;
+		margin-top: 2px;
+		font-size: 15px;
+		font-weight: 800;
 	}
-	.nums span,
-	.keys span {
+	.nums span {
 		display: inline-flex;
 		align-items: center;
-		gap: 3px;
-	}
-	.keys {
-		display: flex;
-		flex-direction: column;
 		gap: 2px;
+	}
+	.nums .key {
+		color: #f1d08a;
+	}
+	.nums .key + .key {
+		margin-left: -3px;
 	}
 	.who {
 		position: absolute;
-		right: 6px;
-		bottom: 6px;
-		max-width: 90%;
-		padding: 2px 8px;
-		border-radius: 10px;
-		background: var(--nv-ink);
-		color: var(--nv-paper);
-		font-size: 11.5px;
-		font-weight: 600;
+		right: 4px;
+		top: 6px;
+		max-width: 92%;
+		padding: 1px 9px 2px;
+		border-radius: 4px;
+		background: #c4521f;
+		box-shadow: 0 0 0 1.5px #f1d08a;
+		color: #fff;
+		font-size: 14px;
+		font-weight: 700;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -190,10 +221,11 @@
 	.bar {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		padding: 8px 14px calc(10px + var(--safe-bottom));
-		border-top: 1px solid var(--nv-line);
-		background: var(--nv-paper);
+		position: relative;
+		gap: 6px;
+		padding: 12px 14px calc(10px + var(--safe-bottom));
+		border-top: 3px solid #b98a42;
+		box-shadow: inset 0 1.5px 0 #1a100c, 0 -4px 14px rgba(20, 12, 9, 0.45);
 	}
 	.bar > * {
 		width: 100%;
@@ -216,30 +248,33 @@
 		background: none;
 	}
 	.place small {
-		font-size: 11.5px;
+		font-size: 14px;
 		color: var(--nv-ink-2);
-		min-height: 14px;
+		min-height: 17px;
 		max-width: 88px;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 	.gap {
-		width: 42px;
-		height: 42px;
+		width: 48px;
+		height: 48px;
 		border-radius: 50%;
-		border: 2px dashed var(--nv-line);
+		border: 2px solid #8a6533;
+		background: radial-gradient(circle at 50% 30%, #150d0a, #2b1f1a);
+		box-shadow: inset 0 3px 6px #0c0705;
 	}
 	.gap.next {
-		border-color: var(--nv-ember);
+		border-color: #ffe3a6;
+		box-shadow: inset 0 3px 6px #0c0705, 0 0 12px 2px rgba(255, 190, 96, 0.6);
 	}
 	.state {
 		margin-block: 0;
-		min-height: 48px;
+		min-height: 44px;
 		display: grid;
 		place-items: center;
 		text-align: center;
-		font-weight: 600;
+		font: 700 23px/1.1 var(--nv-serif);
 	}
 	.sheet-top {
 		display: flex;
@@ -249,8 +284,8 @@
 	.sheet-top p,
 	section p {
 		margin: 0 0 6px;
-		font-size: 14.5px;
-		line-height: 1.4;
+		font-size: 16.5px;
+		line-height: 1.35;
 	}
 	.attrs {
 		display: grid;
@@ -264,7 +299,7 @@
 		align-items: center;
 		gap: 6px;
 		padding-bottom: 6px;
-		font-size: 14px;
+		font-size: 16px;
 	}
 	.attrs .key {
 		font-weight: 700;
@@ -299,39 +334,18 @@
 	}
 	@media (min-width: 900px) {
 		.grid {
-			grid-template-columns: repeat(3, 1fr);
-			gap: 16px;
-		}
-		.hero {
-			height: 212px;
-			grid-template-columns: 124px 1fr;
-			padding: 12px 10px;
-		}
-		.fig {
-			height: 186px;
-		}
-		.info {
-			font-size: 14px;
-			gap: 6px;
+			gap: 18px;
+			max-height: 680px;
 		}
 		.info b {
-			font-size: 25px;
+			font-size: 27px;
 		}
-		.info small {
-			font-size: 13.5px;
-		}
-	}
-	@media (max-width: 359px) {
-		.hero {
-			grid-template-columns: 54px 1fr;
-			padding-right: 4px;
-		}
-		.info,
-		.info small {
-			font-size: 11px;
-		}
-		.info b {
+		.info small,
+		.nums {
 			font-size: 17px;
+		}
+		.nums {
+			gap: 12px;
 		}
 	}
 	@media (max-height: 460px) {
@@ -341,12 +355,40 @@
 		}
 	}
 	@media (max-height: 620px) {
-		/* The next row shows its head: there is more below. */
-		.hero {
-			height: 128px;
+		/* All six in sight. */
+		.scroll {
+			padding: calc(var(--nv-top) + 8px) 10px 8px;
 		}
-		.fig {
-			height: 112px;
+		.intro {
+			margin-bottom: 8px;
+			font-size: 14.5px;
+		}
+		.tale,
+		.info small {
+			display: none;
+		}
+		.grid {
+			grid-auto-rows: minmax(146px, 1fr);
+			gap: 9px 8px;
+		}
+		.info b {
+			font-size: 19px;
+		}
+		.bar {
+			flex-direction: row;
+			align-items: center;
+			padding-top: 8px;
+		}
+		.places {
+			flex: none;
+			width: auto;
+			gap: 4px;
+		}
+		.place {
+			min-width: 50px;
+		}
+		.state {
+			font-size: 19px;
 		}
 		.place small {
 			display: none;

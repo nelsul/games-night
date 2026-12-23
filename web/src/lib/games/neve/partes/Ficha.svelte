@@ -119,10 +119,10 @@
 		gap: 5px;
 	}
 	.how b {
-		font: 600 20px/1 var(--nv-serif);
+		font: 700 23px/1 var(--nv-serif);
 	}
 	small {
-		font-size: 12.5px;
+		font-size: 14px;
 		color: var(--nv-ink-2);
 	}
 	.xp {
@@ -147,7 +147,7 @@
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		font-size: 14px;
+		font-size: 16px;
 		padding: 3px 0;
 		border-bottom: 1px solid var(--nv-line);
 	}
@@ -173,10 +173,10 @@
 		min-height: 52px;
 		padding: 6px 10px;
 		text-align: left;
-		border: 1px solid var(--nv-line);
-		border-radius: 12px;
-		background: #fffaf0;
-		font-size: 13.5px;
+		border: 1.5px solid #b99a63;
+		border-radius: 7px;
+		background: var(--nv-face);
+		font-size: 15.5px;
 		font-weight: 600;
 	}
 	.worn button.open {
@@ -194,11 +194,11 @@
 	}
 	h3 {
 		margin: 6px 0 2px;
-		font: 600 18px/1.2 var(--nv-serif);
+		font: 700 20px/1.2 var(--nv-serif);
 	}
 	section p {
 		margin: 0;
-		font-size: 14.5px;
+		font-size: 16.5px;
 		line-height: 1.4;
 	}
 	blockquote {

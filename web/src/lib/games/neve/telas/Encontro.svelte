@@ -53,7 +53,7 @@
 			{#each m.foes as f, i (i)}<div class="foe" class:painted={!!pintada(`inimigo/${f.def}`)}><Figura tipo="inimigo" id={f.def} height="calc({sizes[i]} * {unit})" label={f.name} /></div>{/each}
 		</div>
 	</div>
-	<div class="info">
+	<div class="info nv-wood">
 		<h2>{m.name}</h2>
 		<ul>
 			{#each m.foes as f, i (i)}<li><b>{f.name}</b><small>nível {f.level}{f.flies ? ' · voa' : ''}</small><span class="bar"><Vida hp={f.hp} max={f.max} foe small label="Vida de {f.name}" /></span></li>{/each}
@@ -66,7 +66,7 @@
 		{#if above}<p class="warn">No ar, só armas de longe alcançam. Ninguém aqui tem uma: ataquem quando descer.</p>{/if}
 		{#if !mine}<p class="nv-muted">{jogo.waited(hero?.owner ?? '')} decide por {heroName(m.hero)}, que chegou primeiro.</p><PorOutro {hero} />{/if}
 	</div>
-	<div class="acts">
+	<div class="acts nv-wood">
 		<button class="nv-btn main" disabled={off} onclick={() => engage('fight')}><Glifo nome="lutar" size={19} />Lutar</button>
 		{#if m.toll}
 			<button class="nv-btn" disabled={off || jogo.v.purse < m.toll} onclick={() => engage('pay')}><Glifo nome="ouro" size={18} />Pagar a travessia ({m.toll} de ouro)</button>
@@ -87,7 +87,7 @@
 		display: flex;
 		flex-direction: column;
 		width: 100%;
-		max-width: 620px;
+		max-width: 720px;
 		margin: 0 auto;
 	}
 	.stage {
@@ -121,7 +121,9 @@
 		background: radial-gradient(closest-side, rgba(47, 42, 51, 0.5), rgba(47, 42, 51, 0.28) 55%, transparent);
 	}
 	.info {
-		padding: 12px 16px 4px;
+		border-top: 3px solid #b98a42;
+		box-shadow: inset 0 1.5px 0 #1a100c, 0 -4px 14px rgba(20, 12, 9, 0.45);
+		padding: 12px 16px 6px;
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
@@ -132,12 +134,15 @@
 		padding: 7px 12px;
 		border-left: 3px solid #8a3d35;
 		background: #f7e1d8;
-		font-size: 14px;
+		color: #3b3a45;
+		font-size: 15.5px;
 		line-height: 1.35;
 	}
 	h2 {
 		margin: 0;
-		font: 600 25px/1.1 var(--nv-serif);
+		font: 700 30px/1 var(--nv-serif);
+		color: #f8d894;
+		text-shadow: 0 1.5px 0 #140c09;
 	}
 	ul {
 		list-style: none;
@@ -151,7 +156,7 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		font-size: 14.5px;
+		font-size: 17px;
 	}
 	li small {
 		color: var(--nv-ink-2);
@@ -166,11 +171,12 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 4px 8px;
-		font-size: 14px;
+		font-size: 16px;
 	}
 	.faces {
 		display: flex;
-		gap: 5px;
+		gap: 9px;
+		padding: 3px;
 	}
 	p {
 		margin: 0;
@@ -186,9 +192,12 @@
 		grid-template-columns: 1fr 1fr;
 		gap: 8px;
 	}
+	.two .nv-btn {
+		padding-block: 9px 11px;
+	}
 	.two small {
 		display: block;
-		font-size: 12px;
+		font-size: 13.5px;
 		font-weight: 500;
 	}
 	@media (min-width: 900px) {
@@ -203,12 +212,21 @@
 			grid-template: 1fr auto / 1.4fr 1fr;
 			column-gap: 20px;
 			max-width: 1160px;
-			padding: 0 16px 12px;
+			padding: 62px 16px 12px;
+		}
+		:global(main.neve:has(.meet)) {
+			background: #1d120d url(/games/neve/ui/madeira.webp) 0 0 / 420px;
+		}
+		.info,
+		.acts {
+			border: 0;
+			background: none;
+			box-shadow: none;
 		}
 		.stage {
 			grid-row: 1 / 3;
-			border: 1px solid var(--nv-line);
-			border-radius: 16px;
+			border: 3px solid #b98a42;
+			border-radius: 10px;
 		}
 		.info {
 			align-self: end;

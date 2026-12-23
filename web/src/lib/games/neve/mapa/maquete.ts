@@ -52,8 +52,6 @@ const SEASONS: Record<string, { ground: string; water: string; rock: string; gra
 };
 const TILT = (47 * Math.PI) / 180;
 const FOV = 28;
-/** The line of the screen that scrolling moves over the land. */
-export const EYE = 0.58;
 
 const hash = (x: number, y: number, k = 0) => {
 	const s = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453;
@@ -480,39 +478,16 @@ export class Maquete {
 		if (cursor) many(rim(0.82, 0.94), '#3b5a7a', 1, [this.spot(cursor.x, cursor.y)], 0.04, true);
 	}
 
-	/** How many pixels a hex's side is, for a frame this large: the whole width fits. */
+	/** How much shorter the land looks, seen from here. */
+	static readonly flat = Math.sin(TILT);
+	/** How many pixels a hex's side is, for a frame this wide: the whole width fits. */
 	static scale(w: number, map: JourneyMap) {
 		return (Math.min(w, 760) / (width(map.cols) / R)) * 0.86;
 	}
-	/** How tall the scroll is, so a finger moves the land as far as itself. */
-	static length(w: number, map: JourneyMap, h: number) {
-		return (h / R) * Maquete.scale(w, map) * Math.sin(TILT);
-	}
 
-	/** How far the scroll has to go past the land's two ends, so that its first row and its last
-	 *  come to a comfortable place, however tall the frame: a journey starts on the first, with
-	 *  little else known, and it isn't seen in a corner. */
-	slack(w: number, h: number): { north: number; south: number } {
-		const rows = this.map!.rows;
-		const unit = Maquete.length(w, this.map!, R);
-		/** The line to look at for a row to show at this part of the frame. */
-		const line = (z: number, at: number) => {
-			let [a, b] = [z - 40, z + 40];
-			for (let i = 0; i < 24; i++) {
-				const m = (a + b) / 2;
-				this.look(w, h, m, 0);
-				if (this.seen(0, 0.2, z).y > at) a = m;
-				else b = m;
-			}
-			return (a + b) / 2;
-		};
-		const south = line(center(0, 0, rows).cy / R, h * 0.7);
-		const north = line(center(0, rows - 1, rows).cy / R, h * 0.42);
-		return { north: Math.max(0, EYE * h - north * unit), south: Math.max(0, south * unit + (1 - EYE) * h - (height(rows) / R) * unit) };
-	}
-
-	/** Looks at a line of the land, `z` from the north, turned a few degrees. */
-	look(w: number, h: number, z: number, turn: number) {
+	/** Looks at a place of the land (`x` from its middle, `z` from the north), which shows `eye`
+	 *  pixels down the frame and `middle` across it, `near` times as large, turned a few degrees. */
+	look(w: number, h: number, { x, z, eye, middle, near, turn }: { x: number; z: number; eye: number; middle: number; near: number; turn: number }) {
 		if (this.w !== w || this.h !== h) {
 			this.w = w;
 			this.h = h;
@@ -520,15 +495,15 @@ export class Maquete {
 			this.gl.setSize(w, h, false);
 		}
 		const c = this.cam;
-		const far = h / (2 * Math.tan((FOV * Math.PI) / 360) * Maquete.scale(w, this.map!));
+		const far = h / (2 * Math.tan((FOV * Math.PI) / 360) * Maquete.scale(w, this.map!) * near);
 		const a = (turn * Math.PI) / 180;
 		c.aspect = w / h;
 		c.near = far * 0.3;
 		c.far = far * 2.6;
 		// The line it looks at isn't the middle of the screen.
-		c.setViewOffset(w, h, 0, -(EYE - 0.5) * h, w, h);
-		c.position.set(Math.sin(a) * Math.cos(TILT) * far, 0.2 + Math.sin(TILT) * far, z + Math.cos(a) * Math.cos(TILT) * far);
-		c.lookAt(0, 0.2, z);
+		c.setViewOffset(w, h, w / 2 - middle, h / 2 - eye, w, h);
+		c.position.set(x + Math.sin(a) * Math.cos(TILT) * far, 0.2 + Math.sin(TILT) * far, z + Math.cos(a) * Math.cos(TILT) * far);
+		c.lookAt(x, 0.2, z);
 		c.updateMatrixWorld();
 		const fog = this.scene.fog as Fog;
 		fog.near = far * 1.12;

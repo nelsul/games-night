@@ -35,14 +35,19 @@
 		flex: none;
 		overflow: hidden;
 		border-radius: 50%;
-		background: #e6dcc6;
-		box-shadow: 0 0 0 2px var(--nv-ring);
+		background: radial-gradient(circle at 50% 30%, #f6ecd4, #cdb98f);
+		box-shadow:
+			0 0 0 1px #20140f,
+			0 0 0 3px var(--nv-ring),
+			0 0 0 4px #20140f,
+			0 3px 5px rgba(20, 12, 9, 0.45);
 	}
 	.retrato.twice {
 		box-shadow:
-			0 0 0 2px var(--nv-ring),
-			0 0 0 4px #f4ede0,
-			0 0 0 5.5px var(--nv-ring);
+			0 0 0 1px #20140f,
+			0 0 0 3.5px #ffe3a6,
+			0 0 0 5px #a8501f,
+			0 0 12px 5px rgba(255, 196, 94, 0.75);
 	}
 	img {
 		position: absolute;

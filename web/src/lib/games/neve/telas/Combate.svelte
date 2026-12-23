@@ -238,7 +238,7 @@
 	</div>
 
 	{#if mine && acts}<Dica id="luta" />{/if}
-	<div class="panel" bind:offsetHeight={height} style:min-height={tall ? `${tall}px` : undefined}>
+	<div class="panel nv-wood" bind:offsetHeight={height} style:min-height={tall ? `${tall}px` : undefined}>
 		{#if !inside && jogo.controlled.length}<p class="far">{ran ? 'Quem fugiu espera a luta acabar.' : 'Você está longe demais para ajudar.'}</p>{/if}
 		{#if mine && acts && actor}
 			<div class="what">
@@ -336,7 +336,7 @@
 	}
 	.back {
 		position: absolute;
-		inset: 42px 0 0;
+		inset: 0;
 		overflow: hidden;
 	}
 	.scene {
@@ -346,7 +346,7 @@
 	}
 	.flat {
 		height: 100%;
-		opacity: 0.8;
+		opacity: 0.94;
 	}
 	.scene canvas {
 		position: absolute;
@@ -395,35 +395,39 @@
 		align-items: stretch;
 		gap: 3px;
 		padding: 4px 6px;
-		border-radius: 10px;
-		background: rgba(250, 245, 233, 0.94);
-		border: 1.5px solid rgba(59, 58, 69, 0.25);
+		border-radius: 6px;
+		background: linear-gradient(rgba(62, 45, 37, 0.94), rgba(35, 25, 21, 0.94));
+		border: 1.5px solid #8a6533;
+		box-shadow: inset 0 0 0 1px #1a100c, 0 3px 6px rgba(20, 12, 9, 0.45);
+		color: #f6e9cd;
+		--nv-out: 1.7;
 	}
 	.name {
 		display: flex;
 		align-items: center;
 		gap: 4px;
-		font: 600 15px/1 var(--nv-serif);
+		font: 700 18px/1 var(--nv-serif);
+		text-shadow: 0 1.5px 0 #140c09;
 	}
 	.now .plate {
-		border-color: #a8501f;
-		box-shadow: 0 0 0 1px #a8501f;
+		border-color: #ffe3a6;
+		box-shadow: inset 0 0 0 1px #1a100c, 0 0 0 1.5px #a8501f, 0 0 12px 2px rgba(255, 190, 96, 0.7);
 	}
 	.open .plate {
 		border-style: dashed;
-		border-color: #35634d;
+		border-color: #a9dcbf;
 	}
 	.aimed .plate {
 		border-style: solid;
-		background: #e2efe4;
-		box-shadow: 0 0 0 1px #35634d;
+		background: linear-gradient(#3d6b54, #24483a);
+		box-shadow: 0 0 0 1.5px #a9dcbf;
 	}
 	.down .plate {
-		background: rgba(228, 220, 203, 0.94);
+		background: rgba(58, 50, 46, 0.92);
 	}
 	.threat .plate {
-		border-color: #8a3d35;
-		box-shadow: 0 0 0 1px #8a3d35;
+		border-color: #ff8f7a;
+		box-shadow: 0 0 0 1.5px #942f25, 0 0 12px 2px rgba(236, 100, 76, 0.7);
 	}
 	/* Over the card, so a new state never moves the field. */
 	.st {
@@ -442,8 +446,11 @@
 		/* What the actions take, below, when nothing in them needs another line. */
 		min-height: calc(236px + var(--safe-bottom));
 		padding: 8px 12px calc(8px + var(--safe-bottom));
-		border-top: 1px solid var(--nv-line);
-		background: var(--nv-paper);
+		border-top: 3px solid #b98a42;
+		box-shadow:
+			inset 0 1.5px 0 #1a100c,
+			inset 0 14px 18px -12px rgba(0, 0, 0, 0.6),
+			0 -4px 14px rgba(20, 12, 9, 0.45);
 	}
 	p {
 		margin: 0;
@@ -452,13 +459,13 @@
 	.what {
 		height: 55px;
 		overflow: hidden;
-		line-height: 1.3;
-		font-size: 14px;
+		line-height: 1.2;
+		font-size: 17px;
 		font-variant-numeric: tabular-nums;
 	}
 	.what .nv-muted {
-		font-size: 12.5px;
-		line-height: 1.25;
+		font-size: 14.5px;
+		line-height: 1.15;
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
@@ -471,19 +478,33 @@
 		gap: 6px;
 	}
 	.picks button {
-		min-height: 48px;
+		position: relative;
+		min-height: 58px;
 		display: flex;
+		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 5px;
-		padding: 4px 5px;
-		border: 1px solid var(--nv-ink-2);
-		border-radius: 12px;
-		background: #fffaf0;
-		font-size: 12.5px;
-		font-weight: 600;
-		line-height: 1.1;
-		text-align: left;
+		gap: 2px;
+		padding: 5px 5px 4px;
+		border: 2px solid #8a6533;
+		border-radius: 7px;
+		background: radial-gradient(90% 80% at 50% 20%, #5e4537, #33251f);
+		box-shadow:
+			inset 0 0 0 1.5px #1a100c,
+			inset 0 1px 0 2px rgba(241, 208, 138, 0.2),
+			0 3px 0 #140c09;
+		font-size: 15px;
+		font-weight: 700;
+		line-height: 1;
+		text-align: center;
+	}
+	.picks button :global(svg) {
+		width: 24px;
+		height: 24px;
+		color: #f1d08a;
+	}
+	.picks button:active:not(:disabled) {
+		transform: translateY(2px);
 	}
 	.picks button > span {
 		min-width: 0;
@@ -491,21 +512,31 @@
 	}
 	.picks small {
 		display: block;
-		font-size: 11.5px;
+		font-size: 13px;
 		font-weight: 500;
 	}
 	.picks .class {
-		border-color: var(--nv-bronze);
+		border-color: #d9ab5f;
 	}
 	.picks .on {
-		border-color: var(--nv-ember);
-		background: #fbe9d3;
-		box-shadow: 0 0 0 1px var(--nv-ember);
+		border-color: #ffe3a6;
+		background: radial-gradient(90% 90% at 50% 20%, #b8692c, #6a3414);
+		box-shadow:
+			inset 0 0 0 1.5px #3a1a0c,
+			0 0 12px 1px rgba(255, 184, 88, 0.55),
+			0 3px 0 #140c09;
+		color: #fff6e6;
+	}
+	.picks .on :global(svg) {
+		color: #fff0c8;
 	}
 	.picks button:disabled {
-		background: var(--nv-off-bg);
-		border-color: var(--nv-line);
+		background: #2f2723;
+		border-color: #5d5046;
 		color: var(--nv-off);
+	}
+	.picks button:disabled :global(svg) {
+		color: inherit;
 	}
 	.rest {
 		display: flex;
@@ -529,15 +560,16 @@
 		justify-content: center;
 		gap: 4px;
 		text-align: center;
-		font-size: 15.5px;
+		font-size: 17px;
 		font-variant-numeric: tabular-nums;
 	}
 	.tale small {
-		font-size: 13.5px;
+		font-size: 15px;
 		color: var(--nv-ink-2);
 	}
 	.tale b {
-		font: 600 21px/1.15 var(--nv-serif);
+		font: 700 24px/1.1 var(--nv-serif);
+		color: #f8d894;
 		text-wrap: balance;
 	}
 	.skip {
@@ -553,9 +585,9 @@
 	}
 	.far {
 		padding: 6px 10px;
-		border-radius: 10px;
-		background: #e9e2d3;
-		font-size: 13px;
+		border-radius: 6px;
+		background: rgba(20, 12, 9, 0.5);
+		font-size: 15px;
 		text-align: center;
 	}
 	.look {
@@ -584,19 +616,29 @@
 			padding-top: 6px;
 		}
 		.picks button {
+			flex-direction: row;
+			gap: 5px;
+			min-height: 44px;
+			font-size: 14.5px;
+		}
+		.picks button :global(svg) {
+			width: 19px;
+			height: 19px;
+		}
+		.panel :global(.nv-btn) {
+			min-height: 46px;
+		}
+		.panel :global(.nv-btn.small) {
 			min-height: 44px;
 		}
 		.what {
 			height: 47px;
-			font-size: 13px;
-			line-height: 1.2;
+			font-size: 15.5px;
+			line-height: 1.1;
 		}
 		.what .nv-muted {
-			font-size: 12px;
-			line-height: 1.2;
-		}
-		.back {
-			top: 36px;
+			font-size: 13.5px;
+			line-height: 1.1;
 		}
 		.foes,
 		.heroes {
@@ -615,12 +657,16 @@
 			width: 100%;
 			max-width: 1160px;
 			margin: 0 auto;
-			padding: 0 24px 24px;
+			padding: 62px 24px 24px;
+		}
+		:global(main.neve:has(.fight)) {
+			background: #1d120d url(/games/neve/ui/madeira.webp) 0 0 / 420px;
 		}
 		.field {
 			flex: 1.7;
-			border: 1px solid var(--nv-line);
-			border-radius: 16px;
+			border: 3px solid #b98a42;
+			border-radius: 10px;
+			box-shadow: 0 0 0 2px #2b1f1a, 0 10px 26px rgba(20, 12, 9, 0.45);
 			overflow: hidden;
 		}
 		.panel {
@@ -628,8 +674,8 @@
 			max-width: 400px;
 			justify-content: center;
 			gap: 14px;
-			border: 1px solid var(--nv-line);
-			border-radius: 16px;
+			border: 3px solid #b98a42;
+			border-radius: 10px;
 			padding: 20px;
 		}
 		.picks {
@@ -638,7 +684,9 @@
 		.picks button {
 			justify-content: flex-start;
 			padding: 4px 14px;
-			font-size: 15px;
+			flex-direction: row;
+			gap: 12px;
+			font-size: 18px;
 		}
 		.rest {
 			flex-wrap: wrap;
@@ -655,18 +703,18 @@
 		.picks button {
 			gap: 3px;
 			padding-inline: 3px;
-			font-size: 12px;
+			font-size: 14px;
 		}
 		.rest :global(.nv-btn) {
 			gap: 4px;
 			padding-inline: 4px;
-			font-size: 12.5px;
+			font-size: 14.5px;
 		}
 	}
 	@media (min-width: 560px) and (max-height: 500px) {
 		.fight {
 			gap: 8px;
-			padding: 0 8px 8px;
+			padding: calc(6px + var(--safe-top)) 60px 8px;
 		}
 		.panel {
 			flex: 1.15;
@@ -680,8 +728,9 @@
 			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 		.picks button {
+			flex-direction: row;
 			padding: 4px;
-			font-size: 12.5px;
+			font-size: 14px;
 		}
 		.rest {
 			flex-wrap: nowrap;
