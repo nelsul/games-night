@@ -64,6 +64,8 @@ export interface Roll {
 	slots: Slot[];
 	/** What each number of successes is worth, from 0. */
 	by_hits: string[];
+	/** It already did all it is for, in words, and what a Brasa is still worth. */
+	enough?: string;
 	/** The creature, or the hero, it is aimed at. */
 	target?: number;
 	ally?: string;
@@ -270,6 +272,8 @@ export interface Aim {
 	out?: boolean;
 	/** What the ability does besides damage, when it isn't the same against this one. */
 	text?: string;
+	/** What moves the chance away from the hero's attribute: "Arisco −15%". */
+	why?: string;
 }
 
 export interface Ability {
@@ -283,6 +287,8 @@ export interface Ability {
 	heal?: Record<string, number[]>;
 	aims?: Aim[];
 	chance?: number;
+	/** The same as an aim's, when it has no creature of its own. */
+	why?: string;
 }
 
 export interface Acts {

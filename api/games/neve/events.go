@@ -18,6 +18,7 @@ type Choice struct {
 	Attrs []Attr // the test uses the best of these
 	Slots int
 	Need  int
+	Best  string // what a Perfeito gets instead, when it is more than Need does
 	Run   func(c *Ctx) string
 }
 
@@ -209,7 +210,7 @@ func init() {
 			}},
 		}},
 		{ID: "poco_dos_desejos", Name: "O Poço dos Desejos", Text: "Moedas brilhando no fundo. Alguém já desejou muito aqui.", Choices: []Choice{
-			{ID: "moeda", Label: "Jogar uma moeda", Text: "1 Brasa. Com Perfeito, 1 para cada herói.", Gold: 5, Attrs: []Attr{Dev}, Slots: 2, Need: 1, Run: func(c *Ctx) string {
+			{ID: "moeda", Label: "Jogar uma moeda", Text: "1 Brasa. Com Perfeito, 1 para cada herói.", Gold: 5, Attrs: []Attr{Dev}, Slots: 2, Need: 1, Best: "1 Brasa para cada herói", Run: func(c *Ctx) string {
 				if !c.ok {
 					return "Plim. Só plim."
 				}

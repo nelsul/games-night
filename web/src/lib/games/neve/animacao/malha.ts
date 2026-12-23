@@ -12,6 +12,8 @@ export interface Pintura {
 	colors: [number, number, number][];
 	/** How thick it is at each point, for the scene that gives bodies volume. */
 	relevo?: WebGLTexture;
+	/** Since when, in seconds of the page. */
+	desde?: number;
 }
 /** A piece of a picture to draw instead of the whole: where it is in it, and where the figure is in the piece. */
 export interface Recorte {

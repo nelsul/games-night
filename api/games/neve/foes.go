@@ -15,6 +15,7 @@ type Move struct {
 	Special string  // rules of its own (combat.go, special)
 	Aloft   bool    // it ends in the air, until the creature's next turn
 	Text    string  // for moves whose rule needs words
+	Brief   string  // the same in few words, for the creature's card; Text when it is short enough
 }
 
 // FoeDef is a kind of creature.
@@ -78,14 +79,14 @@ func init() {
 			Trait: TraitShy, TraitTxt: "Arisco: o primeiro ataque só contra ele tem −15%.",
 			Moves: []Move{
 				{Name: "Bicada", Power: 5, Slots: 2},
-				{Name: "Furto", Special: "furto", Text: "leva 5 de ouro; volta se ele cair nesta luta"},
+				{Name: "Furto", Special: "furto", Text: "leva 5 de ouro; volta se ele cair nesta luta", Brief: "leva 5 de ouro"},
 			}, Pattern: []int{0, 1, 0}},
 		&FoeDef{ID: "raposa_gatuna", Name: "Raposa Gatuna", Level: 1, Life: 16, Speed: 75, Aim: 70,
 			Trait: TraitPounce, TraitTxt: "Bote: se age antes do alvo, causa +2.",
 			Moves: []Move{{Name: "Mordida", Power: 6, Slots: 2, Perfect: st("alvo", StBleed, 1)}}, Pattern: []int{0}},
 		&FoeDef{ID: "javali_ruivo", Name: "Javali Ruivo", Level: 2, Life: 28, Armor: 1, Speed: 55, Aim: 68,
 			Moves: []Move{
-				{Name: "Fuçar", Special: "preparo", Text: "a próxima Investida causa +3"},
+				{Name: "Fuçar", Special: "preparo", Text: "a próxima Investida causa +3", Brief: "+3 na Investida"},
 				{Name: "Investida", Power: 8, Slots: 3, Perfect: st("alvo", StStunned, 0)},
 				{Name: "Mordida", Power: 6, Slots: 2},
 			}, Pattern: []int{0, 1, 2}},
@@ -100,7 +101,7 @@ func init() {
 			Moves: []Move{
 				{Name: "Colher", Power: 13, Slots: 3, Perfect: st("alvo", StBleed, 2)},
 				{Name: "Foice Larga", Power: 6, Slots: 4, All: true},
-				{Name: "Erguer Espantalhos", Special: "erguer", Text: "chama 1 Espantalho Torto"},
+				{Name: "Erguer Espantalhos", Special: "erguer", Text: "chama 1 Espantalho Torto", Brief: "+1 Espantalho"},
 			}, Pattern: []int{0, 1, 2}},
 	)
 	addFoe(1,
@@ -108,7 +109,7 @@ func init() {
 			Trait: TraitPack, TraitTxt: "Matilha: +1 de dano por outro lobo em pé.",
 			Moves: []Move{
 				{Name: "Mordida", Power: 12, Slots: 2, Perfect: st("alvo", StBleed, 2)},
-				{Name: "Uivo", Special: "uivo", Text: "todos os lobos ficam Inspirados"},
+				{Name: "Uivo", Special: "uivo", Text: "todos os lobos ficam Inspirados", Brief: "inspira os lobos"},
 			}, Pattern: []int{0, 0, 1}},
 		&FoeDef{ID: "urso_sonolento", Name: "Urso Sonolento", Level: 4, Life: 54, Armor: 2, Speed: 35, Aim: 70,
 			Trait: TraitSleepy, TraitTxt: "Sonolento: não age na primeira rodada.",
@@ -136,7 +137,7 @@ func init() {
 			Trait: TraitPack, TraitTxt: "Matilha: +1 de dano por outro lobo em pé.",
 			Moves: []Move{
 				{Name: "Mordida", Power: 13, Slots: 2, Perfect: st("alvo", StBleed, 2)},
-				{Name: "Uivo", Special: "uivo", Text: "todos os lobos ficam Inspirados"},
+				{Name: "Uivo", Special: "uivo", Text: "todos os lobos ficam Inspirados", Brief: "inspira os lobos"},
 			}, Pattern: []int{1, 0, 0}},
 		&FoeDef{ID: "velha_galhada", Name: "A Velha Galhada", Level: 5, Life: 200, Armor: 2, Resist: 2, Speed: 60, Aim: 75,
 			Elite: true, Guardian: 60, Trait: TraitRage, TraitTxt: "Com metade da vida, a Galhada fica mais forte.",
@@ -150,7 +151,7 @@ func init() {
 		&FoeDef{ID: "eco_da_bruma", Name: "Eco da Bruma", Level: 5, Life: 42, Resist: 4, Speed: 65, Aim: 75,
 			Trait: TraitGhost, TraitTxt: "Sem corpo: golpes físicos causam −3.",
 			Moves: []Move{
-				{Name: "Voz Conhecida", Slots: 3, Need: 2, Special: "voz", Text: "tira 1 Brasa, ou 2 Faíscas"},
+				{Name: "Voz Conhecida", Slots: 3, Need: 2, Special: "voz", Text: "tira 1 Brasa, ou 2 Faíscas", Brief: "tira Brasa/Faísca"},
 				{Name: "Toque Frio", Power: 15, Slots: 3, Magic: true, Perfect: st("alvo", StSlow, 0)},
 			}, Pattern: []int{0, 1, 1}},
 		&FoeDef{ID: "sapo_boi", Name: "Sapo-Boi do Charco", Level: 5, Life: 61, Armor: 1, Speed: 40, Aim: 72,
@@ -181,8 +182,8 @@ func init() {
 			Moves: []Move{
 				{Name: "Remo", Power: 20, Slots: 3, Perfect: st("alvo", StStunned, 0)},
 				{Name: "Maré de Bruma", Power: 11, Slots: 3, All: true, Magic: true, Perfect: st("alvo", StSlow, 0)},
-				{Name: "Cobrar a Travessia", Special: "cobrar", Text: "leva 15 de ouro; sem ouro, 12 de dano em todos"},
-				{Name: "Chamar o Afogado", Special: "afogado", Text: "chama 1 Cavaleiro Afogado"},
+				{Name: "Cobrar a Travessia", Special: "cobrar", Text: "leva 15 de ouro; sem ouro, 12 de dano em todos", Brief: "−15 de ouro, ou 12 em todos"},
+				{Name: "Chamar o Afogado", Special: "afogado", Text: "chama 1 Cavaleiro Afogado", Brief: "+1 Afogado"},
 			}, Pattern: []int{0, 1, 2, 0, 3}},
 	)
 	addFoe(3,
@@ -195,7 +196,7 @@ func init() {
 		&FoeDef{ID: "lince_das_neves", Name: "Lince-das-Neves", Level: 7, Life: 58, Speed: 92, Aim: 80,
 			TraitTxt: "Rondar: se ninguém o ferir até o próximo turno dele, o Bote é Perfeito.",
 			Moves: []Move{
-				{Name: "Rondar", Special: "rondar", Text: "se não levar dano, o próximo Bote é Perfeito"},
+				{Name: "Rondar", Special: "rondar", Text: "se não levar dano, o próximo Bote é Perfeito", Brief: "ileso: Bote Perfeito"},
 				{Name: "Bote", Power: 20, Slots: 2, Perfect: st("alvo", StBleed, 3)},
 			}, Pattern: []int{0, 1, 1}},
 		&FoeDef{ID: "rola_neve", Name: "Rola-Neve", Level: 7, Life: 87, Armor: 2, Speed: 30, Aim: 74,
@@ -211,15 +212,15 @@ func init() {
 			Moves: []Move{
 				{Name: "Sino Mudo", Slots: 3, Need: 2, Effect: st("alvo", StMuted, 0)},
 				{Name: "Cajadada", Power: 21, Slots: 3},
-				{Name: "Ladainha", Special: "ladainha", Text: "cura 15 do companheiro mais ferido, ou dele mesmo"},
+				{Name: "Ladainha", Special: "ladainha", Text: "cura 15 do companheiro mais ferido, ou dele mesmo", Brief: "cura 15 de um"},
 			}, Pattern: []int{0, 1, 2}},
 		&FoeDef{ID: "invernia", Name: "A Invernia", Level: 10, Life: 281, Armor: 3, Resist: 3, Speed: 60, Aim: 80, Elite: true,
 			TraitTxt: "O Manto. Quando ele cair, o Sino treme, e a lembrança de quem veio antes aquece a comitiva.",
 			Moves: []Move{
 				{Name: "Garra de Gelo", Power: 30, Slots: 3, Perfect: st("alvo", StExposed, 0)},
 				{Name: "Sopro Branco", Power: 17, Slots: 4, All: true, Magic: true, Perfect: st("alvo", StSlow, 0)},
-				{Name: "Apagar", Special: "apagar", Text: "cada herói perde 1 Brasa, ou 6 de vida"},
-				{Name: "Nevasca", Special: "nevasca", Text: "prepara " + itoa(stormPower) + " de dano em todos; 30 de dano nela cancelam"},
+				{Name: "Apagar", Special: "apagar", Text: "cada herói perde 1 Brasa, ou 6 de vida", Brief: "todos: −1 Brasa ou −6 de vida"},
+				{Name: "Nevasca", Special: "nevasca", Text: "prepara " + itoa(stormPower) + " de dano em todos; 30 de dano nela cancelam", Brief: itoa(stormPower) + " em todos depois; 30 nela cancelam"},
 				{Name: "Nevasca cai", Special: "nevasca_cai", Text: itoa(stormPower) + " de dano em todos"},
 			}, Pattern: []int{0, 1, 2, 3, 4}},
 		&FoeDef{ID: "coracao_da_invernia", Name: "O Coração da Invernia", Level: 10, Life: 206, Armor: 1, Resist: 1, Speed: 75, Aim: 82, Elite: true,

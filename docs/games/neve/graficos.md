@@ -10,6 +10,18 @@ Each person chooses, on each device, in the game's menu (**Gráficos**). The cho
 
 With the profile's graphics on *leves*, *automático* means still pictures in a fight and the drawn board. Whoever asked their system for less motion always gets still pictures in a fight, and a relief without glides. A choice made here wins over the profile's.
 
+## How a fight comes on stage
+
+`partes/Palco.svelte` never shows anybody by halves. The stage stays empty until everybody can be drawn (their picture and all their poses, and in 3D the place too), for 600 ms at most, and then it fades in, in 150 ms. Whoever the canvas can't draw by then shows as a still picture, and fades into the drawn one when it arrives. From one way of drawing to another, the last frame of the old canvas stays as a picture and fades out over the new one. If the phone takes the canvas back, the still pictures take its place at once.
+
+The panel below is as tall as the actions from the first moment, and never gets shorter in a fight, so the stage keeps its size.
+
+What is written over the heads takes the first free place above whoever it is about, clear of what is written over their neighbors, and below when there is none above. On a low stage, the older one makes way.
+
+## A tap nobody meant
+
+`Neve.svelte` has one guard for every screen (`early`). For half a second, a second tap in the same place does nothing, counted from the first one or from its answer. Neither does a tap on a button that came up by itself as something ended. Another button, elsewhere, answers at once, and so does the map.
+
 ## A fight in 3D
 
 `animacao/cena3d.ts`, a subclass of the flat canvas (`animacao/malha.ts`). Raw WebGL2: it adds nothing to download.
@@ -20,7 +32,7 @@ With the profile's graphics on *leves*, *automático* means still pictures in a 
 - **Shadows** are the figures' own paintings laid on the ground, so there is no shadow map.
 - **Volume:** each silhouette is blown up like a cushion on the device, once per sheet of poses, and gives the shader a thickness and a slope to light. The front is all there is: hence the short range of the camera.
 - **Nobody leaves the picture:** after each camera move, the scene steps back or aside until everybody fits as they did with the camera at rest.
-- **The hour:** the light goes from day to dusk to night with the steps the company has walked, and at night there is a fire, which shadows run away from. A blow of magic is a second light.
+- **The hour:** the light goes from day to dusk to night with the steps the company has walked, and at night there is a fire, which shadows run away from. A blow of magic (or a firework) is a second light, weaker by day, and what is already bright takes less of it: the ground and whoever was hit stay in sight.
 - **What is touched and what floats** (the buttons under the figures, the damage) is the page's, and follows each figure as the camera moves.
 
 Dragging the ground sideways turns the camera up to 14°; letting go brings it back.
@@ -34,7 +46,7 @@ Dragging the ground sideways turns the camera up to 14°; letting go brings it b
 - Hexes, woods, villages, the tower: all built in code, one draw call per kind.
 - Snow comes down from the Serra as the First Snow gets near, and is everywhere after it. It is only for show: what a step costs is still in the numbers. Water never gets covered, because nobody can cross it, and roads, roofs and trees are only dusted, so they are still told apart.
 - Faces, costs and ticks are the page's, placed where the camera shows each hex. A tap goes to the hex, or to what stands on it, even under a face; on the heroes' own hex, to the closest face.
-- The scroll goes past both ends of the land (`slack`), because the perspective makes the first rows larger than the frame would leave room for.
+- The scroll goes past both ends of the land (`slack`), because the perspective makes the first rows larger than the frame would leave room for. The first row comes up to 70% of the frame: on day 1 it is nearly all there is to see.
 
 ## When it is too much
 

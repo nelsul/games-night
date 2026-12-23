@@ -27,7 +27,7 @@ uniform int kind;               // 0 a figure, 1 its shadow, 2 the scene, 3 a ma
 uniform vec2 foot;
 uniform vec4 area;              // the scene's piece: left, top, right, bottom, in the first camera's pixels
 uniform vec2 turn;              // which way a figure faces (cos, sin)
-uniform vec4 sun;               // where shadows fall, per unit of height; how thick bodies are; wall
+uniform vec4 sun;               // where shadows fall, per unit of height (of a body, how much of its volume shows); how thick bodies are; wall
 uniform sampler2D relief;
 ${DOBRA}
 ${LENTE}
@@ -79,13 +79,16 @@ uniform vec3 day;               // the light of the hour
 uniform vec3 lamp[2], glow[2];  // the lights in the scene, and their colors: a fire, and what flies
 uniform vec2 grain;             // a step in the relief
 const vec3 PAPER = vec3(.957, .929, .878);
+/** What a lamp adds to a color: less the brighter it already is, so that daylight never burns to white. */
+vec3 raia(vec3 base, vec3 plus) { return base + plus * (1. - .88 * smoothstep(.42, .95, max(base.r, max(base.g, base.b)))); }
 vec3 lit(int i, float facing) { vec3 d = lamp[i] - world; return glow[i] * facing / (1. + dot(d, d) * 5.); }
 void main() {
 	if (kind == 2) {
 		vec2 u = (base.xy / base.z - pic.xy) / pic.z;
 		u.x = 1. - abs(mod(u.x, 2.) - 1.);
 		u.y = 1. - abs(mod(u.y, 2.) - 1.);
-		o = vec4(mix(texture(tex, u).rgb, PAPER, pic.w) * (day + (lit(0, 1.) + lit(1, 1.)) * (sun.w > .5 ? .22 : 1.)), 1.);
+		vec3 c = mix(texture(tex, u).rgb, PAPER, pic.w);
+		o = vec4(raia(c * day, c * (lit(0, 1.) + lit(1, 1.)) * (sun.w > .5 ? .22 : 1.)), 1.);
 	} else if (kind == 3) {
 		vec2 d = uv * 2. - 1.;
 		float r = length(d);
@@ -120,10 +123,11 @@ void main() {
 			vec3 n = normalize(vec3(a * side, -b, .15));
 			n = vec3(n.x * turn.x + n.z * turn.y, n.y, -n.z * turn.x + n.x * turn.y);
 			float s = smoothstep(-.42, .5, dot(n, normalize(vec3(-.62, .5, -.6))));
-			light *= mix(vec3(.72, .74, .87), vec3(1.10, 1.07, 1.02), s);
-			facing = vec2(smoothstep(-.35, .8, dot(n, normalize(lamp[0] - world))), smoothstep(-.35, .8, dot(n, normalize(lamp[1] - world)))) * 1.3 + .12;
+			light *= mix(vec3(1.), mix(vec3(.72, .74, .87), vec3(1.10, 1.07, 1.02), s), sun.x);
+			facing = mix(facing, vec2(smoothstep(-.35, .8, dot(n, normalize(lamp[0] - world))), smoothstep(-.35, .8, dot(n, normalize(lamp[1] - world)))) * 1.3 + .12, sun.x);
 		}
-		c.rgb *= light + lit(0, facing.x) + lit(1, facing.y);
+		vec3 full = c.rgb / max(c.a, .004);
+		c.rgb = raia(full * light, full * (lit(0, facing.x) + lit(1, facing.y))) * c.a;
 		o = vec4(mix(c.rgb, vec3(1., .88, .66) * c.a, look.x), c.a) * look.y;
 	}
 }`;
@@ -195,7 +199,7 @@ export class Cena3D extends Malha {
 	protected extra(img: HTMLImageElement, p: Pintura) {
 		if (!this.thick || !BODIES.test(img.src)) return;
 		this.line = this.line.then(() => new Promise<void>((done) => setTimeout(() => {
-			if (!this.gl.isContextLost()) p.relevo = this.relief(img);
+			if (!this.gl.isContextLost()) (p.relevo = this.relief(img)), (p.desde = performance.now() / 1000);
 			done();
 		}, 24)));
 	}
@@ -351,12 +355,14 @@ export class Cena3D extends Malha {
 		const { gl, at } = this;
 		this.bend(p, x, y, w, h, b, t, piece);
 		const round = p.relevo && this.thick;
+		// It is ready after the picture is: it swells up, instead of showing at once.
+		const full = round ? Math.min(1, Math.max(0, (performance.now() / 1000 - (p.desde ?? 0)) / 0.35)) : 0;
 		// Flat ones always face the camera; the round ones turn away from it a little.
 		const yaw = (-this.cam.az * (round ? 0.55 : 1) * Math.PI) / 180;
 		gl.uniform1i(at.kind, 0);
 		gl.uniform2f(at.foot, foot.x, foot.y);
 		gl.uniform2f(at.turn, Math.cos(yaw), Math.sin(-yaw));
-		gl.uniform4f(at.sun, 0, 0, round ? this.thick : 0, 0);
+		gl.uniform4f(at.sun, full, 0, round ? this.thick * full : 0, 0);
 		if (round) {
 			gl.activeTexture(gl.TEXTURE1);
 			gl.bindTexture(gl.TEXTURE_2D, p.relevo!);

@@ -1,6 +1,7 @@
 package neve
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strings"
@@ -118,6 +119,8 @@ type RollView struct {
 	Need   int      `json:"need"`
 	Slots  []Slot   `json:"slots"`
 	ByHits []string `json:"by_hits"`
+	// It already did all it is for, and what a Brasa is still worth.
+	Enough string `json:"enough,omitempty"`
 }
 
 type BusyView struct {
@@ -311,7 +314,8 @@ type AbilityView struct {
 	Heal map[string][]int `json:"heal,omitempty"`
 	Aims []AimView        `json:"aims,omitempty"`
 	// The chance of each slot when it has no creature of its own to aim at.
-	Chance int `json:"chance,omitempty"`
+	Chance int    `json:"chance,omitempty"`
+	Why    string `json:"why,omitempty"`
 }
 
 // AimView is an ability against one creature.
@@ -320,6 +324,8 @@ type AimView struct {
 	Chance int   `json:"chance"`
 	Damage []int `json:"damage"`        // by successes, from 0
 	Out    bool  `json:"out,omitempty"` // out of reach
+	// What moves the chance away from the hero's attribute.
+	Why string `json:"why,omitempty"`
 	// What the ability does besides damage, when it isn't the same against this creature.
 	Text string `json:"text,omitempty"`
 }
@@ -535,6 +541,9 @@ func (s *State) rollView(h *Hero, r *Roll) *RollView {
 		}
 		v.ByHits = append(v.ByHits, s.outcomeOf(h, r, k))
 	}
+	if done, but := s.enough(h, r); done != "" {
+		v.Enough = strings.TrimSpace(done + " " + but)
+	}
 	return v
 }
 
@@ -553,10 +562,7 @@ func (s *State) outcomeOf(h *Hero, r *Roll, k int) string {
 		if s.Fight == nil {
 			return ""
 		}
-		ab := &item(h.Weapon).Abilities[0]
-		if r.Ability == "especial" {
-			ab = &item(h.Weapon).Abilities[1]
-		}
+		ab := h.rolled(r)
 		if ab.helps() {
 			return "cura " + itoa(s.mended(s.hero(r.Ally), s.mend(ab, k)))
 		}
@@ -588,6 +594,13 @@ func (s *State) outcomeOf(h *Hero, r *Roll, k int) string {
 		return itoa(k) + " sucessos"
 	}
 	if k >= r.Need {
+		if r.Kind == RollChoice && k == len(r.Slots) {
+			if p := s.Map.place(r.Place); p != nil && p.Kind == KindEvent {
+				if c := eventDefs[p.Def].choice(r.Option); c != nil && c.Best != "" {
+					return "Perfeito: " + c.Best
+				}
+			}
+		}
 		return "dá certo"
 	}
 	return "não dá certo"
@@ -948,13 +961,13 @@ func (s *State) by(e *Foe) *State {
 func (s *State) intent(e *Foe) *Intent {
 	s = s.by(e)
 	if e.Move < 0 {
-		return &Intent{Name: "Parado", Kind: "espera", Text: "não faz nada nesta rodada"}
+		return &Intent{Name: "Parado", Kind: "espera", Text: "não faz nada"}
 	}
 	if e.def().Trait == TraitCoward && e.HP <= 5 {
-		return &Intent{Name: "Fugir", Kind: "espera", Text: "vai tentar escapar"}
+		return &Intent{Name: "Fugir", Kind: "espera", Text: "tenta escapar"}
 	}
 	m := &e.def().Moves[e.Move]
-	in := &Intent{Name: m.Name, Kind: "estado", Text: m.Text}
+	in := &Intent{Name: m.Name, Kind: "estado", Text: cmp.Or(m.Brief, m.Text)}
 	blowTo := func(h *Hero) int {
 		if m.Special == "nevasca_cai" {
 			return s.bite(e, h, &Move{Power: stormPower, Magic: true}, 1)
@@ -979,12 +992,12 @@ func (s *State) intent(e *Foe) *Intent {
 		}
 	}
 	if in.Kind == "golpe" && in.Target == "" {
-		in.Text = "vai virar para outro herói"
+		in.Text = "muda de alvo"
 	}
 	if m.Effect != nil {
 		t := statusNames[m.Effect.Status]
 		if m.All {
-			t += " em todos"
+			t = "todos: " + t
 		}
 		if in.Text != "" {
 			t += ", " + in.Text
@@ -1097,7 +1110,7 @@ func (s *State) aims(h *Hero, ab *Ability, passage bool) []AimView {
 		if ab.All {
 			one = nil
 		}
-		a := AimView{Foe: e.ID, Chance: s.odds(h, ab, one, passage), Out: !reachable(item(h.Weapon), e)}
+		a := AimView{Foe: e.ID, Chance: s.odds(h, ab, one, passage), Why: s.why(h, ab, one, passage), Out: !reachable(item(h.Weapon), e)}
 		for k := 0; k <= ab.Slots; k++ {
 			a.Damage = append(a.Damage, s.blow(h, ab, e, k, false, passage))
 		}
@@ -1115,7 +1128,7 @@ func (s *State) acts(h *Hero) *Acts {
 		Ready: h.ID == Anselmo && f.Ready, Spark: f.Aimed[h.ID]}
 	for i := range w.Abilities {
 		ab := &w.Abilities[i]
-		v := AbilityView{ID: []string{"basica", "especial"}[i], Name: ab.Name, Magic: ab.Magic, Slots: ab.Slots, Text: ab.text(), Chance: s.odds(h, ab, nil, false)}
+		v := AbilityView{ID: []string{"basica", "especial"}[i], Name: ab.Name, Magic: ab.Magic, Slots: ab.Slots, Text: ab.text(), Chance: s.odds(h, ab, nil, false), Why: s.why(h, ab, nil, false)}
 		if ab.helps() {
 			v.Side = "aliado"
 			if ab.All {

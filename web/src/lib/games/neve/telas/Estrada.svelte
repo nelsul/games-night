@@ -95,8 +95,10 @@
 		target = null;
 		await jogo.act({ type: 'move', hero: me.id, x, y, with: together && others.length > 0 });
 	}
+	/** The pass closes tonight: ending the day may end the journey. */
+	const last = $derived(v.day >= v.close);
 	function end() {
-		if ((jogo.controlled.length > 1 ? late.length : me && me.steps > 0) || (march && (town || enterable))) jogo.open({ kind: 'encerrar' });
+		if (last || (jogo.controlled.length > 1 ? late.length : me && me.steps > 0) || (march && (town || enterable))) jogo.open({ kind: 'encerrar' });
 		else camp(true);
 	}
 	async function camp(all: boolean) {
@@ -230,15 +232,17 @@
 {:else if jogo.sheet?.kind === 'vila'}
 	<Vila heroId={jogo.sheet.hero} />
 {:else if jogo.sheet?.kind === 'encerrar' && me}
-	<Folha title="Encerrar o dia?" onclose={jogo.close}>
+	<Folha title={last ? 'O passo fecha hoje' : 'Encerrar o dia?'} onclose={jogo.close}>
 		{@const left = camping.filter((h) => h.steps > 0)}
-		{#if left.length}<p class="ask">{stepsLeft(left)}. Passo que sobra não fica para amanhã.</p>{/if}
-		<ul class="ask">{#each camping as h (h.id)}<li><Retrato id={h.id} size={28} /><span><b>{heroName(h.id)}</b> {h.night}</span></li>{/each}</ul>
-		<p class="ask nv-muted">Isso é o que cada um ganha dormindo onde está. Perto de um aliado (até 1 hexágono), 1 Brasa; junto a um fogo, todas.</p>
+		{#if last}<p class="ask"><b>Quando todos dormirem, a neve fecha o passo e a jornada acaba.</b> O Sino ainda não tocou.</p>{/if}
+		{#if left.length}<p class="ask">{stepsLeft(left)}. {last ? 'Não há amanhã para guardar passo.' : 'Passo que sobra não fica para amanhã.'}</p>{/if}
+		{#if !last}<ul class="ask">{#each camping as h (h.id)}<li><Retrato id={h.id} size={28} /><span><b>{heroName(h.id)}</b> {h.night}</span></li>{/each}</ul>
+		<p class="ask nv-muted">Isso é o que cada um ganha dormindo onde está. Perto de um aliado (até 1 hexágono), 1 Brasa; junto a um fogo, todas.</p>{/if}
 		{#if march}<button class="nv-btn" disabled={jogo.locked} onclick={() => (jogo.close(), jogo.act({ type: 'march', hero: me.id }))}><span>Marcha forçada de {heroName(me.id)}<small>{me.march}% por slot, 2 slots: +1 passo por acerto. Sem acerto, −3 de vida.</small></span></button>{/if}
 		{#snippet foot()}
 			<button class="nv-btn main" disabled={jogo.locked} onclick={() => camp(true)}>{jogo.controlled.length > 1 ? 'Todos acampam' : 'Acampar'}</button>
 			{#if jogo.controlled.length > 1 && !me.done}<button class="nv-btn" disabled={jogo.locked} onclick={() => camp(false)}>Só {heroName(me.id)} acampa</button>{/if}
+			{#if last}<button class="nv-btn" onclick={jogo.close}>Ainda não</button>{/if}
 		{/snippet}
 	</Folha>
 {/if}

@@ -1,10 +1,11 @@
 <script lang="ts" module>
-	/** Said once on each device, the first time each thing comes up. */
+	/** Said once on each device, the first time each thing comes up. Two lines on a phone at most:
+	 *  it covers the title, and nothing under it. */
 	const DICAS = {
 		mover: 'Toque num hexágono claro do mapa para escolher aonde ir.',
-		outros: 'Este herói já andou tudo por hoje. Toque nos outros, aqui embaixo, para mover cada um.',
-		luta: 'Em cima está o que cada inimigo vai fazer. Escolha a habilidade, toque no alvo e confirme no botão grande.',
-		noite: 'O dia só vira quando todos encerram. Quem dorme numa vila ou junto a um fogo recupera muito mais.'
+		outros: 'Este herói já andou tudo por hoje. Toque nos outros, aqui embaixo.',
+		luta: 'Em cima, o que cada inimigo vai fazer. Escolha a habilidade, o alvo e confirme.',
+		noite: 'O dia vira quando todos encerram. Vila e fogueira recuperam muito mais.'
 	} as const;
 	const KEY = 'gn-neve-dicas';
 	const read = (): string[] => {
@@ -52,7 +53,7 @@
 		display: flex;
 		align-items: center;
 		gap: 4px;
-		padding: calc(6px + var(--safe-top)) 4px 6px 16px;
+		padding: calc(2px + var(--safe-top)) 4px 2px 16px;
 		box-shadow: 0 6px 18px rgba(40, 38, 48, 0.3);
 		background: var(--nv-ink);
 		color: #fff;

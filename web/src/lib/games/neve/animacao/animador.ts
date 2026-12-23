@@ -50,7 +50,7 @@ interface Ato {
 	 *  when the blow does. */
 	plain?: boolean;
 }
-export type Tiro = 'flecha' | 'pedra' | 'arcano' | 'devocao';
+export type Tiro = 'flecha' | 'pedra' | 'arcano' | 'devocao' | 'rojao';
 interface Voo {
 	tipo: Tiro;
 	from: string;
@@ -86,7 +86,8 @@ export interface Tranco {
 	shake: number;
 	at: Lugar;
 }
-const LUZ: Record<string, [number, number, number]> = { arcano: [0.62, 0.72, 1], devocao: [1, 0.86, 0.5] };
+const LUZ: Partial<Record<string, [number, number, number]>> = { arcano: [0.62, 0.72, 1], devocao: [1, 0.86, 0.5], rojao: [1, 0.6, 0.26] };
+const FAISCAS: [number, number, number][] = [[1, 0.72, 0.3], [1, 0.5, 0.24], [1, 0.92, 0.66]];
 const CURA: [number, number, number][] = [[0.56, 0.78, 0.6], [1, 0.9, 0.6], [0.8, 0.93, 0.75]];
 
 export class Animador {
@@ -131,12 +132,18 @@ export class Animador {
 		if (!this.on || !p) return;
 		this.stop = perfect ? 130 : 75;
 		this.jolt = { zoom: perfect ? 0.075 : 0.03, shake: perfect ? 6 : 2 + 3 * Math.min(1, weight), at: p };
-		const light = how === 'arcano' || how === 'devocao' ? LUZ[how] : undefined;
+		const light = LUZ[how];
 		if (how === 'corte' || light) this.marks.push({ key, tipo: light ? 'clarao' : 'corte', at: this.clock, color: light ?? [1, 0.99, 0.94], dir: p.dir });
 		for (let i = 0, n = perfect ? 20 : 11; i < n; i++) {
 			const color = light && i % 2 ? light : p.colors[i % p.colors.length];
 			this.chips.push({ x: p.x + p.dir * p.w * 0.1, y: p.y - p.h * 0.58, vx: -p.dir * p.h * (0.2 + Math.random() * 0.95), vy: -p.h * (0.15 + Math.random() * 0.95), fall: p.h * 3.4, rot: Math.random() * 6, size: 3 + p.h * (0.025 + Math.random() * 0.04), at: this.clock, ms: 420 + Math.random() * 420, color, soft: false, foot: p });
 		}
+		// A firework: sparks all around, that hang in the air and fall slowly.
+		if (how === 'rojao')
+			for (let i = 0; i < 26; i++) {
+				const [turn, speed] = [(i / 26) * 6.28 + Math.random() * 0.2, p.h * (0.7 + Math.random() * 0.8)];
+				this.chips.push({ x: p.x, y: p.y - p.h * 0.55, vx: Math.cos(turn) * speed, vy: Math.sin(turn) * speed - p.h * 0.2, fall: p.h * 1.3, rot: 0, size: p.h * (0.05 + Math.random() * 0.05), at: this.clock, ms: 480 + Math.random() * 360, color: FAISCAS[i % 3], soft: true, foot: p });
+			}
 	}
 	/** Motes that rise around somebody. */
 	rise(key: string) {
@@ -225,6 +232,10 @@ export class Animador {
 		return j;
 	}
 
+	/** A light has just burst over them: with it, they flash less, or they would be gone for an instant. */
+	lit(key: string): boolean {
+		return this.marks.some((m) => m.tipo === 'clarao' && m.key === key);
+	}
 	/** The brightest light in the air or just landed, for a scene that is lit by it. */
 	glow(): { x: number; y: number; foot: Pe; color: [number, number, number]; k: number } | null {
 		for (const f of this.flying) {
@@ -232,7 +243,7 @@ export class Animador {
 			if (!(f.tipo in LUZ) || !a || !b || this.clock < f.at) continue;
 			const k = Math.min(1, (this.clock - f.at) / f.ms);
 			const y = a.y + (b.y - a.y) * k;
-			return { x: a.x + (b.x - a.x) * k, y: y - a.h * 0.7, foot: { x: a.x + (b.x - a.x) * k, y }, color: LUZ[f.tipo], k: 0.8 };
+			return { x: a.x + (b.x - a.x) * k, y: y - a.h * 0.7, foot: { x: a.x + (b.x - a.x) * k, y }, color: LUZ[f.tipo]!, k: 0.8 };
 		}
 		const c = this.marks.find((m) => m.tipo === 'clarao');
 		const p = c && this.places.get(c.key);
@@ -258,7 +269,7 @@ export class Animador {
 			const [x0, y0] = [a.x + a.dir * a.h * (f.tipo === 'flecha' ? 0.4 : 0.36), a.y - a.h * (f.tipo === 'flecha' ? 0.78 : 0.74)];
 			const [x1, y1] = [b.x + b.dir * b.w * 0.1, b.y - b.h * 0.58];
 			// A stone goes over, the rest almost straight.
-			const arc = f.tipo === 'pedra' ? a.h * 0.5 : a.h * 0.04;
+			const arc = f.tipo === 'pedra' || f.tipo === 'rojao' ? a.h * 0.5 : a.h * 0.04;
 			const x = x0 + (x1 - x0) * k;
 			const y = y0 + (y1 - y0) * k - Math.sin(Math.PI * k) * arc;
 			const slope = Math.atan2(y1 - y0 - Math.cos(Math.PI * k) * Math.PI * arc, x1 - x0);
@@ -266,8 +277,9 @@ export class Animador {
 			if (f.tipo === 'flecha') small(kit.flecha, x - Math.cos(slope) * a.h * 0.3, y - Math.sin(slope) * a.h * 0.3, a.h * 1.05, a.h * 0.075, slope, k < 1 ? 1 : Math.max(0, 1 - (now - f.at - f.ms) / 240), foot);
 			else if (f.tipo === 'pedra') small(kit.lasca, x, y, a.h * 0.075, a.h * 0.075, now / 40, 1, foot, [0.42, 0.4, 0.42]);
 			else {
-				small(kit.luz, x, y, a.h * 0.42, a.h * 0.42, 0, 0.85, foot, LUZ[f.tipo]);
-				small(kit.luz, x - (x1 - x0) * 0.05, y, a.h * 0.6, a.h * 0.2, slope, 0.5, foot, LUZ[f.tipo]);
+				const tint = LUZ[f.tipo];
+				small(kit.luz, x, y, a.h * 0.42, a.h * 0.42, 0, 0.85, foot, tint);
+				small(kit.luz, x - (x1 - x0) * 0.05, y, a.h * 0.6, a.h * 0.2, slope, 0.5, foot, tint);
 				small(kit.luz, x, y, a.h * 0.16, a.h * 0.16, 0, 1, foot);
 			}
 		}
@@ -278,7 +290,7 @@ export class Animador {
 			const k = (now - c.at) / 210;
 			const s = Math.min(p.h, p.w * 1.6) * (0.85 + k * 0.35);
 			if (c.tipo === 'corte') small(kit.corte, p.x, p.y - p.h * 0.55, s, s, c.dir * -0.5, (1 - k) * 0.85, p, c.color);
-			else small(kit.luz, p.x, p.y - p.h * 0.55, s * 1.3, s * 1.3, 0, 1 - k, p, c.color);
+			else small(kit.luz, p.x, p.y - p.h * 0.55, s * 1.3, s * 1.3, 0, (1 - k) * 0.5, p, c.color);
 		}
 		this.chips = this.chips.filter((c) => now < c.at + c.ms);
 		for (const c of this.chips) {

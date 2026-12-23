@@ -25,7 +25,7 @@ A level gives 4 life (Bento 5), a Brasa and 2 points in the hero's two best attr
 
 Anything risky is a row of one to four **slots**. The attribute is the chance, in percent, of each slot. Damage follows how many slots came good. All of them is a **Perfeito**: a quarter more damage, and the ability's extra effect.
 
-**Brasa** mends a roll *after* it is seen: one Brasa turns one failed slot into a good one. Bad luck pays back: a roll that ends with a failed slot gives a **Faísca**, and four of those become a Brasa. Sleeping at an inn or ending the day at a campfire fills it.
+**Brasa** mends a roll *after* it is seen: one Brasa turns one failed slot into a good one. The game only stops to ask when that would change something: a test that already passed, or a blow that already brings the creature down, goes on by itself. When a Perfeito is still worth something else (a Faísca for Dália, the last ember on a guardian), it asks and says what. Bad luck pays back: a roll that ends with a failed slot gives a **Faísca**, and four of those become a Brasa. Sleeping at an inn or ending the day at a campfire fills it.
 
 The heaviest weapons take 10% or 15% off each slot of their strong blow, so the lighter ability is a real alternative.
 

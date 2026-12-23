@@ -88,6 +88,7 @@
 			{/if}
 		{:else if door === 'cama'}
 			<p>{cure} Quem dorme aqui encerra o dia e não sai mais até amanhã, nem para ajudar numa luta. A cama paga não tem volta.</p>
+			{#if v.day >= v.close}<p class="warn">O passo fecha hoje: quando todos dormirem, a jornada acaba.</p>{/if}
 			{#if resting.some((h) => h.steps > 0)}<p class="warn">{stepsLeft(resting)}. Passo que sobra não fica para amanhã.</p>{/if}
 			{#if beds.length > 1}<button class="nv-btn main" disabled={jogo.locked || short(town.inn * beds.length)} onclick={async () => (await does('inn', { all: true, day: v.day })) && (door = '')}>{join(beds.map(heroName))} dormem ({town.inn * beds.length ? `${town.inn * beds.length} de ouro` : 'grátis'})</button>{/if}
 			<button class="nv-btn" class:main={beds.length < 2} disabled={jogo.locked || who.rested === 'inn' || short(town.inn)} onclick={async () => (await does('inn', { day: v.day })) && (door = '')}>{who.rested === 'inn' ? `${heroName(who.id)} já tem cama` : `Só ${heroName(who.id)} dorme (${town.inn ? `${town.inn} de ouro` : 'grátis'})`}</button>

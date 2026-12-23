@@ -489,8 +489,9 @@ export class Maquete {
 		return (h / R) * Maquete.scale(w, map) * Math.sin(TILT);
 	}
 
-	/** How far the scroll has to go past the land's two ends, so that its first row stands over the
-	 *  bottom of the frame and its last comes down to a comfortable place, however tall the frame. */
+	/** How far the scroll has to go past the land's two ends, so that its first row and its last
+	 *  come to a comfortable place, however tall the frame: a journey starts on the first, with
+	 *  little else known, and it isn't seen in a corner. */
 	slack(w: number, h: number): { north: number; south: number } {
 		const rows = this.map!.rows;
 		const unit = Maquete.length(w, this.map!, R);
@@ -505,7 +506,7 @@ export class Maquete {
 			}
 			return (a + b) / 2;
 		};
-		const south = line(center(0, 0, rows).cy / R + 1.1, h - 8);
+		const south = line(center(0, 0, rows).cy / R, h * 0.7);
 		const north = line(center(0, rows - 1, rows).cy / R, h * 0.42);
 		return { north: Math.max(0, EYE * h - north * unit), south: Math.max(0, south * unit + (1 - EYE) * h - (height(rows) / R) * unit) };
 	}
