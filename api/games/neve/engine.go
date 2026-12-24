@@ -201,11 +201,12 @@ type Stats struct {
 	Falls      int  `json:"falls"`
 	Camps      int  `json:"camps"` // nights with the three together
 	Omens      int  `json:"omens"`
-	Villages   int  `json:"villages"`  // defended or freed
-	Paid       bool `json:"paid"`      // paid the ferryman
-	Leaves     bool `json:"leaves"`    // stopped to watch the leaves
-	Farthest   int  `json:"farthest"`  // the northernmost row reached
-	DaysLost   int  `json:"days_lost"` // to falls
+	Villages   int  `json:"villages"`       // defended or freed
+	Paid       bool `json:"paid"`           // paid the ferryman
+	Leaves     bool `json:"leaves"`         // stopped to watch the leaves
+	Toad       bool `json:"toad,omitempty"` // beat the Grande Sapo
+	Farthest   int  `json:"farthest"`       // the northernmost row reached
+	DaysLost   int  `json:"days_lost"`      // to falls
 	SureHand   []string
 	LastEmber  []string
 }

@@ -148,6 +148,8 @@ func (s *State) mendPrice(p *Place, t *Thing) int {
 	}
 	worth := t.def().Price
 	switch {
+	case t.def().Rarity == RarityLegend:
+		worth = 120
 	case t.def().Rarity == RarityRelic:
 		worth = 90
 	case worth == 0:

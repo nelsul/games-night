@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The shared bag: 16 places. An item opens with what can be done with it now.
 	import Item from '../art/Item.svelte';
-	import { broken, heroName, item } from '../dados';
+	import { broken, heroName, item, unique } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import type { Thing } from '../types';
 	import CartaoItem from './CartaoItem.svelte';
@@ -18,7 +18,7 @@
 	const it = $derived(open ? item(open.item) : null);
 	/** Things to wear first, the best on top; then what is used, what smiths want, and errands. */
 	const order = ['arma', 'escudo', 'traje', 'acessorio', 'consumivel', 'material', 'carga'];
-	const ranks = ['reliquia', 'raro', 'bom', 'comum', 'inicial'];
+	const ranks = ['lendaria', 'reliquia', 'raro', 'bom', 'comum', 'inicial'];
 	const piles = (t: Thing) => ['consumivel', 'material'].includes(item(t.item).kind);
 	const count = (t: Thing) => (piles(t) ? v.bag.filter((o) => o.item === t.item).length : 1);
 	/** One of each pile: what is used and what beasts leave take one place for each kind. */
@@ -28,7 +28,7 @@
 			return order.indexOf(x.kind) - order.indexOf(y.kind) || ranks.indexOf(x.rarity) - ranks.indexOf(y.rarity) || x.name.localeCompare(y.name) || b.dur - a.dur;
 		})
 	);
-	const relic = $derived(it?.rarity === 'reliquia' || it?.kind === 'carga');
+	const relic = $derived((!!open && unique(open.item)) || it?.kind === 'carga');
 	const road = $derived(v.phase === 'estrada');
 	const actor = $derived(jogo.current);
 	const wearable = $derived(it && ['arma', 'escudo', 'traje', 'acessorio'].includes(it.kind));
@@ -141,6 +141,10 @@
 	.cell.reliquia {
 		border: 3px solid #d9942a;
 		background: radial-gradient(circle at 50% 35%, #fff6d8, #f0c566);
+	}
+	.cell.lendaria {
+		border: 3px solid #8b3fb0;
+		background: radial-gradient(circle at 50% 35%, #fff0c9, #e3b34f 55%, #b98ad0);
 	}
 	.cell.on {
 		box-shadow: 0 0 0 3px var(--nv-ember);

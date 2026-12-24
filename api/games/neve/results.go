@@ -29,6 +29,7 @@ const (
 	achSixty    = "mais-sessenta-anos"
 	achVillages = "vilas-acesas"
 	achWhole    = "bem-cuidado"
+	achToad     = "digestao-dificil"
 	totalMarks  = 8
 	campsWanted = 3
 )
@@ -51,6 +52,7 @@ var achievements = []games.Achievement{
 	{ID: achName, Name: "O nome dela", Description: "Terminar a jornada dizendo o nome da Invernia."},
 	{ID: achVillages, Name: "Lareiras acesas", Description: "Defender ou libertar 3 vilas numa jornada."},
 	{ID: achWhole, Name: "Bem cuidado", Description: "Chegar ao fim sem que nada da comitiva quebre."},
+	{ID: achToad, Name: "Digestão difícil", Description: "Tirar a Marreta do Marreta Preta de dentro do Grande Sapo."},
 }
 
 // villagesWanted is how many villages the achievement asks for.
@@ -137,6 +139,7 @@ func (s *State) Outcome() *games.Outcome {
 	earn(s.Ending == EndRing, achSixty)
 	earn(s.Stats.Villages >= villagesWanted, achVillages)
 	earn(s.Won && s.Stats.Broken == 0, achWhole)
+	earn(s.Stats.Toad, achToad)
 	o := &games.Outcome{Summary: s.summary(), Earned: map[string][]string{}}
 	for _, p := range s.Players {
 		score := int64(s.Score)

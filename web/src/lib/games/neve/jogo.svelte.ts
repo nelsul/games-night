@@ -1288,6 +1288,16 @@ export class Jogo {
 				return;
 			}
 			case 'item':
+				if (foe && h && (e.amount ?? 0) < 0) {
+					// A weapon goes down whole, and its owner is left with their fists.
+					const then = next.heroes.find((o) => o.id === e.hero);
+					h.weapon = then?.weapon.item === 'punhos' ? then.weapon : { ...h.weapon, item: 'punhos', dur: 0, max: 0 };
+					this.told(`${foe.name} engole ${item(e.item ?? '').name}`, true);
+					this.float(foeKey(foe.id), `Engoliu ${item(e.item ?? '').name}`, 'mau');
+					sfx.bite();
+					await this.pause(620);
+					return;
+				}
 				if (foe && (e.amount ?? 0) < 0) {
 					this.float(foeKey(foe.id), `Levou ${item(e.item ?? '').name}`, 'mau');
 					await this.pause(300);

@@ -60,6 +60,13 @@ var scenes = []Scene{
 		"Vocês disseram que não. Ele olhou para as próprias mãos, e depois para o resto de fogo atrás dele, que em sessenta anos não tinha apagado.",
 		"\"Tudo bem. Levem o arco. Ela está ali dentro. Não é má, sabe? É que ninguém voltou.\"",
 	}},
+	{ID: "marreta", Title: "A marreta do Marreta Preta", Picture: "historia-marreta", Lines: []string{
+		"O Grande Sapo soltou um arroto que balançou os juncos do charco inteiro, tombou de lado e não levantou mais.",
+		"Dentro dele tinha um remo, três chapéus, um sino de vaca. E uma marreta preta, quase do tamanho de vocês.",
+		"Em Porto-Bruma todo mundo conhece a história. Antes de ter vila, um herói de armadura pesada abriu a estrada do Passo na pedra, sozinho, a marretadas. O nome dele se perdeu. Ficou o apelido: Marreta Preta.",
+		"Um dia ele parou no charco, tirou o elmo para beber água e encostou a marreta numa pedra. A pedra abriu a boca.",
+		"No cabo, ainda dá para ver onde ele segurava.",
+	}},
 	{ID: "alvorada", Title: "Alvorada", Picture: "combate-cume", Lines: []string{
 		"O inverno se encolheu para dentro dela, e sobrou uma mulher de pé, muito cansada, com as mãos azuis.",
 		"\"No gelo não se esquece ninguém\", ela disse. \"Eu queria que vocês ficassem.\"",

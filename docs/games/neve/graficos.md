@@ -53,7 +53,7 @@ three.js, loaded only by who sees a fight (or a hero's sheet) in 3D. `web/src/li
 - **The place** is the painted scene, cast from the camera at rest onto a ground and onto a backdrop that stands where the painted ground ends (`ENDS` in `Palco.svelte`: a new scene needs its number).
 - **Shadows** are the figures themselves, flattened on the ground away from the sun, so there is no shadow map. There is always a soft dark spot under each one, in *Leve* too.
 - **The frozen** are the heroes' own models in any outfit, with ice in the shader (their light and dark in blue, white where snow would lie, a bright edge), splinters and a helmet of their own, mirrored.
-- **Relics** (`animacao/reliquias.ts`): the camera closes in, and each of the seven leaves its own light, with its own sound (`sfx.relic`); the shield of the Alvorada has a sun of its own.
+- **Relics** (`animacao/reliquias.ts`): the camera closes in, and each of the seven, and the legendary hammer, leaves its own light, with its own sound (`sfx.relic`); the shield of the Alvorada has a sun of its own.
 - **Nobody leaves the picture:** after each camera move, the scene steps aside until everybody fits.
 - **What is touched and what floats** (the buttons over the figures, the labels, the damage) is the page's, and follows each figure as the camera moves.
 
@@ -72,7 +72,7 @@ node retratos.mjs                                      # the still pictures and 
 - `assar.html` + `assar.js` run in a headless Chrome, build each figure with the workshop's own code and export it with all its poses as one track per joint (a row for each pose). What isn't the same in every pose (open hands, a tongue, a light in a palm) is made once for each way it is, and `vezes` in `modelos.json` says when each shows.
 - `comprimir.mjs` packs it: small numbers, meshopt, and only the joints that move. `modelos.py` drives it all and writes the textures (WebP) and the two lists the game reads, `figuras/modelos.json` and `figuras/armas.json`.
 - `retratos.mjs` takes the pictures with the game's own code and light, so they are the same figures: `figuras/<creature>.webp`, `elenco/<hero>-caido.webp`, `rostos/inimigo-<creature>.webp`, and their lines in `art/figuras.json`.
-- **Weight:** a figure is about 300 KB of shape and 60 to 140 KB of texture; all 84, with every weapon and shield, are 37 MB, and a fight brings only its own. Textures are 1024 pixels wide: at the size figures are drawn on a phone and on a large screen, 1280 and 2048 look the same.
+- **Weight:** a figure is about 300 KB of shape and 60 to 140 KB of texture; all 85, with every weapon and shield, are 38 MB, and a fight brings only its own. Textures are 1024 pixels wide: at the size figures are drawn on a phone and on a large screen, 1280 and 2048 look the same.
 
 ## Moving the map
 

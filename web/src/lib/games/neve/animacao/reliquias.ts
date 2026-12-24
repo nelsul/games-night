@@ -46,7 +46,7 @@ function sparks(o: Hora, n: number, colors: RGB[], x: number, y: number, k: numb
 export interface Reliquia {
 	/** How long it is held before the blow, in milliseconds. */
 	segura: number;
-	som: 'fogo' | 'corda' | 'aurora' | 'sino' | 'lenha' | 'tocha' | 'manivela';
+	som: 'fogo' | 'corda' | 'aurora' | 'sino' | 'lenha' | 'tocha' | 'manivela' | 'estrada';
 	desenha: (o: Hora) => void;
 }
 
@@ -145,6 +145,40 @@ export const RELIQUIAS: Record<string, Reliquia> = {
 				const [x, y] = [o.to.x + Math.cos(a) * v * open, chest(o.to) + Math.sin(a) * v * open + k * k * o.to.h * 1.1];
 				const z = o.from.h * (0.05 + dice(i + 9) * 0.07);
 				o.pinta('lasca', x, y, z, z * 0.7, a + k * 9, 1 - k * k, ice[i % 3], 0.25);
+			}
+		}
+	},
+	// A road opens in the ground from whoever strikes, and stones jump where it ends.
+	marreta_do_marreta_preta: {
+		segura: 460,
+		som: 'estrada',
+		desenha(o) {
+			const gold: RGB[] = [[1, 0.8, 0.36], [1, 0.62, 0.16], [1, 0.93, 0.7]];
+			const rock: RGB[] = [[0.42, 0.38, 0.36], [0.58, 0.53, 0.48], [0.3, 0.28, 0.3]];
+			if (o.lands > 0) {
+				const k = soft(0, o.t + o.lands, o.t);
+				o.pinta('luz', o.tip.x, o.tip.y, o.from.h * 0.8 * k, o.from.h * 0.8 * k, 0, 0.75 * k, gold[1], 1);
+				sparks(o, 16, gold, o.tip.x, o.tip.y, k, false, o.from.h * 0.06, o.from.h * 0.5);
+				return;
+			}
+			const k = Math.min(1, -o.lands / 820);
+			const fade = 1 - k * k;
+			// The crack: short lit stretches of ground, one after the other, past the target.
+			const long = (o.to.x - o.from.x) * 1.35;
+			for (let i = 0; i < 9; i++) {
+				const at = i / 8;
+				const lit = soft(at * 0.22, at * 0.22 + 0.06, k);
+				if (lit <= 0) continue;
+				const x = o.from.x + o.from.dir * o.from.w * 0.4 + long * at * 0.9;
+				const y = o.from.y + (o.to.y - o.from.y) * at + (i % 2 ? 1 : -1) * o.from.h * 0.022;
+				o.pinta('luz', x, y, o.from.h * 0.42, o.from.h * 0.1, (i % 2 ? -1 : 1) * 0.3, lit * fade, gold[i % 2], 1, { x, y });
+			}
+			o.pinta('onda', o.to.x, o.to.y, o.to.w * (0.7 + k * 2.2), o.to.w * (0.7 + k * 2.2) * 0.3, 0, fade * 0.9, gold[2], 0.7, { x: o.to.x, y: o.to.y });
+			for (let i = 0; i < 26; i++) {
+				const out = 1 - (1 - k) ** 2;
+				const [dx, up] = [(dice(i) - 0.5) * o.from.h * 1.9, o.from.h * (0.45 + dice(i + 5) * 0.8)];
+				const z = o.from.h * (0.04 + dice(i + 9) * 0.075);
+				o.pinta('lasca', o.to.x + dx * out, o.to.y - up * Math.sin(Math.PI * Math.min(1, k * 1.15)) - z * 0.3, z, z * 0.8, dice(i + 2) * 6 + k * 8, 1 - k ** 3, rock[i % 3], 0);
 			}
 		}
 	},

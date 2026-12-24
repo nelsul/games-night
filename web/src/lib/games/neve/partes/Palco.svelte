@@ -64,7 +64,7 @@
 
 	/** Where the ground of each painting ends, as a part of its height. */
 	const ENDS: Record<string, number> = { '0': 0.62, '1': 0.515, '2': 0.535, '3': 0.63, '0_neve': 0.62, '1_neve': 0.515, '2_neve': 0.535, vila: 0.6, porta: 0.72, torre: 0.79, cume: 0.7 };
-	const GREAT = ['ceifador_de_palha', 'velha_galhada', 'barqueiro', 'nuno', 'invernia', 'invernia_tormenta', 'alvorada', 'uivante', 'ceifeira_de_geada', 'coruja_palida', 'lobo_magro', 'dama_do_silencio'];
+	const GREAT = ['grande_sapo', 'ceifador_de_palha', 'velha_galhada', 'barqueiro', 'nuno', 'invernia', 'invernia_tormenta', 'alvorada', 'uivante', 'ceifeira_de_geada', 'coruja_palida', 'lobo_magro', 'dama_do_silencio'];
 
 	// ---- Who is there, and where ----
 
@@ -104,7 +104,7 @@
 		}),
 		...foes.map((e): Alguem => {
 			const veste = vesteInimigo(e);
-			const sleeps = e.def === 'urso_sonolento' && e.intent?.kind === 'espera';
+			const sleeps = ['urso_sonolento', 'grande_sapo'].includes(e.def) && e.intent?.kind === 'espera';
 			return { key: foeKey(e.id), side: 'inimigo', id: e.def, veste, quem: { key: foeKey(e.id), side: 'inimigo', row: e.row, ...measure(veste, veste.arma), grande: GREAT.includes(e.def) && foes.length < 3 }, name: e.name, pick: () => onfoe(e), foe: e, down: false, gone: e.hp <= 0 || !!e.fled, up: !!e.aloft, out: out(e), rest: e.aloft ? 'voa' : sleeps ? 'dorme' : 'pronto' };
 		})
 	]);

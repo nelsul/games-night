@@ -180,7 +180,7 @@
 				const face = v.fight?.foes.find((f) => f.def === 'invernia_tormenta' || f.def === 'alvorada');
 				if (face) return ['coracao', { build: face.def === 'alvorada' ? 3 : Math.min(2, Math.floor((1 - face.hp / face.max) * 3)) }];
 				if (defs.includes('invernia')) return ['manto', {}];
-				const great = ['nuno', 'ceifador_de_palha', 'velha_galhada', 'barqueiro', 'uivante', 'ceifeira_de_geada', 'coruja_palida', 'lobo_magro', 'dama_do_silencio'];
+				const great = ['grande_sapo', 'nuno', 'ceifador_de_palha', 'velha_galhada', 'barqueiro', 'uivante', 'ceifeira_de_geada', 'coruja_palida', 'lobo_magro', 'dama_do_silencio'];
 				return [defs.some((d) => great.includes(d)) ? 'guardiao' : 'combate', {}];
 			}
 		}

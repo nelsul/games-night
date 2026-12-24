@@ -576,6 +576,18 @@
 			]
 		},
 		{
+			"id": "marreta",
+			"title": "A marreta do Marreta Preta",
+			"picture": "historia-marreta",
+			"lines": [
+				"O Grande Sapo soltou um arroto que balançou os juncos do charco inteiro, tombou de lado e não levantou mais.",
+				"Dentro dele tinha um remo, três chapéus, um sino de vaca. E uma marreta preta, quase do tamanho de vocês.",
+				"Em Porto-Bruma todo mundo conhece a história. Antes de ter vila, um herói de armadura pesada abriu a estrada do Passo na pedra, sozinho, a marretadas. O nome dele se perdeu. Ficou o apelido: Marreta Preta.",
+				"Um dia ele parou no charco, tirou o elmo para beber água e encostou a marreta numa pedra. A pedra abriu a boca.",
+				"No cabo, ainda dá para ver onde ele segurava."
+			]
+		},
+		{
 			"id": "alvorada",
 			"title": "Alvorada",
 			"picture": "combate-cume",
@@ -2806,6 +2818,60 @@
 			"armor": 1,
 			"resist": 5
 		},
+		"marreta_do_marreta_preta": {
+			"name": "Marreta do Marreta Preta",
+			"kind": "arma",
+			"rarity": "lendaria",
+			"price": 0,
+			"type": "malho",
+			"hands": 2,
+			"dur": 48,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Marretada",
+					"power": 25,
+					"slots": 4,
+					"mod": -10,
+					"text": "Ignora 4 de Armadura. Perfeito: Atordoado"
+				},
+				{
+					"name": "Abrir estrada",
+					"power": 16,
+					"slots": 4,
+					"mod": -5,
+					"all": true,
+					"text": "Perfeito: todos: Exposto"
+				}
+			]
+		},
+		"marreta_do_marreta_preta+": {
+			"name": "Marreta do Marreta Preta +",
+			"kind": "arma",
+			"rarity": "lendaria",
+			"price": 0,
+			"type": "malho",
+			"hands": 2,
+			"dur": 60,
+			"uses": 0,
+			"abilities": [
+				{
+					"name": "Marretada",
+					"power": 27,
+					"slots": 4,
+					"mod": -10,
+					"text": "Ignora 4 de Armadura. Perfeito: Atordoado"
+				},
+				{
+					"name": "Abrir estrada",
+					"power": 18,
+					"slots": 4,
+					"mod": -5,
+					"all": true,
+					"text": "Perfeito: todos: Exposto"
+				}
+			]
+		},
 		"mel_de_urze": {
 			"name": "Mel de Urze",
 			"kind": "consumivel",
@@ -3600,6 +3666,11 @@
 		"gelido": {
 			"name": "Gélido",
 			"region": 3
+		},
+		"grande_sapo": {
+			"name": "O Grande Sapo Lendário",
+			"region": 2,
+			"great": true
 		},
 		"invernia": {
 			"name": "A Invernia",

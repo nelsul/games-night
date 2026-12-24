@@ -55,7 +55,7 @@ func TestMaps(t *testing.T) {
 			t.Fatalf("seed %d: the road is %d steps long", seed, tower)
 		}
 		for r, c := range byRegion {
-			if c[KindTown] != 1 || c[KindMark] != 2 || c[KindSite] != 1 || c[KindFire] != 1 || c[KindEvent] != 3+r/3 || c[KindTrace] > traces || c[KindGroup] != 2-r/2 || c[KindChest] < 1 || c[KindChest] > 2 {
+			if c[KindTown] != 1 || c[KindMark] != 2 || c[KindSite] != 1 || c[KindFire] != 1 || c[KindEvent] != 3+r/3 || c[KindTrace] > traces || c[KindGroup] != []int{2, 2, 2, 1}[r] || c[KindChest] < 1 || c[KindChest] > 2 {
 				t.Fatalf("seed %d, region %d has %v", seed, r, c)
 			}
 		}

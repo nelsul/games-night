@@ -1097,6 +1097,7 @@ func TestVillage(t *testing.T) {
 	pack(s, "ticao_de_baltazar", "fardo_de_lenha")
 	refuse(t, s, Action{Type: "town", Hero: Berila, Do: "sell", Item: "ticao_de_baltazar"}, "compra")
 	refuse(t, s, Action{Type: "town", Hero: Berila, Do: "sell", Item: "fardo_de_lenha"}, "compra")
+	s.Purse = 200 // whatever it is today, they can pay for it
 	must(t, s, Action{Type: "town", Hero: Berila, Do: "buy", Item: p.Offers[0].Item})
 	refuse(t, s, Action{Type: "town", Hero: Berila, Do: "buy", Item: p.Offers[0].Item}, "venda")
 	for _, id := range always {
@@ -1585,7 +1586,7 @@ func TestAchievements(t *testing.T) {
 			t.Errorf("achievement %d is %s, want %s", i, achievements[i].ID, id)
 		}
 	}
-	if len(achievements) != 17 {
+	if len(achievements) != 18 {
 		t.Errorf("%d achievements", len(achievements))
 	}
 }

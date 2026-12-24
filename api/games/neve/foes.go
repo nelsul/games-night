@@ -201,6 +201,14 @@ func init() {
 				{Name: "Cobrar a Travessia", Special: "cobrar", Text: "leva 15 de ouro; sem ouro, 12 de dano em todos", Brief: "−15 de ouro, ou 12 em todos"},
 				{Name: "Chamar o Afogado", Special: "afogado", Text: "chama 1 Cavaleiro Afogado", Brief: "+1 Afogado"},
 			}, Pattern: []int{0, 1, 2, 0, 3}},
+		// Nobody has to fight it: it sleeps off the road, with the hammer inside.
+		&FoeDef{ID: toad, Name: "O Grande Sapo Lendário", Level: 7, Life: 300, Armor: 3, Resist: 1, Speed: 25, Aim: 76,
+			Elite: true, Trait: TraitSleepy, TraitTxt: "Parece pedra: não age na primeira rodada.",
+			Moves: []Move{
+				{Name: "Linguada", Power: 23, Slots: 2, Far: true, Perfect: st("alvo", StExposed, 0)},
+				{Name: "Engolir", Slots: 2, Need: 1, Far: true, Special: "engolir", Text: "engole a arma do alvo, até a Barrigada", Brief: "engole a arma"},
+				{Name: "Barrigada", Power: 17, Slots: 4, All: true, Special: "cuspir", Text: "cospe a arma engolida", Brief: "cospe a arma", Perfect: st("alvo", StSlow, 0)},
+			}, Pattern: []int{0, 0, 1, 0, 2}},
 	)
 	addFoe(3,
 		&FoeDef{ID: "gelido", Name: "Gélido", Level: 7, Life: 69, Armor: 3, Resist: 2, Speed: 50, Aim: 78,
@@ -401,6 +409,9 @@ var groups = [4][][]string{
 
 // extras join groups of two where the ice has come: the lowest level of each region below it.
 var extras = [regions - 1]string{"espantalho_torto", "lobo_de_cobre", "fogo_fatuo"}
+
+// toad is the Grande Sapo.
+const toad = "grande_sapo"
 
 var guardians = [3]string{"ceifador_de_palha", "velha_galhada", "barqueiro"}
 
