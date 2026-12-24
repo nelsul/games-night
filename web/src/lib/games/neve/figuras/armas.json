@@ -35,6 +35,7 @@
 		"carrilhao_de_viagem": {"ponta": 0.382, "modo": 7, "duas": true, "tiro": "devocao", "boa": 2},
 		"sineta_de_tobias": {"ponta": 0.302, "modo": 7, "duas": true, "tiro": "devocao", "boa": 3},
 		"machado_de_alda": {"ponta": 0.556, "modo": 11, "alcance": 1.08, "boa": 3},
+		"marreta_do_marreta_preta": {"ponta": 0.83, "modo": 9, "duas": true, "alcance": 1.3, "boa": 3},
 		"lanca_da_promessa": {"ponta": 1.35, "modo": 8, "duas": true, "alcance": 1.75, "boa": 3},
 		"besta_da_vigia": {"ponta": 0.501, "modo": 3, "duas": true, "tiro": "flecha", "boa": 3},
 		"machadinha_de_lenha": {"ponta": 0.374, "modo": 1, "alcance": 0.98},

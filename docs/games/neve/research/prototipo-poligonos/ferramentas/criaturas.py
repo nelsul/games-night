@@ -48,6 +48,7 @@ QUEM = {
     'garca_cinzenta': (A, "The animal is a gray heron: a tall blue-gray heron with a long S-shaped white neck with a line of dark spots down the front, a big head with a long, very thick, sharp yellow beak, a black crest feather that points backwards, a stern yellow eye, a mane of long pale feathers at the chest, long but thick gray-brown legs with big feet, wide wings with dark blue-gray tips.", 'asas'),
     'coruja_palida': (A, "The animal is the pale owl, an omen of winter: a giant ghostly owl, very broad and round, with pale lilac-white feathers with small gray flecks, a huge round head with two tall ear tufts, a heart-shaped face with enormous glowing amber eyes and a small dark hooked beak, thick feathered legs with big dark claws, and huge broad wings.", 'asas'),
     'sapo_boi': (Q, "The animal is a giant bullfrog of the swamp: a huge fat olive-green toad with big round warts, a very wide mouth, a big pale yellow throat, two big golden eyes on top of the head, water weeds and two broken reeds lying on its back; it squats low with its belly close to the ground, the two short front legs straight and apart, the two thick back legs folded at the sides, big webbed toes, mouth closed. The same pose in all four views.", None),
+    'grande_sapo': (Q, "The FIRST picture is a common bullfrog of the swamp of this game: this animal is its giant ancestor, as old as the swamp itself, a legend. Keep the same build and exactly the same pose, but make it far heavier, wider and older, a mountain of a toad: dark skin, almost black, of deep moss brown and bronze, with big round warts like polished river stones, some of them old gold; its broad back has turned into a mossy boulder, with four or five big flat gray stones grown into the skin and thick solid cushions of green moss between them; one single big pale-pink water lily flower lies open on top of its head between the eyes; a short thick beard of green moss hangs in few solid locks under the chin; a very wide mouth with a pale golden rim, closed, with a satisfied and stubborn look; heavy wrinkled lids half closed over two huge glowing amber eyes; an enormous swollen belly of pale old gold that almost touches the ground, as if it had swallowed something far too big; the two short thick front legs straight and apart, the two massive back legs folded at the sides, big webbed toes. No reeds, no sticks, no thin loose parts. The same pose in all four views.", 'sapo_boi'),
     'tecela_de_folhas': (Q, "The animal is a leaf-weaver spider: a giant spider with a small dark brown head and body with four round shiny dark eyes in front and two short thick feelers, and a huge round abdomen covered with big overlapping autumn leaves, orange, red and gold, like the scales of a pine cone; eight thick dark brown legs with lighter bands, each one bent once upwards and then down to the ground, spread evenly, four on each side, all clear of each other. The body stands low. The same pose in all four views.", None),
 }
 SEM = {'nuno', 'alvorada'}  # nobody has drawn them yet
@@ -58,10 +59,12 @@ def pecas():
     for i, (kind, what, *more) in QUEM.items():
         refs = [] if i in SEM else ['ref-' + i]
         if i == 'invernia_tormenta': refs = ['invernia']
+        if i == 'grande_sapo': refs = ['sapo_boi']
         refs.append('ref-folha'); look = '{criatura}'
         if i in SEM: look = look.replace('{criatura}', FRASES['criatura'].replace('SECOND picture', 'picture')); 
         body = FRASES['gente'].replace('the SECOND picture', 'the picture') if i in SEM else '{gente}'; what = what.replace("There is no first picture of today for him. ", '').replace("There is no first picture of today for her. ", '')
         if kind == B: text = f"{{vistas}} {look} {body} {'' if i in SEM or i == 'invernia_tormenta' else '{refaz} '}{what} {{limpo}}"
+        elif i == 'grande_sapo': text = f"{{quatro}} {look} {what} {{limpo}}"
         else: text = f"{{quatro}} {look} {{refaz}} {what} {'{asas} ' if kind == A else '{patas} ' if more and more[0] else ''}{{limpo}}"
         out.append({'id': i, 'size': '4K', 'ratio': '16:9', 'refs': refs, 'text': text.replace('the hands closed', 'the hands closed')})
     return out
@@ -73,7 +76,7 @@ if __name__ == '__main__':
     Image.MAX_IMAGE_PIXELS = None
     for i in QUEM:
         p = os.path.join(RAW, f'ref-{i}.png')
-        if i not in SEM and i != 'invernia_tormenta' and not os.path.exists(p): Image.open(os.path.join(GAME, i + '.webp')).convert('RGBA').save(p)
+        if i not in SEM and i not in ('invernia_tormenta', 'grande_sapo') and not os.path.exists(p): Image.open(os.path.join(GAME, i + '.webp')).convert('RGBA').save(p)
     p = os.path.join(RAW, 'ref-folha.png')
     if not os.path.exists(p): s = Image.open(os.path.join(RAW, 'cavaleiro.png')).convert('RGBA'); s.thumbnail((2400, 2400)); s.save(p)
     f = os.path.join(HERE, 'pecas.json')

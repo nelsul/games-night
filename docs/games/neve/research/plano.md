@@ -791,3 +791,11 @@ Seis agentes de IA, sem saber nada do projeto, jogaram ou leram a versão pronta
 | Modelos (Tripo) | US$ 19,50 (R$ 110) | sobraram US$ 11,65 (R$ 66) |
 
 A R$ 5,66 o dólar.
+
+### Depois do merge: o Grande Sapo e a marreta
+
+Em 24 de dezembro entrou a primeira arma **lendária**, a Marreta do Marreta Preta, pedida pelo Nelson: ela fica dentro do Grande Sapo Lendário, no charco da terceira região, e só sai de lá quando ele cai. O sapo foi feito do mesmo jeito que as outras criaturas (uma folha pintada, um modelo do Tripo, esqueleto e poses nossos), e a marreta, por código, como as outras armas.
+
+- **Marreta Preta é um herói negro, de armadura pesada.** A primeira pintura da página de história mostrava outra pessoa, e foi refeita.
+- O sapo com 16 mil triângulos saía com a tinta rasgada numa perna; com 20 mil, não.
+- Custo: R$ 1,28 no Gemini (três pinturas) e US$ 0,50 no Tripo (R$ 2,83). Sobraram US$ 11,15 no Tripo.

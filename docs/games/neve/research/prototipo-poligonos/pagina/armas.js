@@ -611,6 +611,24 @@ export function machadoDaAlda() {
 	const veios = [[0.1, 0.02, 0.5], [0.12, -0.05, -0.4], [0.085, -0.015, 0.1]].flatMap(([x, y, a_]) => [1, -1].map((s) => { const v = poe(pinta(new THREE.BoxGeometry(0.05, 0.004, 0.003), '#ff8a2a', { brilho: { emissive: '#e0560e', emissiveIntensity: 1 } }), x, topo + y, 0.0205 * s, a_); return v; }));
 	return junta(pau, olho, nuca, ferro, brasa, veios, pano, poe(tira(0.12, '#a93f34'), 0.018, -0.085, 0.018, 0.35), poe(tira(0.09, '#e4d6b8'), 0.012, -0.085, 0.02, -0.1), anel(topo - 0.078, 0.0265, 0.02));
 }
+/** The Marreta Preta's own: a road was opened with it, and then a toad kept it. Black iron worn bright where it strikes, two gold bands, and moss that came along. */
+export function marreta() {
+	const topo = 0.68;
+	const deitado = (o, x = 0) => (o.position.set(x, topo, 0), (o.rotation.z = Math.PI / 2), o);
+	const PRETO = '#2a2c33';
+	const cabeca = deitado(pinta(pilha([[-0.2, roda(8, 0.1, 0.1, Math.PI / 8)], [-0.177, roda(8, 0.128, 0.128, Math.PI / 8)], [-0.115, roda(8, 0.128, 0.128, Math.PI / 8)], [-0.095, roda(8, 0.1, 0.1, Math.PI / 8)], [0.095, roda(8, 0.1, 0.1, Math.PI / 8)], [0.115, roda(8, 0.128, 0.128, Math.PI / 8)], [0.177, roda(8, 0.128, 0.128, Math.PI / 8)], [0.2, roda(8, 0.1, 0.1, Math.PI / 8)]]), PRETO, { feito: 'metal', sombra: (v) => (Math.abs(v.y) > 0.19 ? 1.7 : Math.abs(v.y) > 0.17 ? 1.35 : 0.95), mancha: 0.09 }));
+	const faces = [1, -1].map((s) => deitado(pinta(pilha([[-0.008, roda(8, 0.098, 0.098, Math.PI / 8)], [0.008, roda(8, 0.084, 0.084, Math.PI / 8)]].map(([y, r]) => [y * s, r])), '#8d969c', { feito: 'metal', mancha: 0.1 }), 0.203 * s));
+	const ouro = [1, -1].map((s) => deitado(pinta(pilha([[-0.017, roda(8, 0.104, 0.104, Math.PI / 8)], [0, roda(8, 0.113, 0.113, Math.PI / 8)], [0.017, roda(8, 0.104, 0.104, Math.PI / 8)]]), '#c99a3a', { feito: 'metal', brilho: { emissive: '#7a4e08', emissiveIntensity: 0.4 } }), 0.072 * s));
+	// A road cut on both cheeks, still lit from inside.
+	const curvas = [[-0.045, -0.052], [0.034, -0.019], [-0.034, 0.017], [0.045, 0.052]];
+	const estrada = [1, -1].flatMap((s) => curvas.slice(1).map(([x, y], i) => {
+		const [x0, y0] = curvas[i];
+		return poe(pinta(new THREE.BoxGeometry(Math.hypot(x - x0, y - y0) + 0.008, 0.012, 0.006), '#ffc65a', { feito: 'metal', brilho: { emissive: '#e08a14', emissiveIntensity: 0.9 } }), (x + x0) / 2, topo + (y + y0) / 2, 0.0935 * s, Math.atan2(y - y0, x - x0));
+	}));
+	const cunha = pinta(pilha([[topo + 0.085, roda(6, 0.036)], [topo + 0.12, roda(6, 0.034)], [topo + 0.15, roda(6, 0.016)]]), '#c99a3a', { feito: 'metal' });
+	const musgo = [[-0.15, 0.05, 0.1, 0.12], [-0.13, -0.06, 0.075, -0.1], [0.145, -0.05, 0.09, 0.1], [0.05, 0.07, 0.06, -0.14]].map(([x, z, l, a]) => poe(pinta(pilha([[-l, roda(4, 0.004)], [-l * 0.45, roda(4, 0.017, 0.012)], [0.012, roda(4, 0.026, 0.02)]]), '#7a9a34', { feito: 'couro', mancha: 0.14 }), x, topo - 0.112, z, a));
+	return junta(cabo(-0.46, topo + 0.1, 0.025, '#3b2a22'), cabeca, faces, ouro, estrada, cunha, musgo, empunha(-0.12, 0.1, 0.027, '#5b3a2a'), empunha(-0.42, -0.2, 0.027, '#5b3a2a'), anel(topo - 0.13, 0.032, 0.035, '#c99a3a'), anel(-0.47, 0.031, 0.05, '#c99a3a'));
+}
 /** What the generations climbed with, joined in one: a torch with a point. Bronze ribs hold a small flame, and each family left its ribbon. */
 export function lancaDaPromessa() {
 	const y = 0.9;

@@ -681,6 +681,7 @@ __export(armas_exports, {
   machado: () => machado,
   machadoDaAlda: () => machadoDaAlda,
   malho: () => malho,
+  marreta: () => marreta,
   orbe: () => orbe,
   pedra: () => pedra,
   pilha: () => pilha,
@@ -1058,6 +1059,13 @@ function machadoDaAlda() {
   let olho = pinta(pilha([[0.4 - 0.066, roda(6, 0.028)], [0.4 - 0.045, roda(6, 0.04)], [0.4 + 0.05, roda(6, 0.04)], [0.4 + 0.07, roda(6, 0.03)]]), "#4f565c", { feito: "metal" }), nuca = poe(pinta(pilha([[-0.04, roda(4, 0.034, 0.03, Math.PI / 4)], [0.03, roda(4, 0.036, 0.032, Math.PI / 4)]]), "#5f676d", { feito: "metal" }), -0.05, 0.4, 0, Math.PI / 2), pau = galho([V2(-0.02, -0.17), V2(0.012, -0.1), V2(4e-3, 0.04), V2(-6e-3, 0.22), V2(0, 0.4 + 0.1)], (k) => k < 0.12 ? 0.027 - k * 0.05 : 0.02, "#a97b4c", 7), pano = [-0.075, -0.045, -0.015, 0.015, 0.045, 0.072].map((y, i) => pinta(pilha([[y - 0.017, roda(7, 0.0235)], [y, roda(7, 0.0275)], [y + 0.017, roda(7, 0.0235)]]), i % 2 ? "#e4d6b8" : "#a93f34", { feito: "couro" })), veios = [[0.1, 0.02, 0.5], [0.12, -0.05, -0.4], [0.085, -0.015, 0.1]].flatMap(([x, y, a_]) => [1, -1].map((s) => poe(pinta(new THREE2.BoxGeometry(0.05, 4e-3, 3e-3), "#ff8a2a", { brilho: { emissive: "#e0560e", emissiveIntensity: 1 } }), x, 0.4 + y, 0.0205 * s, a_)));
   return junta(pau, olho, nuca, ferro, brasa2, veios, pano, poe(tira(0.12, "#a93f34"), 0.018, -0.085, 0.018, 0.35), poe(tira(0.09, "#e4d6b8"), 0.012, -0.085, 0.02, -0.1), anel(0.4 - 0.078, 0.0265, 0.02));
 }
+function marreta() {
+  let deitado = (o, x = 0) => (o.position.set(x, 0.68, 0), o.rotation.z = Math.PI / 2, o), cabeca = deitado(pinta(pilha([[-0.2, roda(8, 0.1, 0.1, Math.PI / 8)], [-0.177, roda(8, 0.128, 0.128, Math.PI / 8)], [-0.115, roda(8, 0.128, 0.128, Math.PI / 8)], [-0.095, roda(8, 0.1, 0.1, Math.PI / 8)], [0.095, roda(8, 0.1, 0.1, Math.PI / 8)], [0.115, roda(8, 0.128, 0.128, Math.PI / 8)], [0.177, roda(8, 0.128, 0.128, Math.PI / 8)], [0.2, roda(8, 0.1, 0.1, Math.PI / 8)]]), "#2a2c33", { feito: "metal", sombra: (v) => Math.abs(v.y) > 0.19 ? 1.7 : Math.abs(v.y) > 0.17 ? 1.35 : 0.95, mancha: 0.09 })), faces = [1, -1].map((s) => deitado(pinta(pilha([[-8e-3, roda(8, 0.098, 0.098, Math.PI / 8)], [8e-3, roda(8, 0.084, 0.084, Math.PI / 8)]].map(([y, r]) => [y * s, r])), "#8d969c", { feito: "metal", mancha: 0.1 }), 0.203 * s)), ouro = [1, -1].map((s) => deitado(pinta(pilha([[-0.017, roda(8, 0.104, 0.104, Math.PI / 8)], [0, roda(8, 0.113, 0.113, Math.PI / 8)], [0.017, roda(8, 0.104, 0.104, Math.PI / 8)]]), "#c99a3a", { feito: "metal", brilho: { emissive: "#7a4e08", emissiveIntensity: 0.4 } }), 0.072 * s)), curvas = [[-0.045, -0.052], [0.034, -0.019], [-0.034, 0.017], [0.045, 0.052]], estrada = [1, -1].flatMap((s) => curvas.slice(1).map(([x, y], i) => {
+    let [x0, y0] = curvas[i];
+    return poe(pinta(new THREE2.BoxGeometry(Math.hypot(x - x0, y - y0) + 8e-3, 0.012, 6e-3), "#ffc65a", { feito: "metal", brilho: { emissive: "#e08a14", emissiveIntensity: 0.9 } }), (x + x0) / 2, 0.68 + (y + y0) / 2, 0.0935 * s, Math.atan2(y - y0, x - x0));
+  })), cunha = pinta(pilha([[0.68 + 0.085, roda(6, 0.036)], [0.68 + 0.12, roda(6, 0.034)], [0.68 + 0.15, roda(6, 0.016)]]), "#c99a3a", { feito: "metal" }), musgo = [[-0.15, 0.05, 0.1, 0.12], [-0.13, -0.06, 0.075, -0.1], [0.145, -0.05, 0.09, 0.1], [0.05, 0.07, 0.06, -0.14]].map(([x, z, l, a]) => poe(pinta(pilha([[-l, roda(4, 4e-3)], [-l * 0.45, roda(4, 0.017, 0.012)], [0.012, roda(4, 0.026, 0.02)]]), "#7a9a34", { feito: "couro", mancha: 0.14 }), x, 0.68 - 0.112, z, a));
+  return junta(cabo(-0.46, 0.68 + 0.1, 0.025, "#3b2a22"), cabeca, faces, ouro, estrada, cunha, musgo, empunha(-0.12, 0.1, 0.027, "#5b3a2a"), empunha(-0.42, -0.2, 0.027, "#5b3a2a"), anel(0.68 - 0.13, 0.032, 0.035, "#c99a3a"), anel(-0.47, 0.031, 0.05, "#c99a3a"));
+}
 function lancaDaPromessa() {
   let costelas = Array.from({ length: 4 }, (_, i) => {
     let g = galho([V2(0.02, 0.9), V2(0.074, 0.9550000000000001), V2(0.066, 1.03), V2(0.016, 1.085)], () => 95e-4, "#b98a35", 5);
@@ -1382,6 +1390,7 @@ var V3 = (x = 0, y = 0, z = 0) => new THREE5.Vector3(x, y, z), Q2 = () => new TH
   carrilhao_de_viagem: sino("Carrilh\xE3o de Viagem", A.carrilhao, { boa: 2 }),
   sineta_de_tobias: sino("Sineta de Tobias", () => A.sineta({ cor: "#c3ccd2", pau: "#6b3f2a", fio: !0 }), { boa: 3 }),
   machado_de_alda: uma("Machado da Alda", A.machadoDaAlda, 1.08, { boa: 3, muda: OMBRO, novo: !0 }),
+  marreta_do_marreta_preta: pesada("Marreta do Marreta Preta", A.marreta, 1.3, { boa: 3, novo: !0 }),
   lanca_da_promessa: { nome: "Lan\xE7a da Promessa", faz: A.lancaDaPromessa, chaves: LANCA, duas: !0, vira: "chapa", corre: !0, alcance: 1.75, boa: 3, novo: !0 },
   besta_da_vigia: { nome: "Besta da Vigia", faz: A.bestaDaVigia, chaves: BESTA, duas: !0, vira: "topo", tiro: "flecha", boa: 3, novo: !0 },
   machadinha_de_lenha: uma("Machadinha de Lenha", A.machadinhaDeLenha, 0.98, { muda: AO_LADO, novo: !0 }),
@@ -1390,7 +1399,7 @@ var V3 = (x = 0, y = 0, z = 0) => new THREE5.Vector3(x, y, z), Q2 = () => new TH
   besta_de_mateiro: { nome: "Besta de Mateiro", faz: A.bestaDeMateiro, chaves: BESTA, duas: !0, vira: "topo", tiro: "flecha", novo: !0 },
   alaude_de_festa: { nome: "Ala\xFAde de Festa", faz: () => A.alaude({ bojo: "#3f6f7d", mesa: "#ecd9ac", braco: "#4a2f3a", festa: !0 }), chaves: ALAUDE, duas: !0, vira: "chapa", atras: 0.05, tiro: "devocao", boa: 1, novo: !0 }
 }, GRUPOS = {
-  "De perto": ["espada_de_feira", "alfanje_gasto", "machadinha_de_lenha", "lanca_de_colheita", "lanca_do_passo", "par_de_adagas", "malho_de_ferrador", "espada_longa_da_guarda", "machado_dentado", "cetro_da_romaria", "lanca_de_caca", "bordao_de_peregrino", "montante", "machado_de_guerra", "montante_do_passo", "ticao_de_baltazar", "machado_de_alda", "lanca_da_promessa"],
+  "De perto": ["espada_de_feira", "alfanje_gasto", "machadinha_de_lenha", "lanca_de_colheita", "lanca_do_passo", "par_de_adagas", "malho_de_ferrador", "espada_longa_da_guarda", "machado_dentado", "cetro_da_romaria", "lanca_de_caca", "bordao_de_peregrino", "montante", "machado_de_guerra", "montante_do_passo", "ticao_de_baltazar", "machado_de_alda", "lanca_da_promessa", "marreta_do_marreta_preta"],
   "De longe": ["arco_de_teixo", "funda_de_pastor", "besta_de_mateiro", "arco_composto", "besta_de_manivela", "arco_de_nuno", "besta_da_vigia"],
   Magia: ["varinha_de_aveleira", "cartilha_de_feiticos", "cajado_nodoso", "cajado_de_vidro", "grimorio_do_moleiro", "cajado_de_ambar", "cajado_de_gelo", "cajado_de_hilda"],
   "Sinos e m\xFAsica": ["sineta_de_capela", "turibulo", "sino_de_bronze", "alaude", "alaude_de_festa", "carrilhao_de_viagem", "sineta_de_tobias"]
@@ -2010,8 +2019,12 @@ var V4 = (x = 0, y = 0, z = 0) => new THREE6.Vector3(x, y, z), Q3 = () => new TH
     voo: { voa: 0.36, hr: [44, 24, 0], c: [48, 22, 0], n: [30, 8, 0], k: [18, -4, 0], ae: [86, 12, 0, 12], ad: [64, 0, 0, 14], env: 1.6 }
   }),
   sapo: como(SAPO, {}),
+  // The old one: it sleeps like a stone.
+  sapao: como(SAPO, {
+    dorme: { hp: [-0.03, -0.02, 0], hr: [0, 2, 0], c: [0, 6, 0], k: [0, 16, 0], j: -2, lingua: 0 }
+  }),
   tecela: como(TECELA, {})
-}, CORPOS = { lobo: Fera, raposa: Fera, javali: Fera, urso: Fera, cervo: Fera, lince: Fera, uivante: Fera, corvo: Ave, garca: Ave, coruja: Ave, sapo: Sapo, tecela: Aranha };
+}, CORPOS = { lobo: Fera, raposa: Fera, javali: Fera, urso: Fera, cervo: Fera, lince: Fera, uivante: Fera, corvo: Ave, garca: Ave, coruja: Ave, sapo: Sapo, sapao: Sapo, tecela: Aranha };
 function mix(a, b, t) {
   let o = {};
   for (let n of /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])) {
@@ -2053,10 +2066,11 @@ async function bicho(quem, { arquivo = quem, pele = arquivo, forma, alto, cresce
   for (let [n, k] of Object.entries(cresce))
     bones[n] && (bones[n].scale.multiplyScalar(k), /3$/.test(n) && corpo.at[n].y < 0.2 * alto && ((corpo.sola ??= {})[n.slice(0, -1)] = corpo.at[n].y * (k - 1)));
   let itens = {}, boca;
-  if (forma === "sapo") {
+  if (forma === "sapo" || forma === "sapao") {
+    let desce = forma === "sapao" ? -0.033 : 0;
     boca = lingua(), bones.Cabeca0.add(boca.g, boca.fundo);
     let inv = bones.Cabeca0.getWorldQuaternion(Q3()).invert(), s = 1 / bones.Cabeca0.getWorldScale(V4()).x, onde2 = (x, y) => bones.Cabeca0.worldToLocal(body.localToWorld(V4(x, y, 0)));
-    boca.g.quaternion.copy(inv), boca.g.scale.setScalar(s), boca.g.position.copy(onde2(0.36, 0.135)), boca.fundo.quaternion.copy(inv), boca.fundo.scale.set(0.12, 0.1, 0.2).multiplyScalar(s * u), boca.fundo.position.copy(onde2(0.3, 0.12)), itens.lingua = boca.g;
+    boca.g.quaternion.copy(inv), boca.g.scale.setScalar(forma === "sapao" ? s * 1.9 : s), boca.g.position.copy(onde2(0.36, 0.135 + desce)), boca.fundo.quaternion.copy(inv), boca.fundo.scale.set(0.12, 0.1, 0.2).multiplyScalar(s * u), boca.fundo.position.copy(onde2(0.3, 0.12 + desce)), itens.lingua = boca.g;
   }
   let poses = {};
   for (let [n, P] of Object.entries(POSES[forma])) poses[n] = { nome: n, sobe: 0, voa: 0, deita: 0, ...P, ...muda2[n] };
@@ -2471,6 +2485,7 @@ var CEIFA = {
   // Charneca das Brumas
   eco_da_bruma: { nome: "Eco da Bruma", alto: 1.6, gente: gente(1.6, { maos_: { unhas: !0, longos: 1.25 }, roupa: { pronta: !0 }, tunica: !0, flutua: 0.14, muda: BRUMA }), arma: "gestos" },
   sapo_boi: { nome: "Sapo-Boi do Charco", alto: 0.82, bicho: { forma: "sapo" } },
+  grande_sapo: { nome: "O Grande Sapo Lend\xE1rio", alto: 1.8, bicho: { forma: "sapao" } },
   fogo_fatuo: { nome: "Fogo-F\xE1tuo", alto: 0.85, faz: fogoFatuo },
   cavaleiro_afogado: { nome: "Cavaleiro Afogado", alto: 1.74, gente: gente(1.74, { roupa: {} }), arma: "espada_longa_da_guarda", escudo: "broquel_de_tabua", tinge: { arma: "#b98a68", escudo: "#93a876" } },
   garca_cinzenta: { nome: "Gar\xE7a Cinzenta", alto: 1.5, bicho: { forma: "garca" } },

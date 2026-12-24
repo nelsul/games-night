@@ -146,10 +146,17 @@ if only in ('', 'imagens'):
                 Image.open(os.path.join(RAW, f)).convert('RGB').resize((256, 256), Image.LANCZOS).save(os.path.join(OUT, 'armas', f[:-4] + '.webp'), quality=80, method=6)
 
 # What the game has to know about each one, without opening it.
-about, signs = {}, []
+# Whoever wasn't baked this time stays as the list has them.
+there = os.path.join(SRC, 'modelos.json')
+before = json.load(open(there, encoding='utf-8')) if os.path.exists(there) else {}
+about, signs = {}, before.get('sinais', [])
 for i in [*people, *beasts]:
     f = os.path.join(RAW, i + '.json')
-    if not os.path.exists(f) or not os.path.exists(os.path.join(OUT, i + '.glb')):
+    if not os.path.exists(os.path.join(OUT, i + '.glb')):
+        continue
+    if not os.path.exists(f):
+        if i in before.get('modelos', {}):
+            about[i] = before['modelos'][i]
         continue
     d = json.load(open(f))
     if i in people:

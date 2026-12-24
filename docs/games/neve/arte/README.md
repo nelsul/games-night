@@ -28,7 +28,7 @@ The game looks for each picture in `web/src/lib/games/neve/art/figuras.json` (th
 | `cena/poster` | 1 | The home page's carousel, the game's page (`/jogos/neve`) and room invites. The game's name sits over its dark bottom edge. |
 | `heroi/<id>` | 10 | Choosing heroes, still fights, and the round portraits everywhere. **Not painted:** pictures of the 3D figures (see below). |
 | `heroi/<id>/caido` | 10 | The same hero fallen, for still fights. A picture of the 3D figure. |
-| `inimigo/<id>` | 39 | Meeting creatures, still fights, and their round portraits on the map and in the turn order. Pictures of the 3D figures. |
+| `inimigo/<id>` | 40 | Meeting creatures, still fights, and their round portraits on the map and in the turn order. Pictures of the 3D figures. |
 | `cena/combate/0` to `3`, `cena/combate/torre` | 5 | Behind a fight, by region; `torre` is the last fight. Heroes stand on the left and creatures on the right, face to face, all on the ground of the picture's lower half (`partes/Palco.svelte`), so that half has to be open ground. |
 | `cena/<village>`, `cena/<landmark>`, `cena/<site>` | 16 | The top of that place's screen. |
 | `cena/evento/<id>` | 24 | The top of an event's screen. Until it is painted, the region's fight scene. |
@@ -36,7 +36,7 @@ The game looks for each picture in `web/src/lib/games/neve/art/figuras.json` (th
 | `cena/fim/sino`, `cena/fim/estrada` | 2 | The top of the tower and the ending won; the ending lost. |
 | `peca/sino` | 1 | The great bell, alone and cut out, so it can swing. `"sino": [x, y, width]` on `cena/fim/sino` says where it hangs: its pivot and its width, as parts of the scene's width, height and width. |
 | `cena/combate/0_neve` to `2_neve`, `cena/<village>_neve` | 6 | The same place under snow, for the fights and villages of the first three regions once winter is here. The Serra is always white. |
-| `item/<id>` | 77 | Every item, small: the bag, a hero's sheet, shops, loot, the item list in a fight. An item and its improved version (`+`) share one. Until it is painted, its glyph. |
+| `item/<id>` | 78 | Every item, small: the bag, a hero's sheet, shops, loot, the item list in a fight. An item and its improved version (`+`) share one. Until it is painted, its glyph. |
 | `mapa/<kind>` | 9 | What stands on a hex: `vila`, `fogueira`, `marco`, `sitio`, `evento`, `bau`, `passagem`, `passagem_aberta`, `torre`. |
 | `mapa/terreno/<name>` | 13 | The patch drawn on each hex: `campo`, `floresta`, `pinhal`, `charco`, `encosta`, `neve_funda`, `penhasco`, and a `_inverno` version of six of them, shown from the frost on. Water stays drawn: a river crosses many hexes, and painted it was a row of little ponds. The hex's color under it is still the season's. |
 

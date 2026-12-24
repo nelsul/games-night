@@ -21,7 +21,7 @@ What is worn from the neck to the boots is never laid over something else: each 
 
 ## The creatures
 
-`pagina/criaturas.js` has all thirty-three: `CRIATURAS` says who each one is, and `criatura(id, { arma, escudo })` hands over the same thing `pessoa()` does (`root`, `poses`, `poe(pose)`, `mix`, `itens`, `alto`…), so a fight doesn't care who is who. They look along +x and show their left side: turn them around (`rotation.y = π`) and they face the heroes. The nine poses are the eight of the people and `cai` (beaten); some have one more (`voo` in the air, `uivo`, `dorme`, `salto`). `congelado(person, outfit, { arma, escudo })` is anybody of ours under the ice, holding whatever is asked for. `quebra('arma')` leaves a stump in the fist, and `quebra('escudo')` takes the shield away.
+`pagina/criaturas.js` has all thirty-four: `CRIATURAS` says who each one is, and `criatura(id, { arma, escudo })` hands over the same thing `pessoa()` does (`root`, `poses`, `poe(pose)`, `mix`, `itens`, `alto`…), so a fight doesn't care who is who. They look along +x and show their left side: turn them around (`rotation.y = π`) and they face the heroes. The nine poses are the eight of the people and `cai` (beaten); some have one more (`voo` in the air, `uivo`, `dorme`, `salto`). `congelado(person, outfit, { arma, escudo })` is anybody of ours under the ice, holding whatever is asked for. `quebra('arma')` leaves a stump in the fist, and `quebra('escudo')` takes the shield away.
 
 1. **Paint**: `ferramentas/criaturas.py` writes the requests (from the drawing the game has today) and `pintar.sh id ...` paints them.
 2. **With a human body**: `leva.py id ...`, as for the people. Robes that reach the ground and wings get their own bones afterwards, with `ferramentas/vestes.py`.
