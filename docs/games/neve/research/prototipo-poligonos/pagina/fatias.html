@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><title>fatias</title><script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script type="module">
+// How wide a model is at each height, beside the middle: fotografar.py pagina=fatias quem=curandeira:prata
+const ask = new URLSearchParams(location.search), send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b }); window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const THREE = await import('three'), { pessoa } = await import('./bonecos.js'), [q, t] = ask.get('quem').split(':'), b = await pessoa(q, t, { nu: true }), p = b.skin.geometry.attributes.position, v = new THREE.Vector3(), L = {};
+for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(b.skin.bindMatrix); if (v.y > 0.3 && v.y < 0.6) (L[(Math.floor(v.y / 0.02) * 0.02).toFixed(2)] ??= new Array(30).fill(0))[Math.min(29, Math.floor(Math.abs(v.z) / 0.01))]++; }
+await send('fatias.json', JSON.stringify(L)); await send('_fim', '');
+</script>

@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><title>medidas</title><script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script type="module">
+// How each body is built, in heights: fotografar.py pagina=medidas (relatorio/medidas.json)
+const send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b }); window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const { pessoa, GENTE, pernas } = await import('./bonecos.js'), o = {}, n = (x) => Math.round(x * 1000) / 1000;
+for (const [q, g] of Object.entries(GENTE)) for (const t of Object.keys(g.trajes)) { const b = await pessoa(q, t, { nu: true }); b.arma(new URLSearchParams(location.search).get('arma') ?? GENTE[q].arma); const p = pernas(b.skin), at = b.corpo.at, a = b.alto; o[`${q}:${t}`] = { canela: [n(p.canela.x), n(p.canela.z)], quadril: [n(p.quadril.x), n(p.quadril.y), n(p.quadril.z)], ombro: [n(at.RightArm.y / a), n(at.RightArm.z / a)], mao: [n(at.RightHand.y / a), n(at.RightHand.z / a)], cabeca: n(at.Head.y / a), saia: b.skin.userData.saia, tronco: Object.values(b.corpo.tronco).map((x) => n(x / a)), preso: Object.entries(b.poses).filter(([, P]) => P.preso > 0.012).map(([k, P]) => k + ' ' + Math.round(P.preso * 100)) }; }
+await send('medidas.json', JSON.stringify(o)); await send('_fim', '');
+</script>

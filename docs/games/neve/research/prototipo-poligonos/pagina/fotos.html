@@ -1,0 +1,21 @@
+<!DOCTYPE html><meta charset="utf-8"><title>fotos</title><script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script type="module">
+// For fotografar.py. quem=feiticeira:casca:lanca,cavaleiro::machado:escudoTorre (person : outfit : weapon : shield), each in its eight poses.
+const ask = new URLSearchParams(location.search), send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b });
+window.onerror = (e) => send('erro.txt', String(e)); window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const THREE = await import('three'), { pessoa, NOMES } = await import('./bonecos.js'), { luzes, revela, viva } = await import('./luz.js'), { CRIATURAS, criatura, congelado } = await import('./criaturas.js');
+const S = Number(ask.get('lado') ?? 620), renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(S, S, false); renderer.setClearColor(ask.get('fundo') ?? '#96a5b0'); revela(renderer);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(22, 1, 0.1, 50); luzes(scene);
+const GELO = !!ask.get('gelo');
+for (const pedido of (ask.get('quem') ?? 'feiticeira,cavaleiro').split(',')) {
+	const [quem, traje, arma, escudo] = pedido.split(':'), b = quem === 'lobo' ? await (await import('./lobo.js')).lobo() : CRIATURAS[quem] ? await criatura(quem, { arma: arma || undefined, escudo: escudo || undefined }) : GELO ? await congelado(quem, traje || undefined, { arma: arma || undefined, escudo: escudo || undefined }) : await pessoa(quem, traje || undefined);
+	if (CRIATURAS[quem] || GELO) b.root.rotation.y = Math.PI; if (arma && !CRIATURAS[quem] && !GELO) b.arma(arma, escudo); if (ask.get('elmo')) b.usa('elmo', ask.get('elmo')); if (ask.get('nu')) for (const o of Object.values(b.itens)) o.visible = false; scene.add(b.root);
+	const poses = ask.get('poses') === 'todas' ? Object.keys(b.poses) : (ask.get('poses')?.split('.') ?? NOMES).filter((n) => b.poses[n]), n = ask.get('descanso') ? 4 : poses.length, C = Math.min(Number(ask.get('colunas') ?? 4), n), Z = Number(ask.get('perto') ?? Math.max(1, b.alto / 1.6, (b.largo ?? 0) / 1.45)), c = document.createElement('canvas'); c.width = S * C; c.height = S * Math.ceil(n / C); const g = c.getContext('2d'), turn = (Number(ask.get('giro') ?? 0) * Math.PI) / 180;
+	const foto = (i) => { renderer.render(scene, cam); g.drawImage(viva(renderer.domElement), (i % C) * S, Math.floor(i / C) * S); };
+	// As in the game: seen from the side, 7 degrees from above.
+	if (ask.get('descanso')) { b.corpo.rested(); b.root.updateMatrixWorld(true); [30, 90, 0, -60].forEach((a, i) => { const r = (a * Math.PI) / 180; cam.position.set(Math.sin(Math.PI / 2 - r) * 5, 1.3, Math.sin(r) * 5); cam.lookAt(0, b.alto * 0.52, 0); foto(i); }); }
+	else poses.forEach((n, i) => { b.poe(b.poses[n]); cam.position.set(0.1 + Math.sin(turn) * 6 * Z, 0.8 * Z + 0.55, Math.cos(turn) * 6 * Z); cam.lookAt(CRIATURAS[quem] ? -0.05 : 0.1, b.alto * Number(ask.get('mira') ?? 0.56), 0); foto(i); });
+	await send(`${[quem, traje, arma, escudo].filter(Boolean).join('-')}${ask.get('nome') ?? ''}.jpg`, await new Promise((k) => c.toBlob(k, 'image/jpeg', 0.9))); scene.remove(b.root);
+}
+await send('_fim', '');
+</script>

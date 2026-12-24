@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset="utf-8"><title>As mãos</title><script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script type="module">
+// The hands of whoever has none of our fists: in each of their gestures. so=invernia,gargula_de_gelo
+const ask = new URLSearchParams(location.search), send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b });
+window.onerror = (e) => send('erro.txt', String(e)); window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const THREE = await import('three'), { CRIATURAS } = await import('./criaturas.js'), { pessoa } = await import('./bonecos.js'), { luzes, revela } = await import('./luz.js');
+const L = 260, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), cena = new THREE.Scene(), quem = ask.get('so').split(','); r.setSize(L, L, false); r.setClearColor('#96a5b0'); revela(r); luzes(cena);
+const folha = Object.assign(document.createElement('canvas'), { width: L * 8, height: L * quem.length }), x = folha.getContext('2d');
+for (const [l, id] of quem.entries()) {
+	const c = CRIATURAS[id], b = await pessoa(id, 'unico', { nu: true, me: { ...c.gente, trajes: { unico: { arquivo: id, ...c.gente.roupa } }, arma: 'gestos' } }); cena.add(b.root); const P = { ...b.poses.golpe };
+	['aberta', 'ordem', 'palma', 'aponta', 'aberta', 'garra', 'pede', 'fecha'].forEach((k, i) => { b.poe({ ...P, maoD: k, maoE: k }); const h = b.bones[i > 5 || i < 4 ? 'RightHand' : 'LeftHand'].getWorldPosition(new THREE.Vector3()), a = [0, 0, 0, 90, 0, 90, 0, -80][i] * Math.PI / 180, cam = new THREE.PerspectiveCamera(14, 1, 0.1, 30); h.x += 0.06 * b.alto; cam.position.set(h.x + Math.sin(a) * 2.6 * b.alto / 1.6, h.y + 0.3, h.z + Math.cos(a) * 2.6 * b.alto / 1.6); cam.lookAt(h); r.render(cena, cam); x.drawImage(r.domElement, i * L, l * L); x.fillStyle = '#fff'; x.fillText(`${id} ${k}`, i * L + 4, l * L + 12); });
+	cena.remove(b.root);
+}
+await send('maos.jpg', await new Promise((k) => folha.toBlob(k, 'image/jpeg', 0.9))); await send('_fim', '');
+</script>

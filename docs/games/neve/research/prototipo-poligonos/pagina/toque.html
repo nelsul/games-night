@@ -1,0 +1,10 @@
+<!DOCTYPE html><meta charset="utf-8"><title>toque</title><script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script type="module">
+// What is under a dot of a picture made by fotos.html: fotografar.py pagina=toque quem=person:outfit:weapon pose=golpe x=0.61 y=0.69 (parts of the picture; relatorio/toque.json)
+const ask = new URLSearchParams(location.search), send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b }); window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const THREE = await import('three'), { pessoa } = await import('./bonecos.js'), [q, t, a] = ask.get('quem').split(':'), b = await pessoa(q, t), cam = new THREE.PerspectiveCamera(22, 1, 0.1, 50), s = b.skin, p = s.geometry.attributes.position, { skinIndex: si, skinWeight: sw } = s.geometry.attributes, rest = Array.from({ length: p.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(s.bindMatrix));
+b.arma(a); b.poe(b.poses[ask.get('pose')]); cam.position.set(0.1, 1.35, 6); cam.lookAt(0.1, b.alto * 0.56, 0); cam.updateMatrixWorld(); s.computeBoundingSphere?.();
+const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(Number(ask.get('x')) * 2 - 1, 1 - Number(ask.get('y')) * 2), cam); s.material.side = THREE.DoubleSide;
+const name = (i) => s.skeleton.bones[i].name.replace(/^mixamorig:?/, '');
+await send('toque.json', JSON.stringify(r.intersectObject(s, false).slice(0, 5).map((h) => ({ longe: +h.distance.toFixed(3), cantos: [h.face.a, h.face.b, h.face.c].map((i) => ({ lugar: rest[i].toArray().map((x) => +x.toFixed(3)), peso: [0, 1, 2, 3].filter((j) => sw.getComponent(i, j) > 0.02).map((j) => name(si.getComponent(i, j)) + ' ' + sw.getComponent(i, j).toFixed(2)).join(', ') })) })), null, 1)); await send('_fim', '');
+</script>

@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset="utf-8"><title>exame dos fixos</title><base href="/prototipo-molde/pagina/">
+<script type="module">
+const send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b });
+window.onerror = (e) => send('erro.txt', String(e)); window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const { montaFixo, FIXOS } = await import('/prototipo-molde/raw/fixo.js'), ms = {};
+// each outfit bare, with everything on, and with each piece alone
+for (const quem of Object.keys(FIXOS)) for (const [traje, q] of [['a', ''], ['a', 'elmo luvas botas'], ['b', ''], ['b', 'elmo luvas botas'], ['a', 'elmo'], ['b', 'luvas'], ['b', 'botas']]) { const r = await montaFixo({ quem, traje, elmo: q.includes('elmo'), luvas: q.includes('luvas'), botas: q.includes('botas'), armas: Object.keys(FIXOS[quem].armas) }), n = `${quem}-${traje}${q ? '-' + (q.includes(' ') ? 'tudo' : q) : ''}`; ms[n] = Math.round(r.ms); await send(n + '.png', await new Promise((k) => r.canvas.toBlob(k, 'image/png'))); }
+await send('tempos.json', JSON.stringify(ms)); await send('_fim', '');
+</script>

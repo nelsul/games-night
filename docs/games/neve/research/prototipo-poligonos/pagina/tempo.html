@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset="utf-8"><title>tempo</title><script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script type="module">
+// What dressing somebody for the first time costs, step by step: fotografar.py pagina=tempo
+const send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b }); window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const THREE = await import('three'), { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { pessoa } = await import('./bonecos.js'), { luzes, revela } = await import('./luz.js'), linhas = [], agora = () => performance.now();
+const r = new THREE.WebGLRenderer({ antialias: true }), cena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50); r.setSize(800, 800); revela(r); luzes(cena); cam.position.set(0, 1, 5); r.render(cena, cam);
+for (const [q, t, f] of [['cavaleiro', 'couro', 'cavaleiro-couro'], ['feiticeira', 'geada', 'feiticeira-geada'], ['mago', 'inverno', 'mago-inverno']]) {
+	const dado = await (await fetch(`pecas/${f}.glb`)).arrayBuffer(); let a = agora(); await new GLTFLoader().parseAsync(dado, ''); const ler = agora() - a; a = agora(); const img = new Image(); img.src = `pecas/${f}.webp`; await img.decode(); const abrir = agora() - a;
+	a = agora(); const b = await pessoa(q, t); const montar = agora() - a; cena.add(b.root); a = agora(); r.initTexture(b.skin.material.map); r.getContext().finish(); const enviar = agora() - a; a = agora(); r.render(cena, cam); r.getContext().finish(); linhas.push({ f, vertices: b.skin.geometry.attributes.position.count, ler, abrir, montar, enviar, desenhar: agora() - a }); cena.remove(b.root);
+}
+await send('tempo.json', JSON.stringify(linhas.map((l) => Object.fromEntries(Object.entries(l).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v]))), null, 1)); await send('_fim', '');
+</script>

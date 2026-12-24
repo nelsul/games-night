@@ -1,0 +1,121 @@
+<!doctype html><meta charset="utf-8"><title>O que o jogo mostra dos modelos</title>
+<script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script type="module">
+// The pictures the game shows of the models, large, to be made small by ferramentas/icones.py (relatorio/jogo-*.webp):
+// fotografar.py pagina=jogo so=armas | so=barda | so=trajes:barda   (a person: their head and the whole of them; trajes: each outfit)
+const send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b });
+window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const [so, quem] = (new URLSearchParams(location.search).get('so') ?? 'armas').split(':');
+const THREE = await import('three');
+const { pessoa, GENTE, ARMAS, ESCUDOS } = await import('./bonecos.js');
+const { luzes, revela, viva } = await import('./luz.js');
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+const cena = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(16, 1, 0.1, 60);
+revela(r);
+r.setClearColor(0, 0);
+luzes(cena);
+const foto = async (nome, w, h, meio, alto, acima = 0.05) => {
+	r.setSize(w, h, false);
+	cam.aspect = w / h;
+	const d = alto / 2 / Math.tan((8 * Math.PI) / 180);
+	cam.position.set(meio.x, meio.y + d * acima, meio.z + d);
+	cam.lookAt(meio);
+	cam.updateProjectionMatrix();
+	r.render(cena, cam);
+	viva(r.domElement);
+	await send(`jogo-${nome}.webp`, await new Promise((k) => r.domElement.toBlob(k, 'image/webp', 0.97)));
+};
+if (so === 'armas') {
+	for (const [n, x] of [...Object.entries(ARMAS), ...Object.entries(ESCUDOS)]) {
+		const o = x.faz();
+		const escudo = n in ESCUDOS;
+		const corda = !!o.userData.corda;
+		const giro = new THREE.Group();
+		giro.add(o);
+		if (x.par && x.par !== 'escudo') { // two of them, crossed
+			const outro = x.faz();
+			o.rotation.set(0, 0.3, 0.62);
+			outro.rotation.set(0, -0.3, -0.62);
+			outro.position.z = -0.06;
+			giro.add(outro);
+		} else {
+			o.rotation.y = escudo ? -1.15 : x.livro ? -0.35 : x.vira === 'garfo' ? -1.3 : x.vira === 'topo' ? 0.9 : 0.3;
+			giro.rotation.z = escudo || corda || x.livro ? 0 : x.chaves === ARMAS.sineta_de_capela.chaves ? -0.3 : n.startsWith('alaude') ? -0.45 : -0.76;
+		}
+		if (corda) o.userData.corda(V(-0.36, 0, 0));
+		if (n === 'turibulo') giro.rotation.z = Math.PI + 0.12; // it hangs
+		else if (/^sine?ta_|^sino_/.test(n)) giro.rotation.z = Math.PI - 0.42; // the mouth down
+		// A long shaft would be a scratch in so small a picture: it is made shorter, and its head keeps its shape.
+		const [de, ate, quanto] = n === 'lanca_da_promessa' ? [-0.7, 0.68, 0.42] : n === 'lanca_do_passo' ? [-0.7, 0.66, 0.42] : n === 'lanca_de_colheita' ? [-0.7, 0.7, 0.42] : n === 'lanca_de_caca' ? [-0.7, 0.86, 0.4] : x.chaves === ARMAS.cajado_de_ambar.chaves ? [-0.58, n === 'bordao_de_peregrino' ? 0.36 : 0.4, 0.45] : [0, 0, 1];
+		if (quanto < 1) {
+			giro.rotation.z = 0;
+			const r0 = o.rotation.y;
+			o.rotation.y = 0;
+			o.updateMatrixWorld(true);
+			const v = V();
+			o.traverse((m) => {
+				if (!m.isMesh) return;
+				const p = m.geometry.attributes.position;
+				const volta = m.matrixWorld.clone().invert();
+				for (let i = 0; i < p.count; i++) {
+					v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+					const meio = Math.min(Math.max(v.y, de), ate);
+					v.y = ate + (v.y - Math.max(v.y, de) + (Math.max(v.y, ate) - ate)) + (meio - ate) * quanto;
+					v.applyMatrix4(volta);
+					p.setXYZ(i, v.x, v.y, v.z);
+				}
+				m.geometry.computeBoundingBox();
+			});
+			o.rotation.y = r0;
+			giro.rotation.z = -0.76;
+		}
+		cena.add(giro);
+		const b = new THREE.Box3().setFromObject(giro);
+		const t = b.getSize(V());
+		await foto('arma-' + n, 576, 576, b.getCenter(V()), Math.max(t.x, t.y) * 1.08, 0.08);
+		cena.remove(giro);
+	}
+} else if (so === 'trajes') {
+	for (const [t, x] of Object.entries(GENTE[quem].trajes)) {
+		const b = await pessoa(quem, t);
+		b.usa('arma', null);
+		b.usa('escudo', null);
+		b.usa('luz', null);
+		b.poe({ ...b.poses.vence, cara: undefined });
+		b.root.rotation.y = -0.4;
+		cena.add(b.root);
+		b.root.updateMatrixWorld(true);
+		await foto(`traje-${quem}-${t}`, 576, 576, V(0, b.alto * 0.52, 0), b.alto * 1.1);
+		cena.remove(b.root);
+	}
+} else {
+	const b = await pessoa(so, Object.keys(GENTE[so].trajes)[0]);
+	b.poe({ ...b.poses.pronto, cara: undefined });
+	b.root.rotation.y = -0.62;
+	cena.add(b.root);
+	b.root.updateMatrixWorld(true);
+	const h = b.bones.Head.getWorldPosition(V());
+	h.y += b.alto * 0.1;
+	const guarda = [b.itens.arma, b.itens.escudo, b.itens.luz].filter(Boolean);
+	for (const o of guarda) o.visible = false;
+	b.root.rotation.y = -0.62;
+	b.root.updateMatrixWorld(true);
+	const cab = b.bones.Head.getWorldPosition(V());
+	cab.y += b.alto * 0.085;
+	await foto('rosto-' + so, 704, 704, cab, b.alto * 0.44, 0.02);
+	for (const o of guarda) o.visible = true;
+	if (b.itens.escudo) { // held lower and wider than in a fight, or it would hide the face
+		const P = { ...b.poses.pronto, cara: undefined };
+		P.ln = [P.ln[0] - 0.02, P.ln[1] - 0.2, P.ln[2] - 0.16];
+		b.root.rotation.y = 0;
+		b.root.updateMatrixWorld(true);
+		b.poe(P);
+		b.root.rotation.y = -0.62;
+	}
+	b.root.updateMatrixWorld(true);
+	await foto('elenco-' + so, 1400, 1400, V(0, b.alto * 0.62, 0), b.alto * 1.75, 0.03);
+}
+await send('_fim', '');
+</script>

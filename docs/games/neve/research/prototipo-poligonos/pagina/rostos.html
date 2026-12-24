@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset="utf-8"><title>rostos de frente</title><script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script type="module">
+// Every face seen straight from the front, without light: what the expressions are painted on. fotografar.py pagina=rostos [so=barda]
+const ask = new URLSearchParams(location.search), send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b }); window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const THREE = await import('three'), { pessoa, GENTE, ROSTO } = await import('./bonecos.js'), S = 1024, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), cena = new THREE.Scene(); r.setSize(S, S, false); r.setClearColor('#8f8d88');
+for (const [q, g] of Object.entries(GENTE)) for (const [t, x] of Object.entries(g.trajes)) {
+	if (ask.get('so') && q !== ask.get('so')) continue; let b; try { b = await pessoa(q, t, { nu: true }); } catch { continue; }
+	b.corpo.rested(); b.root.updateMatrixWorld(true); const lado = ROSTO.lado * b.alto, y = b.rosto.y, c = new THREE.OrthographicCamera(-lado / 2, lado / 2, lado / 2, -lado / 2, 0.1, 20); c.position.set(5, y, b.rosto.z); c.lookAt(0, y, b.rosto.z);
+	b.skin.material = new THREE.MeshBasicMaterial({ map: b.skin.material.map }); for (const o of Object.values(b.itens)) o.visible = false; cena.add(b.root); r.render(cena, c); await send(`frente-${x.arquivo}.png`, await new Promise((k) => r.domElement.toBlob(k))); cena.remove(b.root);
+}
+await send('_fim', '');
+</script>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Oficina em 3D</title>
+<meta name="claude:search" content="Oficina em 3D de Antes da Neve: troque a roupa, o cabelo e a cor do cabelo de um herói em 3D, e veja a luta dele contra um lobo em 3D, ao lado dos dois pintados no jogo hoje.">
+<style>
+:root { --wood: #2b1f1a; --ink: #f6e9cd; --line: rgba(214,170,98,.4); --brass: #d6aa62; }
+* { box-sizing: border-box; margin: 0; } html, body { height: 100%; }
+body { background: var(--wood); color: var(--ink); font: 16px/1.4 'Avenir Next', 'Segoe UI', system-ui, sans-serif; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
+#palco { position: relative; background: #cfc3a8 url(cena/combate-1.webp) center 62% / cover; overflow: hidden; touch-action: none; cursor: grab; } #palco:active { cursor: grabbing; }
+#palco canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#conta { position: absolute; left: 12px; top: calc(10px + env(safe-area-inset-top)); background: rgba(43,31,26,.82); padding: 4px 11px; border-radius: 8px; font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none; }
+nav { border-top: 2px solid var(--brass); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); display: grid; gap: 9px; justify-items: center; }
+.fila { display: flex; gap: 8px; max-width: 100%; overflow-x: auto; scrollbar-width: none; } .fila::-webkit-scrollbar { display: none; }
+.grupo { display: flex; gap: 6px; flex: none; align-items: center; } .grupo + .grupo { border-left: 1px solid var(--line); padding-left: 10px; margin-left: 4px; }
+button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: linear-gradient(#4d3930, #38281f); color: inherit; font: 600 15px 'Avenir Next', 'Segoe UI', system-ui, sans-serif; cursor: pointer; }
+button[aria-pressed=true] { border-color: var(--brass); background: linear-gradient(#7a4e25, #5b3818); } button.forte { background: linear-gradient(#c8642b, #96421a); font-weight: 700; }
+button.cor { width: 44px; padding: 0; } button.cor i { display: block; width: 24px; height: 24px; border-radius: 50%; margin: auto; border: 1px solid rgba(255,255,255,.35); } button.cor[aria-pressed=true] i { outline: 2px solid var(--brass); outline-offset: 3px; }
+button:focus-visible { outline: 2px solid #f0a35e; outline-offset: 2px; }
+@media (min-width: 1560px) { nav { grid-template-columns: auto auto; justify-content: center; column-gap: 26px; } }
+@media (max-height: 560px) { nav { gap: 6px; padding-top: 7px; } }
+</style>
+<script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+</head>
+<body><main id="palco"><canvas id="c3"></canvas><canvas id="c2" hidden></canvas><div id="conta">Carregando…</div></main><nav id="barra"></nav><script type="module" src="oficina.js"></script></body>
+</html>

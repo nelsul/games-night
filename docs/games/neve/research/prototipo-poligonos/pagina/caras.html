@@ -1,0 +1,14 @@
+<!DOCTYPE html><meta charset="utf-8"><title>caras</title><script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script type="module">
+// Every expression on every outfit of somebody, close and from two sides: fotografar.py pagina=caras so=cacador
+const ask = new URLSearchParams(location.search), send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b }); window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const THREE = await import('three'), { pessoa, GENTE, CARAS } = await import('./bonecos.js'), { luzes, revela, viva } = await import('./luz.js');
+const S = 230, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), cena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(14, 1, 0.1, 50); r.setSize(S, S, false); r.setClearColor('#96a5b0'); revela(r); luzes(cena);
+const quem = ask.get('so'), trajes = Object.keys(GENTE[quem].trajes), c = Object.assign(document.createElement('canvas'), { width: S * 10, height: S * trajes.length }), g = c.getContext('2d', { willReadFrequently: true });
+for (const [i, t] of trajes.entries()) {
+	const b = await pessoa(quem, t); cena.add(b.root);
+	for (const [j, cara] of ['', ...CARAS].entries()) for (const [k, giro] of [0.15, -0.95].entries()) { b.poe({ ...b.poses.vence, cara }); const h = b.bones.Head.getWorldPosition(new THREE.Vector3()); h.y += b.alto * 0.08; const f = new THREE.Vector3(1, 0, 0).applyQuaternion(b.bones.Head.getWorldQuaternion(new THREE.Quaternion())); void f; const a = Math.PI / 2 - 1.36 + giro; cam.position.set(h.x + Math.sin(a) * 2, h.y + 0.12, h.z + Math.cos(a) * 2); cam.lookAt(h); r.render(cena, cam); g.drawImage(r.domElement, (j * 2 + k) * S, i * S); }
+	cena.remove(b.root);
+}
+await send(`caras-3d-${quem}.jpg`, await new Promise((k) => viva(c).toBlob(k, 'image/jpeg', 0.92))); await send('_fim', '');
+</script>

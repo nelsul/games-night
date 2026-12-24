@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>As armas, uma a uma</title>
+<script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script type="module">
+// Every weapon by itself, for an examination: fotografar.py pagina=armas
+try {
+	const THREE = await import('three'), { luzes, revela } = await import('./luz.js'), { ARMAS, ESCUDOS } = await import('./bonecos.js'), A = Object.fromEntries(Object.entries({ ...ARMAS, ...ESCUDOS }).map(([k, v]) => [k, v.faz]));
+	const S = 400, C = 7, nomes = Object.keys(A);
+	const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(S, S); r.setClearColor('#98a5b0'); revela(r);
+	const cena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 0.1, 50); luzes(cena);
+	const c = Object.assign(document.createElement('canvas'), { width: S * C, height: S * Math.ceil(nomes.length / C) }), g = c.getContext('2d');
+	nomes.forEach((n, i) => {
+		const o = A[n](); if (o.userData.corda) o.userData.corda(new THREE.Vector3(-0.36, 0, 0)); o.rotation.set(0, ESCUDOS[n] ? -1.05 : ARMAS[n].vira === 'garfo' ? -Math.PI / 2 + 0.35 : n.startsWith('alaude') ? 0.2 : 0.35, 0); cena.add(o);
+		const b = new THREE.Box3().setFromObject(o), m = b.getCenter(new THREE.Vector3()), t = b.getSize(new THREE.Vector3()), d = (Math.max(t.x, t.y) * 0.56) / Math.tan((10 * Math.PI) / 180);
+		if (t.y > 1) { o.rotation.z = -0.7; b.setFromObject(o); b.getCenter(m); }
+		cam.position.set(m.x, m.y + 0.12 * d, m.z + d); cam.lookAt(m); r.render(cena, cam); g.drawImage(r.domElement, (i % C) * S, Math.floor(i / C) * S); g.fillStyle = '#fff'; g.font = '24px system-ui'; g.fillText(`${n} · ${r.info.render.triangles}`, (i % C) * S + 14, Math.floor(i / C) * S + 32); cena.remove(o);
+	});
+	await fetch('/armas.jpg', { method: 'POST', body: await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.93)) });
+} catch (e) { await fetch('/erro.txt', { method: 'POST', body: String(e?.stack ?? e) }); }
+await fetch('/_fim', { method: 'POST' });
+</script>

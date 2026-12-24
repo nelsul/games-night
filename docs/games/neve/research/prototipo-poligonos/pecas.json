@@ -1,0 +1,1527 @@
+{
+ "frases": {
+  "jogo": "The look of a late-1990s Japanese console role-playing game with simple real-time 3D characters: a low-polygon model with few, big, clear shapes and hand-painted textures. Storybook proportions: the whole figure is only three and a half heads tall, with a big head, a small compact body, short legs, very large closed hands and very large shoes; limbs that widen towards the hands and feet. The face is simple and painted flat on the head: big expressive eyes, a tiny nose, a small mouth. All detail (seams, folds, buckles, soft shading from above) is painted into the texture with visible warm brush work. There are no black outlines and no cel shading. Rich, warm, slightly faded colors.",
+  "vistas": "A turnaround sheet for a 3D modeler: the very same figure painted four times in one single row, all four exactly the same size, aligned on the same invisible top and bottom lines, with wide empty gaps between them so that nothing touches. From left to right: 1) seen exactly from the front; 2) seen exactly from the left side in pure profile, the nose pointing to the left edge of the picture; 3) seen exactly from behind; 4) seen exactly from the right side in pure profile, the nose pointing to the right edge of the picture. In all four the same neutral pose: upright, legs a little apart, both arms straight and held away from the body at forty-five degrees, both hands closed in loose round fists, head level, mouth closed, eyes open. Straight orthographic views, no perspective, no tilt. Flat even light, no cast shadows.",
+  "nada": "Fully transparent background, no ground, no shadow, no letters, no numbers, no frames, no weapons, nothing in the hands.",
+  "par": "The SECOND picture is another character of the same game, already done: match its proportions, its way of modeling and painting, its size in the picture and the arrangement of the four views exactly.",
+  "mesma": "The FIRST picture is this very character, already done, in other clothes. Keep the same person exactly: the same head, face, expression, eyes, ears, hair with every lock and braid in the same place, skin, neck, hand size, body proportions, height, size in the picture, pose and arrangement of the four views. Only what is worn below the chin changes: the old clothes are gone completely, nothing of them is left.",
+  "criatura": "The look of a late-1990s Japanese console role-playing game with simple real-time 3D characters: a low-polygon model with few, big, clear shapes, modeled in big flat facets, with hand-painted textures. All detail (seams, folds, fur, soft shading from above) is painted into the texture with visible warm brush work. There are no black outlines and no cel shading. Rich, warm, slightly faded colors. The SECOND picture is a character of the same game, already done: match its way of modeling and painting exactly, but not what it shows.",
+  "gente": "Storybook proportions, those of the SECOND picture: the whole figure is only three and a half heads tall, with a big head, a small compact body, short legs, very large hands closed in loose round fists and very large feet or shoes; limbs that widen towards the hands and feet.",
+  "refaz": "The FIRST picture is the creature as it is drawn today: keep what it is, its colors and everything that makes it known, but redesign it completely in that look.",
+  "quatro": "A turnaround sheet for a 3D modeler: one and the same animal painted four times in one single row, all four at exactly the same scale, their feet on the same invisible line, with wide empty gaps between them so that nothing touches. From left to right: 1) seen exactly from the front; 2) seen exactly from its left side in pure profile, its nose pointing to the left edge of the picture; 3) seen exactly from behind; 4) seen exactly from its right side in pure profile, its nose pointing to the right edge of the picture. Straight orthographic views, no perspective, no tilt. Flat even light, no cast shadows.",
+  "patas": "In all four the same neutral pose: standing square on four straight legs, the four feet well apart from each other, head level and forward, the tail hanging clear of the legs, the mouth a little open so that the lower jaw is clearly separate from the upper one. Storybook proportions: a big head, a compact body, strong rather short legs that widen to large feet.",
+  "asas": "In all four the same neutral pose: standing upright on two legs a little apart, head level and forward, beak closed, both wings held half open to the sides, clear of the body and of the legs, the same on both sides. Storybook proportions: a big head, a compact body, few and very big solid feathers.",
+  "limpo": "Fully transparent background, no ground, no shadow, no letters, no numbers, no frames, no weapons, nothing in the hands."
+ },
+ "pecas": [
+  {
+   "id": "feiticeira",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-feiticeira"
+   ],
+   "text": "{vistas} {jogo} The figure is the sorceress of the picture, redesigned with those proportions: an oval-faced young woman with warm light-brown skin, amber eyes and long pointed ears; very long, thick, wavy dark brown hair, shown as five or six big solid locks that fall down her back to the waist, one thick braid in front of the near ear; a short round cape of big overlapping copper-colored leaves on the shoulders; a deep teal robe with wide sleeves with gold hems, a broad ochre sash with one hanging end, the robe opening like a bell down to the ankles in one closed solid shape; big round dark brown leather boots; dark red gloves. No hat. {nada}"
+  },
+  {
+   "id": "cenario",
+   "size": "2K",
+   "ratio": "16:9",
+   "refs": [],
+   "text": "A background for a late-1990s Japanese console role-playing game: a pre-rendered fixed-camera scene, richly detailed, as an early computer rendering painted over by hand, warm and a little grainy. The small square of a mountain village on a late autumn afternoon with the first snow lying in thin patches on roofs and window sills. In the middle, a little to the right, an old timber-framed inn with a steep shingled roof and a big bronze bell hanging in an open wooden gable above the door, lit windows, a round carved wooden sign without letters, firewood and barrels along the wall. To the left, a narrow lane with leaning houses and a stone well; behind the roofs, a snowy mountain under a pale gold and violet sky, smoke from the chimneys. The camera stands at the height of a person's chest and looks slightly down. The lower half of the picture is an open, flat, empty square of worn cobblestones with a few orange leaves and small patches of snow, seen in clear perspective, where characters will be placed: nothing stands on it. No people, no animals, no text, no letters."
+  },
+  {
+   "id": "cavaleiro",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-cavaleiro",
+    "feiticeira"
+   ],
+   "text": "{vistas} {jogo} {par} The figure is the man of the FIRST picture, redesigned with those proportions: a broad, stout, barrel-shaped mountain man, nearly as wide as he is tall, with a big square head, short dark brown hair brushed back, thick brows, gray eyes, a broad nose and a huge dark brown beard shown as one big solid shape that ends in two short thick braids with iron rings; a few flat patches of gray stone on his forehead and one cheekbone; a gray chain mail shirt with short sleeves, over it a brick-red tabard to the knees with a cream emblem of three mountain peaks, a wide dark belt with an iron buckle, thick padded ochre sleeves, very large steel gauntlets, dark trousers and very large steel-capped boots. No helmet. {nada}"
+  },
+  {
+   "id": "lobo_vistas",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "feiticeira"
+   ],
+   "text": "A turnaround sheet for a 3D modeler: one and the same wolf painted four times in one single row, all four at exactly the same scale, their paws on the same invisible line, with wide empty gaps between them so that nothing touches. From left to right: 1) seen exactly from the front; 2) seen exactly from its left side in pure profile, its nose pointing to the left edge of the picture; 3) seen exactly from behind; 4) seen exactly from its right side in pure profile, its nose pointing to the right edge of the picture. In all four the same neutral pose: standing square on four straight legs, a little apart, head level and forward, tail hanging down behind in a gentle curve, jaws a little open so that the lower jaw is clearly separate. Straight orthographic views, no perspective, no tilt. Flat even light, no cast shadows. {jogo} The picture given shows a character of the same game: match its way of modeling in big flat facets and its way of painting exactly. The wolf is the enemy of that game: storybook proportions, a very big head with a broad muzzle and big pointed ears, a huge thick ruff of fur around neck and chest made of a few big pointed solid locks, a compact body, strong rather short legs that widen to very large paws, a big bushy tail like one solid pointed brush. Pale cream-white fur with cool gray-blue shadows on back, ears and tail, dark gray nose and lips, a few big simple teeth, narrow glowing amber eyes under heavy brows: fierce, but fit for a story for young people. {nada}"
+  },
+  {
+   "id": "feiticeira-casca",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "feiticeira"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears a light forest armor made for moving, with no skirt or robe: a fitted moss-green padded tunic that ends at the top of the thighs, over it a breastplate of three or four big overlapping plates of dark carved wood, like thick bark, held by copper rivets; on each shoulder one big bark plate edged with copper; a wide brown leather belt with a round copper buckle; close-fitting dark brown trousers; bark plates on the shins over tall soft brown leather boots with thick soles; dark green leather gloves with bark plates on the forearms. {nada}"
+  },
+  {
+   "id": "feiticeira-geada",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "feiticeira"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears the heavy ceremonial armor of a winter sorceress: a pale silver-blue steel breastplate of a few big facets with a dark blue stone in the middle; large smooth rounded steel shoulder plates; a thick collar of white fur around the neck; under it a deep midnight-blue long coat that opens like a bell down to the shins in one closed solid shape with a wide silver hem, wide silver-blue steel plates hanging over the hips; long steel gauntlets; steel boots with rounded toes. {nada}"
+  },
+  {
+   "id": "cavaleiro-placas",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "cavaleiro"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a full suit of heavy plate armor: dark gray steel in a few big facets with broad bronze edges; a round barrel-like breastplate with an embossed bronze bell in the middle; huge rounded shoulder plates of two layers; a skirt of four wide steel plates that ends above the knee over a short dark red cloth; a broad brown belt with a bronze buckle; very large steel gauntlets that cover the closed hands; steel knee plates and shin plates; very large plated steel boots. No helmet. {nada}"
+  },
+  {
+   "id": "cavaleiro-couro",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "cavaleiro"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a light mountain hunter's outfit: a thick mantle of dark brown bear fur over both shoulders, shown as a few big pointed solid locks; a sleeveless dark pine-green padded coat to the middle of the thighs, crossed on the chest by two wide brown leather straps with an iron ring in the middle; cream linen sleeves rolled above the elbow and bare strong forearms with brown leather bracers; bare hands; a wide leather belt with two pouches; ochre-brown trousers; tall boots of brown leather with a thick fur edge at the top. {nada}"
+  },
+  {
+   "id": "cacador",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "feiticeira"
+   ],
+   "text": "{vistas} {jogo} The picture is another character of the same game, already done: match its proportions, its way of modeling and painting, its size in the picture and the arrangement of the four views exactly, but the person is somebody else entirely, with another face, hair, build and clothes. The figure is a hunter of the marsh people: a grown man of about thirty-five, lean and wiry with wide shoulders and a long neck, clearly an adult: gray-blue skin, a long angular face with high cheekbones, a strong straight nose and a firm square jaw, a short silver-white beard along the jaw and chin, narrow pale golden eyes under straight heavy silver brows, a thin dark scar across one cheek, a calm hard look, round human ears; thick silver-white hair combed back into one short knot behind the head, with two big pointed solid locks falling beside the temples; a deep hood of dark plum-colored wool lying down around the neck and shoulders as one big soft shape that ends in a short cape with a zigzag edge; a slate-gray padded leather jerkin that closes at the side with three bone buttons and ends at the hips; a mustard-yellow sash; long dark gray sleeves; on the left forearm a wide brown leather archer's guard; brown fingerless leather gloves; slim dark plum trousers; tall wrapped gray-brown boots with big rounded toes. No hat, no quiver, no bags. {nada}"
+  },
+  {
+   "id": "rosto-feiticeira-firme",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-feiticeira"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now determined and ready to fight: the brows pulled down and together, the eyes a little narrowed and fixed straight ahead, the teeth clenched and showing between tight lips."
+  },
+  {
+   "id": "rosto-feiticeira-grito",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-feiticeira"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now a loud battle shout: the mouth wide open with the upper teeth and the tongue showing, the brows pulled down hard, the eyes wide open and fierce."
+  },
+  {
+   "id": "rosto-feiticeira-dor",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-feiticeira"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now hurt by a heavy blow: both eyes squeezed tightly shut, the inner ends of the brows raised, the mouth twisted open in a grimace with clenched teeth."
+  },
+  {
+   "id": "rosto-feiticeira-alegria",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-feiticeira"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now overjoyed after a victory: a broad open smile that shows the upper teeth, the cheeks raised, bright eyes a little narrowed by the smile, the brows relaxed and high."
+  },
+  {
+   "id": "rosto-cavaleiro-firme",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-cavaleiro"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now determined and ready to fight: the brows pulled down and together, the eyes a little narrowed and fixed straight ahead, the teeth clenched and showing between tight lips."
+  },
+  {
+   "id": "rosto-cavaleiro-grito",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-cavaleiro"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now a loud battle shout: the mouth wide open with the upper teeth and the tongue showing, the brows pulled down hard, the eyes wide open and fierce."
+  },
+  {
+   "id": "rosto-cavaleiro-dor",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-cavaleiro"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now hurt by a heavy blow: both eyes squeezed tightly shut, the inner ends of the brows raised, the mouth twisted open in a grimace with clenched teeth."
+  },
+  {
+   "id": "rosto-cavaleiro-alegria",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-cavaleiro"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now overjoyed after a victory: a broad open smile that shows the upper teeth, the cheeks raised, bright eyes a little narrowed by the smile, the brows relaxed and high."
+  },
+  {
+   "id": "rosto-cacador-firme",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-cacador"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now determined and ready to fight: the brows pulled down and together, the eyes a little narrowed and fixed straight ahead, the teeth clenched and showing between tight lips."
+  },
+  {
+   "id": "rosto-cacador-grito",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-cacador"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now a loud battle shout: the mouth wide open with the upper teeth and the tongue showing, the brows pulled down hard, the eyes wide open and fierce."
+  },
+  {
+   "id": "rosto-cacador-dor",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-cacador"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now hurt by a heavy blow: both eyes squeezed tightly shut, the inner ends of the brows raised, the mouth twisted open in a grimace with clenched teeth."
+  },
+  {
+   "id": "rosto-cacador-alegria",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-cacador"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now overjoyed after a victory: a broad open smile that shows the upper teeth, the cheeks raised, bright eyes a little narrowed by the smile, the brows relaxed and high."
+  },
+  {
+   "id": "rosto-besteiro-firme",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-besteiro"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now determined and ready to fight: the brows pulled down and together, the eyes a little narrowed and fixed straight ahead, the teeth clenched and showing between tight lips."
+  },
+  {
+   "id": "rosto-besteiro-grito",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-besteiro"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now a loud battle shout: the mouth wide open with the upper teeth and the tongue showing, the brows pulled down hard, the eyes wide open and fierce."
+  },
+  {
+   "id": "rosto-besteiro-dor",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-besteiro"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now hurt by a heavy blow: both eyes squeezed tightly shut, the inner ends of the brows raised, the mouth twisted open in a grimace with clenched teeth."
+  },
+  {
+   "id": "rosto-besteiro-alegria",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-besteiro"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now overjoyed after a victory: a broad open smile that shows the upper teeth, the cheeks raised, bright eyes a little narrowed by the smile, the brows relaxed and high."
+  },
+  {
+   "id": "rosto-cavaleira-firme",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-cavaleira"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now determined and ready to fight: the brows pulled down and together, the eyes a little narrowed and fixed straight ahead, the teeth clenched and showing between tight lips."
+  },
+  {
+   "id": "rosto-cavaleira-grito",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-cavaleira"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now a loud battle shout: the mouth wide open with the upper teeth and the tongue showing, the brows pulled down hard, the eyes wide open and fierce."
+  },
+  {
+   "id": "rosto-cavaleira-dor",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-cavaleira"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now hurt by a heavy blow: both eyes squeezed tightly shut, the inner ends of the brows raised, the mouth twisted open in a grimace with clenched teeth."
+  },
+  {
+   "id": "rosto-cavaleira-alegria",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-cavaleira"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now overjoyed after a victory: a broad open smile that shows the upper teeth, the cheeks raised, bright eyes a little narrowed by the smile, the brows relaxed and high."
+  },
+  {
+   "id": "rosto-curandeira-firme",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-curandeira"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now determined and ready to fight: the brows pulled down and together, the eyes a little narrowed and fixed straight ahead, the teeth clenched and showing between tight lips."
+  },
+  {
+   "id": "rosto-curandeira-grito",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-curandeira"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now a loud battle shout: the mouth wide open with the upper teeth and the tongue showing, the brows pulled down hard, the eyes wide open and fierce."
+  },
+  {
+   "id": "rosto-curandeira-dor",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-curandeira"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now hurt by a heavy blow: both eyes squeezed tightly shut, the inner ends of the brows raised, the mouth twisted open in a grimace with clenched teeth."
+  },
+  {
+   "id": "rosto-curandeira-alegria",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-curandeira"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now overjoyed after a victory: a broad open smile that shows the upper teeth, the cheeks raised, bright eyes a little narrowed by the smile, the brows relaxed and high."
+  },
+  {
+   "id": "rosto-mago-firme",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-mago"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now determined and ready to fight: the brows pulled down and together, the eyes a little narrowed and fixed straight ahead, the teeth clenched and showing between tight lips."
+  },
+  {
+   "id": "rosto-mago-grito",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-mago"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now a loud battle shout: the mouth wide open with the upper teeth and the tongue showing, the brows pulled down hard, the eyes wide open and fierce."
+  },
+  {
+   "id": "rosto-mago-dor",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-mago"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now hurt by a heavy blow: both eyes squeezed tightly shut, the inner ends of the brows raised, the mouth twisted open in a grimace with clenched teeth."
+  },
+  {
+   "id": "rosto-mago-alegria",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-mago"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now overjoyed after a victory: a broad open smile that shows the upper teeth, the cheeks raised, bright eyes a little narrowed by the smile, the brows relaxed and high."
+  },
+  {
+   "id": "rosto-monge-firme",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-monge"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now determined and ready to fight: the brows pulled down and together, the eyes a little narrowed and fixed straight ahead, the teeth clenched and showing between tight lips."
+  },
+  {
+   "id": "rosto-monge-grito",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-monge"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now a loud battle shout: the mouth wide open with the upper teeth and the tongue showing, the brows pulled down hard, the eyes wide open and fierce."
+  },
+  {
+   "id": "rosto-monge-dor",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-monge"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now hurt by a heavy blow: both eyes squeezed tightly shut, the inner ends of the brows raised, the mouth twisted open in a grimace with clenched teeth."
+  },
+  {
+   "id": "rosto-monge-alegria",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-monge"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now overjoyed after a victory: a broad open smile that shows the upper teeth, the cheeks raised, bright eyes a little narrowed by the smile, the brows relaxed and high."
+  },
+  {
+   "id": "rosto-barda-firme",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-barda"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now determined and ready to fight: the brows pulled down and together, the eyes a little narrowed and fixed straight ahead, the teeth clenched and showing between tight lips."
+  },
+  {
+   "id": "rosto-barda-grito",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-barda"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now a loud battle shout: the mouth wide open with the upper teeth and the tongue showing, the brows pulled down hard, the eyes wide open and fierce."
+  },
+  {
+   "id": "rosto-barda-dor",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-barda"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now hurt by a heavy blow: both eyes squeezed tightly shut, the inner ends of the brows raised, the mouth twisted open in a grimace with clenched teeth."
+  },
+  {
+   "id": "rosto-barda-alegria",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-barda"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now overjoyed after a victory: a broad open smile that shows the upper teeth, the cheeks raised, bright eyes a little narrowed by the smile, the brows relaxed and high."
+  },
+  {
+   "id": "rosto-tanque-firme",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-tanque"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now determined and ready to fight: the brows pulled down and together, the eyes a little narrowed and fixed straight ahead, the teeth clenched and showing between tight lips."
+  },
+  {
+   "id": "rosto-tanque-grito",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-tanque"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now a loud battle shout: the mouth wide open with the upper teeth and the tongue showing, the brows pulled down hard, the eyes wide open and fierce."
+  },
+  {
+   "id": "rosto-tanque-dor",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-tanque"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now hurt by a heavy blow: both eyes squeezed tightly shut, the inner ends of the brows raised, the mouth twisted open in a grimace with clenched teeth."
+  },
+  {
+   "id": "rosto-tanque-alegria",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "frente-tanque"
+   ],
+   "text": "This picture is the head of a character of a video game, seen straight from the front: a simple 3D model with a painted texture. Paint exactly the same picture again, so exactly that the two could be laid one over the other: the same framing, size and position, the same head shape, hair, ears, beard, skin color, marks, clothes, painting style, flat even light and plain gray background. Change one thing only, the expression of the face, which is now overjoyed after a victory: a broad open smile that shows the upper teeth, the cheeks raised, bright eyes a little narrowed by the smile, the brows relaxed and high."
+  },
+  {
+   "id": "barda",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "feiticeira"
+   ],
+   "text": "{vistas} {jogo} The picture is another character of the same game, already done: match its proportions, its way of modeling and painting, its size in the picture and the arrangement of the four views exactly, but the person is somebody else entirely, with another face, hair, build and clothes. The figure is a traveling bard of the feathered people: a lively grown woman of about twenty-eight with deep brown skin, round cheeks, large hazel eyes, a broad nose and full lips in a small confident smile. Instead of hair she has a crest of big overlapping feathers, ochre at the root and teal at the tips, swept back from the forehead to the nape as six or seven big solid pointed shapes; three small ochre feathers behind each round ear. She wears a short fitted plum-red jacket with brass buttons and wide turned-back cuffs over a cream blouse, a striped ochre and teal scarf tied around the waist with one hanging end, mustard-yellow trousers to below the knee, thick cream stockings, tall soft brown boots with turned-down tops, and brown fingerless gloves. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "curandeira",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "feiticeira"
+   ],
+   "text": "{vistas} {jogo} The picture is another character of the same game, already done: match its proportions, its way of modeling and painting, its size in the picture and the arrangement of the four views exactly, but the person is somebody else entirely, with another face, hair, build and clothes. The figure is a village healer: a sturdy, warm woman of about sixty with light olive skin, a round face with laugh lines, soft brown eyes under thick gray brows, a rounded nose and rosy cheeks; thick silver-gray hair gathered in one big round solid bun at the back of the head, with two short solid locks in front of the round ears. She wears a cream linen dress that opens like a bell down to the ankles in one closed solid shape, over it a long sage-green apron with two big pockets with small bundles of herbs painted in them, a dark green knitted shawl around the shoulders held by a round bronze brooch, rolled sleeves, brown leather boots with thick soles. Bare hands. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "tanque",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "cavaleiro"
+   ],
+   "text": "{vistas} {jogo} The picture is another character of the same game, already done: match its proportions, its way of modeling and painting, its size in the picture and the arrangement of the four views exactly, but the person is somebody else entirely, with another face, hair, build and clothes. The figure is a guardian of the mountain people: a very broad, massive, strong woman of about forty, nearly as wide as she is tall, with tan skin, a big square face, a strong jaw, a flat nose, small dark eyes under heavy black brows and a calm stubborn look; flat patches of gray stone on her chin and on one side of her forehead; black hair shaved close above the ears, with one very thick braid that starts on top of the head and falls behind to the nape as one big solid shape. No beard. She wears a thick quilted gray-brown padded coat to the knees, a wide heavy leather belt with two big iron rings, one very large round iron plate on the left shoulder held by a leather strap across the chest, a short leather apron in front, thick brown leather mitts, dark trousers and very large boots studded with iron. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "mago",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "feiticeira"
+   ],
+   "text": "{vistas} {jogo} The picture is another character of the same game, already done: match its proportions, its way of modeling and painting, its size in the picture and the arrangement of the four views exactly, but the person is somebody else entirely, with another face, hair, build and clothes. The figure is an old scholar of the marsh people: a tall, thin, dignified man of about seventy-five with smooth gray-blue skin, a long narrow face with hollow cheeks, a long thin nose, heavy eyelids and pale lilac eyes; completely bald, with three small dark blue dots painted in a row up the middle of the forehead; a long narrow straight beard the color of pale gray-green lichen that falls from the chin alone to the chest in one solid tapering shape, no moustache; long ears with round tips. He wears a slate-blue robe with wide sleeves that opens like a bell down to the ankles in one closed solid shape, over it a sleeveless pale gray long vest open in front, a high stiff standing collar, a belt of thick knotted ochre cords with hanging ends, and plain dark felt boots. Bare hands. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "cavaleira",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "feiticeira"
+   ],
+   "text": "{vistas} {jogo} The picture is another character of the same game, already done: match its proportions, its way of modeling and painting, its size in the picture and the arrangement of the four views exactly, but the person is somebody else entirely, with another face, hair, build and clothes. The figure is a lancer of the wheat fields: a tall, athletic, upright woman of about thirty-two with very dark brown skin, high cheekbones, almond-shaped dark eyes, a straight broad nose, full lips and a serene proud look; very short tightly curled black hair that sits on the head like a smooth rounded cap; small round golden earrings; one eyebrow split by a tiny scar. She wears a sleeveless vest of overlapping ochre-brown leather scales to the hips over a royal-blue tunic that ends at the middle of the thighs, a cream scarf wound around the neck, a brown belt with a round golden buckle, cream trousers, brown leather guards on forearms and shins, brown gloves and brown boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "besteiro",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "feiticeira"
+   ],
+   "text": "{vistas} {jogo} The picture is another character of the same game, already done: match its proportions, its way of modeling and painting, its size in the picture and the arrangement of the four views exactly, but the person is somebody else entirely, with another face, hair, build and clothes. The figure is a woodsman of the antlered people: a wiry man of about forty with tan freckled skin, a long face with a pointed chin, narrow green eyes, a long nose, a crooked friendly half smile, long pointed ears; short messy copper-red hair in a few big pointed solid tufts, thick copper sideburns that reach the jaw; above the forehead two short brown antlers like little branches with two points each, one copper leaf on each. He wears a dark green sleeveless leather vest with four big flat pockets, closed by wooden toggles, over a rust-orange shirt with rolled sleeves, a wide belt, brown trousers, cream cloth wraps around the lower legs, sturdy brown ankle boots, one long brown leather guard on the left forearm and brown fingerless gloves. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "monge",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "cavaleiro"
+   ],
+   "text": "{vistas} {jogo} The picture is another character of the same game, already done: match its proportions, its way of modeling and painting, its size in the picture and the arrangement of the four views exactly, but the person is somebody else entirely, with another face, hair, build and clothes. The figure is a healer monk of the feathered people: a big, calm, heavy man of about fifty with a soft round belly and medium brown skin, a round face, half-closed amber eyes, a small hooked nose and a gentle closed mouth; completely bald; instead of a beard a thick ruff of white and gray owl feathers grows around his jaw and neck as one big soft solid shape with a scalloped edge; his eyebrows are two long white feathers that point outward. He wears a warm ochre-brown monk's habit with wide sleeves that opens like a bell down to the ankles in one closed solid shape, a thick dark red cord around the belly with two hanging tassels, a short brown shoulder cape with a zigzag edge, and simple brown boots. Bare hands. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "feiticeira-viagem",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "feiticeira"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears a thick cream wool poncho with a broad ochre zigzag border that covers the shoulders and ends above the waist, a rust-red wool dress to the knees in one closed solid shape with a brown belt, dark brown leggings, brown boots with a thick fur edge, and ochre knitted mittens. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "feiticeira-brasas",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "feiticeira"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears a legendary robe of embers: a charcoal-black robe with wide sleeves that opens like a bell down to the ankles in one closed solid shape, all its hems painted in a glowing gradient from dark red to bright orange as if the cloth were smoldering, a high collar of big overlapping dark red leaves, a wide golden belt with a round orange stone, golden bands around the wrists over black gloves, and black boots with golden toes. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "cavaleiro-escamas",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "cavaleiro"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a coat of big overlapping rounded iron scales, blue-green like a fish, that ends at the middle of the thighs, over a dark gray padded shirt with long sleeves, two wide leather straps over the shoulders, a broad leather belt with a bronze fish-shaped buckle, brown leather gauntlets, dark trousers and big leather boots with iron toes. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "cavaleiro-sino",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "cavaleiro"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a legendary suit of ancient bronze armor: warm golden bronze plates in a few big facets, green with age in the hollows, a breastplate rounded like a bell with a raised rim at the bottom, huge round shoulder plates each shaped like half a bell, a skirt of bronze plates over deep blue cloth, bronze gauntlets that cover the closed hands, bronze shin plates and large bronze boots; thin pale blue lines like frost are painted in the engravings. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "cacador-junco",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "cacador"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a short shaggy cape of dry golden-green reeds around the shoulders, shown as a few big layered solid pieces, over an olive-green shirt with long sleeves, a rope belt with a small gourd, gray-brown trousers rolled below the knee, cloth wraps on the shins, soft dark boots, and brown fingerless gloves. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "cacador-enguia",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "cacador"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a fitted armor of smooth shiny dark teal eel leather in broad overlapping bands across chest, belly and shoulders, edged with pale yellow stitching, a black leather belt with a bone buckle, dark teal leather guards on forearms and thighs, black trousers and high dark teal boots, black gloves. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "cacador-carapaca",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "cacador"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a heavy armor made from the shell of a giant marsh turtle: a big rounded chest and back shell of brown-green six-sided plates with moss painted in the grooves, two large domed shell plates on the shoulders, a skirt of four hanging shell plates over dark green cloth, shell plates on forearms and shins held by leather straps, brown gloves and heavy brown boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "cacador-bruma",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "cacador"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a legendary hunter's outfit of mist: a pale silver-lilac mantle around the shoulders with a deep hood lying down behind, its lower edge fading to white like fog, held by a silver crescent moon; under it a fitted dark indigo leather suit with thin silver seams, a silver belt, silver-gray guards on forearms and shins with a swirl engraved, dark indigo gloves and boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "barda-festa",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "barda"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears a festival costume: a bright teal bodice laced in front with gold cord over a white blouse with big puffed sleeves gathered at the elbow, a wide knee-length skirt of red, ochre and teal panels in one closed solid shape with a row of tiny golden bells painted along the hem, white stockings, red ankle boots and thin golden bracelets. Bare hands. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "barda-saltimbanco",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "barda"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears a fitted armored vest to the hips, divided into quarters of dark red and ochre with rows of round brass rivets, large pointed padded shoulder caps in the opposite colors, long cream sleeves, a wide black belt, one trouser leg dark red and the other ochre, black leather forearm guards, black gloves and pointed black boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "barda-latao",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "barda"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears a heavy armor of polished brass: a breastplate and shoulder plates made of big overlapping metal feathers, a short skirt of long brass feathers over dark plum cloth, brass guards on forearms and shins shaped like folded wings, dark plum sleeves and trousers, brown leather gloves and brass-toed boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "barda-alvorada",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "barda"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears a legendary outfit of the dawn: a large mantle of long feathers on the shoulders that goes from white near the neck through gold to coral pink at the tips, a fitted white coat to the knees, open in front, embroidered with golden rays, a golden sash, white trousers, golden guards on forearms, white gloves and high white boots with golden soles. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "curandeira-colheita",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "curandeira"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears harvest clothes: a wheat-yellow dress to the ankles that opens like a bell in one closed solid shape with a broad embroidered band of red poppies above the hem, a white blouse with rolled sleeves, a brown laced bodice, a woven straw-colored shawl crossed on the chest, and wooden-soled brown shoes. Bare hands. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "curandeira-boticaria",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "curandeira"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears an apothecary's long coat of thick bottle-green leather, buttoned from the neck to the waist and falling to the shins in one closed solid shape, with a wide brown leather bandolier across the chest that holds six little colored glass bottles, padded shoulders, turned-back cuffs with brass buttons, a brown belt with a flat pouch, brown gloves and tall brown boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "curandeira-misericordia",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "curandeira"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears the armor of the hospital order: a smooth breastplate and round shoulder plates of white enameled steel with golden edges and a golden bell in the middle of the chest, under it a long cream skirt that opens like a bell down to the shins in one closed solid shape with a wide gold hem, two white steel plates over the hips, white steel gauntlets and white steel boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "curandeira-prata",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "curandeira"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears a legendary dress of the silver bell: midnight-blue velvet that opens like a bell down to the ankles in one closed solid shape, embroidered with small silver stars that grow denser toward the hem, a wide silver collar that covers the shoulders like a flat ring with little silver bells hanging from its edge, wide sleeves with silver cuffs, a silver belt with a round white stone, dark blue gloves and silver shoes. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "tanque-peles",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "tanque"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears mountain furs: a thick sleeveless vest of long gray-white goat fur shown as a few big pointed solid locks, open in front over a brick-red woolen tunic to the thighs, bare strong arms with wide brown leather bands around the wrists, a broad belt with a carved bone buckle, dark brown trousers and big fur boots tied with leather cords. Bare hands. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "tanque-elos",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "tanque"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears a heavy coat of very thick iron chain mail with big visible rings that ends at the knees, over a rust-colored padded shirt with long sleeves, a dark leather harness with four wide straps over chest and shoulders with an iron ring in the middle, iron knee caps, thick dark leather gloves with iron knuckles, dark trousers and big iron-toed boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "tanque-muralha",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "tanque"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears a gigantic suit of dark iron plate built like a fortress: a breastplate of big rectangular iron blocks with visible bolts, enormous square shoulder plates with a row of battlements like a castle wall, a skirt of thick rectangular plates over dark red cloth, very large square gauntlets that cover the closed hands, square knee and shin plates and huge iron boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "tanque-granito",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "tanque"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears a legendary armor of living stone: big irregular slabs of pale gray granite over chest, shoulders, hips, forearms and shins, fitted together like a dry stone wall, with glowing amber light painted in the cracks between them, patches of green moss on the shoulders, dark brown leather under the slabs, stone gauntlets and huge stone boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "mago-estudo",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "mago"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a comfortable study robe of thick cream-colored wool with a wide shawl collar of dark brown fur, falling to the ankles in one closed solid shape, blue ink stains painted on the cuffs, tied with a broad ochre cloth belt with a small bottle of ink and a rolled parchment tucked in it, brown fingerless gloves and soft brown felt slippers with upturned toes. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "mago-astronomo",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "mago"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears an astronomer's long quilted coat of deep night blue that falls to the shins in one closed solid shape, with golden constellations of dots and lines embroidered all over it, a high collar, golden buttons down the front, padded shoulders with a golden sun on one and a silver moon on the other, dark blue gloves and black boots with golden buckles. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "mago-mare",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "mago"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears an armor of tarnished pewter plates engraved with waves: a narrow breastplate, layered shoulder plates like shells, long forearm guards, over a sea-green robe that opens like a bell down to the ankles in one closed solid shape with a pale foam-white hem, a belt of round pewter discs, gray leather gloves and pewter-toed boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "mago-inverno",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "mago"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a legendary robe of winter: snow-white heavy cloth that opens like a bell down to the ankles in one closed solid shape and turns to deep ice blue at the hem, the hem and the wide sleeves edged with long solid icicle points, a tall stiff collar like a fan of clear blue ice behind the neck, a silver chain with a big pale blue crystal on the chest, silver gloves and silver boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "cavaleira-batedora",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "cavaleira"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears a scout's outfit: a sand-colored short leather jacket with a high collar, closed by a diagonal row of straps, a long terracotta-red scarf wound around the neck and hanging on the chest, dark brown fitted trousers with leather patches on the knees, a thin double belt with a small pouch, tan fingerless gloves and tall tan riding boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "cavaleira-brigantina",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "cavaleira"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears a royal-blue armored coat to the middle of the thighs covered with neat rows of small golden rivets, with a split in front and wide steel plates on the shoulders with golden edges, a white wheat ear embroidered on the chest, a brown sword belt, cream sleeves, steel forearm guards, dark blue trousers, steel knee plates, brown gloves and brown boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "cavaleira-trigal",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "cavaleira"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears a full suit of elegant honey-gold steel plate: a fitted breastplate with a big engraved sheaf of wheat, pointed layered shoulder plates like husks of grain, a skirt of long narrow golden plates over royal-blue cloth, golden gauntlets that cover the closed hands, golden thigh, knee and shin plates and pointed golden boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "cavaleira-meiodia",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "cavaleira"
+   ],
+   "text": "{vistas} {jogo} {mesma} She now wears a legendary armor of noon light: smooth ivory-white plates with broad bright golden edges, a golden sun with straight rays in the middle of the breastplate, shoulder plates shaped like three golden rays each, a knee-length white cloth skirt split in front with a golden sun pattern along the hem, ivory gauntlets, ivory thigh and shin plates and ivory boots with golden toes. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "besteiro-folhagem",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "besteiro"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a camouflage cape of big mixed autumn leaves, green, yellow and brown, around the shoulders and upper arms, shown as a few big overlapping solid layers, over a dark brown long-sleeved shirt, a rope belt, moss-green trousers, soft leather shoes laced up to the knee and green fingerless gloves. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "besteiro-javali",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "besteiro"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears an armor of thick dark boar hide: a black-brown leather breastplate with a strip of stiff bristles across the shoulders, two curved ivory boar tusks crossed on the chest, one bristly shoulder pad on each side, a heavy belt with a tooth-shaped buckle, rust-colored sleeves, hide guards on forearms and shins, dark gloves, dark trousers and heavy black boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "besteiro-tronco",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "besteiro"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a heavy armor carved from a hollow oak: a barrel-like wooden breastplate with growth rings painted in the middle, big rounded shoulder pieces of bark with small orange mushrooms on them, a skirt of thick wooden slats over dark green cloth, wooden forearm and shin guards held by ropes, brown gloves and thick wooden-soled boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "besteiro-cobre",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "besteiro"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a legendary armor of living copper: bright polished copper plates shaped like big curling leaves over chest, shoulders, hips, forearms and shins, with turquoise-green patina painted in every fold, thin copper vines winding around the arms over a dark green suit, a copper belt with a green stone, dark green gloves and copper boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "monge-peregrino",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "monge"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a pilgrim's outfit: a sleeveless off-white tunic to the knees in one closed solid shape crossed by a wide faded saffron-orange sash over one shoulder, bare strong arms with off-white cloth wound around the forearms, a rope belt with three small wooden beads, saffron-orange trousers gathered at the ankle and simple brown sandals over cloth wraps. Bare hands. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "monge-claustro",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "monge"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a thick quilted winter coat of dark plum-purple wool with a diamond pattern, that closes across the chest with four wooden toggles and falls to the knees in one closed solid shape, with a broad woven ochre and teal border along the hem and the cuffs and a high padded collar, no fur anywhere, round padded shoulders, a wide teal cloth sash instead of a belt, dark gray mittens, dark gray trousers and big ochre felt boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "monge-bronze",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "monge"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears an armor made from a great temple bell: a round bronze breastplate like the body of a bell around his whole belly with raised bands and small round knobs, dome-shaped bronze shoulder plates, a skirt of curved bronze plates over dark red cloth, bronze rings around the forearms, bronze shin plates, dark red sleeves, brown gloves and heavy bronze-toed boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "monge-coruja",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "monge"
+   ],
+   "text": "{vistas} {jogo} {mesma} He now wears a legendary habit of the night owl: deep midnight-blue cloth with wide sleeves that opens like a bell down to the ankles in one closed solid shape, a very large mantle of white and silver-gray owl feathers over shoulders and chest with dark tips, a big round silver moon disc hanging on the belly from a silver chain, silver cuffs, dark blue gloves and silver-gray boots. No hat, no helmet. {nada}"
+  },
+  {
+   "id": "espantalho_torto",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-espantalho_torto",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} {refaz} The figure is a crooked living scarecrow: a big round burlap sack head with two round black button eyes and a wide stitched smile, a battered brown pointed hat with a broken brim, a thick collar of straw around the neck; a patched faded-blue farmer's shirt tied with a rope, straw sticking out at the cuffs in a few big solid tufts, large mitten-like hands of bundled straw, patched brown trousers, and big round bundles of straw tied with rope instead of shoes. One shoulder a little higher than the other. No wooden cross behind it, no pole. {limpo}"
+  },
+  {
+   "id": "salteador",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-salteador",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} {refaz} The figure is a highway robber: a wiry young man in a dark green pointed hood, a brick-red scarf that hides his nose and mouth and hangs down in front, sharp brown eyes under messy dark hair, a patched olive quilted jacket, a leather strap with two pouches across the chest, a wide belt, brown trousers, cloth wraps around the shins, brown gloves and heavy brown boots. {limpo}"
+  },
+  {
+   "id": "ceifador_de_palha",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-ceifador_de_palha",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} {refaz} The figure is the giant straw reaper, a guardian of the wheat fields: a massive, towering giant made only of bundles of golden straw bound with thick ropes, very broad shoulders with big straw tufts, huge arms and huge straw fists, thick legs like sheaves of wheat; a wide old straw hat with a torn dark red ribbon, and under it no face, only a deep dark hollow with two small glowing ember eyes. Imposing and heavy. {limpo}"
+  },
+  {
+   "id": "carvoeiro_renegado",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-carvoeiro_renegado",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} {refaz} The figure is a renegade charcoal burner: a broad strong man with a black beard and soot on his face, hard dark eyes with a faint ember glow, a black hood with a short shoulder cape, a cream shirt with rolled sleeves stained with soot, a long dark brown leather apron, dark trousers, thick black gloves and heavy boots wrapped with leather straps. {limpo}"
+  },
+  {
+   "id": "cogumelo_andante",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-cogumelo_andante",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} {refaz} The figure is a grumpy walking mushroom: a short fat cream-colored body like a round pear, with short thick arms ending in round fists and short thick legs with round feet; on top, instead of hair, a huge red cap with a few big cream spots, wider than the body, thick and rounded, with painted gills underneath; the face is on the body right under the cap: two small dark annoyed eyes under heavy lids and a small frown. Only two heads tall. {limpo}"
+  },
+  {
+   "id": "cavaleiro_afogado",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-cavaleiro_afogado",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} {refaz} The figure is a drowned knight: a heavy suit of old plate armor of big simple plates, gray-green steel eaten by orange rust, thick green moss and hanging water weeds on the shoulders and the helmet; a closed round helmet with a dark slit in which two pale green lights glow; torn dark cloth hanging from the waist, very large gauntlets, very large steel shoes. Nobody inside. {limpo}"
+  },
+  {
+   "id": "barqueiro",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-barqueiro",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} {refaz} The figure is the ferryman, a guardian of the marsh: a tall gaunt figure, five heads tall instead of three and a half, in a long soaked gray-green cloak that opens like a bell down to the ankles in one closed solid shape with a torn hem; a very wide flat conical straw hat, pale and old, and under it no face, only darkness with two faint pale-blue lights; a thick rope around the waist, wide sleeves, long pale gray hands closed in fists. Water weeds painted along the hem. No lantern, no oar. {limpo}"
+  },
+  {
+   "id": "gelido",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-gelido",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} {refaz} The figure is a frost brute: a hunched, very broad giant made of cut blocks of pale blue ice, huge shoulders with a few big icicles, very long thick arms with huge fists, short thick legs, a small head set low between the shoulders with a heavy brow, two glowing white-blue eyes and an icicle beard. Big flat facets like cut crystal, deep blue in the hollows, white frost on the upper edges. {limpo}"
+  },
+  {
+   "id": "rola_neve",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-rola_neve",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} {refaz} The figure is a big snow creature: a huge fat round body of packed snow like a giant snowball, with a wide neckless head that is only a smaller mound on top, two small black pebble eyes, a wide simple line of a mouth, short thick arms ending in round snow fists, short thick legs; a few dark stones and four or five short brown twigs stuck in its back and head. White with soft blue shadows. Only two and a half heads tall, friendly but heavy. {limpo}"
+  },
+  {
+   "id": "gargula_de_gelo",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-gargula_de_gelo",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} {refaz} The figure is an ice gargoyle: a crouching demon statue carved in blue ice, stocky and muscular, two short curved horns, long pointed ears, a frowning flat face with a heavy jaw and glowing white eyes, large clawed fists, large clawed feet, and two big bat wings of ice that stand open to the sides behind the shoulders, thick and solid, made of few big facets, clear of the arms. No tail. In all four views the wings are held in the same half-open position. {limpo}"
+  },
+  {
+   "id": "monge_oco",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-monge_oco",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} {refaz} The figure is a hollow monk: an empty dark gray hooded habit that stands by itself, a big deep pointed hood with nothing inside but darkness and two small cold blue lights, very wide sleeves, a lighter gray cord tied around the waist with two hanging ends, the robe opening like a bell down to the ground in one closed solid shape with a frayed hem dusted with frost; hands of dark smoky cloth closed in fists. No feet can be seen. {limpo}"
+  },
+  {
+   "id": "ceifeira_de_geada",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-ceifeira_de_geada",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} {refaz} The figure is the frost harvester, an omen of winter: a tall pale woman of ice, four and a half heads tall, with a calm cold face, closed pale lips and white-blue eyes, long straight white hair in a few big solid locks, a thick wreath of frozen golden wheat ears on her head and a collar of wheat around her shoulders; a long white dress with wide sleeves that opens like a bell down to the ground in one closed solid shape, pale blue in the hollows, frozen wheat painted along the hem. Bare pale hands. {limpo}"
+  },
+  {
+   "id": "dama_do_silencio",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-dama_do_silencio",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} {refaz} The figure is the lady of silence, an omen of winter: a tall slender ghostly lady, four and a half heads tall, in layered white and pale violet mourning clothes; a long thick veil that covers her head and falls over the shoulders to the waist as one solid smooth shape, open only in front, where the lower half of a pale face with closed lips shows and the eyes stay in the shadow of the veil; very wide sleeves, long pale violet hands, a wide sash; the robe opens like a bell down to the ground in one closed solid shape. {limpo}"
+  },
+  {
+   "id": "eco_da_bruma",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-eco_da_bruma",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} {refaz} The figure is an echo of the mist, a ghost: a floating empty hooded cloak of thick blue-gray mist, a big deep hood with only darkness and two pale round lights inside, very wide sleeves with hands of mist closed in fists; it has no legs: below the waist the cloak narrows into one thick tapering tail of mist that ends in a soft point near the ground. Blue-gray, lighter and more washed out towards the lower end. {limpo}"
+  },
+  {
+   "id": "nuno",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-folha"
+   ],
+   "text": "{vistas} The look of a late-1990s Japanese console role-playing game with simple real-time 3D characters: a low-polygon model with few, big, clear shapes, modeled in big flat facets, with hand-painted textures. All detail (seams, folds, fur, soft shading from above) is painted into the texture with visible warm brush work. There are no black outlines and no cel shading. Rich, warm, slightly faded colors. The picture is a character of the same game, already done: match its way of modeling and painting exactly, but not what it shows. Storybook proportions, those of the picture: the whole figure is only three and a half heads tall, with a big head, a small compact body, short legs, very large hands closed in loose round fists and very large feet or shoes; limbs that widen towards the hands and feet. The figure is an old archer who froze to death standing guard sixty years ago: a lean upright man of about eighty, with a long narrow face, hollow cheeks, a big straight nose, a short pointed white beard full of small icicles and long white hair tied behind; his skin is pale blue ice, but his eyes still glow softly with a warm amber light under thick white frosted brows. He wears worn hunter's clothes of long ago: a moss-green hooded cape with a pointed hem, the hood down on the shoulders, a brown leather jerkin, a wide belt, a leather guard on the left forearm, a small red scarf faded almost to pink, brown trousers, tall boots; everything on him is covered with frost, with thick pale blue ice on the shoulders, the hem of the cape and the boots, and a few big icicles. Dignified and sad, not a monster. {limpo}"
+  },
+  {
+   "id": "invernia",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-invernia",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} {refaz} The figure is the queen of winter: a tall, imposing, majestic woman of ice, five heads tall instead of three and a half, with a beautiful hard pale-blue face, glowing white eyes and closed lips; a tall crown of seven big ice spikes; an enormous mantle of ice and snow that rises behind the neck as a high collar of big sharp ice plates, covers the shoulders with thick white fur of snow and falls to the ground wide like a mountain, in one closed solid shape with a jagged hem of ice; a pale blue gown under it, long ice-blue hands. White, pale blue and deep blue in the hollows. {limpo}"
+  },
+  {
+   "id": "invernia_tormenta",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "invernia",
+    "ref-folha"
+   ],
+   "text": "{vistas} {criatura} {gente} The FIRST picture is the queen of winter of this game: this is the same woman later, when she has lost her mantle and the winter breaks out of her body. Keep her pale-blue face, but angry: brows drawn, glowing white eyes, the mouth open in a cry. Her crown is broken: three stumps of ice are left. Her long white hair stands out loose to the back and to the sides in six or seven big solid pointed locks like a blizzard. No mantle, no fur, no collar: a narrow torn gown of dark blue and ice, sharp at the hem, that opens a little down to the ankles in one closed solid shape; both forearms and hands are huge jagged clusters of blue ice crystals; a few big ice splinters break out of her shoulders and her back, and a deep blue light shines through cracks on her chest. Four and a half heads tall. {limpo}"
+  },
+  {
+   "id": "alvorada",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-folha"
+   ],
+   "text": "{vistas} The look of a late-1990s Japanese console role-playing game with simple real-time 3D characters: a low-polygon model with few, big, clear shapes, modeled in big flat facets, with hand-painted textures. All detail (seams, folds, fur, soft shading from above) is painted into the texture with visible warm brush work. There are no black outlines and no cel shading. Rich, warm, slightly faded colors. The picture is a character of the same game, already done: match its way of modeling and painting exactly, but not what it shows. Storybook proportions, those of the picture: the whole figure is only three and a half heads tall, with a big head, a small compact body, short legs, very large hands closed in loose round fists and very large feet or shoes; limbs that widen towards the hands and feet. The figure is the greatest mage of an old valley, after a thousand years in the ice: a tired woman of about fifty-five, four heads tall, with a broad human face, medium olive skin with a gray winter pallor, fine wrinkles around large tired gray eyes full of sorrow, a strong straight nose, round ears; short wavy hair cut at the jaw, gray and white with one wide rose-colored lock, parted in the middle, no crown, no hat; she wears a worn old robe the colors of dawn, rose at the shoulders turning to pale gold at the hem, with a wide short collar embroidered with a rising sun, broad sleeves, a simple rope belt, the robe opening like a bell down to the ankles in one closed solid shape; the lower part of the robe, the left arm and one side of the neck are still held by pale blue ice, and cracks of warm golden light run across that ice on her chest and arm. Bare hands, bare feet. Sad, gentle and worn out, not evil. {limpo}"
+  },
+  {
+   "id": "raposa_gatuna",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-raposa_gatuna",
+    "ref-folha"
+   ],
+   "text": "{quatro} {criatura} {refaz} The animal is a thief fox: a slim orange fox with a white chest, white cheeks, dark brown legs, big pointed ears, a sly look with narrow amber eyes, a huge bushy tail like one solid brush with a white tip, and a small tan pouch tied with a cord around its neck. {patas} {limpo}"
+  },
+  {
+   "id": "javali_ruivo",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-javali_ruivo",
+    "ref-folha"
+   ],
+   "text": "{quatro} {criatura} {refaz} The animal is a red wild boar: a heavy barrel-shaped body with a high back, rust-red bristles with a stiff mane of big solid tufts along the spine, a huge head with a long flat snout, two big curved ivory tusks, small angry eyes, pointed ears, short strong legs with dark hooves, a thin short tail. {patas} {limpo}"
+  },
+  {
+   "id": "lobo_de_cobre",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-lobo_de_cobre",
+    "ref-folha"
+   ],
+   "text": "{quatro} {criatura} {refaz} The animal is a copper wolf: copper-orange fur on the back, the head and the tail, cream on the chest, the belly and the muzzle, a huge thick ruff of fur around neck and chest made of a few big pointed solid locks, a very big head with a broad muzzle and big pointed ears, a few big simple teeth, narrow glowing amber eyes under heavy brows, strong legs with very large paws, a big bushy tail like one solid pointed brush with a dark tip. Fierce, but fit for a story for young people. {patas} {limpo}"
+  },
+  {
+   "id": "urso_sonolento",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-urso_sonolento",
+    "ref-folha"
+   ],
+   "text": "{quatro} {criatura} {refaz} The animal is a sleepy bear: a huge round light-brown bear standing on its four legs, with a big broad head, small round ears, half-closed sleepy eyes with heavy lids, a pale muzzle, very thick legs with very large paws and big dark claws, a tiny round tail, and a dozen orange and yellow autumn leaves stuck in the fur of its back. {patas} {limpo}"
+  },
+  {
+   "id": "velha_galhada",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-velha_galhada",
+    "ref-folha"
+   ],
+   "text": "{quatro} {criatura} {refaz} The animal is the old antlered one, guardian of the copper forest: an ancient, giant, majestic deer with a gray-brown coat gone pale with age on the muzzle and the chest, a long thick mane of fur under the neck, green moss growing on the shoulders and the back, tired wise dark eyes, long strong legs with big dark hooves, a short tail; and two enormous antlers like the thick branches of an old oak, spread wide to the sides and up, thick and solid with few big points, with a few big copper-colored leaves still hanging from them. {patas} {limpo}"
+  },
+  {
+   "id": "lince_das_neves",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-lince_das_neves",
+    "ref-folha"
+   ],
+   "text": "{quatro} {criatura} {refaz} The animal is a snow lynx: a strong, low cat with thick pale gray-white fur with a few big dark gray spots on the back and the legs, a broad round head with a big ruff of fur on the cheeks in two pointed solid locks on each side, black tufts on the tips of the tall ears, cold blue eyes, very large round paws, a short tail with a black tip. {patas} {limpo}"
+  },
+  {
+   "id": "uivante",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-uivante",
+    "ref-folha"
+   ],
+   "text": "{quatro} {criatura} {refaz} The animal is the howler, an omen of winter: a slender wolf made of wind and frozen cloud, pale blue-white, with a long narrow muzzle, long ears laid back, glowing white eyes, and a mane, a chest and a tail made of big torn ribbons of cloud that stream backwards in a few big solid pointed shapes, long thin legs that end in wisps; deep blue in the hollows. {patas} {limpo}"
+  },
+  {
+   "id": "corvo_do_restolho",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-corvo_do_restolho",
+    "ref-folha"
+   ],
+   "text": "{quatro} {criatura} {refaz} The animal is a stubble crow: a big stout black crow with a very big head, a thick strong dark gray beak, a clever bright eye with a pale ring, blue and violet light painted on the black feathers, thick dark gray legs with big claws, a short fan tail, and a golden ear of wheat tucked behind its head feathers. {asas} {limpo}"
+  },
+  {
+   "id": "garca_cinzenta",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-garca_cinzenta",
+    "ref-folha"
+   ],
+   "text": "{quatro} {criatura} {refaz} The animal is a gray heron: a tall blue-gray heron with a long S-shaped white neck with a line of dark spots down the front, a big head with a long, very thick, sharp yellow beak, a black crest feather that points backwards, a stern yellow eye, a mane of long pale feathers at the chest, long but thick gray-brown legs with big feet, wide wings with dark blue-gray tips. {asas} {limpo}"
+  },
+  {
+   "id": "coruja_palida",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-coruja_palida",
+    "ref-folha"
+   ],
+   "text": "{quatro} {criatura} {refaz} The animal is the pale owl, an omen of winter: a giant ghostly owl, very broad and round, with pale lilac-white feathers with small gray flecks, a huge round head with two tall ear tufts, a heart-shaped face with enormous glowing amber eyes and a small dark hooked beak, thick feathered legs with big dark claws, and huge broad wings. {asas} {limpo}"
+  },
+  {
+   "id": "sapo_boi",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-sapo_boi",
+    "ref-folha"
+   ],
+   "text": "{quatro} {criatura} {refaz} The animal is a giant bullfrog of the swamp: a huge fat olive-green toad with big round warts, a very wide mouth, a big pale yellow throat, two big golden eyes on top of the head, water weeds and two broken reeds lying on its back; it squats low with its belly close to the ground, the two short front legs straight and apart, the two thick back legs folded at the sides, big webbed toes, mouth closed. The same pose in all four views. {limpo}"
+  },
+  {
+   "id": "tecela_de_folhas",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "ref-tecela_de_folhas",
+    "ref-folha"
+   ],
+   "text": "{quatro} {criatura} {refaz} The animal is a leaf-weaver spider: a giant spider with a small dark brown head and body with four round shiny dark eyes in front and two short thick feelers, and a huge round abdomen covered with big overlapping autumn leaves, orange, red and gold, like the scales of a pine cone; eight thick dark brown legs with lighter bands, each one bent once upwards and then down to the ground, spread evenly, four on each side, all clear of each other. The body stands low. The same pose in all four views. {limpo}"
+  },
+  {
+   "id": "item-pedra_fria",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-itens"
+   ],
+   "text": "Prop art of a modern Japanese fantasy anime, 2D cel animation, clean dark brown outline a little thicker than usual, smooth flat colors with one soft shadow tone, muted pastel palette, even light, no text. The picture given shows other things of the same game: draw exactly the way they are drawn. One thing only, whole, large in the square, with a clear outline that reads even when it is tiny. Nothing loose around it: no sparks, no smoke, no snow. Fully transparent background, no ground, no shadow. The thing is: one single smooth rounded river stone of deep blue-gray, with a white frost bloom on its upper side and a pale blue crack that glows faintly."
+  },
+  {
+   "id": "item-tocha_da_promessa",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-itens"
+   ],
+   "text": "Prop art of a modern Japanese fantasy anime, 2D cel animation, clean dark brown outline a little thicker than usual, smooth flat colors with one soft shadow tone, muted pastel palette, even light, no text. The picture given shows other things of the same game: draw exactly the way they are drawn. One thing only, whole, large in the square, with a clear outline that reads even when it is tiny. Nothing loose around it: no sparks, no smoke, no snow. Fully transparent background, no ground, no shadow. The thing is: an old thick wooden torch lying on a clean diagonal from the lower left corner to the upper right corner, its head wrapped in cloth with a small steady orange flame, three faded ribbons of different colors tied below it."
+  },
+  {
+   "id": "gente-ferreira",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-cabecas"
+   ],
+   "text": "A portrait for a game: the head and shoulders of one single person, seen from the front and turned very slightly to one side, looking at whoever watches, the head large and exactly in the middle of the square. The FIRST picture shows heads of other people of this game, photographed from their 3D models: simple low-polygon models of a storybook, made of few, big, flat, clear facets with hand-painted textures; hair as a few big solid carved locks with flat faces; a big head with simple features, big expressive eyes, a tiny nose, a small mouth. It is a rendering of a 3D model, not a drawing: no outlines and no ink lines anywhere, not around the head, not inside it; no cel shading. Make this one exactly the same way, as if it came out of the same game, but it is somebody else. Fully transparent background, no frame, no text. An original character: a village blacksmith woman of about forty-five, big and strong, dark skin, short curly black hair going gray at the temples, a wide nose, a calm direct look, soot on her forehead; a thick brown leather apron over a rolled-up ochre shirt."
+  },
+  {
+   "id": "gente-estalajadeiro",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-cabecas"
+   ],
+   "text": "A portrait for a game: the head and shoulders of one single person, seen from the front and turned very slightly to one side, looking at whoever watches, the head large and exactly in the middle of the square. The FIRST picture shows heads of other people of this game, photographed from their 3D models: simple low-polygon models of a storybook, made of few, big, flat, clear facets with hand-painted textures; hair as a few big solid carved locks with flat faces; a big head with simple features, big expressive eyes, a tiny nose, a small mouth. It is a rendering of a 3D model, not a drawing: no outlines and no ink lines anywhere, not around the head, not inside it; no cel shading. Make this one exactly the same way, as if it came out of the same game, but it is somebody else. Fully transparent background, no frame, no text. An original character: an innkeeper of about fifty-five, round and rosy, light skin, a bald crown with a ring of ginger hair and big ginger sideburns, small merry eyes, a green striped waistcoat over a white shirt, a folded cloth over one shoulder."
+  },
+  {
+   "id": "gente-capelao",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-cabecas"
+   ],
+   "text": "A portrait for a game: the head and shoulders of one single person, seen from the front and turned very slightly to one side, looking at whoever watches, the head large and exactly in the middle of the square. The FIRST picture shows heads of other people of this game, photographed from their 3D models: simple low-polygon models of a storybook, made of few, big, flat, clear facets with hand-painted textures; hair as a few big solid carved locks with flat faces; a big head with simple features, big expressive eyes, a tiny nose, a small mouth. It is a rendering of a 3D model, not a drawing: no outlines and no ink lines anywhere, not around the head, not inside it; no cel shading. Make this one exactly the same way, as if it came out of the same game, but it is somebody else. Fully transparent background, no frame, no text. An original character: a young village chaplain of about thirty, thin, light brown skin, black hair cut in a straight fringe, big tired gentle eyes; a plain gray habit with a white collar and a small bronze bell on a cord around the neck."
+  },
+  {
+   "id": "cena-poster",
+   "size": "2K",
+   "ratio": "16:9",
+   "cheio": true,
+   "refs": [
+    "ref-cena-poster"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. The poster of the game: the very same valley, road and travelers of the picture given, but now a wall of ice is coming down the valley toward them. One wide view from behind three travelers who stand together on an autumn dirt road in the lower middle of the picture, a little larger than in the picture given: a tall woman in a teal robe with a long staff, a broad stout man with a round shield on his back, a woman with a short white bun and a small bronze hand bell. Around them everything is still golden autumn: wheat, copper-colored trees, warm evening light from the left. In front of them, across the whole width of the middle distance, the land turns suddenly white and blue: a clean jagged front of ice and frozen fields and frozen trees creeping toward them, with cold mist over it. Behind it rises one enormous snowy mountain, right in the middle, with a tiny bell tower on its top, and around the top a dark spiral of storm with one cold blue light in it. The bottom fifth of the picture is quiet dark ground. The three people are small, simply painted, seen from behind. No faces, no letters."
+  },
+  {
+   "id": "cena-historia-ataque",
+   "size": "2K",
+   "ratio": "16:9",
+   "cheio": true,
+   "refs": [
+    "ref-cena-trigal_de_baixo"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. The very same small farming village of the picture (thatched half-timbered houses, a little chapel with a bell, wheat fields), now at night and attacked by a cold that came months too early: seen closer, from the end of its street. Close view: the people large in the picture, as tall as the doors. On the right, in the middle of the street, five tall warriors made of dull blue ice, stiff, with old helmets, shields and spears, their eyes pale, walk toward the left out of a freezing white mist; everything they pass turns to ice: the house behind them, the fence and the wheat are already blue-white, with icicles. On the left, three villagers seen from behind stand against them with burning torches held high, others behind them run away, warm orange light on the walls and the ground around them. Snow falls out of a deep blue sky. No faces visible: the people are seen from behind. No blood, nobody hurt."
+  },
+  {
+   "id": "cena-historia-badalo",
+   "size": "2K",
+   "ratio": "16:9",
+   "cheio": true,
+   "refs": [
+    "ref-cena-abrigo_dos_cinco"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. Night in a small village bakery. The only light is the orange glow of a big brick bread oven with its iron door open, on the left. In the middle, seen from behind and a little from the side so that her face is not seen, a small bent old woman of eighty with a white bun and a knitted dark red shawl has pulled open the bottom drawer of a heavy old wooden dresser and holds out with both arms something long and heavy wrapped in a checked cloth: one end of it shows, the round iron ball of a big bell's clapper. Loaves on shelves, flour on a table, a small window with frost on the glass and blue night outside. One old woman only, nobody else."
+  },
+  {
+   "id": "cena-historia-promessa",
+   "size": "2K",
+   "ratio": "16:9",
+   "cheio": true,
+   "refs": [
+    "ref-cena-refugio_do_passo"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. Long ago, on the bare top of the highest mountain, before any tower was there. In the middle, large in the picture, half as tall as it, stands one lone woman, a mage, seen from behind, with long loose dark hair and a long wide robe in the colors of dawn, rose, peach and gold, her arms wide open: an enormous winter storm, a great spiral of snow, blue wind and ice filling the whole dark sky, is being drawn down into her chest, narrowing to a bright point. To both sides of her, lower and smaller, simple villagers of old times kneel in the snow with burning torches, seen from behind. Behind the storm, at the horizon, the first strip of a clear golden morning. Any people are small in the picture, simply painted, seen from behind or as dark shapes, their faces never visible. No blood, nobody hurt."
+  },
+  {
+   "id": "cena-historia-lenda",
+   "size": "2K",
+   "ratio": "16:9",
+   "cheio": true,
+   "refs": [
+    "ref-cena-refugio_do_passo"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. Night. One very wide view of one great snowy mountain, dark blue under a starry sky, with one long zigzag path that is seen whole, from the lower left corner to the top at the upper right. The path is told by the torches of those who climb it, big warm orange points of light that shine on the snow around them: at the bottom left a dense crowd of people with dozens of bright torches, large in the picture; on the next bend about ten torches; higher up only three; then one single small light alone; and from there to the top the path is dark and empty, untouched snow. On the very top, a faint cold pale blue glow. The feeling of many years passing in one picture. The torch lights are the brightest thing in the picture. Any people are small in the picture, simply painted, seen from behind or as dark shapes, their faces never visible. No blood, nobody hurt."
+  },
+  {
+   "id": "cena-historia-sino",
+   "size": "2K",
+   "ratio": "16:9",
+   "cheio": true,
+   "refs": [
+    "ref-cena-trigal_de_baixo_neve"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. Night, long ago, in the square of the same kind of village as in the picture (European half-timbered houses of stone, plaster and dark beams with thatched roofs, a little chapel). A group of villagers in simple medieval clothes, seen from behind, pours glowing orange molten bronze from a crucible hanging on chains into a big bell-shaped mold of clay banded with iron, half buried in a pit, with a wooden frame with pulleys above it, large in the middle of the picture; the light of the metal on their backs and on the houses. Several of them have turned away from the work and look up, afraid, at a high mountain behind the roofs, on whose top a cold pale blue light shines through dark clouds. Light snow. Nothing Japanese in the buildings. Any people are small in the picture, simply painted, seen from behind or as dark shapes, their faces never visible. No blood, nobody hurt."
+  },
+  {
+   "id": "cena-historia-gaveta",
+   "size": "2K",
+   "ratio": "16:9",
+   "cheio": true,
+   "refs": [
+    "ref-cena-combate-torre"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. A snowy mountain top beside the same old bell tower of the picture (square base of gray stone, open frame of dark timber), at dusk, sixty years ago. On the right, by the tower's door, one young man with a hunting bow on his back sits alone beside a small bright campfire, seen from behind. On the left, four other young travelers with packs and walking sticks go down the path into the blue shadow of the valley, small, seen from behind; the last of them has stopped and looks back at the fire. Any people are small in the picture, simply painted, seen from behind or as dark shapes, their faces never visible. No blood, nobody hurt."
+  },
+  {
+   "id": "cena-combate-porta",
+   "size": "2K",
+   "ratio": "1:1",
+   "cheio": true,
+   "refs": [
+    "ref-cena-combate-torre"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. On a snowy mountain top at dusk: at the back, on the left, the stone base of the same old bell tower of the picture, now covered by thick blue ice, and in it a tall double door of dark wood and iron sealed by a sheet of ice and long icicles. Beside the door, a very small campfire of a few burning embers, almost out, the only warm light. Far to both sides, at the back, a few old statues-like warriors of ice standing still, half buried in snow, small. Behind, dark blue mountains and a heavy violet sky. The lower half is a flat empty field of smooth snow, blue in the shade. A place for a fight in a game: the camera at the height of a person's chest, looking a little down. The whole lower part of the picture, from the bottom edge up to a little below the middle, is open, flat, empty ground from side to side, where the game will stand its characters: nothing at all stands or lies on it. Everything else is behind that ground. No people, no animals."
+  },
+  {
+   "id": "cena-combate-vila",
+   "size": "2K",
+   "ratio": "1:1",
+   "cheio": true,
+   "refs": [
+    "ref-cena-trigal_de_baixo"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. The middle of the same farming village of the picture (thatched half-timbered houses, a little chapel) at night: the houses stand in a row at the back, those on the left still with warm lit windows and a torch on a post, those on the right already covered by blue ice and long icicles with dark windows, a freezing mist between them. A deep blue night sky with a few stars and the first snowflakes. The lower half is the empty village square of bare trodden earth with thin patches of frost. A place for a fight in a game: the camera at the height of a person's chest, looking a little down. The whole lower part of the picture, from the bottom edge up to a little below the middle, is open, flat, empty ground from side to side, where the game will stand its characters: nothing at all stands or lies on it. Everything else is behind that ground. No people, no animals."
+  },
+  {
+   "id": "cena-combate-cume",
+   "size": "2K",
+   "ratio": "1:1",
+   "cheio": true,
+   "refs": [
+    "ref-cena-fim-sino"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. The open top platform of the bell tower of the picture, high above the world, in the middle of an enormous snowstorm: at the back stands the frame of thick dark timber posts, covered with ice, and in it, in the middle, one great old bronze bell with green patina hangs still. Around the tower the storm turns like a wall of dark blue-gray cloud and snow; and exactly behind the bell, low at the horizon, the storm has opened and the first golden and rose light of dawn comes in and touches the edge of the bell. The lower half is the wide flat empty floor of the platform, big old gray flagstones with thin snow, seen in clear perspective, a low broken stone wall only at the far back. A place for a fight in a game: the camera at the height of a person's chest, looking a little down. The whole lower part of the picture, from the bottom edge up to a little below the middle, is open, flat, empty ground from side to side, where the game will stand its characters: nothing at all stands or lies on it. Everything else is behind that ground. No people, no animals."
+  },
+  {
+   "id": "cena-vila-congelada",
+   "size": "2K",
+   "ratio": "16:9",
+   "cheio": true,
+   "refs": [
+    "ref-cena-trigal_de_baixo_neve"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. A small farming village like the one of the picture that has been swallowed by ice: every house, roof, fence, tree and the well is inside a thick smooth glassy shell of blue ice, seen closer, great icicles as long as a door hang from the eaves down to the ground, sharp blue ice crystals taller than a man grow out of the street between the houses, the doors are sealed by ice, all the windows dark, no smoke from any chimney, a cart stopped in the middle of the street under the ice. The colors are only blues, turquoise and gray; dim cold light, low fog, a dark gray-blue sky. Nobody anywhere, no footprints. Silent and sad."
+  },
+  {
+   "id": "cena-fim-matar",
+   "size": "2K",
+   "ratio": "3:4",
+   "cheio": true,
+   "refs": [
+    "ref-cena-fim-estrada"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. The top of a high mountain just after a long winter has been broken by force. In the middle a tall empty throne made of ice, cracked, melting, water dripping from it and running away in small streams between patches of old snow and the first green grass with a few small flowers; an empty crown of ice lying at its foot, half melted. Below, far away, a green valley in spring. But the sky above is still a dark, heavy, motionless winter sky of slate gray cloud, with one line of light at the horizon. Nobody there."
+  },
+  {
+   "id": "cena-fim-lembrar",
+   "size": "2K",
+   "ratio": "3:4",
+   "cheio": true,
+   "refs": [
+    "ref-cena-combate-torre"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. Dawn on the top of a great snowy mountain, beside the very same old bell tower of the picture (a square base of gray stone and an open frame of dark timber with the bell in it), which stands at the upper left. In the upper middle, beside the tower, in a warm golden light, stands a tall woman seen as a soft dark silhouette against the rising sun, with long loose hair and a long robe, her arms open to welcome everybody, clearly visible. From the bottom of the picture up to her climbs a long crowd of people seen from behind, whole families, old people and children, with burning torches and lanterns, large at the bottom, smaller higher up. The snow is melting along the path, small flowers at its edges; a rose, peach and gold sky. Any people are small in the picture, simply painted, seen from behind or as dark shapes, their faces never visible. No blood, nobody hurt."
+  },
+  {
+   "id": "cena-evento-avalanche",
+   "size": "2K",
+   "ratio": "16:9",
+   "cheio": true,
+   "refs": [
+    "ref-cena-evento-fenda_no_gelo"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. A steep white mountainside at the moment when an avalanche comes down: a huge rolling cloud of snow and broken blocks of ice fills the left and the middle of the picture, bending the dark pines; on the right a narrow path runs along the slope toward a safe shelter of big dark rocks. Pale cold light. Nobody in the picture."
+  },
+  {
+   "id": "cena-evento-resgate",
+   "size": "2K",
+   "ratio": "16:9",
+   "cheio": true,
+   "refs": [
+    "ref-cena-evento-fenda_no_gelo"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. Inside a cave of blue ice, lit by a crack in the roof. In the middle, large in the picture, one big clear block of ice, and inside it the shape of one person in a hooded traveler's cloak, standing, only a soft dark silhouette without a face, with one open hand against the ice from inside; around that hand the ice is melted a little and glows faintly warm: whoever is inside is still alive. On the floor in front of the block a dropped lantern, still lit. There is nobody else: no person outside the ice."
+  },
+  {
+   "id": "cena-evento-perseguicao",
+   "size": "2K",
+   "ratio": "16:9",
+   "cheio": true,
+   "refs": [
+    "ref-cena-refugio_do_passo"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. A wooden sled loaded with sacks and one driver bent forward, seen from behind and the side, pulled by a strong brown horse, races down a snowy valley between dark pines toward the right; behind it, on the left, four big wolves made of pale blue ice and blown snow run after it, close. Snow flying up, long blue shadows, a pale yellow evening sky. The sled and the wolves large in the picture. Any people are small in the picture, simply painted, seen from behind or as dark shapes, their faces never visible. No blood, nobody hurt."
+  },
+  {
+   "id": "cena-evento-exercito_de_gelo",
+   "size": "2K",
+   "ratio": "16:9",
+   "cheio": true,
+   "refs": [
+    "ref-cena-refugio_do_passo"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. A wide white plain between mountains where an army of frozen warriors stands completely still, hundreds, in rows that fade into the fog: people of many different ages of the past in old helmets, cloaks and shields, holding spears and swords, each covered by dull blue ice and snow, all turned toward the mountain at the back, seen from behind. Snow on their shoulders and shields. A narrow path of footprints goes between them. Pale gray-blue light, silent, no movement."
+  },
+  {
+   "id": "cena-evento-fogueira_da_promessa",
+   "size": "2K",
+   "ratio": "16:9",
+   "cheio": true,
+   "refs": [
+    "ref-cena-evento-ultima_fogueira"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The picture given is another place of the same game: paint exactly the way it is painted. A very old tall cairn of piled round stones at a bend of a mountain path, half covered by snow. All around its foot, stuck between the stones, are dozens of burned-out wooden torches of many different ages: black stumps, gray and mossy ones, a few with faded ribbons; the oldest are almost dust, and only one, in front, is not so old. In the middle of the cairn a small hollow, black from many fires. High behind it the top of a great white mountain in morning light. Nobody there. The cairn large in the picture."
+  },
+  {
+   "id": "item-kit_de_reparo",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-itens"
+   ],
+   "text": "Prop art of a modern Japanese fantasy anime, 2D cel animation, clean dark brown outline a little thicker than usual, smooth flat colors with one soft shadow tone, muted pastel palette, even light, no text. The picture given shows other things of the same game: draw exactly the way they are drawn. One thing only, whole, large in the square, with a clear outline that reads even when it is tiny. Nothing loose around it: no sparks, no smoke, no snow. Fully transparent background, no ground, no shadow. The thing is: a small open roll of brown leather with tools in its pockets, a little hammer, an awl, pliers and a coil of thread, tied with a strap."
+  },
+  {
+   "id": "item-couro_de_fera",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-itens"
+   ],
+   "text": "Prop art of a modern Japanese fantasy anime, 2D cel animation, clean dark brown outline a little thicker than usual, smooth flat colors with one soft shadow tone, muted pastel palette, even light, no text. The picture given shows other things of the same game: draw exactly the way they are drawn. One thing only, whole, large in the square, with a clear outline that reads even when it is tiny. Nothing loose around it: no sparks, no smoke, no snow. Fully transparent background, no ground, no shadow. The thing is: a folded piece of thick reddish-brown animal hide with short fur on one side, tied with a cord."
+  },
+  {
+   "id": "item-garra_de_fera",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-itens"
+   ],
+   "text": "Prop art of a modern Japanese fantasy anime, 2D cel animation, clean dark brown outline a little thicker than usual, smooth flat colors with one soft shadow tone, muted pastel palette, even light, no text. The picture given shows other things of the same game: draw exactly the way they are drawn. One thing only, whole, large in the square, with a clear outline that reads even when it is tiny. Nothing loose around it: no sparks, no smoke, no snow. Fully transparent background, no ground, no shadow. The thing is: one single big curved dark claw of a beast, lying on a clean diagonal from the lower left corner to the upper right corner, with a little fur at its base."
+  },
+  {
+   "id": "item-presa_de_fera",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-itens"
+   ],
+   "text": "Prop art of a modern Japanese fantasy anime, 2D cel animation, clean dark brown outline a little thicker than usual, smooth flat colors with one soft shadow tone, muted pastel palette, even light, no text. The picture given shows other things of the same game: draw exactly the way they are drawn. One thing only, whole, large in the square, with a clear outline that reads even when it is tiny. Nothing loose around it: no sparks, no smoke, no snow. Fully transparent background, no ground, no shadow. The thing is: one single big curved ivory-colored fang, lying on a clean diagonal from the lower left corner to the upper right corner, with a small leather cord tied at its base."
+  },
+  {
+   "id": "item-ferro_velho",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-itens"
+   ],
+   "text": "Prop art of a modern Japanese fantasy anime, 2D cel animation, clean dark brown outline a little thicker than usual, smooth flat colors with one soft shadow tone, muted pastel palette, even light, no text. The picture given shows other things of the same game: draw exactly the way they are drawn. One thing only, whole, large in the square, with a clear outline that reads even when it is tiny. Nothing loose around it: no sparks, no smoke, no snow. Fully transparent background, no ground, no shadow. The thing is: a small heap of old iron: a broken sword blade, a bent horseshoe and two rusty rings, held together by a loop of wire."
+  },
+  {
+   "id": "item-placas_amassadas",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-itens"
+   ],
+   "text": "Prop art of a modern Japanese fantasy anime, 2D cel animation, clean dark brown outline a little thicker than usual, smooth flat colors with one soft shadow tone, muted pastel palette, even light, no text. The picture given shows other things of the same game: draw exactly the way they are drawn. One thing only, whole, large in the square, with a clear outline that reads even when it is tiny. Nothing loose around it: no sparks, no smoke, no snow. Fully transparent background, no ground, no shadow. The thing is: an old steel breastplate with one shoulder plate, badly dented and scratched, a big dent in the middle of the chest, a repaired crack with rivets, brown leather straps hanging at its sides."
+  },
+  {
+   "id": "gente-alda",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-cabecas"
+   ],
+   "text": "A portrait for a game: the head and shoulders of one single person, seen from the front and turned very slightly to one side, looking at whoever watches, the head large and exactly in the middle of the square. The FIRST picture shows heads of other people of this game, photographed from their 3D models: simple low-polygon models of a storybook, made of few, big, flat, clear facets with hand-painted textures; hair as a few big solid carved locks with flat faces; a big head with simple features, big expressive eyes, a tiny nose, a small mouth. It is a rendering of a 3D model, not a drawing: no outlines and no ink lines anywhere, not around the head, not inside it; no cel shading. Make this one exactly the same way, as if it came out of the same game, but it is somebody else. Fully transparent background, no frame, no text. An original character: an old baker woman of about eighty, very small and upright, light brown wrinkled skin, white hair in a round bun with a few loose locks, thin white brows, dark lively eyes that hide something, a firm small closed smile; a knitted dark red shawl over a cream blouse, a trace of flour on one cheek."
+  },
+  {
+   "id": "gente-bento",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-cabecas",
+    "ref-gente-bento"
+   ],
+   "text": "A portrait for a game: the head and shoulders of one single person, seen from the front and turned very slightly to one side, looking at whoever watches, the head large and exactly in the middle of the square. The FIRST picture shows heads of other people of this game, photographed from their 3D models: simple low-polygon models of a storybook, made of few, big, flat, clear facets with hand-painted textures; hair as a few big solid carved locks with flat faces; a big head with simple features, big expressive eyes, a tiny nose, a small mouth. It is a rendering of a 3D model, not a drawing: no outlines and no ink lines anywhere, not around the head, not inside it; no cel shading. Make this one exactly the same way, as if it came out of the same game, but it is somebody else. The SECOND picture shows who it is, drawn in an older style: keep the person (age, skin, hair, what they wear), not the style. Fully transparent background, no frame, no text. An original character: a broad-shouldered 19-year-old baker's boy with short straw-colored hair and freckles, shy and steady, in a quilted moss-green jacket."
+  },
+  {
+   "id": "gente-isolda",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-cabecas",
+    "ref-gente-isolda"
+   ],
+   "text": "A portrait for a game: the head and shoulders of one single person, seen from the front and turned very slightly to one side, looking at whoever watches, the head large and exactly in the middle of the square. The FIRST picture shows heads of other people of this game, photographed from their 3D models: simple low-polygon models of a storybook, made of few, big, flat, clear facets with hand-painted textures; hair as a few big solid carved locks with flat faces; a big head with simple features, big expressive eyes, a tiny nose, a small mouth. It is a rendering of a 3D model, not a drawing: no outlines and no ink lines anywhere, not around the head, not inside it; no cel shading. Make this one exactly the same way, as if it came out of the same game, but it is somebody else. The SECOND picture shows who it is, drawn in an older style: keep the person (age, skin, hair, what they wear), not the style. Fully transparent background, no frame, no text. An original character: a 52-year-old woman of the road with brown skin, a long black braid with gray strands over one shoulder and a small scar on the chin, serious and watchful, in a rain-worn brown cloak."
+  },
+  {
+   "id": "gente-coruja",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-cabecas",
+    "ref-gente-coruja"
+   ],
+   "text": "A portrait for a game: the head and shoulders of one single person, seen from the front and turned very slightly to one side, looking at whoever watches, the head large and exactly in the middle of the square. The FIRST picture shows heads of other people of this game, photographed from their 3D models: simple low-polygon models of a storybook, made of few, big, flat, clear facets with hand-painted textures; hair as a few big solid carved locks with flat faces; a big head with simple features, big expressive eyes, a tiny nose, a small mouth. It is a rendering of a 3D model, not a drawing: no outlines and no ink lines anywhere, not around the head, not inside it; no cel shading. Make this one exactly the same way, as if it came out of the same game, but it is somebody else. The SECOND picture shows who it is, drawn in an older style: keep the person (age, skin, hair, what they wear), not the style. Fully transparent background, no frame, no text. An original character: a small wiry 16-year-old girl with short messy dark hair with one owl feather stuck in it, soot smudges on her cheeks, a sly smile, in a gray-blue coat too big for her."
+  },
+  {
+   "id": "gente-anselmo",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-cabecas",
+    "ref-gente-anselmo"
+   ],
+   "text": "A portrait for a game: the head and shoulders of one single person, seen from the front and turned very slightly to one side, looking at whoever watches, the head large and exactly in the middle of the square. The FIRST picture shows heads of other people of this game, photographed from their 3D models: simple low-polygon models of a storybook, made of few, big, flat, clear facets with hand-painted textures; hair as a few big solid carved locks with flat faces; a big head with simple features, big expressive eyes, a tiny nose, a small mouth. It is a rendering of a 3D model, not a drawing: no outlines and no ink lines anywhere, not around the head, not inside it; no cel shading. Make this one exactly the same way, as if it came out of the same game, but it is somebody else. The SECOND picture shows who it is, drawn in an older style: keep the person (age, skin, hair, what they wear), not the style. Fully transparent background, no frame, no text. An original character: a short bald 67-year-old retired miller with a thick white mustache and round glasses, kind and curious, in a blue cloak over a flour-dusted apron."
+  },
+  {
+   "id": "gente-dalia",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-cabecas",
+    "ref-gente-dalia"
+   ],
+   "text": "A portrait for a game: the head and shoulders of one single person, seen from the front and turned very slightly to one side, looking at whoever watches, the head large and exactly in the middle of the square. The FIRST picture shows heads of other people of this game, photographed from their 3D models: simple low-polygon models of a storybook, made of few, big, flat, clear facets with hand-painted textures; hair as a few big solid carved locks with flat faces; a big head with simple features, big expressive eyes, a tiny nose, a small mouth. It is a rendering of a 3D model, not a drawing: no outlines and no ink lines anywhere, not around the head, not inside it; no cel shading. Make this one exactly the same way, as if it came out of the same game, but it is somebody else. The SECOND picture shows who it is, drawn in an older style: keep the person (age, skin, hair, what they wear), not the style. Fully transparent background, no frame, no text. An original character: a cheerful sturdy 34-year-old bell-ringer with brown skin and curly reddish-brown hair tied up in a terracotta headscarf, laughing with closed mouth, in a cream habit with an ochre sash."
+  },
+  {
+   "id": "gente-quim",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-cabecas",
+    "ref-gente-quim"
+   ],
+   "text": "A portrait for a game: the head and shoulders of one single person, seen from the front and turned very slightly to one side, looking at whoever watches, the head large and exactly in the middle of the square. The FIRST picture shows heads of other people of this game, photographed from their 3D models: simple low-polygon models of a storybook, made of few, big, flat, clear facets with hand-painted textures; hair as a few big solid carved locks with flat faces; a big head with simple features, big expressive eyes, a tiny nose, a small mouth. It is a rendering of a 3D model, not a drawing: no outlines and no ink lines anywhere, not around the head, not inside it; no cel shading. Make this one exactly the same way, as if it came out of the same game, but it is somebody else. The SECOND picture shows who it is, drawn in an older style: keep the person (age, skin, hair, what they wear), not the style. Fully transparent background, no frame, no text. An original character: a friendly 41-year-old peddler with a thin mustache and a wide straw hat, in a patched rust-red vest over a white shirt, the top of a big backpack behind him."
+  },
+  {
+   "id": "gente-ferrao",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-cabecas"
+   ],
+   "text": "A portrait for a game: the head and shoulders of one single person, seen from the front and turned very slightly to one side, looking at whoever watches, the head large and exactly in the middle of the square. The FIRST picture shows heads of other people of this game, photographed from their 3D models: simple low-polygon models of a storybook, made of few, big, flat, clear facets with hand-painted textures; hair as a few big solid carved locks with flat faces; a big head with simple features, big expressive eyes, a tiny nose, a small mouth. It is a rendering of a 3D model, not a drawing: no outlines and no ink lines anywhere, not around the head, not inside it; no cel shading. Make this one exactly the same way, as if it came out of the same game, but it is somebody else. Fully transparent background, no frame, no text. An original character: Mestre Ferrão, a village blacksmith of about sixty-eight, broad and heavy, dark brown skin, bald on top with short gray hair at the sides and a thick square gray beard, a broken wide nose, one eyebrow with a burn scar, a grumpy but kind look; a thick scorched brown leather apron over an ochre shirt, soot on his forehead."
+  },
+  {
+   "id": "gente-garca",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-cabecas"
+   ],
+   "text": "A portrait for a game: the head and shoulders of one single person, seen from the front and turned very slightly to one side, looking at whoever watches, the head large and exactly in the middle of the square. The FIRST picture shows heads of other people of this game, photographed from their 3D models: simple low-polygon models of a storybook, made of few, big, flat, clear facets with hand-painted textures; hair as a few big solid carved locks with flat faces; a big head with simple features, big expressive eyes, a tiny nose, a small mouth. It is a rendering of a 3D model, not a drawing: no outlines and no ink lines anywhere, not around the head, not inside it; no cel shading. Make this one exactly the same way, as if it came out of the same game, but it is somebody else. Fully transparent background, no frame, no text. An original character: Irmã Garça, a chapel sister of a foggy harbor of about fifty, thin with a long neck and a long straight nose, light skin, calm gray eyes, hair hidden under a simple gray-blue veil with a white band; a gray-blue habit, a small lit brass lantern hanging from a cord on her chest."
+  },
+  {
+   "id": "gente-oto",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-cabecas"
+   ],
+   "text": "A portrait for a game: the head and shoulders of one single person, seen from the front and turned very slightly to one side, looking at whoever watches, the head large and exactly in the middle of the square. The FIRST picture shows heads of other people of this game, photographed from their 3D models: simple low-polygon models of a storybook, made of few, big, flat, clear facets with hand-painted textures; hair as a few big solid carved locks with flat faces; a big head with simple features, big expressive eyes, a tiny nose, a small mouth. It is a rendering of a 3D model, not a drawing: no outlines and no ink lines anywhere, not around the head, not inside it; no cel shading. Make this one exactly the same way, as if it came out of the same game, but it is somebody else. Fully transparent background, no frame, no text. An original character: Oto, the last old guard of a mountain pass, about seventy-two, lean and upright, light weathered skin with red cheeks, a big white drooping mustache, thick white brows, pale blue eyes; an old steel cap with a fur rim and a worn dark blue coat with a high collar and one brass button missing."
+  },
+  {
+   "id": "gente-remigio",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "ref-cabecas"
+   ],
+   "text": "A portrait for a game: the head and shoulders of one single person, seen from the front and turned very slightly to one side, looking at whoever watches, the head large and exactly in the middle of the square. The FIRST picture shows heads of other people of this game, photographed from their 3D models: simple low-polygon models of a storybook, made of few, big, flat, clear facets with hand-painted textures; hair as a few big solid carved locks with flat faces; a big head with simple features, big expressive eyes, a tiny nose, a small mouth. It is a rendering of a 3D model, not a drawing: no outlines and no ink lines anywhere, not around the head, not inside it; no cel shading. Make this one exactly the same way, as if it came out of the same game, but it is somebody else. Fully transparent background, no frame, no text. An original character: Seu Remígio, an old eel fisherman of the marsh, about seventy-five, small and bony, tanned wrinkled light brown skin, a stubbly white chin, a toothless closed smile, one eye half shut; a floppy wide felt hat of moss green and a patched oilskin cape, a coil of thin rope over one shoulder."
+  }
+ ]
+}

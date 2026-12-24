@@ -1,0 +1,21 @@
+<!DOCTYPE html><meta charset="utf-8"><title>As miniaturas</title><script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script type="module">
+// Makes the small pictures of the dressing room: fotografar.py pagina=minis [so=barda | so=armas] (they land in relatorio/mini-*.webp).
+const so = new URLSearchParams(location.search).get('so');
+const send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b }); window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const THREE = await import('three'), { pessoa, GENTE, ARMAS, ESCUDOS } = await import('./bonecos.js'), { luzes, revela } = await import('./luz.js');
+const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), cena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(16, 1, 0.1, 60); revela(r); r.setClearColor(0, 0); luzes(cena);
+const foto = async (nome, w, h, meio, alto) => { r.setSize(w, h, false); cam.aspect = w / h; const d = alto / 2 / Math.tan((8 * Math.PI) / 180); cam.position.set(meio.x, meio.y + d * 0.05, meio.z + d); cam.lookAt(meio); cam.updateProjectionMatrix(); r.render(cena, cam); await send(`mini-${nome}.webp`, await new Promise((k) => r.domElement.toBlob(k, 'image/webp', 0.9))); };
+for (const [n, x] of [...Object.entries(ARMAS), ...Object.entries(ESCUDOS)]) { if (so && so !== 'armas') break; const o = x.faz(), escudo = n in ESCUDOS, corda = !!o.userData.corda, giro = new THREE.Group(); giro.add(o); o.rotation.y = escudo ? -1.15 : x.livro ? -0.35 : x.vira === 'garfo' ? -1.3 : 0.3; giro.rotation.z = escudo || corda || x.livro ? 0 : x.chaves === ARMAS.sineta_de_capela.chaves || n.startsWith('alaude') ? -0.45 : -0.72; if (corda) o.userData.corda(new THREE.Vector3(-0.36, 0, 0)); cena.add(giro); const b = new THREE.Box3().setFromObject(giro), t = b.getSize(new THREE.Vector3()); await foto('arma-' + n, 160, 160, b.getCenter(new THREE.Vector3()), Math.max(t.x, t.y) * 1.12); cena.remove(giro); }
+for (const [q, g] of Object.entries(GENTE)) {
+	if (so && so !== q) continue;
+	let primeiro = true;
+	for (const [t, x] of Object.entries(g.trajes)) {
+		let b; try { b = await pessoa(q, t); } catch { continue; } // not made yet
+		b.usa('arma', null); b.usa('escudo', null); b.poe(b.poses.vence); b.root.rotation.y = -0.35; cena.add(b.root); b.root.updateMatrixWorld(true);
+		await foto('traje-' + x.arquivo, 168, 220, new THREE.Vector3(0, b.alto * 0.52, 0), b.alto * 1.12); const h = b.bones.Head.getWorldPosition(new THREE.Vector3()); h.y += b.alto * 0.1;
+		if (primeiro) { await foto('rosto-' + q, 160, 160, h, b.alto * 0.4); for (const e of Object.keys(g.elmos)) { b.usa('elmo', e); await foto(`elmo-${q}-${e}`, 160, 160, h.clone().add(new THREE.Vector3(0, 0.08, 0)), b.alto * 0.56); } } primeiro = false; cena.remove(b.root);
+	}
+}
+await send('_fim', '');
+</script>

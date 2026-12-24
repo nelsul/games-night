@@ -1,0 +1,243 @@
+{
+ "frases": {
+  "estilo": "Modern Japanese television anime character design, 2D cel animation, delicate thin clean dark linework, smooth flat pale colors with one soft shadow tone, no gradients, no gloss, gentle diffuse daylight, no text",
+  "nada": "Fully transparent background, nothing around it, no ground, no shadow on the ground.",
+  "mesmo": "Paint over the reference picture: keep exactly the same figure, the same size, the same position in the picture, the same pose, the same outline of the arms, hands, legs and feet, the same angle and the same blank bald head. Only what is described here changes: ",
+  "cabelo": "Paint over the reference picture: keep exactly the same head, the same size, the same position in the picture, the same angle, the same blank face with no eyes, no nose and no mouth, the same neck. Only add hair, in flat neutral light grey with one soft darker grey shadow tone and thin dark lines, no other color in the hair: ",
+  "grade": "A sheet of six copies of exactly the head in the reference picture, on an invisible grid of three columns and two rows of equal cells. All six heads are identical in size, angle, outline, ear, neck and skin, each centered in its own cell with empty space around it, all completely bald. Only what is listed changes from one to another. "
+ },
+ "pecas": [
+  {
+   "id": "corpo_a",
+   "size": "2K",
+   "ratio": "1:1",
+   "refs": [
+    "../../arte/raw/gemini/heroi/bento.png"
+   ],
+   "text": "A character base for an animation studio, one single figure, full body, whole inside the picture with a margin around it. Painted with exactly the same technique, line and coloring as the person in the reference picture, but a different figure: a plain unfinished mannequin-like young adult man of athletic build and natural proportions, about seven heads tall, completely bald, with a smooth blank face with no eyes, no eyebrows, no nose and no mouth, one ear visible, even light beige skin. He wears only a plain fitted light grey sleeveless undershirt and plain fitted light grey knee-length shorts, and is barefoot. Pose: three-quarter view with the whole body and the head turned to the right side of the picture, standing upright, legs straight and clearly apart with a wide gap between them from the crotch to the feet, both arms straight and held away from the body, pointing diagonally down and outward at forty-five degrees, with a wide empty gap between each arm and the torso, elbows straight, both hands closed in a loose fist as if holding a thin rod. No limb touches or overlaps the torso or the other limbs. {estilo}. {nada}"
+  },
+  {
+   "id": "corpo_b",
+   "size": "2K",
+   "ratio": "1:1",
+   "refs": [
+    "corpo_a"
+   ],
+   "text": "The same animation base as the reference picture, redrawn as a plain unfinished mannequin-like young adult woman: slimmer, with narrower shoulders, a slightly narrower waist, slightly wider hips, thinner neck, arms and legs, smaller hands and feet, a modest chest. Keep exactly the same pose, the same angle, the same height, the same place of the head, shoulders, hands, knees and feet in the picture, the same blank bald head with no eyes, no nose and no mouth, the same plain light grey sleeveless undershirt and knee-length shorts, the same light beige skin, the same line and coloring. Arms straight and wide away from the torso, legs apart, both hands in a loose fist. {estilo}. {nada}"
+  },
+  {
+   "id": "cabeca",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "corpo_a"
+   ],
+   "text": "A close view of only the head and neck of the figure in the reference picture, as a separate piece for an animation studio: the same completely bald head with a smooth blank face with no eyes, no eyebrows, no nose and no mouth, one ear, the same three-quarter angle turned to the right side of the picture, light beige skin. The neck ends in a clean cut at its base, with no shoulders and no clothes. The head is centered, upright, and takes only the middle half of the height of the picture, with wide empty space above, below and on both sides. {estilo}. {nada}"
+  },
+  {
+   "id": "couro_a",
+   "size": "2K",
+   "ratio": "1:1",
+   "refs": [
+    "corpo_a"
+   ],
+   "text": "{mesmo}he now wears a ranger's leather armor: a fitted brown leather cuirass with a belt and short leather flaps over the hips, small leather shoulder caps, a dark green long-sleeved shirt, leather bracers, dark trousers and brown leather boots. The hands stay bare and closed in a loose fist. The arms stay far from the torso and the legs stay apart. {estilo}. {nada}"
+  },
+  {
+   "id": "armas_1",
+   "size": "2K",
+   "ratio": "1:1",
+   "text": "Four separate fantasy weapons for a game, side by side in one row with wide empty gaps between them, each one perfectly vertical and straight, seen flat from the side, all of the same scale: 1) a plain knightly one-handed sword, point up, short brown grip; 2) a battle axe with a long wooden handle, blade up and turned to the right; 3) a long spear with a leaf-shaped steel head, point up; 4) a wizard's gnarled wooden staff with a pale blue crystal held at the top. Nothing else. {estilo}. {nada}"
+  },
+  {
+   "id": "armas_2",
+   "size": "2K",
+   "ratio": "1:1",
+   "text": "Five separate fantasy objects for a game, with wide empty gaps between them, on an invisible grid. Upper row: 1) a wooden recurve bow with no string at all, perfectly vertical, seen flat from the side, its belly opening to the left; 2) a crossbow with no string, seen flat from the side, perfectly horizontal, pointing to the right. Lower row: 3) a round wooden shield with an iron rim, seen from the front; 4) a tall steel kite shield with a plain blue field and a pale rim, seen from the front; 5) one single wooden arrow with pale feathers, perfectly horizontal, pointing to the right. Nothing else, no letters, no emblems. {estilo}. {nada}"
+  },
+  {
+   "id": "armas_3",
+   "size": "2K",
+   "ratio": "1:1",
+   "text": "Four separate legendary fantasy weapons for a game, side by side in one row with wide empty gaps between them, each one perfectly vertical and straight, seen flat from the side: 1) a longsword with a dark charred blade crossed by glowing ember-orange cracks, golden guard, point up; 2) a great two-headed war axe of pale blue ice-like steel with a long dark handle, blade up; 3) an elegant staff of pale wood with a golden ring at the top that holds a small sun-like golden disc; 4) an ornate recurve bow of white wood and silver with no string at all, its belly opening to the left. Solid objects only, no flames, no sparks, no glow around them. {estilo}. {nada}"
+  },
+  {
+   "id": "placas_a",
+   "size": "2K",
+   "ratio": "1:1",
+   "refs": [
+    "corpo_a"
+   ],
+   "text": "{mesmo}he now wears a knight's full steel plate armor: polished light grey steel breastplate, rounded steel pauldrons, steel vambraces, short steel tassets over the hips, steel greaves and steel boots, over a dark blue padded cloth. No helmet, no cape. The hands stay bare and closed in a loose fist. The arms stay far from the torso and the legs stay apart. {estilo}. {nada}"
+  },
+  {
+   "id": "manto_a",
+   "size": "2K",
+   "ratio": "1:1",
+   "refs": [
+    "corpo_a"
+   ],
+   "text": "{mesmo}he now wears a mage's clothes: a deep violet coat with golden trim, fitted at the chest, with wide long sleeves that end at the wrists and with a skirt that opens at the front and ends at the knees, a wide golden sash at the waist, dark trousers and soft dark boots. No cape, no hood, no hat. The hands stay bare and closed in a loose fist. The arms stay far from the torso and the legs stay apart. {estilo}. {nada}"
+  },
+  {
+   "id": "viajante_a",
+   "size": "2K",
+   "ratio": "1:1",
+   "refs": [
+    "corpo_a"
+   ],
+   "text": "{mesmo}he now wears simple traveler's clothes: a cream linen shirt with sleeves to the wrists, a rust-red sleeveless tunic to the hips with a plain leather belt, brown trousers and worn brown ankle boots. The hands stay bare and closed in a loose fist. The arms stay far from the torso and the legs stay apart. {estilo}. {nada}"
+  },
+  {
+   "id": "couro_b",
+   "size": "2K",
+   "ratio": "1:1",
+   "refs": [
+    "corpo_b",
+    "couro_a"
+   ],
+   "text": "{mesmo}she now wears the same ranger's leather armor as the person in the second reference picture, fitted to her own slimmer body: brown leather cuirass with a belt and short leather flaps over the hips, small leather shoulder caps, dark green long-sleeved shirt, leather bracers, dark trousers and brown leather boots. The hands stay bare and closed in a loose fist. The arms stay far from the torso and the legs stay apart. {estilo}. {nada}"
+  },
+  {
+   "id": "cabelo_curto",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "cabeca"
+   ],
+   "text": "{cabelo}short messy layered hair with a fringe falling over the forehead and the tip of the ear showing. The hair stays whole inside the picture. {estilo}. {nada}"
+  },
+  {
+   "id": "cabelo_longo",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "cabeca"
+   ],
+   "text": "{cabelo}long straight smooth hair falling behind the neck and shoulders well below the neck, down to near the bottom of the picture, with a parted fringe and one lock in front of the ear. The hair stays whole inside the picture. {estilo}. {nada}"
+  },
+  {
+   "id": "cabelo_rabo",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "cabeca"
+   ],
+   "text": "{cabelo}hair pulled back into a high ponytail that falls behind the head to the left down to the level of the base of the neck, with a few loose strands over the forehead. The hair stays whole inside the picture. {estilo}. {nada}"
+  },
+  {
+   "id": "cabelo_cacheado",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "cabeca"
+   ],
+   "text": "{cabelo}big round voluminous tightly curled hair all around the head. The hair stays whole inside the picture. {estilo}. {nada}"
+  },
+  {
+   "id": "cabelo_tranca",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "cabeca"
+   ],
+   "text": "{cabelo}a braided crown and two long thick braids falling down on both sides of the neck, well below the neck, with a short fringe. The hair stays whole inside the picture. {estilo}. {nada}"
+  },
+  {
+   "id": "cabelo_moicano",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "cabeca"
+   ],
+   "text": "{cabelo}an undercut: very short shaved sides and longer swept-back hair on top. The hair stays whole inside the picture. {estilo}. {nada}"
+  },
+  {
+   "id": "olhos",
+   "size": "2K",
+   "ratio": "3:2",
+   "refs": [
+    "cabeca"
+   ],
+   "text": "{grade}Each head has only a different pair of eyes with eyebrows, and still no nose and no mouth. The irises are vivid pure green in all of them and the eyebrows are neutral mid grey. The eyes look to the right, toward where the face points. Upper row: 1) calm medium eyes with straight brows; 2) large round bright eyes with thin brows; 3) narrow sharp eyes with low angled brows. Lower row: 4) sleepy half-closed eyes with soft brows; 5) almond eyes with long upper lashes and elegant thin brows; 6) small tired older eyes with thick bushy brows and faint lines below. {estilo}. {nada} No letters, no numbers, no frames."
+  },
+  {
+   "id": "bocas",
+   "size": "2K",
+   "ratio": "3:2",
+   "refs": [
+    "cabeca"
+   ],
+   "text": "{grade}Each head has only a different nose and a different closed mouth, and still no eyes and no eyebrows. Upper row: 1) a small simple nose and a small neutral mouth; 2) a straight narrow nose and a slight confident smile; 3) a wide flat nose and full lips. Lower row: 4) a long hooked nose and a thin serious mouth; 5) a small upturned nose and soft rosy lips; 6) a big round nose and a crooked half smile. {estilo}. {nada} No letters, no numbers, no frames."
+  },
+  {
+   "id": "expressoes",
+   "size": "2K",
+   "ratio": "3:2",
+   "refs": [
+    "cabeca"
+   ],
+   "text": "{grade}Each head has only eyes, eyebrows and a mouth of a strong feeling, and still no nose. The irises are vivid pure green where they show and the eyebrows are neutral mid grey. Upper row: 1) eyes calmly closed as in a blink and a small neutral mouth; 2) fierce wide battle eyes with angry brows and a mouth open in a shout; 3) eyes squeezed shut in pain and clenched teeth. Lower row: 4) eyes closed in happy upward arcs and a big open joyful smile; 5) worried wide eyes with raised brows and a small open mouth; 6) determined half-narrowed eyes with low brows and a firmly pressed mouth. {estilo}. {nada} No letters, no numbers, no frames."
+  },
+  {
+   "id": "adornos",
+   "size": "2K",
+   "ratio": "3:2",
+   "refs": [
+    "cabeca"
+   ],
+   "text": "{grade}Each head keeps the blank face with no eyes, no nose and no mouth, and has only one thing added. Upper row: 1) a full thick beard with moustache in flat neutral light grey; 2) a pair of thin round golden glasses placed where the eyes would be; 3) a long pale scar crossing the cheek and brow. Lower row: 4) two bold teal war-paint stripes across the cheek; 5) a large golden hoop earring on the ear and a thin golden circlet on the forehead; 6) a black leather eyepatch over the eye nearest to the ear, with its strap. {estilo}. {nada} No letters, no numbers, no frames."
+  },
+  {
+   "id": "racas",
+   "size": "2K",
+   "ratio": "3:2",
+   "refs": [
+    "cabeca"
+   ],
+   "text": "{grade}Each head keeps the blank face with no eyes, no nose and no mouth, and has only the features of a different fantasy people. Upper row: 1) a long pointed ear and two small brown twig-like antlers with a few tiny copper leaves growing from the top of the forehead; 2) a fin-like translucent blue-grey ear and three small dark gill lines on the neck; 3) small angular stone-grey plates on the temple, cheekbone and jaw. Lower row: 4) a tuft of cream and brown feathers in place of the ear, sweeping back, and small feathers along the temple; 5) two short curved dark ram horns growing from the sides of the top of the head, normal ear; 6) a furry upright fox-like ear on each side of the top of the head and no human ear. {estilo}. {nada} No letters, no numbers, no frames."
+  },
+  {
+   "id": "capa",
+   "size": "1K",
+   "ratio": "1:1",
+   "text": "The back panel of a long traveler's cape for a game character, alone, as a background layer that will be placed behind a standing person: one single continuous unbroken sheet of wine red wool hanging down from the shoulders, narrow at the top and wider at the bottom, with soft vertical folds and a thin golden border along the bottom edge only. There is no opening, no slit, no split, no front, no hood, no clasp and no person. Whole, centered, with a small margin. {estilo}. {nada}"
+  },
+  {
+   "id": "placas_b",
+   "size": "2K",
+   "ratio": "1:1",
+   "refs": [
+    "corpo_b",
+    "placas_a"
+   ],
+   "text": "{mesmo}she now wears the same clothes as the person in the second reference picture, fitted to her own slimmer body: a knight's full steel plate armor over dark blue padded cloth, with rounded pauldrons, vambraces, tassets, greaves and steel boots, no helmet, no cape. The hands stay bare and closed in a loose fist. The arms stay far from the torso and the legs stay apart. {estilo}. {nada}"
+  },
+  {
+   "id": "manto_b",
+   "size": "2K",
+   "ratio": "1:1",
+   "refs": [
+    "corpo_b",
+    "manto_a"
+   ],
+   "text": "{mesmo}she now wears the same clothes as the person in the second reference picture, fitted to her own slimmer body: a mage's deep violet coat with golden trim and wide long sleeves, its skirt open at the front and ending at the knees, a wide golden sash, dark trousers and soft dark boots. The hands stay bare and closed in a loose fist. The arms stay far from the torso and the legs stay apart. {estilo}. {nada}"
+  },
+  {
+   "id": "viajante_b",
+   "size": "2K",
+   "ratio": "1:1",
+   "refs": [
+    "corpo_b",
+    "viajante_a"
+   ],
+   "text": "{mesmo}she now wears the same clothes as the person in the second reference picture, fitted to her own slimmer body: a cream linen shirt, a rust-red sleeveless tunic to the hips with a leather belt, brown trousers and worn brown ankle boots. The hands stay bare and closed in a loose fist. The arms stay far from the torso and the legs stay apart. {estilo}. {nada}"
+  },
+  {
+   "id": "efeitos",
+   "size": "2K",
+   "ratio": "1:1",
+   "text": "Four separate visual effects for a fantasy game, each alone in its own quarter of the picture, with wide empty gaps between them. Upper left: a jagged cluster of tall sharp pale blue ice crystals bursting up out of the ground, wide and irregular, leaning in different directions, tallest in the middle, flat at the bottom. Upper right: a wide burst of tall curling flames in orange, gold and deep red, irregular tongues of fire, flat at the bottom. Lower left: a round radiant golden sun emblem with ornate curved rays, seen from the front. Lower right: a large thin elegant silver-white crescent moon. Bold clean anime shapes, crisp edges, no glow around them, no ground, no smoke. {estilo}. {nada}"
+  }
+ ]
+}

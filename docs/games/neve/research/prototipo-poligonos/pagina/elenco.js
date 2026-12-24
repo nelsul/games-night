@@ -1,0 +1,73 @@
+// Written by ferramentas/elenco.py: what each one can wear, from what they start in to a relic.
+export const TRAJES = {
+	feiticeira: {
+		partida: { nome: 'Manto de folhas', arquivo: 'feiticeira', tipo: 'partida', saia: 0.052 },
+		viagem: { nome: 'Capa de viagem', arquivo: 'feiticeira-viagem', tipo: 'leve', saia: 0.052, fino: 0.45, segue: 0.92 },
+		casca: { nome: 'Armadura de casca', arquivo: 'feiticeira-casca', tipo: 'media' },
+		geada: { nome: 'Armadura de geada', arquivo: 'feiticeira-geada', tipo: 'pesada', saia: 0.052 },
+		brasas: { nome: 'Manto das brasas', arquivo: 'feiticeira-brasas', tipo: 'reliquia', saia: 0.052 },
+	},
+	cavaleiro: {
+		partida: { nome: 'Cota de malha', arquivo: 'cavaleiro', tipo: 'partida' },
+		couro: { nome: 'Couro de caça', arquivo: 'cavaleiro-couro', tipo: 'leve' },
+		escamas: { nome: 'Escamas do lago', arquivo: 'cavaleiro-escamas', tipo: 'media' },
+		placas: { nome: 'Placas do Sino', arquivo: 'cavaleiro-placas', tipo: 'pesada' },
+		sino: { nome: 'Armadura do Sino Antigo', arquivo: 'cavaleiro-sino', tipo: 'reliquia' },
+	},
+	cacador: {
+		partida: { nome: 'Gibão do brejo', arquivo: 'cacador', tipo: 'partida' },
+		junco: { nome: 'Capa de junco', arquivo: 'cacador-junco', tipo: 'leve' },
+		enguia: { nome: 'Couro de enguia', arquivo: 'cacador-enguia', tipo: 'media' },
+		carapaca: { nome: 'Carapaça do brejo', arquivo: 'cacador-carapaca', tipo: 'pesada' },
+		bruma: { nome: 'Manto da bruma', arquivo: 'cacador-bruma', tipo: 'reliquia' },
+	},
+	barda: {
+		partida: { nome: 'Traje de estrada', arquivo: 'barda', tipo: 'partida' },
+		festa: { nome: 'Traje de festa', arquivo: 'barda-festa', tipo: 'leve', saia: 0.052, manga: 1.3, largo: 1.3 },
+		saltimbanco: { nome: 'Brigantina de saltimbanco', arquivo: 'barda-saltimbanco', tipo: 'media' },
+		latao: { nome: 'Couraça de latão rosado', arquivo: 'barda-latao', tipo: 'pesada' },
+		alvorada: { nome: 'Plumas da alvorada', arquivo: 'barda-alvorada', tipo: 'reliquia' },
+	},
+	curandeira: {
+		partida: { nome: 'Avental de ervas', arquivo: 'curandeira', tipo: 'partida', saia: 0.052 },
+		colheita: { nome: 'Vestes de colheita', arquivo: 'curandeira-colheita', tipo: 'leve', saia: 0.052 },
+		boticaria: { nome: 'Casaco de boticária', arquivo: 'curandeira-boticaria', tipo: 'media', saia: 0.052 },
+		misericordia: { nome: 'Placas da misericórdia', arquivo: 'curandeira-misericordia', tipo: 'pesada', saia: 0.052, fino: 0.45 },
+		prata: { nome: 'Manto do sino de prata', arquivo: 'curandeira-prata', tipo: 'reliquia', saia: 0.052, manga: true },
+	},
+	tanque: {
+		partida: { nome: 'Gibão de pedreira', arquivo: 'tanque', tipo: 'partida' },
+		peles: { nome: 'Peles da serra', arquivo: 'tanque-peles', tipo: 'leve' },
+		elos: { nome: 'Cota de elos grossos', arquivo: 'tanque-elos', tipo: 'media' },
+		muralha: { nome: 'Armadura da muralha', arquivo: 'tanque-muralha', tipo: 'pesada', braco: 1.35 },
+		granito: { nome: 'Granito vivo', arquivo: 'tanque-granito', tipo: 'reliquia' },
+	},
+	mago: {
+		partida: { nome: 'Túnica de névoa', arquivo: 'mago', tipo: 'partida', saia: 0.052 },
+		estudo: { nome: 'Roupão de estudo', arquivo: 'mago-estudo', tipo: 'leve', saia: 0.052, fino: 0.3 },
+		astronomo: { nome: 'Casaco de astrônomo', arquivo: 'mago-astronomo', tipo: 'media', saia: 0.052 },
+		mare: { nome: 'Placas da maré', arquivo: 'mago-mare', tipo: 'pesada', saia: 0.052 },
+		inverno: { nome: 'Véu do inverno', arquivo: 'mago-inverno', tipo: 'reliquia', saia: 0.052, manga: 1.3 },
+	},
+	cavaleira: {
+		partida: { nome: 'Loriga de lanceira', arquivo: 'cavaleira', tipo: 'partida' },
+		batedora: { nome: 'Couro de batedora', arquivo: 'cavaleira-batedora', tipo: 'leve' },
+		brigantina: { nome: 'Brigantina azul', arquivo: 'cavaleira-brigantina', tipo: 'media' },
+		trigal: { nome: 'Placas do Trigal', arquivo: 'cavaleira-trigal', tipo: 'pesada' },
+		meiodia: { nome: 'Armadura do meio-dia', arquivo: 'cavaleira-meiodia', tipo: 'reliquia' },
+	},
+	besteiro: {
+		partida: { nome: 'Colete de mateiro', arquivo: 'besteiro', tipo: 'partida' },
+		folhagem: { nome: 'Capa de folhagem', arquivo: 'besteiro-folhagem', tipo: 'leve' },
+		javali: { nome: 'Couro de javali', arquivo: 'besteiro-javali', tipo: 'media' },
+		tronco: { nome: 'Tronco oco', arquivo: 'besteiro-tronco', tipo: 'pesada' },
+		cobre: { nome: 'Cobre vivo', arquivo: 'besteiro-cobre', tipo: 'reliquia' },
+	},
+	monge: {
+		partida: { nome: 'Hábito do claustro', arquivo: 'monge', tipo: 'partida', saia: 0.052 },
+		peregrino: { nome: 'Faixas de peregrino', arquivo: 'monge-peregrino', tipo: 'leve', saia: 0.052 },
+		claustro: { nome: 'Casaco do claustro', arquivo: 'monge-claustro', tipo: 'media', saia: 0.052 },
+		bronze: { nome: 'Casca de bronze', arquivo: 'monge-bronze', tipo: 'pesada' },
+		coruja: { nome: 'Vigília da coruja', arquivo: 'monge-coruja', tipo: 'reliquia', saia: 0.052 },
+	},
+};
