@@ -1,13 +1,11 @@
 <script lang="ts">
 	// Face to face with a group: who they are, who would fight, and three ways to go.
-		import Cena from '../art/Cena.svelte';
+	import Cena from '../art/Cena.svelte';
 	import Figura from '../art/Figura.svelte';
 	import Glifo from '../art/Glifo.svelte';
 	import Retrato from '../art/Retrato.svelte';
 	import { heroName, item, join } from '../dados';
 	import { pintada } from '../art/pintadas';
-	import { folha } from '../art/poses';
-	import { luta } from '../graficos.svelte';
 	import { useJogo } from '../jogo.svelte';
 	import Tempo from '../mapa/Tempo.svelte';
 	import { sizeOf } from '../partes/palco';
@@ -29,26 +27,20 @@
 	);
 	const unit = $derived(`min(${100 / Math.max(...sizes)}cqh, ${100 / wide}cqw)`);
 	/** Something that takes to the air, and nobody with a weapon that reaches it. */
-	const above = $derived(m.foes.some((f) => f.flies) && !m.with.some((id) => item(jogo.hero(id)?.weapon ?? '').far));
-	// If it comes to a fight, everybody is already here: their pictures and, if they move, their poses.
-	$effect(() => {
-		const moves = luta() !== 'parada';
-		for (const id of m.with) {
-			const h = jogo.hero(id);
-			for (const key of [`heroi/${id}`, ...(h && !jogo.own(h) ? [`heroi/${id}/outras`] : [])]) fetchAhead(pintada(key)?.src, moves ? folha(key)?.src : undefined);
-		}
-		for (const o of m.foes) fetchAhead(pintada(`inimigo/${o.def}`)?.src, moves ? folha(`inimigo/${o.def}`)?.src : undefined);
-	});
-	function fetchAhead(...srcs: (string | undefined)[]) {
-		for (const src of srcs) if (src) new Image().src = src;
-	}
+	const above = $derived(m.foes.some((f) => f.flies) && !m.with.some((id) => item(jogo.hero(id)?.weapon.item ?? '').far));
+	/** Somebody in the back row, and nobody who reaches there. */
+	const behind = $derived(!above && m.foes.some((f) => f.back) && m.foes.some((f) => !f.back) && !m.with.some((id) => ['lanca'].includes(item(jogo.hero(id)?.weapon.item ?? '').type ?? '') || item(jogo.hero(id)?.weapon.item ?? '').far));
+	const cold = $derived((hero?.y ?? 0) >= jogo.v.ice.row);
+	const tower = $derived(m.foes[0]?.def === 'invernia' ? 'combate/torre' : m.foes[0]?.def === 'nuno' ? 'combate/porta' : `combate/${m.region}`);
+	/** The odds are good: it is what to do. */
+	const sly = $derived(!m.stuck && !m.late && m.ambush >= 70);
 	const engage = (how: string) => jogo.act({ type: 'engage', hero: m.hero, how });
 	const off = $derived(!mine || jogo.locked || !!hero?.roll);
 </script>
 
 <div class="meet">
 	<div class="stage">
-		<Cena id={m.foes[0]?.def === 'invernia' ? 'combate/torre' : `combate/${m.region}`} winter={jogo.v.season === 'neve'} />{#if jogo.v.season === 'neve' || jogo.v.season === 'geada'}<Tempo season={jogo.v.season} />{/if}
+		<Cena id={tower} winter={cold} />{#if cold}<Tempo season="neve" />{/if}
 		<div class="foes">
 			{#each m.foes as f, i (i)}<div class="foe" class:painted={!!pintada(`inimigo/${f.def}`)}><Figura tipo="inimigo" id={f.def} height="calc({sizes[i]} * {unit})" label={f.name} /></div>{/each}
 		</div>
@@ -56,7 +48,7 @@
 	<div class="info nv-wood">
 		<h2>{m.name}</h2>
 		<ul>
-			{#each m.foes as f, i (i)}<li><b>{f.name}</b><small>nível {f.level}{f.flies ? ' · voa' : ''}</small><span class="bar"><Vida hp={f.hp} max={f.max} foe small label="Vida de {f.name}" /></span></li>{/each}
+			{#each m.foes as f, i (i)}<li><b>{f.name}</b><small>nível {f.level}{f.flies ? ' · voa' : ''}{f.back ? ' · atrás' : ''}{f.fast ? ' · rápido' : ''}</small><span class="bar"><Vida hp={f.hp} max={f.max} foe small label="Vida de {f.name}" /></span></li>{/each}
 		</ul>
 		<p class="with">
 			<span class="faces">{#each m.with as id (id)}<Retrato {id} size={28} />{/each}</span>
@@ -64,16 +56,20 @@
 			{#if away.length}<span class="nv-muted">{join(away.map((h) => heroName(h.id)))} {away.length === 1 ? 'está longe demais' : 'estão longe demais'}.</span>{/if}
 		</p>
 		{#if above}<p class="warn">No ar, só armas de longe alcançam. Ninguém aqui tem uma: ataquem quando descer.</p>{/if}
-		{#if !mine}<p class="nv-muted">{jogo.waited(hero?.owner ?? '')} decide por {heroName(m.hero)}, que chegou primeiro.</p><PorOutro {hero} />{/if}
+		{#if behind}<p class="warn">Quem está atrás só é alcançado por lança, tiro ou magia. Derrubem primeiro quem está na frente.</p>{/if}
+		{#if !mine}<p class="nv-muted">{jogo.waited(hero?.owner ?? '')} decide por {heroName(m.hero)}, que chegou primeiro.</p>{/if}
 	</div>
 	<div class="acts nv-wood">
-		<button class="nv-btn main" disabled={off} onclick={() => engage('fight')}><Glifo nome="lutar" size={19} />Lutar</button>
+		{#if !mine}<PorOutro {hero} />{/if}
+		{#if sly}<button class="nv-btn main" disabled={off} onclick={() => engage('ambush')}><span><span class="with-icon"><Glifo nome="emboscar" size={19} />Emboscar</span><small>{m.ambush}% de dar certo, com a ação do turno: vocês começam, +20% no 1º golpe</small></span></button>{/if}
+		{#if !sly}<button class="nv-btn main" disabled={off} onclick={() => engage('fight')}><Glifo nome="lutar" size={19} />Lutar</button>{/if}
 		{#if m.toll}
 			<button class="nv-btn" disabled={off || jogo.v.purse < m.toll} onclick={() => engage('pay')}><Glifo nome="ouro" size={18} />Pagar a travessia ({m.toll} de ouro)</button>
 		{/if}
 		{#if !m.stuck}
 			<div class="two">
-				<button class="nv-btn" disabled={off} onclick={() => engage('ambush')}><span>Emboscar<small>{m.ambush}%: vocês começam, +20% no 1º golpe. Se falhar, eles começam.</small></span></button>
+				{#if sly}<button class="nv-btn" disabled={off} onclick={() => engage('fight')}><span>Lutar<small>sem emboscar</small></span></button>
+				{:else}<button class="nv-btn" disabled={off || !!m.late} onclick={() => engage('ambush')}><span>Emboscar<small>{m.late ?? `${m.ambush}%, com a ação do turno. Se falhar, eles começam.`}</small></span></button>{/if}
 				<button class="nv-btn" disabled={off} onclick={() => engage('retreat')}><span>Recuar<small>perde os passos de hoje</small></span></button>
 			</div>
 		{:else}<p class="nv-muted">Foram eles que encontraram vocês: não dá para recuar.</p>{/if}
@@ -158,12 +154,19 @@
 		gap: 8px;
 		font-size: 17px;
 	}
+	li b {
+		white-space: nowrap;
+	}
 	li small {
+		white-space: nowrap;
+		font-size: 14px;
 		color: var(--nv-ink-2);
 	}
 	.bar {
 		margin-left: auto;
-		width: 104px;
+		flex: 1 1 60px;
+		min-width: 60px;
+		max-width: 104px;
 	}
 	.with {
 		margin: 0;
@@ -192,6 +195,16 @@
 		grid-template-columns: 1fr 1fr;
 		gap: 8px;
 	}
+	.with-icon {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+	}
+	.main small {
+		display: block;
+		font-size: 13.5px;
+		font-weight: 500;
+	}
 	.two .nv-btn {
 		padding-block: 9px 11px;
 	}
@@ -209,7 +222,7 @@
 	@media (min-width: 900px), (min-width: 560px) and (max-height: 500px) {
 		.meet {
 			display: grid;
-			grid-template: 1fr auto / 1.4fr 1fr;
+			grid-template: 1fr 1fr / 1.4fr 1fr;
 			column-gap: 20px;
 			max-width: 1160px;
 			padding: 62px 16px 12px;
@@ -231,6 +244,12 @@
 		.info {
 			align-self: end;
 			max-height: 100%;
+		}
+		.acts {
+			align-self: start;
+		}
+		.meet h2 {
+			font-size: 38px;
 		}
 	}
 </style>

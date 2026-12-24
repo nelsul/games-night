@@ -1,9 +1,9 @@
 // Package neve is Antes da Neve, a cooperative journey for one to three people. A company
-// of three neighbors carries a bell's clapper north, across a hex map, before the first
-// snow closes the pass. Anything risky is a row of slots; each slot succeeds with the
+// of three goes up a valley, across a hex map and turn by turn, to meet the sorceress whose
+// ice is coming down it. Anything risky is a row of slots; each slot succeeds with the
 // chance the attribute says, and Brasa (embers) mends the ones that failed after the roll
-// is seen. Nobody dies: a fall costs a candle or two days, and only the calendar can beat
-// the company.
+// is seen. Nobody dies: a fall costs a candle or two days, and only the ice can beat the
+// company.
 //
 // The rules are pure: Setup makes a State and Apply runs one action on it. game.go keeps
 // the State in the database and view.go says what each player may see of it.
@@ -22,8 +22,11 @@ const (
 	BagSize    = 16
 	MaxCandles = 5
 	MaxLevel   = 8
-	maxEvents  = 90
+	maxEvents  = 120
 )
+
+// version is the rules a match is played by. One started by older rules can't go on (game.go).
+const version = 2
 
 // Phases of a journey.
 const (
@@ -32,7 +35,8 @@ const (
 	PhaseMeet  = "encontro" // someone reached a group: fight, ambush or retreat
 	PhaseFight = "combate"
 	PhaseLoot  = "espolio" // sharing what a fight left
-	PhaseBell  = "sino"    // the Invernia fell: ring the bell
+	PhaseVote  = "escolha" // the Invernia fell: what now?
+	PhaseBell  = "sino"    // they chose the bell: ring it
 	PhaseOver  = "fim"
 )
 
@@ -58,8 +62,7 @@ type Options struct {
 
 // Level is what a difficulty changes.
 type Level struct {
-	Snow    int    // the first snow falls on the night of this day
-	Close   int    // the pass closes at the end of this day
+	Pace    int    // how far the ice comes in a day, in tenths of a row
 	Candles int    // at the start
 	Life    int    // creatures' life, in percent
 	Damage  int    // added to every hit of theirs
@@ -67,12 +70,12 @@ type Level struct {
 }
 
 var levels = map[string]Level{
-	Easy:   {Snow: 25, Close: 31, Candles: 4, Life: 85, Omens: [3]int{8, 14, 20}},
-	Normal: {Snow: 20, Close: 26, Candles: 3, Life: 100, Omens: [3]int{6, 11, 16}},
-	Hard:   {Snow: 17, Close: 23, Candles: 2, Life: 105, Damage: 1, Omens: [3]int{5, 9, 13}},
+	Easy:   {Pace: 10, Candles: 4, Life: 85, Omens: [3]int{8, 14, 20}},
+	Normal: {Pace: 13, Candles: 3, Life: 92, Omens: [3]int{6, 11, 16}},
+	Hard:   {Pace: 15, Candles: 2, Life: 102, Damage: 1, Omens: [3]int{5, 9, 13}},
 }
 
-// Seasons, by how far the calendar has gone.
+// Seasons, by how far the ice has come.
 const (
 	SeasonGold   = "dourado"
 	SeasonLeaves = "folhas"
@@ -98,6 +101,7 @@ type Event struct {
 	Perfect  bool   `json:"perfect,omitempty"`
 	X        int    `json:"x,omitempty"`
 	Y        int    `json:"y,omitempty"`
+	Place    int    `json:"place,omitempty"` // who or what on the map it is about
 }
 
 // Note is a line of the journey's diary.
@@ -118,19 +122,24 @@ type Hero struct {
 	Hearth   int       `json:"hearth"` // most Brasa, before what they wear
 	Sparks   int       `json:"sparks"`
 	Attr     [6]int    `json:"attr"`
-	Weapon   string    `json:"weapon"`
-	Outfit   string    `json:"outfit"`
-	Trinkets [2]string `json:"trinkets"`
+	Weapon   *Thing    `json:"weapon"`
+	Shield   *Thing    `json:"shield,omitempty"`
+	Outfit   *Thing    `json:"outfit,omitempty"`
+	Trinkets [2]*Thing `json:"trinkets"`
+	Back     bool      `json:"back,omitempty"` // stands in the back row
 	At       Hex       `json:"at"`
 	Steps    int       `json:"steps"`
-	Done     bool      `json:"done"`    // camped for today
-	Marched  bool      `json:"marched"` // forced march used today
-	Rested   string    `json:"rested"`  // a day that ended for good: "", inn (a bed), vigil
+	Acted    bool      `json:"acted,omitempty"`  // the turn's action is spent
+	Done     bool      `json:"done"`             // their turn today is over
+	Camped   bool      `json:"camped,omitempty"` // and it ended with the action unspent: a good camp
+	Ambush   bool      `json:"ambush,omitempty"` // or lying in wait for whatever comes
+	Rested   string    `json:"rested"`           // a day that ended for good: "", inn (a bed), vigil
 	Status   []Status  `json:"status,omitempty"`
 	Busy     *Busy     `json:"busy,omitempty"`  // what they are looking at: a village, an event…
 	Roll     *Roll     `json:"roll,omitempty"`  // a roll of theirs on the road, waiting for Brasa
 	Later    *Roll     `json:"later,omitempty"` // that roll, put aside while a fight goes on
 	Goat     int       `json:"goat,omitempty"`  // days the goat still follows them
+	Goal     *Hex      `json:"goal,omitempty"`  // where whoever plays them says they are going
 	Pending  []string  `json:"pending,omitempty"`
 }
 
@@ -160,8 +169,9 @@ type Quest struct {
 
 // LootItem is one thing on the ground after a fight.
 type LootItem struct {
-	Item string `json:"item"`
-	By   string `json:"by,omitempty"` // who got it: a hero, or "alforje"
+	*Thing
+	By   string `json:"by,omitempty"`   // who got it: a hero, "alforje", or "ouro" for what was scrapped
+	From string `json:"from,omitempty"` // who was carrying it
 }
 
 // Loot is what a fight or a chest left.
@@ -186,10 +196,12 @@ type Meeting struct {
 type Stats struct {
 	Fights     int  `json:"fights"`
 	Perfects   int  `json:"perfects"`
+	Broken     int  `json:"broken"` // things that broke in the company's hands
 	CandlesLit int  `json:"candles_lit"`
 	Falls      int  `json:"falls"`
 	Camps      int  `json:"camps"` // nights with the three together
 	Omens      int  `json:"omens"`
+	Villages   int  `json:"villages"`  // defended or freed
 	Paid       bool `json:"paid"`      // paid the ferryman
 	Leaves     bool `json:"leaves"`    // stopped to watch the leaves
 	Farthest   int  `json:"farthest"`  // the northernmost row reached
@@ -200,29 +212,41 @@ type Stats struct {
 
 // State is a whole journey.
 type State struct {
-	Difficulty string         `json:"difficulty"`
-	Phase      string         `json:"phase"`
-	Day        int            `json:"day"`
-	Players    []string       `json:"players"`
-	Heroes     []*Hero        `json:"heroes"`
-	Purse      int            `json:"purse"`
-	Candles    int            `json:"candles"`
-	Bag        []string       `json:"bag"`
-	Map        Map            `json:"map"`
-	Omens      []Omen         `json:"omens"`
-	Quests     []Quest        `json:"quests"`
-	Marks      []string       `json:"marks"` // landmarks visited
-	Flags      map[string]int `json:"flags"` // lasting effects of events and blessings
-	Haven      Hex            `json:"haven"` // where a lost fight wakes up
-	Meeting    *Meeting       `json:"meeting,omitempty"`
-	Fight      *Fight         `json:"fight,omitempty"`
-	Loot       *Loot          `json:"loot,omitempty"`
-	Events     []Event        `json:"events"`
-	Diary      []Note         `json:"diary"`
-	Seq        int            `json:"seq"`
-	Stats      Stats          `json:"stats"`
-	Won        bool           `json:"won"`
-	Score      int            `json:"score"`
+	V          int               `json:"v"` // the version of the rules it was started with
+	Difficulty string            `json:"difficulty"`
+	Phase      string            `json:"phase"`
+	Day        int               `json:"day"`
+	Players    []string          `json:"players"`
+	Heroes     []*Hero           `json:"heroes"`
+	Purse      int               `json:"purse"`
+	Candles    int               `json:"candles"`
+	Bag        []*Thing          `json:"bag"`
+	NextUID    int               `json:"next_uid"`
+	Turn       string            `json:"turn,omitempty"`  // on the road: whose turn it is
+	Queue      []string          `json:"queue,omitempty"` // and today's order
+	Ice        int               `json:"ice"`             // the southern edge of the ice, in tenths of a row
+	Hold       int               `json:"hold,omitempty"`  // days it still waits, for a village that stood
+	Bands      int               `json:"bands,omitempty"` // regions its patrols have already come to
+	Due        []int             `json:"due,omitempty"`   // places that got to somebody in the night
+	Stories    []string          `json:"stories,omitempty"`
+	Map        Map               `json:"map"`
+	Omens      []Omen            `json:"omens"`
+	Quests     []Quest           `json:"quests"`
+	Marks      []string          `json:"marks"` // landmarks visited
+	Flags      map[string]int    `json:"flags"` // lasting effects of events and blessings
+	Haven      Hex               `json:"haven"` // where a lost fight wakes up
+	Meeting    *Meeting          `json:"meeting,omitempty"`
+	Fight      *Fight            `json:"fight,omitempty"`
+	Loot       *Loot             `json:"loot,omitempty"`
+	Events     []Event           `json:"events"`
+	Diary      []Note            `json:"diary"`
+	Seq        int               `json:"seq"`
+	Stats      Stats             `json:"stats"`
+	Votes      map[string]string `json:"votes,omitempty"`   // user to what they want done
+	Counted    bool              `json:"counted,omitempty"` // the host went on without whoever is away
+	Ending     string            `json:"ending,omitempty"`
+	Won        bool              `json:"won"`
+	Score      int               `json:"score"`
 	// Who is playing for someone who stepped away: hero to user, until the owner acts.
 	Stood map[string]string `json:"stood,omitempty"`
 	// When something last happened, in Unix milliseconds; 0 in matches from before it was kept.
@@ -240,6 +264,7 @@ type Action struct {
 	All     bool   `json:"all,omitempty"`  // end_day: all of the player's heroes
 	Do      string `json:"do,omitempty"`
 	Item    string `json:"item,omitempty"`
+	UID     int    `json:"uid,omitempty"`   // the very thing, when it is one of several
 	Index   int    `json:"index,omitempty"` // which trinket slot, or which loot
 	Option  string `json:"option,omitempty"`
 	Ability string `json:"ability,omitempty"`
@@ -248,6 +273,7 @@ type Action struct {
 	Slots   []int  `json:"slots,omitempty"`
 	How     string `json:"how,omitempty"`
 	For     string `json:"for,omitempty"`  // pick: whoever the host is choosing for
+	Row     string `json:"row,omitempty"`  // frente or tras
 	Day     int    `json:"day,omitempty"`  // the day it was meant for: a late one is refused
 	Rev     int    `json:"rev,omitempty"`  // in a fight: the View.Rev it answers
 	Room    *int   `json:"room,omitempty"` // choose, in a site: the room it was meant for
@@ -275,33 +301,37 @@ func Setup(players []string, o Options) (*State, error) {
 	}
 	l := levels[o.Difficulty]
 	return &State{
+		V:          version,
 		Difficulty: o.Difficulty,
 		Phase:      PhasePick,
 		Day:        1,
 		Players:    slices.Clone(players),
 		Purse:      30,
 		Candles:    l.Candles,
+		Ice:        Rows * 10,
 		Flags:      map[string]int{},
 	}, nil
 }
 
-func (s *State) level() Level { return levels[s.Difficulty] }
+func (s *State) level() Level {
+	if l, ok := levels[s.Difficulty]; ok {
+		return l
+	}
+	return levels[Normal]
+}
 
-// Season is the time of the year on the given day.
-func (s *State) season(day int) string {
-	snow := s.level().Snow
-	switch {
-	case day > snow:
+// season is how the valley looks, by how much of it the ice has.
+func (s *State) season() string {
+	switch row := s.front(); {
+	case row <= 8:
 		return SeasonSnow
-	case day > snow*2/3:
+	case row <= 17:
 		return SeasonFrost
-	case day > snow/3:
+	case row <= 25:
 		return SeasonLeaves
 	}
 	return SeasonGold
 }
-
-func (s *State) snowing() bool { return s.season(s.Day) == SeasonSnow }
 
 func (s *State) hero(id string) *Hero {
 	for _, h := range s.Heroes {
@@ -361,7 +391,8 @@ func Apply(s *State, user string, host bool, a Action, rng *rand.Rand) error {
 	// Two people pressing the same button: the second finds it done, and that is fine.
 	switch {
 	case a.Type == "depart" && s.Phase != PhasePick, a.Type == "move_on" && s.Phase != PhaseLoot,
-		a.Type == "ring" && s.Phase == PhaseOver && s.Won:
+		(a.Type == "ring" || a.Type == "vote" || a.Type == "decide") && s.Phase == PhaseOver && s.Won,
+		(a.Type == "vote" || a.Type == "decide") && s.Phase == PhaseBell:
 		return nil
 	}
 	if s.Phase == PhaseOver {
@@ -374,7 +405,9 @@ func Apply(s *State, user string, host bool, a Action, rng *rand.Rand) error {
 	case PhasePick:
 		return s.applyPick(user, host, a, rng)
 	case PhaseLoot:
-		return s.applyLoot(user, host, a)
+		return s.applyLoot(user, host, a, rng)
+	case PhaseVote:
+		return s.applyVote(user, host, a)
 	}
 	// Everything else is done by a hero: by whoever plays them, or by someone in their place
 	// (when that person's phone is off).
@@ -401,7 +434,8 @@ func Apply(s *State, user string, host bool, a Action, rng *rand.Rand) error {
 		}
 		s.emit(Event{Type: EvRing, Hero: h.ID})
 		s.note("%s tocou o Sino da Alvorada.", h.name())
-		s.finish(true)
+		s.tell("fim-sino")
+		s.finish(EndRing)
 		return nil
 	}
 	return ruleErr("Ação inválida.")
@@ -462,7 +496,7 @@ func (s *State) applyPick(user string, host bool, a Action, rng *rand.Rand) erro
 		if s.picker() != who {
 			return ruleErr("Agora é a vez de outra pessoa escolher.")
 		}
-		s.Heroes = append(s.Heroes, newHero(def, who))
+		s.Heroes = append(s.Heroes, s.newHero(def, who))
 		s.emit(Event{Type: EvPick, Hero: a.Hero})
 		return nil
 	case "unpick":
@@ -485,12 +519,14 @@ func (s *State) applyPick(user string, host bool, a Action, rng *rand.Rand) erro
 	return ruleErr("Ação inválida.")
 }
 
-// depart packs the bags, draws the map and starts day 1.
+// depart packs the bags, draws the map and starts the journey, on the night the ice first came.
 func (s *State) depart(rng *rand.Rand) {
 	for _, h := range s.Heroes {
-		s.Bag = append(s.Bag, heroDefs[h.ID].Pack...)
+		for _, id := range heroDefs[h.ID].Pack {
+			s.Bag = append(s.Bag, s.thing(id))
+		}
 	}
-	s.Bag = append(s.Bag, "geleia_da_vo")
+	s.Bag = append(s.Bag, s.thing("geleia_da_vo"))
 	s.Map = generate(rng)
 	start := s.Map.village(0).At
 	s.Haven = start
@@ -505,30 +541,54 @@ func (s *State) depart(rng *rand.Rand) {
 			s.stock(p, rng)
 		}
 	}
-	s.Phase = PhaseRoad
 	for _, h := range s.Heroes {
 		h.At = start
 		h.HP = h.maxHP()
-		h.Steps = s.steps(h)
 		s.reveal(h)
 	}
+	s.morning()
 	s.emit(Event{Type: EvDay, Amount: 1})
-	s.note("Vó Alda entregou o badalo a %s, %s e %s.", s.Heroes[0].name(), s.Heroes[1].name(), s.Heroes[2].name())
+	s.tell("ataque")
+	s.startFight(s.Heroes[0], &Fight{Story: "ataque", From: start}, []string{"congelado_espada", "congelado_lanca"}, nil, rng)
 }
 
-// finish ends the journey.
-func (s *State) finish(won bool) {
+// morning starts a day: everyone has their steps and their action back, and the fastest goes first.
+func (s *State) morning() {
+	s.Queue = nil
+	for _, h := range s.Heroes {
+		h.Done, h.Camped, h.Ambush, h.Acted, h.Rested = false, false, false, false, ""
+		h.Steps = s.steps(h)
+		s.Queue = append(s.Queue, h.ID)
+	}
+	slices.SortStableFunc(s.Queue, func(a, b string) int { return s.hero(b).attr(s, Pre) - s.hero(a).attr(s, Pre) })
+	s.Turn = s.Queue[0]
+}
+
+// pass gives the turn to the next one who still has it; false when the day is over.
+func (s *State) pass() bool {
+	for _, id := range s.Queue {
+		if !s.hero(id).Done {
+			s.Turn = id
+			return true
+		}
+	}
+	s.Turn = ""
+	return false
+}
+
+// finish ends the journey. how is what the company chose; "" when the ice got there first.
+func (s *State) finish(how string) {
 	s.Phase = PhaseOver
-	s.Won = won
-	s.Meeting, s.Fight, s.Loot = nil, nil, nil
+	s.Ending, s.Won = how, how != ""
+	s.Meeting, s.Fight, s.Loot, s.Turn = nil, nil, nil, ""
 	for _, h := range s.Heroes {
 		h.Busy, h.Roll = nil, nil
 	}
-	if !won {
-		s.note("A neve fechou o passo.")
+	if !s.Won {
+		s.note("O gelo chegou a Trigal-de-Baixo.")
 	}
 	s.Score = s.score()
-	s.emit(Event{Type: EvOver})
+	s.emit(Event{Type: EvOver, Text: how})
 }
 
 // ringer is the hero who rings the bell: the most devout still standing at the tower.

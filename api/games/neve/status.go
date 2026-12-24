@@ -150,7 +150,6 @@ const (
 	EvMove     = "move"
 	EvDay      = "day"
 	EvSeason   = "season"
-	EvSnow     = "first_snow"
 	EvCold     = "cold_night"
 	EvOmen     = "omen"
 	EvOmenDown = "omen_down"
@@ -160,4 +159,16 @@ const (
 	EvBell     = "bell"
 	EvRing     = "ring"
 	EvOver     = "over"
+	EvStory    = "story"  // a scene of the story: its id in Text
+	EvVote     = "vote"   // somebody said what to do with her
+	EvIce      = "ice"    // the ice came down: rows in Amount, its edge in Y
+	EvFrozen   = "frozen" // and took a village
+	EvHeld     = "held"   // or didn't
+	EvProwl    = "prowl"  // something walked in the night
+	EvWood     = "wood"   // a village sent firewood up: the ice loses a day
+	EvBreak    = "break"  // a thing broke in somebody's hands
+	EvMend     = "mend"
+	EvRow      = "row"  // a hero changed rows
+	EvLoad     = "load" // a crossbow loaded again
+	EvArm      = "arm"  // something else out of the bag, in the middle of a fight
 )

@@ -4,6 +4,7 @@
 	// shows each hex.
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import { reducedMotion } from '$lib/feel.svelte';
+	import Glifo from '../art/Glifo.svelte';
 	import { regions } from '../dados';
 	import { graficos, guarda, vigia } from '../graficos.svelte';
 	import { useJogo } from '../jogo.svelte';
@@ -27,7 +28,9 @@
 		onready,
 		onfail,
 		face,
-		crowd
+		crowd,
+		flags,
+		flag
 	}: {
 		box: HTMLElement;
 		camera: Camera;
@@ -46,6 +49,9 @@
 		onfail: () => void;
 		face: Snippet<[Hero]>;
 		crowd: Snippet<[Place]>;
+		/** Heroes with somewhere they mean to go, and how that is shown. */
+		flags: Hero[];
+		flag: Snippet<[Hero]>;
 	} = $props();
 	const jogo = useJogo();
 
@@ -56,13 +62,10 @@
 	let rest: ReturnType<typeof setTimeout> | undefined;
 	let size = $state({ w: 0, h: 0 });
 
-	/** How many rows from the north the snow has reached: it comes down from the Serra as the First
-	 *  Snow gets near, and is everywhere after it. */
-	const snow = $derived.by(() => {
-		if (jogo.v.season === 'neve') return map.rows + 2;
-		const k = (jogo.v.day - (jogo.v.snow - 11)) / 12;
-		return k <= 0 ? -3 : k * map.rows * 0.45;
-	});
+	/** How many rows from the north the ice has come. */
+	const snow = $derived(map.rows - jogo.v.ice.row - 0.5);
+	/** Villages the ice took, and those that stood. */
+	const signs = $derived(marks.filter((p) => p.frozen || p.held));
 	const ticked = $derived(marks.filter((p) => p.done && !['vila', 'passagem', 'fogueira', 'lenha'].includes(p.kind)));
 
 	// ---- Frames: only when something changed ----
@@ -115,6 +118,9 @@
 		done = performance.now();
 		if (more) wake();
 	}
+
+	/** Where houses stand, whoever is there shows over the roofs. */
+	const housed = $derived(new Set(marks.filter((p) => p.kind === 'vila').map((p) => `${p.x},${p.y}`)));
 
 	/** Puts what is the page's where the land shows it. */
 	function place() {
@@ -228,7 +234,8 @@
 	$effect(() => {
 		// Whoever walks, whoever is chosen, whatever stands there: the page's own pieces moved.
 		void jogo.v.heroes.map((h) => `${h.x},${h.y}`).join();
-		void [crowds, ticked, reach];
+		void [crowds, ticked, reach, signs, flags];
+		void crowds.map((p) => `${p.x},${p.y}`).join();
 		if (ready) wake();
 	});
 
@@ -251,8 +258,11 @@
 	<div class="layer" bind:this={layer}>
 		{#each reach.values() as s (`${s.x},${s.y}`)}<span class="cost" data-at="{s.x},{s.y}" data-dx="0.5" data-dz="0.06" data-up="0.05" aria-hidden="true">{s.cost}</span>{/each}
 		{#each ticked as p, i (`${p.id}:${i}`)}<span class="tick" data-at="{p.x},{p.y}" data-dx="-0.45" data-dz="0.4" data-up="0.1" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 8.5l3 3 5-6" /></svg></span>{/each}
+		{#each signs as p (p.id)}<span class="sign" class:held={p.held} data-at="{p.x},{p.y}" data-dx="0.45" data-dz="0.35" data-up="0.35" aria-hidden="true"><Glifo nome={p.held ? 'fogo' : 'neve'} size={15} /></span>{/each}
+		{#each marks.filter((p) => p.quest) as p (p.id)}<span class="errand" data-at="{p.x},{p.y}" data-dx="0.4" data-up="1" aria-hidden="true">!</span>{/each}
+		{#each flags as h (h.id)}<span data-at="{h.goal!.x},{h.goal!.y}" data-up="0.75">{@render flag(h)}</span>{/each}
 		{#each crowds as p (p.id)}<span class="who" data-at="{p.x},{p.y}" data-up="0.55">{@render crowd(p)}</span>{/each}
-		{#each jogo.v.heroes as h (h.id)}<span class="who mine" class:many={jogo.v.heroes.some((o) => o !== h && o.x === h.x && o.y === h.y)} data-hero={h.id} data-up="0.45">{@render face(h)}</span>{/each}
+		{#each jogo.v.heroes as h (h.id)}<span class="who mine" class:many={jogo.v.heroes.some((o) => o !== h && o.x === h.x && o.y === h.y)} data-hero={h.id} data-up={housed.has(`${h.x},${h.y}`) ? 1.25 : 0.45}>{@render face(h)}</span>{/each}
 	</div>
 </div>
 
@@ -307,6 +317,30 @@
 		border: 1.4px solid #3b3a45;
 		border-radius: 50%;
 		background: #f4ede0;
+	}
+	.errand {
+		width: 24px;
+		height: 24px;
+		border-radius: 50% 50% 50% 4px;
+		background: #35634d;
+		box-shadow: 0 0 0 2px #f1d08a, 0 3px 6px rgba(20, 12, 9, 0.5);
+		color: #fff;
+		font: 800 16px/24px var(--sans);
+		text-align: center;
+	}
+	.sign {
+		display: grid;
+		place-items: center;
+		width: 24px;
+		height: 24px;
+		border: 1.5px solid #20140f;
+		border-radius: 50%;
+		background: #cfe6fb;
+		color: #2f567d;
+	}
+	.sign.held {
+		background: #ffd27a;
+		color: #a8501f;
 	}
 	.tick svg {
 		display: block;

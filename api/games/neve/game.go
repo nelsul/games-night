@@ -157,13 +157,31 @@ func load(ctx context.Context, q games.Querier, roomID string, forUpdate bool) (
 	} else if err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal(state, &m.state); err != nil {
+	if err := decode(state, &m.state); err != nil {
 		return nil, fmt.Errorf("decode match %s: %w", m.id, err)
 	}
 	if m.state.Flags == nil {
 		m.state.Flags = map[string]int{}
 	}
 	return &m, nil
+}
+
+// decode reads a saved journey. One that older rules started can't go on: all that is left of it
+// is who was playing, and that it is over.
+func decode(raw []byte, s *State) error {
+	var old struct {
+		V          int      `json:"v"`
+		Difficulty string   `json:"difficulty"`
+		Players    []string `json:"players"`
+	}
+	if err := json.Unmarshal(raw, &old); err != nil {
+		return err
+	}
+	if old.V < version {
+		*s = State{V: old.V, Difficulty: old.Difficulty, Phase: PhaseOver, Day: 1, Players: old.Players, Ice: Rows * 10}
+		return nil
+	}
+	return json.Unmarshal(raw, s)
 }
 
 func (*Game) View(ctx context.Context, q games.Querier, roomID, userID string) (any, error) {
@@ -222,9 +240,9 @@ func GlanceAt(s *State) *games.Glance {
 		g.Status = s.summary()
 		return g
 	}
-	g.Title = fmt.Sprintf("Dia %d de %d · %s", s.Day, s.level().Close, regionNames[Hex{Y: s.Stats.Farthest}.region()])
+	g.Title = fmt.Sprintf("Dia %d · %s", s.Day, regionNames[Hex{Y: s.Stats.Farthest}.region()])
 	g.Progress = float64(s.Stats.Farthest) / Rows
-	g.Shared = []games.Row{{Label: "Velas", Value: itoa(s.Candles)}, {Label: "Ouro", Value: itoa(s.Purse)}}
+	g.Shared = []games.Row{{Label: "Gelo em", Value: days(s.daysLeft())}, {Label: "Velas", Value: itoa(s.Candles)}, {Label: "Ouro", Value: itoa(s.Purse)}}
 	turn := func(h *Hero, what string) {
 		g.Status = "Vez de " + h.name()
 		g.Waiting[h.Owner] = what
@@ -237,26 +255,28 @@ func GlanceAt(s *State) *games.Glance {
 	case PhaseMeet:
 		h := s.hero(s.Meeting.Hero)
 		turn(h, h.name()+" encontrou inimigos em Antes da Neve")
+	case PhaseVote:
+		g.Status = "Decidindo o que fazer com a Invernia"
+		for _, p := range s.Players {
+			if s.Votes[p] == "" {
+				g.Waiting[p] = "O que fazer com a Invernia? Vote em Antes da Neve"
+			}
+		}
 	case PhaseBell:
 		turn(s.ringer(), "Toque o Sino em Antes da Neve")
 	case PhaseLoot:
 		g.Status = "Dividindo o espólio"
 	case PhaseRoad:
-		g.Status = "A comitiva está na estrada"
-		// Only once someone has camped is the company waiting for the others.
-		waiting, camped := []string{}, false
-		for _, h := range s.Heroes {
-			if h.Done {
-				camped = true
-			} else {
-				waiting = append(waiting, h.Owner)
-			}
-		}
-		if camped {
-			for _, p := range waiting {
-				g.Waiting[p] = "A comitiva espera você em Antes da Neve"
-			}
+		if h := s.hero(s.Turn); h != nil {
+			turn(h, "Sua vez em Antes da Neve: turno de "+h.name())
 		}
 	}
 	return g
+}
+
+func days(n int) string {
+	if n == 1 {
+		return "1 dia"
+	}
+	return itoa(n) + " dias"
 }

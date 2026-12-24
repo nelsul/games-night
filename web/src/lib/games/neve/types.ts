@@ -1,8 +1,21 @@
 // The journey as the server sends it (api/games/neve/view.go). Names, texts and numbers that
 // never change come from catalogo.json instead (dados.ts); here there are only their ids.
 
-export type Phase = 'preparo' | 'estrada' | 'encontro' | 'combate' | 'espolio' | 'sino' | 'fim';
+export type Phase = 'preparo' | 'estrada' | 'encontro' | 'combate' | 'espolio' | 'escolha' | 'sino' | 'fim';
 export type Season = 'dourado' | 'folhas' | 'geada' | 'neve';
+
+/** Which of the two rows somebody fights in. */
+export type Row = 'frente' | 'tras';
+
+/** One object: two swords of the same kind are two things, each with its own wear. */
+export interface Thing {
+	uid: number;
+	item: string;
+	/** What it still takes before it breaks; 0 is broken, when it has a `max`. */
+	dur: number;
+	/** Missing for what doesn't wear. */
+	max?: number;
+}
 
 export interface Slot {
 	ok: boolean;
@@ -29,6 +42,8 @@ export interface GameEvent {
 	ally?: string;
 	x?: number;
 	y?: number;
+	/** Who or what on the map it is about. */
+	place?: number;
 }
 
 export interface Status {
@@ -44,12 +59,14 @@ export interface Words {
 
 export interface CalendarMark {
 	day: number;
-	kind: 'pressagio' | 'neve' | 'fecha';
+	kind: 'pressagio';
 	name?: string;
 	down?: boolean;
 }
 
 export interface Quest extends Words {
+	/** Where on the map: a place's id. */
+	place?: number;
 	reward: string;
 	done: boolean;
 }
@@ -98,7 +115,7 @@ export interface Choice {
 }
 
 export interface Busy {
-	kind: 'evento' | 'marco' | 'sitio' | 'bau';
+	kind: 'evento' | 'marco' | 'sitio' | 'bau' | 'vestigio';
 	def?: string;
 	name: string;
 	lines: string[];
@@ -124,16 +141,28 @@ export interface Hero {
 	attr: number[];
 	armor: number;
 	resist: number;
-	weapon: string;
-	outfit: string;
-	trinkets: [string, string];
+	weapon: Thing;
+	shield?: Thing;
+	outfit?: Thing;
+	trinkets: [Thing | null, Thing | null];
+	/** Why the shield does nothing now. */
+	no_shield?: string;
+	/** The weapon isn't one of their class's: 10% less on each slot. */
+	foreign?: boolean;
+	row: Row;
 	x: number;
 	y: number;
 	steps: number;
 	max_steps: number;
-	/** Camped for today. */
+	/** This turn's action is spent. */
+	acted: boolean;
+	/** Their turn today is over. */
 	done: boolean;
-	marched: boolean;
+	/** It ended with a good camp, or lying in wait. */
+	camped?: boolean;
+	ambush?: boolean;
+	/** Where they mean to go: a flag on the map for everyone. */
+	goal?: { x: number; y: number };
 	/** A day that ended for good: a bed at the inn, or a vigil. */
 	rested?: 'inn' | 'vigil';
 	/** What sleeping where they are would give, in words. */
@@ -151,6 +180,8 @@ export interface Tile {
 	t: string;
 	/** A hero sees it now. */
 	near?: boolean;
+	/** The ice has come to it. */
+	ice?: boolean;
 	cost?: number;
 }
 
@@ -162,6 +193,10 @@ export interface FoeCard {
 	level: number;
 	hp: number;
 	max: number;
+	/** It stands in the back row. */
+	back?: boolean;
+	/** It acts before anybody in the company could. */
+	fast?: boolean;
 }
 
 export interface Place {
@@ -175,6 +210,11 @@ export interface Place {
 	foes?: FoeCard[];
 	done?: boolean;
 	quest?: boolean;
+	/** It walks at night. */
+	roams?: boolean;
+	/** A village the ice took; or one that stood. */
+	frozen?: boolean;
+	held?: boolean;
 }
 
 export interface JourneyMap {
@@ -196,8 +236,15 @@ export interface Town {
 	place: number;
 	def: string;
 	name: string;
-	folk: string;
-	line: string;
+	/** Who lives there; the first one receives the company. */
+	folks: { id: string; name: string; line: string }[];
+	/** Nobody there can move: with this, only `foes` and `heroes` come. */
+	frozen?: boolean;
+	/** It stood: everything costs a fifth less. */
+	held?: boolean;
+	foes?: FoeCard[];
+	/** Who mends things there. */
+	smith: string;
 	heroes: string[];
 	inn: number;
 	/** The inn only gives half the life back. */
@@ -207,14 +254,19 @@ export interface Town {
 	broth: number;
 	bless?: number;
 	candle?: number;
-	forge?: number;
+	/** Sending firewood up the mountain: the ice loses a day. Once from each village. */
+	wood?: number;
+	/** By thing: what making it better takes, and what of the beasts' goes with it. */
+	forge?: Record<number, { gold: number; stuff?: string }>;
+	/** By thing: what making it whole costs. */
+	mend: Record<number, number>;
 	/** The next work at the forge is on the house. */
 	free?: boolean;
 	offers: { item: string; price: number; sold?: boolean }[];
-	sell: Record<string, number>;
+	/** By thing. */
+	sell: Record<number, number>;
 	quest?: Quest;
 	relic?: string;
-	quim?: boolean;
 }
 
 export interface Meeting {
@@ -227,6 +279,8 @@ export interface Meeting {
 	chance: number;
 	/** There is no retreat. */
 	stuck?: boolean;
+	/** Why there is no ambush: it takes the turn's action. */
+	late?: string;
 	toll?: number;
 	region: number;
 }
@@ -235,6 +289,10 @@ export interface Intent {
 	name: string;
 	kind: 'golpe' | 'todos' | 'estado' | 'espera';
 	target?: string;
+	/** It reaches the back row. */
+	far?: boolean;
+	/** It has already acted: this is for the next round. */
+	next?: boolean;
 	/** The most it can do. */
 	max?: number;
 	text?: string;
@@ -261,6 +319,13 @@ export interface Foe {
 	no_stun?: boolean;
 	intent?: Intent;
 	moves: Words[];
+	row: Row;
+	/** Whose body a frozen warrior has: a hero's id. */
+	look?: string;
+	/** What it carries: it wears, and what doesn't break is left behind. */
+	weapon?: Thing;
+	shield?: Thing;
+	outfit?: Thing;
 }
 
 export interface Aim {
@@ -268,8 +333,9 @@ export interface Aim {
 	chance: number;
 	/** By successes, from 0. */
 	damage: number[];
-	/** Out of reach. */
+	/** Out of reach, and why in few words. */
 	out?: boolean;
+	far?: string;
 	/** What the ability does besides damage, when it isn't the same against this one. */
 	text?: string;
 	/** What moves the chance away from the hero's attribute: "Arisco −15%". */
@@ -289,6 +355,8 @@ export interface Ability {
 	chance?: number;
 	/** The same as an aim's, when it has no creature of its own. */
 	why?: string;
+	/** Why it can't be used now. */
+	off?: string;
 }
 
 export interface Acts {
@@ -300,11 +368,23 @@ export interface Acts {
 	spark?: boolean;
 	/** The next ability is a Perfeito, with nothing to roll. */
 	ready?: boolean;
+	/** They can still change rows this turn. */
+	row?: boolean;
+	/** The crossbow has to be loaded. */
+	load?: boolean;
+	/** Who else defending would protect, with a shield. */
+	cover?: string[];
 }
 
 export interface Fight {
 	region: number;
+	/** The picture it happens in front of: cenas/combate-<scene>.webp. */
+	scene: string;
 	tower?: boolean;
+	/** Each hero's row. */
+	rows: Record<string, Row>;
+	/** Whose crossbow has to be loaded. */
+	empty?: string[];
 	round: number;
 	order: { hero?: string; foe?: number }[];
 	at: number;
@@ -313,7 +393,8 @@ export interface Fight {
 	/** Who ran. */
 	left?: string[];
 	guard: string[];
-	cover: { by?: string; for?: string };
+	/** Who is taking everybody else's blows. */
+	cover: { by?: string };
 	hush?: boolean;
 	/** It has gone on for too long: the weapons' cures are worth half. */
 	tired?: boolean;
@@ -325,14 +406,39 @@ export interface Loot {
 	title: string;
 	gold: number;
 	xp: number;
-	items: { item: string; by?: string }[];
+	/** `from` is who was carrying it. */
+	items: (Thing & { by?: string; from?: string })[];
 	/** Only one of them may be taken. */
 	one: boolean;
 	notes: string[] | null;
 }
 
+export interface VoteView {
+	options: { id: Choice3; name: string; text: string; why?: string }[];
+	/** User to option: only the viewer's own, until they are counted. */
+	votes: Record<string, Choice3>;
+	/** Who already voted. */
+	voted: string[];
+	/** Everyone's are in, or the host went on without whoever is away. */
+	counted?: boolean;
+	/** They were counted and nothing won: whoever leads the room settles between these. */
+	tie?: Choice3[];
+}
+
+export type Choice3 = 'matar' | 'tocar' | 'lembrar';
+
 export interface Ending {
 	won: boolean;
+	/** What the company chose; missing when it was lost. */
+	how?: Choice3;
+	/** It was started by older rules, and can't go on. */
+	old?: boolean;
+	/** Defended or freed. */
+	villages: number;
+	/** Things that broke. */
+	broken: number;
+	/** Days lost to falls. */
+	lost: number;
 	summary: string;
 	score: number;
 	day: number;
@@ -344,6 +450,8 @@ export interface Ending {
 	/** Hero id, and how it goes on for them. */
 	lines: Words[];
 	last: string;
+	/** Who wanted what. */
+	votes?: Record<string, Choice3>;
 }
 
 export interface View {
@@ -354,10 +462,18 @@ export interface View {
 	difficulty: string;
 	seq: number;
 	day: number;
-	/** The last day before the First Snow. */
-	snow: number;
-	/** The day the pass closes. */
-	close: number;
+	/** The southern edge of the ice, in rows (from it north everything is frozen), how much it comes
+	    a day, the days it still waits, and the days until it gets to the first village. */
+	ice: { row: number; pace: number; hold: number; days: number };
+	/** On the road: whose turn it is, and today's order. */
+	turn?: string;
+	queue: string[];
+	/** What the company knows about who the Invernia was. */
+	clues: number;
+	clues_needed: number;
+	/** The scenes of the story already told (catalogo.json has them). */
+	stories: string[];
+	vote?: VoteView;
 	season: Season;
 	region: number;
 	calendar: CalendarMark[];
@@ -367,7 +483,9 @@ export interface View {
 	purse: number;
 	candles: number;
 	max_candles: number;
-	bag: string[];
+	bag: Thing[];
+	/** Places taken: things of a kind that pile up (what is used, what beasts leave) take one. */
+	bag_used: number;
 	bag_size: number;
 	omens: Words[];
 	effects: Words[];

@@ -1,18 +1,34 @@
 <script lang="ts">
 	// What an item is and does, in full: its frame says how rare it is, and so do the words.
 	import Item from '../art/Item.svelte';
-	import { attrs, bonuses, item, kindName, rarityName } from '../dados';
+	import { attrs, bonuses, item, kindName, rarityName, typeName, typeRule } from '../dados';
+	import type { Thing } from '../types';
+	import Desgaste from './Desgaste.svelte';
 
-	let { id, slim = false }: { id: string; slim?: boolean } = $props();
+	/** `thing` is the very one, with its wear; without it, one of its kind, new. */
+	let { id, thing, slim = false }: { id: string; thing?: Thing; slim?: boolean } = $props();
 	const it = $derived(item(id));
 	const extra = $derived(bonuses(it));
+	/** What it is, in a line: type and hands, or how heavy. */
+	const what = $derived(
+		[
+			it.type ? typeName[it.type] : it.weight ? `Traje ${{ leve: 'leve', media: 'médio', pesada: 'pesado' }[it.weight]}` : kindName[it.kind],
+			it.kind === 'arma' ? (it.hands === 2 ? 'duas mãos' : 'uma mão') : '',
+			rarityName[it.rarity],
+			it.uses !== undefined ? attrs[it.uses] : ''
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
 </script>
 
 <div class="item" class:slim>
 	<span class="frame {it.rarity}" aria-hidden="true"><Item id={id} size={slim ? 24 : 30} /></span>
 	<div class="txt">
 		<b>{it.name}</b>
-		<small>{kindName[it.kind]} · {rarityName[it.rarity]}{it.uses !== undefined ? ` · ${attrs[it.uses]}` : ''}{it.far ? ' · alcança quem voa' : ''}</small>
+		<small>{what}</small>
+		{#if thing}<Desgaste {thing} words />{:else if it.dur}<small>Aguenta {it.dur} usos</small>{/if}
+		{#if it.type && typeRule[it.type]}<small class="rule">{typeRule[it.type]}</small>{/if}
 		{#each it.abilities ?? [] as a (a.name)}
 			<p>
 				<strong>{a.name}</strong>
@@ -41,6 +57,10 @@
 	}
 	b {
 		font: 700 20px/1.1 var(--nv-serif);
+	}
+	small.rule {
+		font-weight: 700;
+		color: var(--nv-ember);
 	}
 	small,
 	.where {

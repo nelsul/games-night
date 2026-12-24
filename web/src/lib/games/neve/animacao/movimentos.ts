@@ -2,7 +2,7 @@
 // marks, [milliseconds, value, how it gets there]. Lengths are in heights of the figure, and
 // forward is where it faces, so the same move serves a hero and a creature.
 
-import type { Quadro } from '../art/poses';
+import type { Quadro } from '../figuras/quem';
 
 type Jeito = 'out' | 'in' | 'io' | 'back' | 'line';
 type Marca = [number, number, Jeito?];

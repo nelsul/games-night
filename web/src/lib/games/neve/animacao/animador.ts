@@ -1,9 +1,16 @@
 // What is moving in a fight right now. The game says what happened (jogo.svelte.ts plays the
 // server's events: this one strikes that one); the stage (Palco.svelte) asks, each frame, how
 // everybody is. Nothing here is state of the match: dropping it all leaves everyone standing.
-import type { Quadro } from '../art/poses';
-import { RETO, type Dobra, type Malha, type Pe, type Pintura } from './malha';
+import type { Quadro } from '../figuras/quem';
+import type { Selos } from '../figuras/selos';
 import { MOVIMENTOS, valor, type Movimento, type Nome } from './movimentos';
+import { RELIQUIAS, solNasce, type Pinta, type RGB } from './reliquias';
+
+/** A place on the ground. */
+export interface Pe {
+	x: number;
+	y: number;
+}
 
 /** Where somebody stands on the canvas, in CSS pixels: the middle of their feet, and their size. */
 export interface Lugar {
@@ -13,9 +20,12 @@ export interface Lugar {
 	h: number;
 	/** 1 faces right, -1 faces left. */
 	dir: number;
-	/** How far ahead of their feet their painted blow goes, in pixels; 0 without one. */
+	/** How far ahead of their feet their blow lands, in pixels; 0 to go right up to it. */
 	reach: number;
-	colors: Pintura['colors'];
+	/** What flies off them when they are hit. */
+	colors: RGB[];
+	/** Where the point of their weapon is now. */
+	tip?: Pe;
 }
 
 /** How a body is, besides how it breathes. dx and dy are pixels from its place. */
@@ -46,11 +56,8 @@ interface Ato {
 	at: number;
 	to?: string;
 	from: Pose;
-	/** The weapon in hand isn't the one they were painted with: the body moves, and an arm goes out
-	 *  when the blow does. */
-	plain?: boolean;
 }
-export type Tiro = 'flecha' | 'pedra' | 'arcano' | 'devocao' | 'rojao';
+export type Tiro = 'flecha' | 'virote' | 'pedra' | 'arcano' | 'devocao' | 'rojao' | 'pulso';
 interface Voo {
 	tipo: Tiro;
 	from: string;
@@ -68,16 +75,16 @@ interface Lasca {
 	size: number;
 	at: number;
 	ms: number;
-	color: [number, number, number];
+	color: RGB;
 	soft: boolean;
 	/** The ground under it. */
 	foot: Pe;
 }
 interface Marca {
 	key: string;
-	tipo: 'corte' | 'clarao';
+	tipo: 'corte' | 'clarao' | 'sol' | 'quebra';
 	at: number;
-	color: [number, number, number];
+	color: RGB;
 	dir: number;
 }
 /** What a blow does to the picture: how much closer, how much of a shake, and around whom. */
@@ -86,9 +93,17 @@ export interface Tranco {
 	shake: number;
 	at: Lugar;
 }
-const LUZ: Partial<Record<string, [number, number, number]>> = { arcano: [0.62, 0.72, 1], devocao: [1, 0.86, 0.5], rojao: [1, 0.6, 0.26] };
-const FAISCAS: [number, number, number][] = [[1, 0.72, 0.3], [1, 0.5, 0.24], [1, 0.92, 0.66]];
-const CURA: [number, number, number][] = [[0.56, 0.78, 0.6], [1, 0.9, 0.6], [0.8, 0.93, 0.75]];
+/** A relic at work: who strikes whom, since when, and when it lands. */
+interface Gala {
+	id: string;
+	from: string;
+	to: string;
+	at: number;
+	lands: number;
+}
+const LUZ: Partial<Record<string, RGB>> = { arcano: [0.62, 0.72, 1], devocao: [1, 0.86, 0.5], rojao: [1, 0.6, 0.26], pulso: [0.45, 0.78, 1] };
+const FAISCAS: RGB[] = [[1, 0.72, 0.3], [1, 0.5, 0.24], [1, 0.92, 0.66]];
+const CURA: RGB[] = [[0.56, 0.78, 0.6], [1, 0.9, 0.6], [0.8, 0.93, 0.75]];
 
 export class Animador {
 	/** A stage is drawing. Without one (less motion asked for, light graphics, no WebGL) nobody
@@ -104,18 +119,21 @@ export class Animador {
 	private flying: Voo[] = [];
 	private chips: Lasca[] = [];
 	private marks: Marca[] = [];
+	private galas: Gala[] = [];
+	/** The picture goes white for a moment: since when, and for how long. */
+	private white = { at: -1e9, ms: 1 };
 	/** A blow the camera hasn't answered yet. */
 	private jolt: Tranco | null = null;
 
 	/** Something is happening: worth every frame. Otherwise half of them will do. */
 	get busy(): boolean {
-		return this.acts.size > 0 || this.flying.length > 0 || this.chips.length > 0 || this.marks.length > 0;
+		return this.acts.size > 0 || this.flying.length > 0 || this.chips.length > 0 || this.marks.length > 0 || this.galas.length > 0 || this.whiteness > 0;
 	}
 
-	play(key: string, nome: Nome, to?: string, plain = false) {
+	play(key: string, nome: Nome, to?: string) {
 		if (!this.on) return;
 		const from = NOVOS.includes(nome) ? undefined : this.last.get(key);
-		this.acts.set(key, { nome, move: MOVIMENTOS[nome], at: this.clock, to, from: from ?? PARADO, plain });
+		this.acts.set(key, { nome, move: MOVIMENTOS[nome], at: this.clock, to, from: from ?? PARADO });
 	}
 	/** Whether somebody is in the middle of this. */
 	doing(key: string, ...nomes: Nome[]): boolean {
@@ -124,6 +142,38 @@ export class Animador {
 
 	shoot(tipo: Tiro, from: string, to: string, after: number, ms: number) {
 		if (this.on) this.flying.push({ tipo, from, to, at: this.clock + after, ms });
+	}
+
+	/** A relic is raised against somebody, and lands in so many milliseconds. */
+	reliquia(id: string, from: string, to: string, lands: number) {
+		if (this.on && RELIQUIAS[id]) this.galas.push({ id, from, to, at: this.clock, lands: this.clock + lands });
+	}
+	/** Whom the camera closes in on: the one with the relic, and then whoever it is for. */
+	get close(): { key: string; k: number } | null {
+		const g = this.galas.at(-1);
+		if (!g) return null;
+		const left = g.lands - this.clock;
+		return { key: left > 120 ? g.from : g.to, k: left > -260 ? 1 : 0 };
+	}
+	/** The shield with the sun takes a blow. */
+	sol(key: string) {
+		const p = this.places.get(key);
+		if (this.on && p) this.marks.push({ key, tipo: 'sol', at: this.clock, color: [1, 1, 1], dir: p.dir });
+	}
+	/** Something of theirs breaks: pieces of it, and a crack in the air. */
+	quebra(key: string) {
+		const p = this.places.get(key);
+		if (!this.on || !p) return;
+		this.marks.push({ key, tipo: 'quebra', at: this.clock, color: [1, 0.96, 0.86], dir: p.dir });
+		for (let i = 0; i < 16; i++) this.chips.push({ x: p.x + p.dir * p.w * 0.25, y: p.y - p.h * 0.55, vx: (Math.random() - 0.5) * p.h * 1.5, vy: -p.h * (0.3 + Math.random() * 0.9), fall: p.h * 3.6, rot: Math.random() * 6, size: p.h * (0.03 + Math.random() * 0.05), at: this.clock, ms: 520 + Math.random() * 420, color: i % 3 ? [0.62, 0.66, 0.7] : [0.5, 0.35, 0.22], soft: false, foot: p });
+	}
+	/** Everything goes white, and comes back. */
+	branco(ms: number) {
+		if (this.on) this.white = { at: this.clock, ms };
+	}
+	get whiteness(): number {
+		const k = (this.clock - this.white.at) / this.white.ms;
+		return k >= 0 && k < 1 ? Math.min(1, k < 0.3 ? k / 0.3 : k < 0.5 ? 1 : (1 - k) / 0.5) : 0;
 	}
 
 	/** A blow lands: everything stops for an instant, chips fly, the picture shakes a little. */
@@ -159,6 +209,8 @@ export class Animador {
 		this.flying = [];
 		this.chips = [];
 		this.marks = [];
+		this.galas = [];
+		this.white.at = -1e9;
 		this.stop = 0;
 		this.jolt = null;
 	}
@@ -198,7 +250,7 @@ export class Animador {
 		const go = valor(m.go, t);
 		// Up to the target, not into it, and never backwards.
 		const far = me && it ? (it.x - me.x) * dir : 0;
-		const way = me && it ? Math.max(0, far - (me.reach && !a.plain ? me.reach * 0.88 : (it.w + me.w) * 0.36)) : h * 0.5;
+		const way = me && it ? Math.max(0, far - (me.reach ? me.reach + it.w * 0.16 : (it.w + me.w) * 0.36)) : h * 0.5;
 		const p: Pose = {
 			dx: dir * (go * way + valor(m.x, t) * h),
 			dy: me && it ? go * (it.y - me.y) * 0.8 : 0,
@@ -210,7 +262,7 @@ export class Animador {
 			wind: valor(m.wind, t, 1),
 			shake: valor(m.shake, t),
 			away: go > 0.05,
-			quadro: ((q) => (!a.plain ? q : q === 'golpe' || q === 'fim' ? 'gesto' : undefined))(m.pose?.findLast(([at]) => at <= t)?.[1])
+			quadro: m.pose?.findLast(([at]) => at <= t)?.[1]
 		};
 		if (t < BLEND) {
 			const k = t / BLEND;
@@ -237,7 +289,7 @@ export class Animador {
 		return this.marks.some((m) => m.tipo === 'clarao' && m.key === key);
 	}
 	/** The brightest light in the air or just landed, for a scene that is lit by it. */
-	glow(): { x: number; y: number; foot: Pe; color: [number, number, number]; k: number } | null {
+	glow(): { x: number; y: number; foot: Pe; color: RGB; k: number } | null {
 		for (const f of this.flying) {
 			const [a, b] = [this.places.get(f.from), this.places.get(f.to)];
 			if (!(f.tipo in LUZ) || !a || !b || this.clock < f.at) continue;
@@ -252,45 +304,55 @@ export class Animador {
 
 	// ---- What isn't a body: arrows, lights, chips ----
 
-	/** `kit` are the small pictures these are drawn with (see `utensilios`). */
-	drawRest(m: Malha, kit: Utensilios) {
+	/** `to` says where the camera shows something that is over a place of the ground, and how large. */
+	drawRest(selos: Selos, to: (x: number, y: number, foot: Pe) => { x: number; y: number; k: number }) {
 		const now = this.clock;
-		const small = (p: Pintura, x: number, y: number, w: number, h: number, rot: number, alpha: number, foot: Pe, tint: [number, number, number] = [1, 1, 1]) => {
-			const b: Dobra = { ...RETO, rot, alpha, tint };
-			m.draw(p, x - w / 2, y - h / 2, w, h, b, 0, undefined, foot);
+		const pinta = (name: Parameters<Pinta>[0], x: number, y: number, w: number, h: number, rot: number, alpha: number, color: RGB = [1, 1, 1], add = 0, foot: Pe = { x, y }) => {
+			const s = to(x, y, foot);
+			selos.poe(name, s.x, s.y, w * s.k, h * s.k, rot, alpha, color, add);
 		};
 		// An arrow stays in for a moment.
-		this.flying = this.flying.filter((f) => now < f.at + f.ms + (f.tipo === 'flecha' ? 240 : 0));
+		const sharp = (t: Tiro) => t === 'flecha' || t === 'virote';
+		this.flying = this.flying.filter((f) => now < f.at + f.ms + (sharp(f.tipo) ? 240 : 0));
 		for (const f of this.flying) {
 			const [a, b] = [this.places.get(f.from), this.places.get(f.to)];
 			if (now < f.at || !a || !b) continue;
 			const k = Math.min(1, (now - f.at) / f.ms);
 			// From the bow's middle, or from the hand.
-			const [x0, y0] = [a.x + a.dir * a.h * (f.tipo === 'flecha' ? 0.4 : 0.36), a.y - a.h * (f.tipo === 'flecha' ? 0.78 : 0.74)];
-			const [x1, y1] = [b.x + b.dir * b.w * 0.1, b.y - b.h * 0.58];
+			const [x0, y0] = [a.x + a.dir * a.h * (sharp(f.tipo) ? 0.4 : 0.36), a.y - a.h * (sharp(f.tipo) ? 0.76 : 0.72)];
+			const [x1, y1] = [b.x + b.dir * b.w * 0.1, b.y - b.h * 0.55];
 			// A stone goes over, the rest almost straight.
 			const arc = f.tipo === 'pedra' || f.tipo === 'rojao' ? a.h * 0.5 : a.h * 0.04;
 			const x = x0 + (x1 - x0) * k;
 			const y = y0 + (y1 - y0) * k - Math.sin(Math.PI * k) * arc;
 			const slope = Math.atan2(y1 - y0 - Math.cos(Math.PI * k) * Math.PI * arc, x1 - x0);
 			const foot = { x, y: a.y + (b.y - a.y) * k };
-			if (f.tipo === 'flecha') small(kit.flecha, x - Math.cos(slope) * a.h * 0.3, y - Math.sin(slope) * a.h * 0.3, a.h * 1.05, a.h * 0.075, slope, k < 1 ? 1 : Math.max(0, 1 - (now - f.at - f.ms) / 240), foot);
-			else if (f.tipo === 'pedra') small(kit.lasca, x, y, a.h * 0.075, a.h * 0.075, now / 40, 1, foot, [0.42, 0.4, 0.42]);
+			if (f.tipo === 'flecha' || f.tipo === 'virote') {
+				const long = a.h * (f.tipo === 'flecha' ? 1.05 : 0.62);
+				pinta(f.tipo, x - Math.cos(slope) * long * 0.28, y - Math.sin(slope) * long * 0.28, long, a.h * 0.075, slope, k < 1 ? 1 : Math.max(0, 1 - (now - f.at - f.ms) / 240), undefined, 0, foot);
+			} else if (f.tipo === 'pedra') pinta('lasca', x, y, a.h * 0.075, a.h * 0.075, now / 40, 1, [0.42, 0.4, 0.42], 0, foot);
 			else {
-				const tint = LUZ[f.tipo];
-				small(kit.luz, x, y, a.h * 0.42, a.h * 0.42, 0, 0.85, foot, tint);
-				small(kit.luz, x - (x1 - x0) * 0.05, y, a.h * 0.6, a.h * 0.2, slope, 0.5, foot, tint);
-				small(kit.luz, x, y, a.h * 0.16, a.h * 0.16, 0, 1, foot);
+				const tint = LUZ[f.tipo]!;
+				pinta('luz', x, y, a.h * 0.5, a.h * 0.5, 0, 0.9, tint, 0.9, foot);
+				for (let i = 1; i < 6; i++) pinta('luz', x - (x1 - x0) * 0.035 * i, y + Math.sin(now / 30 + i) * a.h * 0.012, a.h * (0.3 - i * 0.04), a.h * (0.3 - i * 0.04), 0, 0.55 - i * 0.09, tint, 0.9, foot);
+				pinta('luz', x, y, a.h * 0.18, a.h * 0.18, 0, 1, [1, 1, 1], 1, foot);
+				pinta('estrela', x, y, a.h * 0.34, a.h * 0.34, now / 120, 0.8, [1, 1, 1], 1, foot);
 			}
 		}
-		this.marks = this.marks.filter((c) => now < c.at + 210);
+		this.marks = this.marks.filter((c) => now < c.at + (c.tipo === 'sol' ? 520 : 230));
 		for (const c of this.marks) {
 			const p = this.places.get(c.key);
 			if (!p) continue;
-			const k = (now - c.at) / 210;
+			const k = (now - c.at) / (c.tipo === 'sol' ? 520 : 230);
 			const s = Math.min(p.h, p.w * 1.6) * (0.85 + k * 0.35);
-			if (c.tipo === 'corte') small(kit.corte, p.x, p.y - p.h * 0.55, s, s, c.dir * -0.5, (1 - k) * 0.85, p, c.color);
-			else small(kit.luz, p.x, p.y - p.h * 0.55, s * 1.3, s * 1.3, 0, (1 - k) * 0.5, p, c.color);
+			const y = p.y - p.h * 0.55;
+			if (c.tipo === 'sol') solNasce(p, k, pinta);
+			else if (c.tipo === 'corte') pinta('corte', p.x, y, s, s, c.dir > 0 ? Math.PI - 0.5 : 0.5, (1 - k) * 0.95, c.color, 0.55, p);
+			else if (c.tipo === 'quebra') pinta('estrela', p.x + p.dir * p.w * 0.25, y, s * 0.9, s * 0.9, 0.4, 1 - k, c.color, 0.8, p);
+			else {
+				pinta('luz', p.x, y, s * 1.4, s * 1.4, 0, (1 - k) * 0.75, c.color, 0.9, p);
+				pinta('onda', p.x, y, s * (0.4 + k), s * (0.4 + k), 0, (1 - k) * 0.8, c.color, 0.8, p);
+			}
 		}
 		this.chips = this.chips.filter((c) => now < c.at + c.ms);
 		for (const c of this.chips) {
@@ -298,61 +360,15 @@ export class Animador {
 			if (t < 0) continue;
 			const k = (t * 1000) / c.ms;
 			const [x, y] = [c.x + c.vx * t, c.y + c.vy * t + (c.fall * t * t) / 2];
-			if (c.soft) small(kit.luz, x + Math.sin(t * 5 + c.x) * 3, y, c.size * 1.6, c.size * 1.6, 0, Math.sin(Math.PI * k), c.foot, c.color);
-			else small(kit.lasca, x, y, c.size, c.size * 0.5, c.rot + t * 9, 1 - k * k, c.foot, c.color);
+			if (c.soft) pinta('luz', x + Math.sin(t * 5 + c.x) * 3, y, c.size * 1.6, c.size * 1.6, 0, Math.sin(Math.PI * k), c.color, 0.7, c.foot);
+			else pinta('lasca', x, y, c.size, c.size * 0.6, c.rot + t * 9, 1 - k * k, c.color, 0, c.foot);
+		}
+		this.galas = this.galas.filter((g) => now < g.lands + 900);
+		for (const g of this.galas) {
+			const [from, at] = [this.places.get(g.from), this.places.get(g.to)];
+			if (!from || !at) continue;
+			const tip = from.tip ?? { x: from.x + from.dir * from.h * 0.3, y: from.y - from.h * 0.9 };
+			RELIQUIAS[g.id].desenha({ t: now - g.at, lands: g.lands - now, from, to: at, tip, pinta });
 		}
 	}
 }
-
-export type Utensilios = Record<'flecha' | 'lasca' | 'luz' | 'corte', Pintura>;
-
-/** The small pictures everything loose is drawn with, made on the spot. */
-export const utensilios = (m: Malha): Utensilios => ({
-	flecha: m.make(512, 32, (g) => {
-		// Its tip is near the right end; behind it, the air it cuts.
-		const trail = g.createLinearGradient(0, 0, 300, 0);
-		trail.addColorStop(0, 'rgba(96,74,58,0)');
-		trail.addColorStop(1, 'rgba(96,74,58,.6)');
-		g.fillStyle = trail;
-		g.fillRect(0, 13, 320, 6);
-		g.fillStyle = '#5d3a22';
-		g.fillRect(270, 13, 210, 6);
-		g.fillStyle = '#4d5661';
-		g.beginPath();
-		g.moveTo(511, 16);
-		g.lineTo(474, 5);
-		g.lineTo(482, 16);
-		g.lineTo(474, 27);
-		g.fill();
-		g.fillStyle = '#efe6d2';
-		g.beginPath();
-		g.moveTo(262, 4);
-		g.lineTo(312, 4);
-		g.lineTo(326, 16);
-		g.lineTo(312, 28);
-		g.lineTo(262, 28);
-		g.lineTo(276, 16);
-		g.fill();
-	}),
-	lasca: m.make(32, 32, (g) => {
-		g.fillStyle = '#fff';
-		g.beginPath();
-		g.ellipse(16, 16, 14, 14, 0, 0, 7);
-		g.fill();
-	}),
-	luz: m.make(128, 128, (g) => {
-		const r = g.createRadialGradient(64, 64, 0, 64, 64, 62);
-		r.addColorStop(0, 'rgba(255,255,255,1)');
-		r.addColorStop(0.35, 'rgba(255,255,255,.55)');
-		r.addColorStop(1, 'rgba(255,255,255,0)');
-		g.fillStyle = r;
-		g.fillRect(0, 0, 128, 128);
-	}),
-	corte: m.make(256, 256, (g) => {
-		g.fillStyle = '#fff';
-		g.beginPath();
-		g.arc(100, 128, 118, -1.15, 1.15);
-		g.arc(72, 128, 124, 0.98, -0.98, true);
-		g.fill();
-	})
-});

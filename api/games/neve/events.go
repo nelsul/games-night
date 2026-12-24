@@ -8,18 +8,19 @@ import (
 // Choice is one way of answering an event. "Seguir" is always there too: it leaves the
 // event on the map.
 type Choice struct {
-	ID    string
-	Label string
-	Text  string // what it asks and gives, besides the test
-	Only  string // the hero it is for
-	Gold  int    // its price
-	Item  string // a thing it spends: an item id, "cura" or "consumivel"
-	Steps int    // it takes that many steps; the hero must have them
-	Attrs []Attr // the test uses the best of these
-	Slots int
-	Need  int
-	Best  string // what a Perfeito gets instead, when it is more than Need does
-	Run   func(c *Ctx) string
+	ID     string
+	Label  string
+	Text   string // what it asks and gives, besides the test
+	Only   string // the class or the people it is for
+	Gold   int    // its price
+	Item   string // a thing it spends: an item id, "cura" or "consumivel"
+	Steps  int    // it takes that many steps; the hero must have them
+	Attrs  []Attr // the test uses the best of these
+	Slots  int
+	Need   int
+	Prizes []string // what each number of successes gets, when every one counts
+	Best   string   // what a Perfeito gets instead, when it is more than Need does
+	Run    func(c *Ctx) string
 }
 
 // Ctx is what a choice's result works with.
@@ -53,8 +54,8 @@ func (d *EventDef) choice(id string) *Choice {
 
 // fight starts a fight out of an event.
 func (c *Ctx) fight(first string, awake bool, foes ...string) string {
-	if c.h.ID == Coruja && first == "inimigos" {
-		first = "" // she saw them coming
+	if c.h.is(ClassHunter) && first == "inimigos" {
+		first = "" // they saw them coming
 	}
 	c.startFight(c.h, &Fight{Event: c.p.ID, From: c.h.At, First: first, Awake: awake}, foes, nil, c.rng)
 	return ""
@@ -113,8 +114,8 @@ func (c *Ctx) siteOnMap() {
 var regionEvents = [regions][]string{
 	{"carroca_atolada", "espantalho_que_acena", "feira_de_outono", "gato_na_arvore", "moinho_parado", "poco_dos_desejos"},
 	{"cogumelos_em_roda", "urso_no_caminho", "cabana_do_carvoeiro", "ponte_de_corda", "lenhador_ferido", "chuva_de_folhas"},
-	{"vozes_na_bruma", "barco_sem_dono", "lanterna_no_atoleiro", "estalagem_afundada", "pescador_de_enguias", "pedras_empilhadas"},
-	{"cabra_teimosa", "fenda_no_gelo", "monge_que_nao_dorme", "ninho_da_gargula", "vento_que_canta"},
+	{"vozes_na_bruma", "barco_sem_dono", "lanterna_no_atoleiro", "estalagem_afundada", "pescador_de_enguias", "pedras_empilhadas", "perseguicao"},
+	{"cabra_teimosa", "fenda_no_gelo", "monge_que_nao_dorme", "ninho_da_gargula", "vento_que_canta", "avalanche", "resgate", "exercito_de_gelo"},
 }
 
 var eventDefs = map[string]*EventDef{}
@@ -125,7 +126,8 @@ func init() {
 	}
 	spendable = func(s *State, want string) []string {
 		var out []string
-		for _, id := range s.Bag {
+		for _, t := range s.Bag {
+			id := t.Item
 			switch {
 			case slices.Contains(out, id):
 			case id == want,
@@ -154,16 +156,16 @@ func init() {
 				if !c.ok {
 					return c.fight("inimigos", false, "espantalho_torto", "espantalho_torto")
 				}
-				id := drawItem(c.rng, RarityCommon, ItemWeapon, ItemOutfit, ItemTrinket)
+				id := drawItem(c.rng, RarityCommon, gear...)
 				c.give(id)
 				return "O saco veio. Dentro, " + itemName(id) + ". O espantalho continuou acenando."
 			}},
 		}},
 		{ID: "feira_de_outono", Name: "Feira de Outono", Text: "Barracas à beira da estrada, cheiro de açúcar queimado.", Choices: []Choice{
-			{ID: "argolas", Label: "Jogo de argolas", Text: "1 sucesso: Pão. 2: Chá de Casca. 3: um acessório.", Gold: 5, Attrs: []Attr{Des}, Slots: 3, Run: func(c *Ctx) string {
+			{ID: "argolas", Label: "Jogo de argolas", Text: "1 acerto: Pão de Viagem. 2: Chá de Casca. 3: um acessório.", Gold: 5, Attrs: []Attr{Des}, Slots: 3, Prizes: []string{"nada", "1 Pão de Viagem", "1 Chá de Casca", "um acessório"}, Run: func(c *Ctx) string {
 				switch c.hits {
 				case 0:
-					return "Nenhuma argola entrou. O dono da barraca foi muito gentil a respeito."
+					return "Nenhuma argola entrou. O dono da barraca pôs a culpa no vento."
 				case 1:
 					c.give("pao_de_viagem")
 					return "Uma argola. O prêmio era um pão."
@@ -190,23 +192,23 @@ func init() {
 				c.give("guizo_de_gato")
 				return "O gato aceitou o colo. A menina tirou o guizo da coleira: \"Ele não gosta mesmo.\""
 			}},
-			{ID: "esperar", Label: "Esperar ele descer", Text: "O Guizo de Gato, sem teste.", Only: Coruja, Run: func(c *Ctx) string {
+			{ID: "esperar", Label: "Esperar ele descer", Text: "O Guizo de Gato, sem teste.", Only: ClassHunter, Run: func(c *Ctx) string {
 				c.give("guizo_de_gato")
-				return "Coruja sentou e olhou para o outro lado também. O gato desceu para ver o que era."
+				return c.h.name() + " sentou e olhou para o outro lado também. O gato desceu para ver o que era."
 			}},
 		}},
 		{ID: "moinho_parado", Name: "O Moinho Parado", Text: "As pás travaram. O trigo espera em sacos na porta.", Choices: []Choice{
 			{ID: "destravar", Label: "Destravar", Text: "20 de ouro.", Attrs: []Attr{For}, Slots: 3, Need: 2, Run: func(c *Ctx) string {
 				if !c.ok {
-					return "As pás rangeram, pensaram no assunto e ficaram onde estavam."
+					return "As pás rangeram e não saíram do lugar."
 				}
 				c.gold(20)
 				return "As pás voltaram a girar. O moleiro contou 20 de ouro na mão de " + c.h.name() + "."
 			}},
-			{ID: "consertar", Label: "Consertar", Text: "20 de ouro e 1 Giz de Runas, sem teste.", Only: Anselmo, Run: func(c *Ctx) string {
+			{ID: "consertar", Label: "Consertar", Text: "20 de ouro e 1 Giz de Runas, sem teste.", Only: Pedreiros, Run: func(c *Ctx) string {
 				c.gold(20)
 				c.give("giz_de_runas")
-				return "Anselmo não disse nada. Tirou um pino, trocou de lado, pôs de volta. Quarenta anos de moinho."
+				return c.h.name() + " não disse nada. Tirou uma pedra do meio da engrenagem, olhou bem para ela e guardou no bolso."
 			}},
 		}},
 		{ID: "poco_dos_desejos", Name: "O Poço dos Desejos", Text: "Moedas brilhando no fundo. Alguém já desejou muito aqui.", Choices: []Choice{
@@ -216,10 +218,10 @@ func init() {
 				}
 				if c.perfect {
 					c.everyone(func(h *Hero) { c.addBrasa(h, 1) })
-					return "A água ficou quieta e morna. Todos sentiram."
+					return "A água ficou quieta e morna. Cada um de vocês ganhou 1 Brasa."
 				}
 				c.addBrasa(c.h, 1)
-				return "A água ficou morna por um instante."
+				return "A água ficou morna por um instante, e isso valeu 1 Brasa."
 			}},
 			{ID: "pescar", Label: "Pescar as moedas", Text: "12 de ouro. Se falhar, perde 1 passo.", Attrs: []Attr{Des}, Slots: 3, Need: 2, Run: func(c *Ctx) string {
 				if !c.ok {
@@ -232,7 +234,7 @@ func init() {
 		}},
 
 		// Bosque de Cobre.
-		{ID: "cogumelos_em_roda", Name: "Cogumelos em Roda", Text: "Uma roda perfeita de cogumelos claros, no meio de nada.", Choices: []Choice{
+		{ID: "cogumelos_em_roda", Name: "Cogumelos em Roda", Text: "Uma roda perfeita de cogumelos claros, no meio do nada.", Choices: []Choice{
 			{ID: "comer", Label: "Comer um", Text: "Cura 12. Se falhar, Envenenado 2.", Attrs: []Attr{Vig}, Slots: 2, Need: 1, Run: func(c *Ctx) string {
 				if !c.ok {
 					c.afflict(c.h, StPoison, 2)
@@ -266,10 +268,10 @@ func init() {
 				c.siteOnMap()
 				return "Ele examinou a troca duas vezes e riscou um mapa no chão com um graveto."
 			}},
-			{ID: "tio", Label: "\"Sou eu, tio\"", Text: "O mesmo, sem dar nada.", Only: Coruja, Run: func(c *Ctx) string {
+			{ID: "tio", Label: "\"Sou eu, tio\"", Text: "O mesmo, sem dar nada.", Only: Galhados, Run: func(c *Ctx) string {
 				c.give("lenha_seca")
 				c.siteOnMap()
-				return "Ele olhou bem. \"Cresceu.\" Entrou e voltou com lenha, um mapa e um pedaço de queijo que Coruja comeu ali mesmo."
+				return "Ele olhou bem. \"Cresceu.\" Entrou e voltou com lenha, um mapa e um pedaço de queijo que " + c.h.name() + " comeu ali mesmo."
 			}},
 		}},
 		{ID: "ponte_de_corda", Name: "A Ponte de Corda", Text: "Um atalho por cima de um barranco. Faltam umas tábuas.", Choices: []Choice{
@@ -287,10 +289,10 @@ func init() {
 				c.sparks()
 				return "Não era nada mesmo, depois de tratado. Ele fez questão de pagar."
 			}},
-			{ID: "sineta", Label: "Tocar a sineta", Text: "O mesmo, sem gastar item.", Only: Dalia, Run: func(c *Ctx) string {
+			{ID: "sineta", Label: "Cuidar da perna", Text: "O mesmo, sem gastar item.", Only: ClassHealer, Run: func(c *Ctx) string {
 				c.gold(25)
 				c.sparks()
-				return "Dália tocou uma vez, baixo. Ele mexeu a perna, riu, e ela riu mais alto."
+				return c.h.name() + " apertou o pano do jeito certo. Ele mexeu a perna, desconfiado, e depois riu."
 			}},
 			{ID: "pao", Label: "Dividir o pão", Text: "Gasta 1 Pão de Viagem. 10 de ouro.", Item: "pao_de_viagem", Run: func(c *Ctx) string {
 				c.gold(10)
@@ -314,7 +316,7 @@ func init() {
 					return "A voz foi embora ofendida. Ficou difícil pensar em outra coisa."
 				}
 				c.revealAround(c.h.At, 3)
-				return "A voz se cansou, e a bruma se cansou junto."
+				return "A voz foi ficando longe, e a bruma abriu."
 			}},
 			{ID: "responder", Label: "Responder", Text: "Combate com 1 Eco da Bruma.", Run: func(c *Ctx) string {
 				return c.fight("", false, "eco_da_bruma")
@@ -336,8 +338,8 @@ func init() {
 				}
 				return lantern(c)
 			}},
-			{ID: "nao_e", Label: "\"Isso não é lanterna\"", Text: "O prêmio, sem teste.", Only: Anselmo, Run: func(c *Ctx) string {
-				return "Anselmo limpou os óculos e apontou para o outro lado. " + lantern(c)
+			{ID: "nao_e", Label: "\"Isso não é lanterna\"", Text: "O prêmio, sem teste.", Only: ClassMage, Run: func(c *Ctx) string {
+				return c.h.name() + " apontou para o outro lado, sem pressa. " + lantern(c)
 			}},
 		}},
 		{ID: "estalagem_afundada", Name: "A Estalagem Afundada", Text: "Só o telhado fora d'água. A placa ainda diz ABERTO.", Choices: []Choice{
@@ -351,7 +353,7 @@ func init() {
 				if c.rng.IntN(3) == 0 {
 					rarity = RarityRare
 				}
-				id := drawItem(c.rng, rarity, ItemWeapon, ItemOutfit, ItemTrinket)
+				id := drawItem(c.rng, rarity, gear...)
 				c.give(id)
 				return "Atrás do balcão, embrulhado em couro: " + itemName(id) + "."
 			}},
@@ -366,10 +368,10 @@ func init() {
 				c.give("mel_de_urze")
 				return "Não havia enguia. Havia mel, e era ótimo."
 			}},
-			{ID: "remigio", Label: "\"Seu Remígio!\"", Text: "As duas coisas, de graça.", Only: Quim, Run: func(c *Ctx) string {
+			{ID: "remigio", Label: "\"Seu Remígio!\"", Text: "As duas coisas, de graça.", Only: Brumeiros, Run: func(c *Ctx) string {
 				c.Flags[flagFerry] = 1
 				c.give("mel_de_urze")
-				return "\"Quim! Ainda me deve uma panela!\" Mesmo assim, saiu com a história e com o mel."
+				return "\"Gente da bruma! Senta, senta.\" Saiu com a história, com o mel e com um abraço molhado."
 			}},
 		}},
 		{ID: "pedras_empilhadas", Name: "Pedras Empilhadas", Text: "Uma pilha pequena à beira do caminho. Cada pedra foi posta por alguém que passou.", Choices: []Choice{
@@ -394,10 +396,10 @@ func init() {
 				c.h.Steps++
 				return "A cabra comeu o pão e decidiu que a trilha dela era a mesma."
 			}},
-			{ID: "chamar", Label: "Chamar", Text: "Ela vai junto, sem pão.", Only: Bento, Run: func(c *Ctx) string {
+			{ID: "chamar", Label: "Chamar", Text: "Ela vai junto, sem pão.", Only: Valeiros, Run: func(c *Ctx) string {
 				c.h.Goat = 3
 				c.h.Steps++
-				return "Bento estalou a língua. A cabra veio. \"Cheiro de padaria\", ele explicou."
+				return c.h.name() + " estalou a língua, como se chama bicho em Trigal. A cabra veio."
 			}},
 		}},
 		{ID: "fenda_no_gelo", Name: "A Fenda no Gelo", Text: "Três passos de largura. O fundo não aparece.", Choices: []Choice{
@@ -409,7 +411,7 @@ func init() {
 				return c.north("Do outro lado a neve estava lisa, sem pegada nenhuma.")
 			}},
 		}},
-		{ID: "monge_que_nao_dorme", Name: "O Monge que não Dorme", Text: "Vela um sino rachado, sozinho. Tem lugar para mais um.", Choices: []Choice{
+		{ID: "monge_que_nao_dorme", Name: "O Monge que não Dorme", Text: "Vela uma lamparina, sozinho. Tem lugar para mais um.", Choices: []Choice{
 			{ID: "oferta", Label: "Deixar uma oferta", Text: "O herói perde todos os estados e ganha 2 Brasas.", Gold: 25, Run: func(c *Ctx) string {
 				c.cleanseHero(c.h, 99)
 				c.addBrasa(c.h, 2)
@@ -427,7 +429,7 @@ func init() {
 				if !c.ok {
 					return c.fight("inimigos", false, "gargula_de_gelo")
 				}
-				id := drawItem(c.rng, RarityRare, ItemWeapon, ItemOutfit, ItemTrinket)
+				id := drawItem(c.rng, RarityRare, gear...)
 				c.give(id)
 				return "No ninho: " + itemName(id) + ". A dona não estava."
 			}},
@@ -435,17 +437,104 @@ func init() {
 		{ID: "vento_que_canta", Name: "O Vento que Canta", Text: "O vento passa numa fresta da pedra e segura uma nota.", Choices: []Choice{
 			{ID: "escutar", Label: "Escutar", Text: "Na luta final, a primeira ação da Invernia é cancelada.", Attrs: []Attr{Arc}, Slots: 3, Need: 2, Run: func(c *Ctx) string {
 				if !c.ok {
-					return "Era bonito. Era só isso."
+					return "A nota acabou antes que desse para guardar."
 				}
 				c.Flags[flagWind] = 1
 				return "É a nota do Sino. O vento ainda se lembra dela."
 			}},
-			{ID: "ja_ouvi", Label: "\"Já ouvi isso em outra serra\"", Text: "O mesmo, sem teste.", Only: Isolda, Run: func(c *Ctx) string {
+			{ID: "ja_ouvi", Label: "\"Já ouvi isso em outra serra\"", Text: "O mesmo, sem teste.", Only: Penados, Run: func(c *Ctx) string {
 				c.Flags[flagWind] = 1
-				return "Isolda assobiou a nota de volta. O vento parou para escutar."
+				return c.h.name() + " assobiou a nota de volta. O vento parou para escutar."
 			}},
 		}},
-		{ID: "ultima_fogueira", Name: "A Última Fogueira", Text: "Cinzas velhas num abrigo de pedra, e lenha deixada pronta por alguém que não esperava ser agradecido.", Choices: []Choice{
+		{ID: "perseguicao", Name: "Trenó na Bruma", Text: "Um trenó passa voando na estrada, com uma família em cima e dois lobos claros atrás.", Choices: []Choice{
+			{ID: "atravessar", Label: "Ficar no caminho", Text: "Combate com 2 Lobos de Pelo Claro. Quem escapou paga 40 de ouro.", Run: func(c *Ctx) string {
+				c.Purse += 40
+				c.emit(Event{Type: EvGold, Amount: 40})
+				return c.fight("", false, "lobo_claro", "lobo_claro")
+			}},
+			{ID: "derrubar", Label: "Derrubar uma árvore", Text: "25 de ouro, sem luta. Se falhar, os lobos viram para vocês e agem primeiro.", Attrs: []Attr{For, Arc}, Slots: 3, Need: 2, Run: func(c *Ctx) string {
+				if !c.ok {
+					return c.fight("inimigos", false, "lobo_claro", "lobo_claro")
+				}
+				c.gold(25)
+				return "A árvore caiu atravessada, bem na hora. Do outro lado, os lobos deram meia-volta. A família jogou uma bolsa do trenó sem parar de correr."
+			}},
+		}},
+		{ID: "avalanche", Name: "A Montanha se Mexe", Text: "Um estalo comprido lá no alto. Depois, um barulho que não para de crescer.", Choices: []Choice{
+			{ID: "correr", Label: "Correr para o lado", Text: "Se falhar, perde 7 de vida e os passos de hoje.", Attrs: []Attr{Pre}, Slots: 3, Need: 2, Run: func(c *Ctx) string {
+				if !c.ok {
+					c.scrape(c.h, 7)
+					c.h.Steps = 0
+					return "A neve pegou " + c.h.name() + " pelos joelhos e só soltou lá embaixo."
+				}
+				return "A neve passou a um braço de distância e levou a estrada junto. Depois, silêncio."
+			}},
+			{ID: "pedra", Label: "Atrás da pedra", Text: "Uma arma ou um escudo que a neve trouxe. Se falhar, perde 5 de vida.", Attrs: []Attr{Vig}, Slots: 3, Need: 2, Run: func(c *Ctx) string {
+				if !c.ok {
+					c.scrape(c.h, 5)
+					return "A pedra segurou quase tudo. O quase doeu."
+				}
+				t := c.used(drawItem(c.rng, RarityGood, ItemWeapon, ItemShield), 60)
+				c.put(t)
+				return "Quando a neve parou, tinha uma coisa espetada nela, de alguém que subiu antes: " + t.def().Name + "."
+			}},
+		}},
+		{ID: "resgate", Name: "Alguém no Gelo", Text: "Numa gruta, uma moça presa no gelo até o peito. Ela pisca.", Choices: []Choice{
+			{ID: "quebrar", Label: "Quebrar com cuidado", Text: "Todos ganham 1 Brasa. Se falhar, perde 4 de vida e gasta 1 uso a mais da arma.", Attrs: []Attr{For, Des}, Slots: 3, Need: 2, Run: func(c *Ctx) string {
+				if !c.ok {
+					c.scrape(c.h, 4)
+					c.wear(c.h, c.h.Weapon, 1)
+					return "O gelo quebrou para o lado errado. Ela saiu mesmo assim, tremendo e pedindo desculpa."
+				}
+				c.everyone(func(h *Hero) { c.addBrasa(h, 1) })
+				return "Ela ficou um tempo abraçada na primeira pessoa que viu. \"Subi com minha mãe\", disse. \"Ela é a da lança. Se encontrarem, falem que eu saí.\""
+			}},
+			{ID: "aquecer", Label: "Aquecer devagar", Text: "Gasta 1 Lenha Seca. Todos ganham 1 Brasa, e ela dá um item bom.", Item: "lenha_seca", Run: func(c *Ctx) string {
+				c.everyone(func(h *Hero) { c.addBrasa(h, 1) })
+				id := drawItem(c.rng, RarityGood, gear...)
+				c.give(id)
+				return "O gelo virou água sem machucar ninguém. Ela tirou das costas o que não tinha conseguido usar: " + itemName(id) + "."
+			}},
+		}},
+		{ID: "exercito_de_gelo", Name: "O Exército Parado", Text: "Um campo de guerreiros de gelo, em pé, todos virados para o vale. Nenhum se mexe. Ainda.", Choices: []Choice{
+			{ID: "meio", Label: "Passar pelo meio", Text: "Avança até 2 hexágonos para o norte. Se falhar, dois acordam e agem primeiro.", Attrs: []Attr{Pre, Des}, Slots: 3, Need: 2, Run: func(c *Ctx) string {
+				if !c.ok {
+					return c.fight("inimigos", false, "congelado_espada", "congelado_arco")
+				}
+				return c.north("Vocês passaram olhando para o chão. Um deles não levava arma, só uma cesta de pão.")
+			}},
+			{ID: "armas", Label: "Levar uma arma emprestada", Text: "Uma arma boa ou rara, usada. Se falhar, o dono acorda.", Attrs: []Attr{Des}, Slots: 3, Need: 2, Run: func(c *Ctx) string {
+				if !c.ok {
+					return c.fight("inimigos", false, "congelado_malho")
+				}
+				rarity := RarityGood
+				if c.rng.IntN(3) == 0 {
+					rarity = RarityRare
+				}
+				t := c.used(drawItem(c.rng, rarity, ItemWeapon), 50)
+				c.put(t)
+				return "Os dedos abriram um por um. " + t.def().Name + ". " + c.h.name() + " deixou um pão no lugar."
+			}},
+			{ID: "contar", Label: "Contar quantos são", Text: "Todos ganham 15 de experiência.", Run: func(c *Ctx) string {
+				c.everyone(func(h *Hero) { c.gainXP(h, 15) })
+				return "Duzentos e doze. Vocês contaram duas vezes. Alguém devia saber esse número."
+			}},
+		}},
+		{ID: "fogueira_da_promessa", Name: "O Monte das Tochas", Text: "Um monte de pedras da altura de uma casa. Entre as pedras, tocos de tocha. Centenas. Os de baixo são tão velhos que viraram pedra também.", Choices: []Choice{
+			{ID: "acender", Label: "Acender a de cima", Text: "A Lança da Promessa, uma relíquia, e uma pista sobre a Invernia.", Run: func(c *Ctx) string {
+				c.Flags[flagCairn] = 1
+				c.give("lanca_da_promessa")
+				return "A tocha de cima ainda pegou. Era uma lança comprida, e no cabo havia nomes, um embaixo do outro, por gerações. O último nome não tem ninguém embaixo."
+			}},
+			{ID: "deixar", Label: "Pôr uma pedra e uma tocha", Text: "+1 Vela, todos com as Brasas cheias, e uma pista sobre a Invernia.", Run: func(c *Ctx) string {
+				c.Flags[flagCairn] = 1
+				c.addCandle()
+				c.everyone(func(h *Hero) { c.addBrasa(h, h.maxBrasa()) })
+				return "Agora são centenas e uma. Lá em cima, bem longe, o vento mudou de lado, como se alguém tivesse virado a cabeça."
+			}},
+		}},
+		{ID: "ultima_fogueira", Name: "A Última Fogueira", Text: "Cinzas velhas num abrigo de pedra, e um feixe de lenha seca que alguém deixou para quem viesse.", Choices: []Choice{
 			{ID: "acender", Label: "Acender", Text: "Com os três heróis a até 2 hexágonos, todos recuperam toda a vida e todas as Brasas. Sem os três, vale como Fogueira esta noite.", Run: func(c *Ctx) string {
 				if len(c.near(c.p.At)) < PartySize {
 					c.light(c.p.At)
@@ -467,7 +556,7 @@ func init() {
 }
 
 func lantern(c *Ctx) string {
-	id := drawItem(c.rng, RarityGood, ItemWeapon, ItemOutfit, ItemTrinket)
+	id := drawItem(c.rng, RarityGood, gear...)
 	c.gold(30)
 	c.give(id)
 	return "A luz não levava a lugar nenhum, mas ao lado dela alguém tinha perdido 30 de ouro e " + itemName(id) + "."
@@ -492,7 +581,7 @@ func (s *State) test(h *Hero, c *Choice) (Attr, int) {
 
 func (s *State) chooseEvent(h *Hero, p *Place, a Action, rng *rand.Rand) error {
 	c := eventDefs[p.Def].choice(a.Option)
-	if c == nil || c.Only != "" && c.Only != h.ID {
+	if c == nil || c.Only != "" && !h.is(c.Only) {
 		return ruleErr("Essa escolha não existe.")
 	}
 	if c.told(s) {
@@ -517,6 +606,7 @@ func (s *State) chooseEvent(h *Hero, p *Place, a Action, rng *rand.Rand) error {
 		s.takeItem(a.Item)
 	}
 	h.Steps -= c.Steps
+	h.Acted = true
 	if c.Slots == 0 {
 		s.eventResult(h, p, c, 0, false, rng)
 		return nil
@@ -542,7 +632,7 @@ func (s *State) eventResult(h *Hero, p *Place, c *Choice, hits int, perfect bool
 	h.Busy = &Busy{Kind: KindEvent, Place: id, Text: text, Over: true}
 	s.note("%s: %s", name, text)
 	// "Vigiar com ele" ends the hero's day, and may end everyone's.
-	if h.Done {
+	if h.Done && !s.pass() {
 		s.dusk(rng)
 	}
 }

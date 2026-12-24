@@ -29,6 +29,13 @@ type Foe struct {
 	Called bool     `json:"called,omitempty"` // summoned: worth nothing
 	Dazed  bool     `json:"dazed,omitempty"`  // it was stunned once in this fight
 	Fled   bool     `json:"fled,omitempty"`
+	Set    bool     `json:"set,omitempty"`  // it already chose what to do next round
+	Back   bool     `json:"back,omitempty"` // it stands in the back row
+	// What it carries: it wears like the company's, and whatever didn't break is left behind.
+	Weapon *Thing `json:"weapon,omitempty"`
+	Shield *Thing `json:"shield,omitempty"`
+	Outfit *Thing `json:"outfit,omitempty"`
+	Look   string `json:"look,omitempty"` // whose body a frozen warrior has
 }
 
 func (f *Foe) def() *FoeDef { return foes[f.Def] }
@@ -48,6 +55,9 @@ type Fight struct {
 	Place  int             `json:"place,omitempty"` // the group, gate or tower; 0 for an event's
 	Site   int             `json:"site,omitempty"`  // the site it is a room of
 	Event  int             `json:"event,omitempty"`
+	Town   int             `json:"town,omitempty"`  // the village it is fought for
+	Story  string          `json:"story,omitempty"` // the scene it belongs to
+	Empty  map[string]bool `json:"empty"`           // heroes with a crossbow to load
 	Region int             `json:"region"`
 	Home   int             `json:"home,omitempty"` // the region an omen's creature woke in
 	Heroes []string        `json:"heroes"`         // still in it, standing or not
@@ -63,11 +73,11 @@ type Fight struct {
 	Used   map[string]bool `json:"used"`
 	Guard  map[string]bool `json:"guard"`
 	Cover  Cover           `json:"cover"`
-	Whet   map[string]int  `json:"whet"`           // extra physical damage, by hero
-	Runes  map[string]int  `json:"runes"`          // extra magic damage
-	Dealt  map[string]int  `json:"dealt"`          // damage this round, by hero
-	Hush   bool            `json:"hush,omitempty"` // nobody heals this round
-	Ready  bool            `json:"ready,omitempty"`
+	Whet   map[string]int  `json:"whet"`            // extra physical damage, by hero
+	Runes  map[string]int  `json:"runes"`           // extra magic damage
+	Dealt  map[string]int  `json:"dealt"`           // damage this round, by hero
+	Hush   bool            `json:"hush,omitempty"`  // nobody heals this round
+	Ready  map[string]bool `json:"ready"`           // Sem Pressa: whose next ability is a Perfeito
 	Awake  bool            `json:"awake,omitempty"` // the bear was woken up
 	Again  string          `json:"again,omitempty"` // the hourglass: this hero acts twice
 	Next   int             `json:"next"`            // the next creature's id
@@ -75,10 +85,9 @@ type Fight struct {
 	Early  map[string]bool `json:"early,omitempty"` // heroes who go first next round
 }
 
-// Cover is Bento taking someone's blows.
+// Cover is a Tanque taking everybody else's blows.
 type Cover struct {
-	By  string `json:"by,omitempty"`
-	For string `json:"for,omitempty"`
+	By string `json:"by,omitempty"`
 }
 
 func (s *State) foe(id int) *Foe {
@@ -116,10 +125,15 @@ func (s *State) foesUp() []*Foe {
 func (s *State) strength(id string, home int) (level, hp, bonus int) {
 	def, l := foes[id], s.level()
 	level, hp, bonus = def.Level, def.Life, l.Damage
-	if def.Region < 0 {
+	switch def.Region {
+	case regionOmen:
 		level = 4 + 2*home
 		hp += 12 * (level - def.Level)
 		bonus += 3 * (level - def.Level) / 2
+	case regionIce:
+		level = def.Level + 2*home
+		hp += 13 * home
+		bonus += 9 * home / 2
 	}
 	hp = (hp*l.Life + 50) / 100
 	if id == guardians[2] && s.Flags[flagFerry] > 0 {
@@ -128,19 +142,31 @@ func (s *State) strength(id string, home int) (level, hp, bonus int) {
 	return level, hp, bonus
 }
 
-// extra is who joins a group of two once the snow has come; "" for everyone else.
+// extra is who joins a group of two where the ice has come; "" for everyone else. Up in the last
+// region it was always there.
 func (s *State) extra(p *Place) string {
-	if p == nil || p.Kind != KindGroup || p.For != "" || p.HP != nil || len(p.Foes) != 2 || !s.snowing() {
+	if p == nil || p.Kind != KindGroup || p.For != "" || p.HP != nil || len(p.Foes) != 2 || !s.frozen(p.At) || p.At.region() == regions-1 {
 		return ""
 	}
 	return extras[p.At.region()]
 }
 
-// addFoe puts a creature in the fight. life, when above 0, is what it has left.
-func (s *State) addFoe(id string, life int) *Foe {
+// addFoe puts a creature in the fight, with what it carries. life, when above 0, is what it has left.
+func (s *State) addFoe(id string, life int, rng *rand.Rand) *Foe {
 	level, hp, bonus := s.strength(id, s.Fight.Home)
 	s.Fight.Next++
-	f := &Foe{ID: s.Fight.Next, Def: id, Level: level, HP: hp, Max: hp, Bonus: bonus}
+	def := foes[id]
+	f := &Foe{ID: s.Fight.Next, Def: id, Level: level, HP: hp, Max: hp, Bonus: bonus, Back: def.Back}
+	has := [3]string{def.Weapon, def.Shield, def.Outfit}
+	if def.Region == regionIce {
+		has = frozenGear[id][s.Fight.Home]
+		f.Look = s.stranger(id, rng)
+	}
+	for i, at := range []**Thing{&f.Weapon, &f.Shield, &f.Outfit} {
+		if has[i] != "" {
+			*at = s.used(has[i], 35+rng.IntN(35))
+		}
+	}
 	if life > 0 {
 		f.HP = min(life, hp)
 	}
@@ -148,12 +174,43 @@ func (s *State) addFoe(id string, life int) *Foe {
 	return f
 }
 
+// frozenAs is whose body each of the frozen may have: their names say a man or a woman.
+var frozenAs = map[string][]string{
+	"congelado_espada": {"cavaleiro", "besteiro", "cacador", "monge"},
+	"congelado_arco":   {"cacador", "besteiro", "mago", "monge"},
+	"congelado_lanca":  {"cavaleira", "barda", "feiticeira", "curandeira"},
+	"congelado_mago":   {"feiticeira", "barda", "curandeira", "cavaleira"},
+	"congelado_malho":  {"tanque", "cavaleira", "curandeira", "barda"},
+}
+
+// stranger is somebody who went up before the company: nobody who is in it, which leaves one at
+// least out of four.
+func (s *State) stranger(def string, rng *rand.Rand) string {
+	list := slices.DeleteFunc(slices.Clone(frozenAs[def]), func(id string) bool { return s.hero(id) != nil })
+	return list[rng.IntN(len(list))]
+}
+
+// defense is a creature's own armor and resistance, with what it wears and its statuses.
+func (e *Foe) defense() (arm, res int) {
+	arm, res = e.def().Armor, e.def().Resist
+	for _, t := range []*Thing{e.Outfit, e.Shield} {
+		if t != nil && !t.broken() {
+			arm += t.def().Armor
+			res += t.def().Resist
+		}
+	}
+	d := guarded(e.Status)
+	return arm + d, res + d
+}
+
 // startFight begins a battle with every hero within two hexes of the one who started it, but
 // for whoever is asleep at an inn.
 func (s *State) startFight(h *Hero, f *Fight, list []string, life []int, rng *rand.Rand) {
 	f.Puller, f.Region = h.ID, h.At.region()
 	f.Used, f.Guard, f.Whet, f.Runes = map[string]bool{}, map[string]bool{}, map[string]int{}, map[string]int{}
-	if p := s.Map.place(f.Place); p != nil {
+	f.Ready, f.Empty = map[string]bool{}, map[string]bool{}
+	f.Home = f.Region
+	if p := s.Map.place(f.Place); p != nil && p.Kind == KindOmen {
 		f.Home = p.Home
 	}
 	s.Fight, s.Meeting, s.Phase = f, nil, PhaseFight
@@ -184,10 +241,10 @@ func (s *State) startFight(h *Hero, f *Fight, list []string, life []int, rng *ra
 				continue
 			}
 		}
-		s.addFoe(id, hp)
+		s.addFoe(id, hp, rng)
 	}
 	if id := s.extra(s.Map.place(f.Place)); id != "" {
-		s.addFoe(id, 0)
+		s.addFoe(id, 0, rng)
 	}
 	s.emit(Event{Type: EvFight, Hero: h.ID})
 	s.nextRound(rng)
@@ -199,7 +256,11 @@ func (s *State) nextRound(rng *rand.Rand) {
 	f.Round++
 	f.Hush = false
 	for _, e := range s.foesUp() {
-		s.plan(e, rng)
+		// Whoever has already acted chose right then, so the company could see it coming.
+		if !e.Set {
+			s.plan(e, rng)
+		}
+		e.Set = false
 	}
 	f.Dealt = map[string]int{}
 	f.At = 0
@@ -267,6 +328,10 @@ func (s *State) plan(e *Foe, rng *rand.Rand) {
 		if e.Turns == 0 && s.Flags[flagWind] > 0 {
 			e.Move = -1 // the wind's note holds its first move back
 		}
+	case "alvorada":
+		if e.Turns == 0 && s.clues() >= cluesNeeded {
+			e.Move = 2 // they know who she was, and for a moment so does she
+		}
 	}
 	if def.Trait == TraitSleepy && s.Fight.Round == 1 && !s.Fight.Awake {
 		e.Move = -1
@@ -275,14 +340,28 @@ func (s *State) plan(e *Foe, rng *rand.Rand) {
 	if e.Move >= 0 {
 		m := &def.Moves[e.Move]
 		if !m.All && (m.Power > 0 || m.Need > 0) {
-			e.Target = s.prey(rng)
+			e.Target = s.prey(m, rng)
 		}
 	}
 }
 
-// prey draws a standing hero; whoever hurt them most last round is twice as likely.
-func (s *State) prey(rng *rand.Rand) string {
+// behind says a hero is out of reach from close: in the back row, with somebody in front.
+func (s *State) behind(h *Hero) bool {
+	return h.Back && slices.ContainsFunc(s.standing(), func(o *Hero) bool { return !o.Back })
+}
+
+// shielded says the same of a creature.
+func (s *State) shielded(e *Foe) bool {
+	return e.Back && slices.ContainsFunc(s.foesUp(), func(o *Foe) bool { return !o.Back })
+}
+
+// prey draws a standing hero a move can reach; whoever hurt them most last round is twice as
+// likely.
+func (s *State) prey(m *Move, rng *rand.Rand) string {
 	up := s.standing()
+	if !m.far() {
+		up = slices.DeleteFunc(up, s.behind)
+	}
 	if len(up) == 0 {
 		return ""
 	}
@@ -390,14 +469,20 @@ func (s *State) hurt(h *Hero, n int, e Event) {
 		return
 	}
 	h.HP -= n
-	if h.HP <= 0 && h.ID == Bento && s.Fight != nil && !s.Fight.Used["teimoso"] {
-		s.Fight.Used["teimoso"] = true
+	if h.HP <= 0 && h.is(ClassTank) && s.Fight != nil && !s.Fight.Used["teimoso:"+h.ID] {
+		s.Fight.Used["teimoso:"+h.ID] = true
 		h.HP = 1
-		e.Text = "Teimoso"
+		e.Text = "Teimosia"
 	}
 	h.HP = max(h.HP, 0)
 	e.Hero, e.Amount, e.HP = h.ID, n, h.HP
 	s.emit(e)
+	if e.Type == EvHit && e.FromFoe > 0 {
+		s.wear(h, h.Outfit, 1)
+		if h.shield() != nil {
+			s.wear(h, h.Shield, 1)
+		}
+	}
 	if h.HP == 0 {
 		h.Status = nil
 		s.Stats.Falls++
@@ -473,18 +558,48 @@ func (s *State) applyFight(h *Hero, a Action, rng *rand.Rand) error {
 		if err := s.useItem(h, a, rng); err != nil {
 			return err
 		}
-		if s.Phase == PhaseFight {
+		if s.Fight == f { // smoke ends one, and the night may have brought another
 			s.after(h, rng)
 		}
 		return nil
 	case "defend":
 		f.Guard[h.ID] = true
 		s.emit(Event{Type: EvGuard, Hero: h.ID})
+		if sh := h.shield(); sh != nil {
+			// A shield covers whoever stands beside it.
+			for _, o := range s.standing() {
+				if o != h && o.Back == h.Back {
+					s.afflict(o, StProtected, 0)
+				}
+			}
+			if baseID(sh.ID) == "escudo_da_alvorada" {
+				s.addSpark(h)
+			}
+		}
 		if f.Aimed[h.ID] {
 			// The spark is for standing up to something, not for waiting.
 			delete(f.Aimed, h.ID)
 			s.addSpark(h)
 		}
+		s.after(h, rng)
+		return nil
+	case "row":
+		was := h.Back
+		if err := h.stand(a.Row); err != nil {
+			return err
+		}
+		if h.Back != was {
+			s.emit(Event{Type: EvRow, Hero: h.ID, Text: a.Row})
+		}
+		return nil
+	case "equip":
+		return s.rearm(h, a, rng)
+	case "load":
+		if !f.Empty[h.ID] {
+			return ruleErr("A besta já está carregada.")
+		}
+		delete(f.Empty, h.ID)
+		s.emit(Event{Type: EvLoad, Hero: h.ID})
 		s.after(h, rng)
 		return nil
 	case "flee":
@@ -503,6 +618,30 @@ func (s *State) applyFight(h *Hero, a Action, rng *rand.Rand) error {
 	return ruleErr("Ação inválida.")
 }
 
+// rearm is reaching into the bag for another weapon or shield: it takes the turn.
+func (s *State) rearm(h *Hero, a Action, rng *rand.Rand) error {
+	i := s.inBag(a.UID)
+	if i < 0 {
+		return ruleErr("Isso não está no alforje.")
+	}
+	switch s.Bag[i].def().Kind {
+	case ItemWeapon:
+		delete(s.Fight.Empty, h.ID) // a crossbow comes out of the bag loaded
+	case ItemShield:
+	case ItemOutfit, ItemTrinket:
+		return ruleErr("Traje não se troca no meio da luta.")
+	default:
+		return ruleErr("%s não é de empunhar.", s.Bag[i].def().Name)
+	}
+	t := s.take(i)
+	if err := s.puts(h, t, 0); err != nil {
+		return err
+	}
+	s.emit(Event{Type: EvArm, Hero: h.ID, Item: t.Item})
+	s.after(h, rng)
+	return nil
+}
+
 // play shows a roll and settles it, or leaves it waiting for Brasa.
 func (s *State) play(h *Hero, r *Roll, rng *rand.Rand) error {
 	if s.begin(h, r) {
@@ -516,7 +655,7 @@ func (s *State) play(h *Hero, r *Roll, rng *rand.Rand) error {
 // odds is the chance of each slot of one of h's abilities against a creature (nil when it
 // is for the company or for all).
 func (s *State) odds(h *Hero, ab *Ability, e *Foe, passage bool) int {
-	c := h.attr(s, item(h.Weapon).Uses)
+	c := h.attr(s, h.arm().Uses)
 	for _, t := range s.tweaks(h, ab, e, passage) {
 		c += t.n
 	}
@@ -542,7 +681,8 @@ func (s *State) tweaks(h *Hero, ab *Ability, e *Foe, passage bool) []tweak {
 		add(e.def().Trait == TraitWisp && ab.Slots >= 4, "Tremeluz", -10)
 		add(e.Mark, "Marcado", 20)
 	}
-	add(passage, h.def().Skill.Name, 15)
+	add(passage, h.class().Skill.Name, 15)
+	add(!h.natural(h.arm()), "Fora do ofício", -10)
 	add(!ab.helps() && f.Boost, "Emboscada", 20)
 	add(s.Flags[flagCord] > 0 && !f.Used["cordao:"+h.ID], "Cordão", 10)
 	for _, st := range h.Status {
@@ -565,13 +705,46 @@ func (s *State) why(h *Hero, ab *Ability, e *Foe, passage bool) string {
 	return strings.Join(out, ", ")
 }
 
-// reachable says the hero's weapon gets to the creature now.
-func reachable(w *Item, e *Foe) bool { return e.up() && (w.Far || !e.Aloft) }
+// reachable says the hero's weapon gets to the creature now: from afar always, and from close
+// only from front row to front row. A spear reaches one row farther.
+func (s *State) reachable(h *Hero, e *Foe) bool {
+	w := h.arm()
+	switch {
+	case !e.up():
+		return false
+	case w.Far:
+		return true
+	case e.Aloft:
+		return false
+	}
+	rows := 0
+	if s.behind(h) {
+		rows++
+	}
+	if s.shielded(e) {
+		rows++
+	}
+	return rows == 0 || rows == 1 && w.Type == TypeSpear
+}
 
-// strike uses one of the weapon's abilities. passage is Isolda's blow, past all armor.
+// tooFar says why a hero can't reach a creature.
+func (s *State) tooFar(h *Hero, e *Foe) error {
+	switch {
+	case e.Aloft:
+		return ruleErr("%s está voando: só armas de longe alcançam.", e.def().Name)
+	case s.behind(h):
+		return ruleErr("%s está na fileira de trás: com essa arma, só da frente.", h.name())
+	}
+	return ruleErr("%s está atrás dos outros: só lança, tiro e magia alcançam.", e.def().Name)
+}
+
+// strike uses one of the weapon's abilities. passage is a Cavaleiro's blow, past all armor.
 func (s *State) strike(h *Hero, n int, a Action, passage bool, rng *rand.Rand) error {
-	f, w := s.Fight, item(h.Weapon)
+	f, w := s.Fight, h.arm()
 	ab := &w.Abilities[n]
+	if ab.Bolt && f.Empty[h.ID] {
+		return ruleErr("A besta está descarregada: recarregue primeiro.")
+	}
 	r := &Roll{Kind: RollAbility, Hero: h.ID, Label: ab.Name, Attr: w.Uses, Ability: []string{"basica", "especial"}[n], Pierce: passage}
 	var target *Foe
 	switch {
@@ -583,7 +756,7 @@ func (s *State) strike(h *Hero, n int, a Action, passage bool, rng *rand.Rand) e
 		r.Ally = ally.ID
 	case ab.helps():
 	case ab.All:
-		if !slices.ContainsFunc(f.Foes, func(e *Foe) bool { return reachable(w, e) }) {
+		if !slices.ContainsFunc(f.Foes, func(e *Foe) bool { return s.reachable(h, e) }) {
 			return ruleErr("Nenhum inimigo está ao alcance.")
 		}
 	default:
@@ -591,15 +764,15 @@ func (s *State) strike(h *Hero, n int, a Action, passage bool, rng *rand.Rand) e
 		if target == nil || !target.up() {
 			return ruleErr("Escolha um inimigo.")
 		}
-		if !reachable(w, target) {
-			return ruleErr("%s está voando: só armas de longe alcançam.", target.def().Name)
+		if !s.reachable(h, target) {
+			return s.tooFar(h, target)
 		}
 		r.Target = target.ID
 	}
 	r.Chance = s.odds(h, ab, target, passage)
-	if h.ID == Anselmo && f.Ready {
+	if f.Ready[h.ID] {
 		// Sem Pressa: this one was prepared, and never fails.
-		f.Ready = false
+		delete(f.Ready, h.ID)
 		r.Sure = true
 		r.Slots = make([]Slot, ab.Slots)
 		for i := range r.Slots {
@@ -609,9 +782,9 @@ func (s *State) strike(h *Hero, n int, a Action, passage bool, rng *rand.Rand) e
 		r.Slots = throw(ab.Slots, r.Chance, rng)
 	}
 	if a.Type == "class" {
-		r.Label = h.def().Skill.Name
+		r.Label = h.class().Skill.Name
 	}
-	if a.Type == "class" && h.ID == Coruja {
+	if a.Type == "class" && h.is(ClassHunter) {
 		for i := range r.Slots {
 			if !r.Slots[i].OK {
 				r.Slots[i].OK = rng.IntN(100) < r.Chance
@@ -623,6 +796,9 @@ func (s *State) strike(h *Hero, n int, a Action, passage bool, rng *rand.Rand) e
 		f.Boost = false
 	}
 	f.Used["cordao:"+h.ID] = true
+	if ab.Bolt {
+		f.Empty[h.ID] = true
+	}
 	if target != nil {
 		target.Mark, target.Met = false, true
 	}
@@ -630,7 +806,7 @@ func (s *State) strike(h *Hero, n int, a Action, passage bool, rng *rand.Rand) e
 }
 
 func (s *State) class(h *Hero, a Action, rng *rand.Rand) error {
-	f, sk := s.Fight, h.def().Skill
+	f, sk := s.Fight, h.class().Skill
 	if f.Used["classe:"+h.ID] {
 		return ruleErr("%s já foi usada neste combate.", sk.Name)
 	}
@@ -641,19 +817,18 @@ func (s *State) class(h *Hero, a Action, rng *rand.Rand) error {
 		f.Used["classe:"+h.ID] = true
 		s.emit(Event{Type: EvClass, Hero: h.ID, Text: sk.Name})
 	}
-	switch h.ID {
-	case Bento:
-		ally := s.hero(a.Ally)
-		if ally == nil || ally == h || ally.HP <= 0 || !slices.Contains(f.Heroes, ally.ID) {
-			return ruleErr("Escolha um aliado para proteger.")
+	switch h.def().Class {
+	case ClassTank:
+		if len(s.standing()) < 2 {
+			return ruleErr("Não há ninguém para proteger.")
 		}
 		announce()
-		f.Cover = Cover{By: h.ID, For: ally.ID}
-		s.emit(Event{Type: EvCover, FromHero: h.ID, Hero: ally.ID})
+		f.Cover = Cover{By: h.ID}
+		s.emit(Event{Type: EvCover, FromHero: h.ID})
 		s.addSpark(h)
 		s.addSpark(h)
-	case Isolda, Coruja:
-		if item(h.Weapon).Abilities[0].All {
+	case ClassKnight, ClassHunter:
+		if h.arm().Abilities[0].All {
 			// The basic attack hits everyone: there is no one to choose.
 			a.Target = 0
 		}
@@ -661,38 +836,49 @@ func (s *State) class(h *Hero, a Action, rng *rand.Rand) error {
 			return err
 		}
 		announce()
-		return s.strike(h, 0, a, h.ID == Isolda, rng)
-	case Anselmo:
+		return s.strike(h, 0, a, h.is(ClassKnight), rng)
+	case ClassMage:
 		announce()
-		f.Ready = true
+		f.Ready[h.ID] = true
 		return nil // and the turn goes on
-	case Dalia:
+	case ClassHealer:
 		announce()
 		for _, o := range s.standing() {
-			s.heal(o, 4+h.Level, h.ID)
+			s.heal(o, h.warm(4+h.Level), h.ID)
 			s.cleanseHero(o, 1)
 		}
-	case Quim:
+	case ClassBard:
 		announce()
-		if err := s.useItem(h, a, rng); err != nil {
-			return err
+		for _, o := range s.standing() {
+			s.afflict(o, StInspired, 0)
+			s.addSpark(o)
 		}
-		s.settled(rng)
 		return nil // and the turn goes on
 	}
 	s.after(h, rng)
 	return nil
 }
 
+// warm is what a cure of n is worth from a hero's hands.
+func (h *Hero) warm(n int) int {
+	if h.is(ClassHealer) {
+		return (n*115 + 50) / 100
+	}
+	return n
+}
+
 func (s *State) strikeable(h *Hero, a Action) error {
-	w := item(h.Weapon)
-	if w.Abilities[0].All {
+	ab := &h.arm().Abilities[0]
+	switch {
+	case ab.Bolt && s.Fight.Empty[h.ID]:
+		return ruleErr("A besta está descarregada: recarregue primeiro.")
+	case ab.All:
 		return nil
 	}
 	if e := s.foe(a.Target); e == nil || !e.up() {
 		return ruleErr("Escolha um inimigo.")
-	} else if !reachable(w, e) {
-		return ruleErr("%s está voando: só armas de longe alcançam.", e.def().Name)
+	} else if !s.reachable(h, e) {
+		return s.tooFar(h, e)
 	}
 	return nil
 }
@@ -718,6 +904,9 @@ func (s *State) blow(h *Hero, ab *Ability, e *Foe, hits int, burned, passage boo
 	}
 	f := s.Fight
 	n := share(ab.Power, hits, ab.Slots)
+	if passage {
+		n = quarterMore(n)
+	}
 	if hits == ab.Slots {
 		n = quarterMore(n)
 		if h.wears("luvas_de_ferreiro") {
@@ -743,11 +932,10 @@ func (s *State) blow(h *Hero, ab *Ability, e *Foe, hits int, burned, passage boo
 	case def.Trait == TraitBrittl && burned:
 		n += 3
 	}
-	shell := def.Armor
+	shell, resist := e.defense()
 	if ab.Magic {
-		shell = def.Resist
+		shell = resist
 	}
-	shell += guarded(e.Status)
 	if passage || ab.Pierce >= pierceAll {
 		shell = min(shell, 0)
 	} else if shell > 0 {
@@ -772,9 +960,9 @@ func (s *State) tired() bool {
 	return f != nil && f.Round >= 8 && !slices.ContainsFunc(f.Foes, func(e *Foe) bool { return e.def().Elite })
 }
 
-// mend is what a healing ability gives now.
-func (s *State) mend(ab *Ability, hits int) int {
-	n := mend(ab, hits)
+// mend is what a healing ability gives now, from h's hands.
+func (s *State) mend(h *Hero, ab *Ability, hits int) int {
+	n := h.warm(mend(ab, hits))
 	if s.tired() {
 		n = (n + 1) / 2
 	}
@@ -817,7 +1005,7 @@ func (s *State) resolve(h *Hero, r *Roll, rng *rand.Rand) {
 	ab := h.rolled(r)
 	if perfect {
 		for _, o := range s.standing() {
-			if o != h && (h.ID == Dalia || o.ID == Dalia) {
+			if o != h && (h.is(ClassBard) || o.is(ClassBard)) {
 				s.addSpark(o)
 			}
 		}
@@ -831,14 +1019,14 @@ func (s *State) resolve(h *Hero, r *Roll, rng *rand.Rand) {
 		}
 		for _, o := range list {
 			if o != nil {
-				s.heal(o, s.mend(ab, hits), h.ID)
+				s.heal(o, s.mend(h, ab, hits), h.ID)
 			}
 		}
 	} else {
-		w := item(h.Weapon)
+		w := h.arm()
 		if ab.All {
 			for _, e := range s.foesUp() {
-				if reachable(w, e) {
+				if s.reachable(h, e) {
 					hit = append(hit, e)
 				}
 			}
@@ -851,7 +1039,18 @@ func (s *State) resolve(h *Hero, r *Roll, rng *rand.Rand) {
 		for _, e := range hit {
 			if n := s.blow(h, ab, e, hits, r.Burned > 0, r.Pierce); n > 0 {
 				s.wound(e, n, h, !w.Far, lastEmber)
+				// What the creature wears takes the blow too, and an axe tears it.
+				n := 1
+				if w.Type == TypeAxe {
+					n = 2
+					s.wearFoe(e, e.Weapon, 2)
+				}
+				s.wearFoe(e, e.Outfit, n)
+				s.wearFoe(e, e.Shield, n)
 			}
+		}
+		if w != fists {
+			s.wear(h, h.Weapon, 1)
 		}
 	}
 	if ab.Sure != nil {
@@ -977,8 +1176,8 @@ func (s *State) leave(h *Hero) {
 
 func (s *State) aim(e *Foe) int {
 	c := e.def().Aim + shaken(e.Status)
-	if s.snowing() {
-		c += 10
+	if s.Fight.Story == "" && s.frozen(s.hero(s.Fight.Puller).At) {
+		c += 5
 	}
 	return clampChance(c)
 }
@@ -990,6 +1189,9 @@ func (s *State) power(e *Foe, m *Move) int {
 		return 0
 	}
 	n += e.Bonus
+	if m.Arm && e.Weapon != nil && e.Weapon.broken() {
+		n /= 2 // with its bare hands
+	}
 	switch e.def().Trait {
 	case TraitPack:
 		for _, o := range s.foesUp() {
@@ -1061,11 +1263,17 @@ func (s *State) bite(e *Foe, h *Hero, m *Move, hits int) int {
 	return n
 }
 
-// victim is who a creature's blow lands on: Bento, when he stands in for its target.
+// victim is who a creature's blow lands on: a Tanque, when they stand in for its target. Nobody,
+// when the target is gone or stepped out of reach.
 func (s *State) victim(e *Foe) *Hero {
 	id := e.Target
+	if e.Move >= 0 && !e.def().Moves[e.Move].far() {
+		if h := s.hero(id); h != nil && s.behind(h) {
+			return nil
+		}
+	}
 	c := s.Fight.Cover
-	if c.For != "" && c.For == id {
+	if c.By != "" {
 		if by := s.hero(c.By); by != nil && by.HP > 0 && slices.Contains(s.Fight.Heroes, by.ID) {
 			id = by.ID
 		}
@@ -1084,6 +1292,10 @@ func (s *State) foeTurn(e *Foe, rng *rand.Rand) {
 		e.Turns++
 		e.Step++
 		e.Status = age(e.Status)
+		if e.up() && s.Fight != nil {
+			s.plan(e, rng)
+			e.Set = true
+		}
 	}()
 	for _, st := range slices.Clone(e.Status) {
 		if (st.ID == StBleed || st.ID == StPoison) && e.HP > 0 {
@@ -1124,7 +1336,7 @@ func (s *State) foeTurn(e *Foe, rng *rand.Rand) {
 		h := s.victim(e)
 		if h == nil {
 			// Its target is gone: it turns to someone else.
-			e.Target = s.prey(rng)
+			e.Target = s.prey(m, rng)
 			h = s.victim(e)
 		}
 		if h == nil {
@@ -1151,6 +1363,9 @@ func (s *State) foeTurn(e *Foe, rng *rand.Rand) {
 		ev.Slots, ev.Perfect = r.Slots, perfect
 	}
 	s.emit(ev)
+	if m.Arm {
+		s.wearFoe(e, e.Weapon, 1)
+	}
 	for _, h := range hit {
 		s.aimed(h)
 	}
@@ -1164,6 +1379,9 @@ func (s *State) foeTurn(e *Foe, rng *rand.Rand) {
 			before := h.HP
 			s.hurt(h, n, Event{Type: EvHit, FromFoe: e.ID})
 			dealt += before - h.HP
+			if h.shield() != nil && s.Fight.Guard[h.ID] && m.Arm {
+				s.wearFoe(e, e.Weapon, 1) // it hit something hard
+			}
 			if perfect && m.Perfect != nil {
 				s.afflict(h, m.Perfect.Status, m.Perfect.N)
 			}
@@ -1177,7 +1395,7 @@ func (s *State) foeTurn(e *Foe, rng *rand.Rand) {
 			s.afflict(h, m.Effect.Status, m.Effect.N)
 		}
 	}
-	s.special(e, m, hit, hits, hurt)
+	s.special(e, m, hit, hits, hurt, rng)
 	e.Aloft = m.Aloft
 	if m.Name == "Investida" {
 		e.Ready = 0
@@ -1193,9 +1411,9 @@ func (s *State) foeHeal(e *Foe, n int) {
 }
 
 // special is the moves with rules of their own.
-func (s *State) special(e *Foe, m *Move, hit []*Hero, hits, hurt int) {
+func (s *State) special(e *Foe, m *Move, hit []*Hero, hits, hurt int, rng *rand.Rand) {
 	call := func(id string, life int) {
-		n := s.addFoe(id, 0)
+		n := s.addFoe(id, 0, rng)
 		n.Called = true
 		if life > 0 {
 			n.HP = life
@@ -1226,6 +1444,29 @@ func (s *State) special(e *Foe, m *Move, hit []*Hero, hits, hurt int) {
 		}
 	case "bramido", "proteger":
 		s.afflictFoe(e, StProtected, 0)
+	case "muralha":
+		for _, o := range s.foesUp() {
+			s.afflictFoe(o, StProtected, 0)
+		}
+	case "bater":
+		// It gives of its own life: what it hasn't given yet is what bringing it down takes away.
+		for _, o := range s.foesUp() {
+			if o.Def == "invernia_tormenta" {
+				n := min(beat, o.Max-o.HP)
+				if n <= 0 {
+					break
+				}
+				cost := min((n*2+2)/3, e.HP)
+				e.HP -= cost
+				s.emit(Event{Type: EvBurn, Foe: e.ID, Amount: cost, HP: e.HP})
+				s.foeHeal(o, n)
+				if e.HP == 0 {
+					s.fell(e)
+				}
+			}
+		}
+	case "lembrar":
+		s.afflictFoe(e, StExposed, 0)
 	case "voz", "dedos":
 		if hits >= 2 && len(hit) > 0 && hit[0].HP > 0 {
 			if h := hit[0]; !s.takeBrasa(h) && m.Special == "voz" {
@@ -1255,13 +1496,9 @@ func (s *State) special(e *Foe, m *Move, hit []*Hero, hits, hurt int) {
 		s.foeHeal(worst, 15)
 	case "devorar":
 		if hits >= 2 && e.Loot == "" {
-			for i, id := range s.Bag {
-				if items[id].Kind == ItemUse {
-					e.Loot = id
-					s.Bag = slices.Delete(s.Bag, i, i+1)
-					s.emit(Event{Type: EvItem, Foe: e.ID, Item: id, Amount: -1})
-					break
-				}
+			if i := slices.IndexFunc(s.Bag, func(t *Thing) bool { return t.def().Kind == ItemUse }); i >= 0 {
+				e.Loot = s.take(i).Item
+				s.emit(Event{Type: EvItem, Foe: e.ID, Item: e.Loot, Amount: -1})
 			}
 		}
 	case "apagar":
@@ -1275,7 +1512,7 @@ func (s *State) special(e *Foe, m *Move, hit []*Hero, hits, hurt int) {
 		e.Ready = 1
 	case "nevasca_cai":
 		e.Ready = 0
-		if hurt >= 30 {
+		if hurt >= stormBreaks {
 			s.emit(Event{Type: EvMiss, Foe: e.ID, Text: "A Nevasca se desfez"})
 			return
 		}
@@ -1288,8 +1525,14 @@ func (s *State) special(e *Foe, m *Move, hit []*Hero, hits, hurt int) {
 	}
 }
 
+// beat is what the Coração gives the Tormenta of its own life in a round.
+const beat = 14
+
 // stormPower is the Nevasca's damage to everyone.
 const stormPower = 19
+
+// stormBreaks is the damage that undoes it while it gathers.
+const stormBreaks = 40
 
 func (s *State) standingID() string {
 	if up := s.standing(); len(up) > 0 {
@@ -1309,12 +1552,15 @@ func (s *State) settled(rng *rand.Rand) bool {
 	if h := s.acting(); h != nil && h.Roll != nil {
 		return false
 	}
-	if len(s.foesUp()) == 0 {
-		if slices.ContainsFunc(f.Foes, func(e *Foe) bool { return e.Def == "invernia" }) &&
-			!slices.ContainsFunc(f.Foes, func(e *Foe) bool { return e.Def == "coracao_da_invernia" }) {
-			s.secondPhase(rng)
-			return true // a new round is already going
+	if face := f.face(); face != nil && !face.up() {
+		if next := bosses[face.Def]; next != "" {
+			s.turnFace(next, rng)
+		} else {
+			s.victory(rng)
 		}
+		return true // a new round is already going, or it is all over
+	}
+	if len(s.foesUp()) == 0 {
 		s.victory(rng)
 		return true
 	}
@@ -1332,20 +1578,37 @@ func (s *State) settled(rng *rand.Rand) bool {
 	return true
 }
 
+// face is the Invernia as she is now, in the fight for the tower; nil in any other.
+func (f *Fight) face() *Foe {
+	var out *Foe
+	for _, e := range f.Foes {
+		if great(e.Def) {
+			out = e
+		}
+	}
+	return out
+}
+
 // spent says the group itself is beaten, whatever it called still being around: who leaves
-// then leaves as a winner. The Invernia is only beaten with its heart.
+// then leaves as a winner. The Invernia is only beaten when nothing is left behind her face.
 func (f *Fight) spent() bool {
-	if f.Foes[0].Def == "invernia" && !slices.ContainsFunc(f.Foes, func(e *Foe) bool { return e.Def == "coracao_da_invernia" }) {
-		return false
+	if e := f.face(); e != nil {
+		return !e.up() && bosses[e.Def] == ""
 	}
 	return !slices.ContainsFunc(f.Foes, func(e *Foe) bool { return !e.Called && e.up() })
 }
 
-// secondPhase is the Manto falling: the bell trembles, and every landmark the company
-// stopped at gives something back.
-func (s *State) secondPhase(rng *rand.Rand) {
+// turnFace is one of the Invernia's faces falling, and the next one showing. After the first,
+// every landmark the company stopped at gives something back.
+func (s *State) turnFace(next string, rng *rand.Rand) {
 	f := s.Fight
-	marks := len(s.Marks)
+	for _, e := range s.foesUp() {
+		e.Fled = true // the heart stops with her
+	}
+	marks := 0
+	if next == "invernia_tormenta" {
+		marks = len(s.Marks)
+	}
 	for _, h := range s.Heroes {
 		if !slices.Contains(f.Heroes, h.ID) {
 			continue
@@ -1357,8 +1620,14 @@ func (s *State) secondPhase(rng *rand.Rand) {
 		s.heal(h, 4*marks, "")
 		s.addBrasa(h, marks/2)
 	}
-	s.emit(Event{Type: EvPhase2, Amount: marks})
-	s.addFoe("coracao_da_invernia", 0)
+	s.emit(Event{Type: EvPhase2, Amount: marks, Text: next})
+	s.addFoe(next, 0, rng)
+	if next == "invernia_tormenta" {
+		s.addFoe("coracao_da_invernia", 0, rng)
+	}
+	if next == "alvorada" {
+		s.tell("alvorada")
+	}
 	s.nextRound(rng)
 }
 
@@ -1373,6 +1642,7 @@ func (s *State) raise(who []string) (days int) {
 			continue
 		}
 		h.HP = max(h.maxHP()*3/10, 1)
+		h.Steps = 0 // falling costs no less than running
 		if s.Candles > 0 {
 			s.Candles--
 			s.Stats.CandlesLit++
@@ -1428,11 +1698,11 @@ func (s *State) closeFight() {
 func (s *State) victory(rng *rand.Rand) {
 	f := s.Fight
 	s.emit(Event{Type: EvWin})
-	if f.Foes[0].Def == "invernia" {
+	if f.face() != nil {
 		s.closeFight()
-		s.Phase = PhaseBell
-		s.note("A Invernia voltou a dormir.")
-		s.emit(Event{Type: EvBell, Hero: s.ringer().ID})
+		s.Phase = PhaseVote
+		s.Votes = map[string]string{}
+		s.note("A Invernia caiu de joelhos.")
 		return
 	}
 	loot := &Loot{Title: "Vitória", Items: []LootItem{}, Notes: []string{}}
@@ -1452,34 +1722,66 @@ func (s *State) victory(rng *rand.Rand) {
 		// Whoever fell before the company stepped back counts too.
 		for i, hp := range p.HP {
 			if hp <= 0 {
-				level, _, _ := s.strength(p.Foes[i], p.Home)
+				level, _, _ := s.strength(p.Foes[i], p.home())
 				x, g := bounty(foes[p.Foes[i]], level, f.Region, false)
 				xp, gold = xp+x, gold+g
 				names = append(names, foes[p.Foes[i]].Name)
 			}
 		}
 	}
-	drop := func(id string) { loot.Items = append(loot.Items, LootItem{Item: id}) }
+	left := func(t *Thing, from string) { loot.Items = append(loot.Items, LootItem{Thing: t, From: from}) }
+	drop := func(id string) { left(s.thing(id), "") }
 	first := foes[f.Foes[0].Def]
+	// What they carried and didn't break, and what beasts leave.
+	for _, e := range f.Foes {
+		if e.Called || e.Fled {
+			continue
+		}
+		for _, t := range []*Thing{e.Weapon, e.Shield, e.Outfit} {
+			if t != nil && !t.broken() {
+				left(t, e.def().Name)
+			}
+		}
+		if e.def().Leaves != "" && rng.IntN(100) < 40 {
+			left(s.thing(e.def().Leaves), e.def().Name)
+		}
+	}
+	armed := slices.ContainsFunc(f.Foes, func(e *Foe) bool { return e.Weapon != nil })
 	switch {
+	case f.Story != "":
+	case first.ID == "nuno":
+		loot.Title = "A última porta está aberta"
+		s.note("Nuno baixou o arco.")
+		s.tell("nuno")
+	case f.Town > 0:
+		loot.Title = "As lareiras estão acesas"
+		s.hold(s.Map.place(f.Town))
+		if town := s.Map.place(f.Town); town.Def == townIDs[3] && s.Flags[flagVigia] == 0 {
+			s.Flags[flagVigia] = 1
+			drop("besta_da_vigia")
+			loot.Notes = append(loot.Notes, "Oto abriu a porta do Refúgio e entregou a besta da vigia.")
+		}
+		drop(drawItem(rng, RarityCommon, ItemUse))
+		gold += 20 + 10*f.Region
 	case first.Guardian > 0:
 		rarity := RarityRare
 		if first.ID == guardians[0] {
 			rarity = RarityGood
 		}
-		a := drawItem(rng, rarity, ItemWeapon, ItemOutfit, ItemTrinket)
+		a := drawItem(rng, rarity, gear...)
 		b := a
 		for b == a {
-			b = drawItem(rng, rarity, ItemWeapon, ItemOutfit, ItemTrinket)
+			b = drawItem(rng, rarity, gear...)
 		}
 		drop(a)
 		drop(b)
 		loot.One = true
 		loot.Title = "A passagem está aberta"
 		s.note("%s caiu.", first.Name)
+		s.tell(map[string]string{guardians[0]: "lenda", guardians[1]: "promessa", guardians[2]: "sino"}[first.ID])
 	case p != nil && p.Kind == KindOmen:
 		gold += 40
-		drop(drawItem(rng, RarityRare, ItemWeapon, ItemOutfit, ItemTrinket))
+		drop(drawItem(rng, RarityRare, gear...))
 		for i := range s.Omens {
 			if o := &s.Omens[i]; o.Place == p.ID {
 				o.Down = true
@@ -1493,7 +1795,7 @@ func (s *State) victory(rng *rand.Rand) {
 		if rng.IntN(100) < 35 {
 			drop(drawItem(rng, RarityCommon, ItemUse))
 		}
-		if rng.IntN(100) < 20 {
+		if !armed && rng.IntN(100) < 20 {
 			drop(drawGear(f.Region, rng))
 		}
 		s.note("Luta vencida: %s.", strings.Join(names, ", "))
@@ -1511,7 +1813,16 @@ func (s *State) victory(rng *rand.Rand) {
 	s.Loot = loot
 	s.emit(Event{Type: EvGold, Amount: gold})
 	who := f.Heroes
-	if p != nil {
+	switch {
+	case p != nil && p.Kind == KindTower:
+		// She is behind it: the company steps back from the door, and goes in when it is ready.
+		p.Foes, p.HP, p.Room = []string{"invernia"}, nil, 1
+		for _, h := range s.Heroes {
+			if h.At == p.At {
+				h.At = f.From
+			}
+		}
+	case p != nil:
 		p.Gone = true
 		p.HP = nil
 	}
@@ -1521,7 +1832,15 @@ func (s *State) victory(rng *rand.Rand) {
 	if site := s.Map.place(f.Site); site != nil {
 		site.Room++
 	}
+	story, town := f.Story, s.Map.place(f.Town)
 	s.closeFight()
+	if story == "ataque" {
+		s.clapper()
+	}
+	if town != nil {
+		town.Visited = true
+		s.deliver(town, rng) // what it was waiting for, it can take now
+	}
 	days := s.raise(who)
 	for _, h := range s.Heroes {
 		s.gainXP(h, xp)
@@ -1552,19 +1871,28 @@ func (s *State) retreat(rng *rand.Rand) {
 			}
 		}
 		p.Foes, p.HP = who, life
-		if p.Foes[0] == "invernia" && p.HP[0] <= 0 {
-			p.Foes, p.HP = []string{"invernia"}, nil
+		if f.face() != nil {
+			p.Foes, p.HP = []string{"invernia"}, nil // she is whole again
 		}
+	}
+	if town := s.Map.place(f.Town); town != nil && !town.Frozen {
+		s.freeze(town, rng)
 	}
 	if f.Place > 0 {
 		s.hero(f.Puller).At = f.From // even if they had to be carried
 	}
 	// What was stolen is gone with the thieves.
-	who := f.Heroes
+	who, story := f.Heroes, f.Story
 	s.closeFight()
 	s.Phase = PhaseRoad
 	s.note("A comitiva recuou.")
+	if story == "ataque" {
+		s.clapper()
+	}
 	s.loseDays(s.raise(who), rng)
+	if s.Phase == PhaseRoad {
+		s.next(rng)
+	}
 }
 
 // defeat is the whole company down: they wake up at the last safe place.
@@ -1574,15 +1902,25 @@ func (s *State) defeat(rng *rand.Rand) {
 	if p := s.Map.place(f.Place); p != nil {
 		p.HP = nil // they are whole again
 	}
+	if town := s.Map.place(f.Town); town != nil && !town.Frozen {
+		s.freeze(town, rng)
+	}
+	story := f.Story
 	s.emit(Event{Type: EvLost})
 	s.closeFight()
 	s.Phase = PhaseRoad
+	if story == "ataque" {
+		s.clapper()
+		s.note("Os guerreiros de gelo foram embora como vieram.")
+		return
+	}
 	days := s.raise(who)
+	haven := s.haven()
 	for _, h := range s.Heroes {
 		if slices.Contains(who, h.ID) {
-			h.At = s.Haven
+			h.At = haven
 			h.Busy, h.Roll = nil, nil
-			h.Steps = 0
+			h.Steps, h.Acted = 0, true
 		}
 	}
 	lost := ""
@@ -1591,4 +1929,7 @@ func (s *State) defeat(rng *rand.Rand) {
 	}
 	s.note("A luta foi perdida. Alguém trouxe a comitiva de volta.%s", lost)
 	s.loseDays(days, rng)
+	if s.Phase == PhaseRoad {
+		s.next(rng)
+	}
 }

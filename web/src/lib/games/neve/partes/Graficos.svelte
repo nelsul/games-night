@@ -6,16 +6,16 @@
 	import { arrows } from './teclas';
 
 	const lutas: { id: Luta; name: string; about: string; img: string }[] = [
-		{ id: 'classica', name: 'Clássica', about: 'De frente, com as figuras em movimento.', img: 'luta-classica' },
-		{ id: 'cena', name: 'Cena 3D', about: 'Chão e fundo com profundidade. A câmera entra no golpe.', img: 'luta-cena' },
-		{ id: 'volume', name: 'Cena 3D com volume', about: 'A luz contorna cada figura. É a mais pesada.', img: 'luta-volume' }
+		{ id: 'completa', name: 'Completa', about: 'Figuras em 3D, com sombras no chão e toda a nitidez da tela.', img: 'luta-completa' },
+		{ id: 'leve', name: 'Leve', about: 'As mesmas figuras, sem as sombras. Esquenta menos.', img: 'luta-leve' },
+		{ id: 'parada', name: 'Parada', about: 'Figuras paradas, sem animação.', img: 'luta-parada' }
 	];
 	const mapas: { id: Mapa; name: string; about: string; img: string }[] = [
 		{ id: 'classico', name: 'Clássico', about: 'O tabuleiro desenhado, visto de cima.', img: 'mapa-classico' },
 		{ id: 'relevo', name: 'Em relevo', about: 'Uma maquete: a neve desce da serra com os dias. Arraste para o lado, com o mapa inteiro na tela, para girar.', img: 'mapa-relevo' }
 	];
 	/** What the automatic choice gives here, whatever is chosen now. */
-	const autoFight = $derived({ parada: 'figuras paradas', classica: 'clássica', cena: 'cena 3D', volume: 'cena 3D com volume' }[lutaAuto()]);
+	const autoFight = $derived({ parada: 'parada', leve: 'leve', completa: 'completa' }[lutaAuto()]);
 	const autoMap = $derived(mapaAuto() === 'relevo' ? 'em relevo' : 'clássico');
 	const light = $derived(feel.graphics === 'leve');
 	const deep = tem3d();
@@ -32,10 +32,10 @@
 	<div class="set" role="radiogroup" aria-labelledby="nv-g-luta" use:arrows>
 		{@render auto(graficos.luta === 'auto', autoFight, () => escolhe({ luta: 'auto' }))}
 		{#each lutas as l (l.id)}
-			<button role="radio" aria-checked={graficos.luta === l.id} class:on={graficos.luta === l.id} disabled={!deep && l.id !== 'classica'} onclick={() => escolhe({ luta: l.id })}><img src="/games/neve/opcoes/{l.img}.webp" alt="" width="120" height="84" loading="lazy" /><span><b>{l.name}</b><small>{l.about}</small></span></button>
+			<button role="radio" aria-checked={graficos.luta === l.id} class:on={graficos.luta === l.id} disabled={!deep && l.id !== 'parada'} onclick={() => escolhe({ luta: l.id })}><img src="/games/neve/opcoes/{l.img}.webp" alt="" width="120" height="84" loading="lazy" /><span><b>{l.name}</b><small>{l.about}</small></span></button>
 		{/each}
 	</div>
-	{#if deep && (luta() === 'cena' || luta() === 'volume')}
+	{#if luta() !== 'parada'}
 		<button class="nv-row" role="switch" aria-checked={graficos.camera} onclick={() => guarda({ camera: !graficos.camera })}><span class="grow"><b>Câmera em movimento</b><small>Aproxima e gira nos golpes. Para espiar em volta, arraste o chão da luta para o lado.</small></span><span>{graficos.camera ? 'Ligada' : 'Desligada'}</span></button>
 	{/if}
 {/if}
@@ -46,7 +46,7 @@
 		<button role="radio" aria-checked={graficos.mapa === m.id} class:on={graficos.mapa === m.id} disabled={!deep && m.id === 'relevo'} onclick={() => escolhe({ mapa: m.id })}><img src="/games/neve/opcoes/{m.img}.webp" alt="" width="120" height="84" loading="lazy" /><span><b>{m.name}</b><small>{m.about}</small></span></button>
 	{/each}
 </div>
-<p class="nv-muted">Vale só para você, neste aparelho. Se esquentar ou travar, escolha as opções clássicas.</p>
+<p class="nv-muted">Vale só para você, neste aparelho. Se esquentar ou travar, escolha as opções mais leves.</p>
 
 <style>
 	h3 {

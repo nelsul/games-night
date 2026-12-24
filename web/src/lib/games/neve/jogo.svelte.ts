@@ -7,12 +7,14 @@ import { api, ApiError, type Room } from '$lib/api';
 import { haptic, reducedMotion } from '$lib/feel.svelte';
 import { Animador, type Tiro } from './animacao/animador';
 import { CHEGA, VOO, type Nome } from './animacao/movimentos';
+import { RELIQUIAS } from './animacao/reliquias';
 import { pintada } from './art/pintadas';
-import { folha } from './art/poses';
 import { sfx } from './audio/sfx';
-import { heroDef, heroName, inName, item, join, seasonName, statusDef } from './dados';
-import { CACADA, type Termo } from './glossario';
-import type { Action, GameEvent, Hero, Slot, View } from './types';
+import { chega, espera } from './figuras/espera';
+import { vesteInimigo } from './figuras/quem';
+import { broken, heroDef, heroName, inName, item, join, seasonName, statusDef } from './dados';
+import { CACADA, type Palavra } from './glossario';
+import type { Action, Foe, GameEvent, Hero, Slot, Thing, View } from './types';
 
 export type Tone = 'bom' | 'mau' | 'neutro' | 'brasa';
 
@@ -74,30 +76,36 @@ export interface Float {
 }
 
 export type Sheet =
-	| { kind: 'alforje' | 'diario' | 'calendario' | 'menu' | 'graficos' | 'regras' | 'encerrar' | 'marchar' }
+	| { kind: 'alforje' | 'diario' | 'calendario' | 'menu' | 'graficos' | 'regras' | 'acoes' }
+	/** `all`: the day ends for all of this person's heroes. */
+	| { kind: 'encerrar'; all?: boolean }
 	| { kind: 'ficha'; hero: string }
 	| { kind: 'inimigo'; foe: number }
 	| { kind: 'vila'; hero: string }
 	| { kind: 'item'; item: string }
+	| { kind: 'consertar'; hero: string }
 	| { kind: 'usar'; bySkill: boolean };
 
 export const heroKey = (id: string) => `h:${id}`;
 export const foeKey = (id: number) => `f:${id}`;
 
-const SLOT = 340;
+const SLOT = 300;
+/** The same in a fight, where it happens every turn. */
+const SLOT_LUTA = 230;
 /** More than this since the last look (a phone that was locked): it goes straight to now. */
 const LONG = 45;
 /** So is this many actions at once: a phone sees them one by one while it is awake. */
 const MANY = 4;
 /** What leaves a weapon that strikes from afar; nothing for one that needs to be close. */
-function shotOf(weapon: string): Tiro | '' {
-	const it = item(weapon);
+function shotOf(weapon?: Thing): Tiro | '' {
+	if (!weapon || broken(weapon)) return '';
+	const it = item(weapon.item);
 	if (!it.far) return '';
-	if (it.uses === 1) return weapon.startsWith('funda') ? 'pedra' : 'flecha';
+	if (it.uses === 1) return it.type === 'funda' ? 'pedra' : it.type === 'besta' ? 'virote' : 'flecha';
 	return it.uses === 2 ? 'arcano' : 'devocao';
 }
 /** Weapons used with the same gesture. */
-export const gestureOf = (weapon: string) => {
+export const gestureOf = (weapon?: Thing) => {
 	const s = shotOf(weapon);
 	return s === 'arcano' || s === 'devocao' ? 'luz' : s;
 };
@@ -105,15 +113,27 @@ export const gestureOf = (weapon: string) => {
 const RUNS_THROUGH = ['rola_neve', 'garca_cinzenta'];
 /** Creatures that bite or claw, by ear. */
 const BITES = /lobo|raposa|javali|urso|lince|coruja|corvo|garca|tecela|sapo|uivante/;
-/** Moves with the weapon in them. */
-const WEAPON_MOVES: Nome[] = ['golpe', 'desfere', 'empunha', 'tensiona', 'solta', 'tiro', 'erra'];
+/** The Invernia's other faces, as the last one falls. */
+const FACES: Record<string, [string, string]> = {
+	invernia_tormenta: ['O manto caiu', 'O inverno que ela prendeu quer sair. Atrás dela, o Coração bate.'],
+	alvorada: ['A tormenta parou', 'Sobrou uma mulher de pé.']
+};
+/** An item and its better version are the same relic. */
+const relicOf = (t?: Thing | null) => (t && !broken(t) ? RELIQUIAS[t.item.replace(/\+$/, '')] : undefined);
 /** What may come between a roll and what it does. */
-const STILL_ROLLING = ['roll', 'reignite', 'spark', 'brasa', 'hit', 'heal', 'miss'];
+const STILL_ROLLING = ['roll', 'reignite', 'spark', 'brasa', 'hit', 'heal', 'miss', 'break'];
 /** What may come between two hits of the same blow. */
-const SAME_BLOW = ['hit', 'down', 'status', 'gold', 'item', 'burn', 'spark', 'brasa'];
+const SAME_BLOW = ['hit', 'down', 'status', 'gold', 'item', 'burn', 'spark', 'brasa', 'break'];
 
 /** How long the company waits for someone before anybody may play for them (the server counts 40 s). */
 const PATIENCE = 45_000;
+/** Two of the same are told apart: "Salteador 1" and "Salteador 2". */
+function numera(v: View) {
+	const foes = v.fight?.foes ?? [];
+	const many = foes.map((e) => foes.filter((o) => o.name === e.name));
+	const names = foes.map((e, i) => (many[i].length > 1 ? `${e.name} ${many[i].indexOf(e) + 1}` : e.name));
+	foes.forEach((e, i) => (e.name = names[i]));
+}
 /** Sheets with something to read, which somebody else's news doesn't close. */
 const READING = ['alforje', 'diario', 'calendario', 'menu', 'graficos', 'regras'];
 
@@ -145,16 +165,29 @@ export class Jogo {
 	/** Heroes who have just run, and heroes whose life ended but who haven't hit the ground yet. */
 	ran = $state<string[]>([]);
 	falling = $state<string[]>([]);
-	/** The First Snow is coming down over the map. */
+	/** The ice is coming down over the map. */
 	snowing = $state(false);
 	/** The Bell is being rung. */
 	ringing = $state(false);
 	/** From the moment the Bell is rung to the last screen: nothing of the hub's goes over it. */
 	finale = $state(false);
-	/** The first words of the journey. */
-	opening = $state(false);
+	/** The scene of the story on screen: its id. */
+	scene = $state('');
+	/** What goes on once the scene has been read. */
+	private heard: (() => void) | null = null;
+	/** What came out of the place whose sheet is open: by hero, place and what was in it. */
+	got = $state.raw<{ at: string; ids: string[] }>({ at: '', ids: [] });
+	gotAt = (h: Hero) => `${this.v.match}:${h.id}:${h.busy?.kind}:${h.x},${h.y}`;
+	private found(next: View, id: string) {
+		const h = next.heroes.find((o) => o.busy);
+		if (!h) return;
+		const at = this.gotAt(h);
+		this.got = { at, ids: this.got.at === at ? [...this.got.ids, id] : [id] };
+	}
+	/** A new journey that began while a scene was being read. */
+	private after: View | null = null;
 	/** A word being explained, over whatever is open. */
-	term = $state<Termo | ''>('');
+	term = $state<Palavra | ''>('');
 	/** Nothing has happened for a while: anybody may play for whoever the company waits for. */
 	idle = $state(false);
 	private idling: ReturnType<typeof setTimeout> | undefined;
@@ -187,6 +220,8 @@ export class Jogo {
 	private decided: { hero: string; label: string; chance: number; target?: number; at?: string } | null = null;
 	/** What the night gave each one, for the morning to say. */
 	private night = new Map<string, { hp: number; brasa: number }>();
+	/** What the ice did in the night, for the morning to say. */
+	private iced = '';
 	/** Whoever the candles lift was already said, all at once. */
 	private lifted = false;
 	/** The same of the cold, and whose embers of the night were already told, with what it took. */
@@ -196,6 +231,7 @@ export class Jogo {
 	private ahead: GameEvent[] = [];
 
 	constructor(view: View, room: Room, onroom: (r: Room) => void) {
+		numera(view);
 		this.v = view;
 		this.room = room;
 		this.last = view.seq;
@@ -226,8 +262,10 @@ export class Jogo {
 		return !!id && (this.v.mine.includes(id) || this.stand.includes(id));
 	}
 	controlled = $derived.by(() => this.v.heroes.filter((h) => this.can(h.id)));
-	/** The hero selected on the road, or the first of this person's. */
-	current = $derived.by(() => this.controlled.find((h) => h.id === this.sel) ?? this.controlled.find((h) => !h.done) ?? this.controlled[0]);
+	/** The hero selected on the road: the one whose turn it is, when it is this person's. */
+	current = $derived.by(() => this.controlled.find((h) => h.id === this.sel) ?? this.controlled.find((h) => h.id === this.v.turn) ?? this.controlled.find((h) => !h.done) ?? this.controlled[0]);
+	/** It is this hero's turn on the road. */
+	onTurn = (id?: string) => !!id && this.v.phase === 'estrada' && this.v.turn === id;
 
 	person(userId: string): string {
 		if (userId === this.me) return 'Você';
@@ -303,6 +341,29 @@ export class Jogo {
 		setTimeout(() => (this.toasts = this.toasts.filter((t) => t.id !== id)), stay);
 	}
 
+	// ---- The story ----
+
+	/** Shows a scene, and waits for whoever is reading to go on. */
+	private read(id: string): Promise<void> {
+		if (document.hidden) return Promise.resolve();
+		this.sheet = null;
+		this.scene = id;
+		return new Promise((done) => (this.heard = done));
+	}
+	/** Shows one again, from the diary. */
+	reread(id: string) {
+		if (!this.playing) this.scene = id;
+	}
+	/** The scene has been read. */
+	closeScene = () => {
+		this.scene = '';
+		const go = this.heard;
+		const next = this.after;
+		this.heard = this.after = null;
+		if (next) this.receive(next);
+		else go?.();
+	};
+
 	// ---- Playing what happened ----
 
 	/** A tap anywhere: whatever is playing goes straight to the end. */
@@ -331,6 +392,12 @@ export class Jogo {
 	}
 
 	receive(next: View) {
+		numera(next);
+		if (next.match !== this.match && this.scene) {
+			// The host already opened another: whoever is still reading the end gets to finish.
+			this.after = next;
+			return;
+		}
 		if (next.match !== this.match) {
 			// A new journey in the same room.
 			this.stop();
@@ -389,6 +456,7 @@ export class Jogo {
 		if (next.phase === 'fim' && this.v.phase !== 'fim') this.toasts = [];
 		if (this.v.phase !== next.phase) this.floats = [];
 		this.noticed(next);
+		if (next.phase !== 'preparo' && next.phase !== 'fim') espera(next.heroes, next.meeting?.foes);
 		const turn = next.fight?.acting;
 		if (this.sheet?.kind === 'usar' && (turn !== this.v.fight?.acting || next.fight?.round !== this.v.fight?.round || !this.can(turn))) this.sheet = null;
 		if (turn && turn !== this.v.fight?.acting && next.fight?.acts) this.said = `Vez de ${heroName(turn)}${this.can(turn) ? ': escolha o que fazer.' : '.'}`;
@@ -399,7 +467,6 @@ export class Jogo {
 		this.falling = [];
 		this.snowing = false;
 		this.ringing = false;
-		this.opening = false;
 		if (next.phase === 'fim') this.finale = false;
 		this.roll = null;
 		this.act_ = null;
@@ -411,9 +478,14 @@ export class Jogo {
 	/** Whoever is playing this person's heroes, while they are away or still. */
 	stoodBy = $derived.by(() => Object.entries(this.v.stood ?? {}).find(([h, who]) => this.v.mine.includes(h) && who !== this.me)?.[1] ?? '');
 	private noticed(next: View) {
+		// The turn went on to somebody else: whoever was chosen before gives way.
+		if (next.phase === 'estrada' && next.turn && (next.turn !== this.v.turn || next.day !== this.v.day) && this.can(next.turn)) this.sel = '';
 		// Back in their own hands: whoever stood in lets go.
 		const gone = this.stand.filter((h) => this.v.stood?.[h] === this.me && next.stood?.[h] !== this.me);
 		if (gone.length) this.giveBack(...gone.flatMap((h) => this.kin(h)));
+		// Somebody else got there first: only one person plays for whoever is away.
+		const taken = this.host ? [] : this.stand.filter((h) => next.stood?.[h] && next.stood[h] !== this.me);
+		if (taken.length) this.giveBack(...taken.flatMap((h) => this.kin(h)));
 	}
 
 	stop() {
@@ -423,6 +495,8 @@ export class Jogo {
 		this.wound = '';
 		this.wakes = [];
 		this.queue = null;
+		this.scene = '';
+		this.heard = null;
 		this.banner = null;
 		this.anim.clear();
 	}
@@ -435,6 +509,7 @@ export class Jogo {
 		this.chilled = false;
 		this.settled.clear();
 		this.night.clear();
+		this.iced = '';
 		for (const h of this.v.heroes) {
 			if (!h.roll) continue;
 			// Still waiting for its answer: what is playing is about somebody else.
@@ -449,7 +524,7 @@ export class Jogo {
 			h.roll = undefined;
 		}
 		this.stage = this.v.fight?.foes.filter((f) => f.hp > 0 && !f.fled).map((f) => f.id) ?? [];
-		const big = ['day', 'fight', 'omen', 'first_snow', 'over'];
+		const big = ['day', 'fight', 'omen', 'story', 'over'];
 		this.holding = this.v.phase !== 'estrada' || next.phase !== 'estrada' || events.some((e) => this.can(e.hero) || big.includes(e.type));
 		for (const [i, e] of events.entries()) {
 			this.ahead = events.slice(i + 1);
@@ -476,12 +551,7 @@ export class Jogo {
 	}
 	/** Somebody in the fight does this, unless it is being skipped. */
 	private move(key: string, nome: Nome, to?: string) {
-		const h = this.v.heroes.find((o) => heroKey(o.id) === key);
-		if (!this.fast) this.anim.play(key, nome, to, !!h && WEAPON_MOVES.includes(nome) && !this.own(h) && !folha(`heroi/${h.id}/outras`));
-	}
-	/** They hold a weapon of the kind they were painted with. */
-	own(h: Hero): boolean {
-		return gestureOf(h.weapon) === gestureOf(heroDef(h.id).weapon);
+		if (!this.fast) this.anim.play(key, nome, to);
 	}
 	/** Who the creature acting now is about to hit. */
 	private struckBy(foe: number): string[] {
@@ -516,9 +586,23 @@ export class Jogo {
 	}
 	/** A hero strikes a creature, and this waits for it to land. How it got there. */
 	private async strike(hero: string, foe: string): Promise<Tiro | 'corte'> {
-		const shot = this.thrown ? 'rojao' : shotOf(this.hero(hero)?.weapon ?? '');
+		const shot = this.thrown ? 'rojao' : shotOf(this.hero(hero)?.weapon);
 		const first = this.blow !== hero;
 		this.blow = hero;
+		const held = this.hero(hero)?.weapon;
+		const relic = first && !this.thrown && !this.fast ? relicOf(held) : undefined;
+		if (relic) {
+			// It is raised first, and everybody looks.
+			this.flash(heroKey(hero), 'relique', relic.segura + 500);
+			sfx.relic(relic.som);
+			if (this.anim.on) {
+				if (this.wound !== hero) this.move(heroKey(hero), 'tensiona');
+				this.wound = hero;
+				this.anim.reliquia(held!.item.replace(/\+$/, ''), heroKey(hero), foe, relic.segura + CHEGA[shot ? 'solta' : 'desfere']);
+				haptic('select');
+				await this.pause(relic.segura);
+			}
+		}
 		this.flash(heroKey(hero), 'golpe');
 		if (!this.anim.on || this.fast) return shot || 'corte';
 		// Already wound up by the roll, only the blow is left.
@@ -530,22 +614,16 @@ export class Jogo {
 		}
 		if (shot) this.anim.shoot(shot, heroKey(hero), foe, first ? lead - VOO : 0, VOO);
 		if (first && !this.fast) {
-			if (shot === 'flecha') setTimeout(() => sfx.string(), Math.max(0, lead - VOO));
+			if (shot === 'flecha' || shot === 'virote') setTimeout(() => sfx.string(), Math.max(0, lead - VOO));
 			else if (!shot) setTimeout(() => sfx.swing(), Math.max(0, lead - 130));
 		}
 		if (first || shot) await this.pause(first ? lead : VOO);
 		return shot || 'corte';
 	}
-	/** A creature's pictures, before it steps in. A slow network only holds it for a moment. */
-	private async arrive(def: string) {
-		if (!this.anim.on || this.fast) return;
-		const key = `inimigo/${def}`;
-		const load = [pintada(key)?.src, folha(key)?.src].filter((s): s is string => !!s).map((src) => {
-			const i = new Image();
-			i.src = src;
-			return i.decode().catch(() => {});
-		});
-		await Promise.race([Promise.all(load), this.pause(2500, true)]);
+	/** A creature's model, before it steps in. A slow network only holds it for a moment. */
+	private async arrive(foe: Foe) {
+		if (this.fast) return;
+		await Promise.race([chega(vesteInimigo(foe).modelo, pintada(`inimigo/${foe.def}`)?.src), this.pause(2500, true)]);
 	}
 	private float(key: string, text: string, tone: Float['tone'], n?: number) {
 		// Skipped, everything lands at once: one number for all of it.
@@ -610,7 +688,7 @@ export class Jogo {
 					this.wound = h.id;
 					this.move(heroKey(h.id), 'empunha');
 				}
-				await this.pause(260);
+				await this.pause(road ? 240 : 110);
 				let hits = 0;
 				for (let i = 0; i < slots.length; i++) {
 					if (this.roll) this.roll.shown = i + 1;
@@ -619,14 +697,14 @@ export class Jogo {
 						sfx.slot(hits++);
 						haptic('tap');
 					} else sfx.miss();
-					await this.pause(SLOT);
+					await this.pause(road ? SLOT : SLOT_LUTA);
 				}
 				if (e.perfect) {
 					sfx.perfect();
 					haptic('success');
 				} else if (!hits) sfx.nothing();
 				this.said = `${name}, ${e.text}: ${hits} de ${slots.length}${e.perfect ? ', Perfeito' : ''}.`;
-				await this.pause(e.perfect ? 620 : 380);
+				await this.pause(road ? (e.perfect ? 620 : 380) : e.perfect ? 400 : 190);
 				return;
 			}
 			case 'reignite': {
@@ -642,10 +720,10 @@ export class Jogo {
 				this.roll = { hero: e.hero ?? '', label: this.roll?.label ?? was?.label ?? '', chance: this.roll?.chance ?? was?.chance ?? 0, at: this.roll?.at ?? was?.at, foe: this.roll?.foe ?? was?.target, slots, shown: slots.length, perfect: this.lastPerfect, relit: true };
 				sfx.reignite();
 				haptic('select');
-				await this.pause(620);
+				await this.pause(road ? 560 : 380);
 				if (this.lastPerfect) {
 					sfx.perfect();
-					await this.pause(380);
+					await this.pause(260);
 				}
 				return;
 			}
@@ -654,7 +732,7 @@ export class Jogo {
 				if (road && !mine) return;
 				sfx.spark();
 				this.float(heroKey(e.hero ?? ''), 'Faísca', 'brasa');
-				await this.pause(160);
+				await this.pause(80);
 				return;
 			case 'brasa':
 				if (h) h.brasa = e.hp;
@@ -676,7 +754,7 @@ export class Jogo {
 					if (h && h.sparks >= 4) h.sparks = 0;
 					this.float(heroKey(e.hero ?? ''), `+${e.amount} Brasa`, 'brasa');
 					if (!road || mine) sfx.brasa();
-					await this.pause(road ? 120 : 260);
+					await this.pause(road ? 120 : 180);
 				} else this.float(heroKey(e.hero ?? ''), '−1 Brasa', 'mau');
 				return;
 
@@ -726,12 +804,12 @@ export class Jogo {
 					this.told(`${foe.name}: ${e.text ?? ''}${at ? ` ${at}` : ''}`);
 				}
 				this.move(foeKey(foe.id), 'prepara');
-				await this.pause(520);
+				await this.pause(380);
 				for (let i = 0; i < (e.slots?.length ?? 0); i++) {
 					if (this.act_) this.act_.shown = i + 1;
-					await this.pause(130);
+					await this.pause(95);
 				}
-				await this.pause(220);
+				await this.pause(130);
 				this.flash(foeKey(foe.id), 'golpe');
 				{
 					// At whoever it hits first; a howl or a call has nobody to go to.
@@ -765,14 +843,18 @@ export class Jogo {
 					this.tell(`${name}: ${n ? `${n} de dano` : 'nada'}`);
 					this.stood(e);
 					if (n) this.flash(heroKey(h.id), 'dano', 520);
-					this.move(heroKey(h.id), n ? 'dano' : 'segura');
-					if (n && !this.fast) this.anim.land(heroKey(h.id), n / h.max, false, how);
+					const guard = !!v.fight?.guard.includes(h.id) && h.hp > 0;
+					this.move(heroKey(h.id), n && !guard ? 'dano' : 'segura');
+					if (n && !this.fast) this.anim.land(heroKey(h.id), guard ? 0.1 : n / h.max, false, how);
+					// The shield with the sun answers.
+					if (guard && !broken(h.shield) && h.shield?.item.startsWith('escudo_da_alvorada') && !this.fast) this.anim.sol(heroKey(h.id)), sfx.sun();
 					if (n) (v.fight?.foes.find((o) => o.id === e.from_foe)?.def.match(BITES) ? sfx.bite : sfx.hurt)();
 					else sfx.guard();
 					this.said = `${this.foeName(e.from_foe)} causou ${n} de dano em ${name}.`;
 				}
 				haptic('thud');
-				await this.pause(360);
+				// Whoever acts next winds up while this one still falls back.
+				await this.pause(this.ahead[0]?.type === 'act' ? 190 : 260);
 				return;
 			}
 			case 'burn': {
@@ -790,7 +872,7 @@ export class Jogo {
 				}
 				this.move(key, 'dano');
 				sfx.status();
-				await this.pause(road ? 200 : 480);
+				await this.pause(road ? 200 : 380);
 				return;
 			}
 			case 'heal':
@@ -799,6 +881,12 @@ export class Jogo {
 					await this.pause(120);
 				}
 				if (foe) {
+					// The Heart beats, and what it gives goes from it to her.
+					const heart = foe.def === 'invernia_tormenta' ? v.fight?.foes.find((o) => o.def === 'coracao_da_invernia' && o.hp > 0) : undefined;
+					if (heart && !this.fast) {
+						this.anim.shoot('pulso', foeKey(heart.id), foeKey(foe.id), 0, 420);
+						await this.pause(400);
+					}
 					foe.hp = e.hp;
 					this.float(foeKey(foe.id), `+${e.amount ?? ''}`, 'bom');
 				} else if (h) {
@@ -816,16 +904,16 @@ export class Jogo {
 					if (!this.fast) this.anim.rise(key);
 				}
 				sfx.heal();
-				await this.pause(road ? 160 : 340);
+				await this.pause(road ? 160 : 270);
 				return;
 			case 'miss': {
 				const key = e.foe ? foeKey(e.foe) : heroKey(e.hero ?? '');
 				this.float(key, e.text || 'Errou', 'neutro');
 				this.tell(e.text || 'Errou');
 				// The arrow that goes nowhere is let down, not loosed.
-				this.move(key, e.foe || (!e.text && !shotOf(h?.weapon ?? '')) ? 'erra' : 'desiste');
+				this.move(key, e.foe || (!e.text && !shotOf(h?.weapon)) ? 'erra' : 'desiste');
 				this.wound = '';
-				await this.pause(420);
+				await this.pause(320);
 				return;
 			}
 			case 'status': {
@@ -864,9 +952,9 @@ export class Jogo {
 				await this.pause(360);
 				return;
 			case 'cover':
-				if (v.fight) v.fight.cover = { by: e.from_hero, for: e.hero };
-				this.float(heroKey(e.hero ?? ''), `${heroName(e.from_hero)} protege`, 'bom');
-				this.tell(`${heroName(e.from_hero)} recebe os golpes contra ${name}`);
+				if (v.fight) v.fight.cover = { by: e.from_hero };
+				this.float(heroKey(e.from_hero ?? ''), 'Protege todos', 'bom');
+				this.tell(`${heroName(e.from_hero)} protege todos`);
 				this.move(heroKey(e.from_hero ?? ''), 'guarda');
 				sfx.guard();
 				await this.pause(420);
@@ -892,7 +980,7 @@ export class Jogo {
 					return;
 				}
 				if (it.kind === 'consumivel') {
-					const at = v.bag.indexOf(e.item ?? '');
+					const at = v.bag.findIndex((t) => t.item === e.item);
 					if (at >= 0) v.bag.splice(at, 1);
 				}
 				if (road && !mine && !this.can(e.from_hero)) return;
@@ -908,7 +996,7 @@ export class Jogo {
 			}
 			case 'summon': {
 				const add = next.fight?.foes.find((f) => f.id === e.foe);
-				if (add) await this.arrive(add.def);
+				if (add) await this.arrive(add);
 				if (v.fight && add && !v.fight.foes.some((f) => f.id === add.id)) v.fight.foes = [...v.fight.foes, { ...add, hp: e.hp, status: [], intent: undefined }];
 				if (add) {
 					this.stage = [...this.stage, add.id];
@@ -956,25 +1044,77 @@ export class Jogo {
 				return;
 			case 'phase2': {
 				const n = e.amount ?? 0;
+				const [title, text] = FACES[e.text ?? ''] ?? ['Ainda não acabou', ''];
 				this.tale = null;
-				// The tower shakes, and the heart comes up from where the mantle fell.
-				sfx.omen();
+				// It is said what happened to her; then everything goes white, and it is somebody else who
+				// is there.
 				haptic('warning');
 				this.anim.quake();
-				await this.pause(500);
-				const said = this.sign('O Sino treme na torre', n ? `A Comitiva responde: ${n === 1 ? '1 marco visitado' : `${n} marcos visitados`}.` : 'O manto caiu. Falta o coração.', 'brasa', 'sineta', 2600, true);
-				await Promise.all([this.pause(700), ...(next.fight?.foes ?? []).map((f) => this.arrive(f.def))]);
-				if (v.fight && next.fight) v.fight.foes = next.fight.foes.map((f) => ({ ...f, hp: f.max, status: [], intent: undefined }));
-				this.stage = next.fight?.foes.map((f) => f.id) ?? [];
-				this.anim.clear();
-				await tick();
-				for (const id of this.stage) {
-					this.move(foeKey(id), 'surge');
-					if (!this.fast) this.anim.rise(foeKey(id));
+				await this.pause(300);
+				await Promise.all([
+					this.sign(title, n ? `${text}\nA lembrança de quem veio antes aquece a comitiva: ${n === 1 ? '1 marco visitado' : `${n} marcos visitados`}.` : text, 'brasa', 'neve', 2400, true),
+					...(next.fight?.foes ?? []).map((f) => this.arrive(f))
+				]);
+				sfx.turn();
+				this.anim.branco(1900);
+				await this.pause(640);
+				if (v.fight && next.fight) {
+					v.fight.scene = next.fight.scene;
+					v.fight.foes = next.fight.foes.map((f) => ({ ...f, hp: f.max, status: [], intent: undefined }));
 				}
-				await said;
+				this.stage = next.fight?.foes.map((f) => f.id) ?? [];
+				await tick();
+				for (const id of this.stage) this.move(foeKey(id), 'surge');
+				await this.pause(1300);
 				return;
 			}
+			case 'break': {
+				const it = item(e.item ?? '');
+				const who = foe ?? h;
+				if (!who || !e.item) return;
+				// From here on they are without it.
+				for (const t of [who.weapon, who.shield, who.outfit]) if (t && t.item === e.item) t.dur = 0;
+				const key = foe ? foeKey(foe.id) : heroKey(h!.id);
+				this.float(key, `${it.name}: quebrou`, foe ? 'bom' : 'mau');
+				if (!road) this.tell(`${foe ? foe.name : name}: ${it.name} quebrou`);
+				if (h && it.kind === 'arma') this.toast(`${it.name} quebrou. ${name} luta com os punhos.`, 'mau', 4200);
+				if (!this.fast) this.anim.quebra(key);
+				sfx.snap();
+				haptic('thud');
+				this.said = `${it.name} de ${foe ? foe.name : name} quebrou.`;
+				await this.pause(520);
+				return;
+			}
+			case 'row':
+				if (v.fight && e.hero) v.fight.rows[e.hero] = e.text === 'tras' ? 'tras' : 'frente';
+				if (h) h.row = e.text === 'tras' ? 'tras' : 'frente';
+				this.said = `${name} foi para ${e.text === 'tras' ? 'a fileira de trás' : 'a frente'}.`;
+				sfx.step();
+				await this.pause(320);
+				return;
+			case 'arm': {
+				// Another weapon or shield, from the bag to their hands.
+				const it = item(e.item ?? '');
+				const then = next.heroes.find((o) => o.id === e.hero);
+				if (h && then) {
+					h.weapon = then.weapon;
+					h.shield = then.shield;
+				}
+				this.told(`${name} pega ${it.name}`, true);
+				this.float(heroKey(e.hero ?? ''), it.name, 'bom');
+				this.move(heroKey(e.hero ?? ''), 'gesto');
+				sfx.item();
+				await this.pause(480);
+				return;
+			}
+			case 'load':
+				if (v.fight) v.fight.empty = v.fight.empty?.filter((id) => id !== e.hero);
+				this.told(`${name} recarrega a besta`, true);
+				this.float(heroKey(e.hero ?? ''), 'Recarregou', 'bom');
+				this.move(heroKey(e.hero ?? ''), 'gesto');
+				sfx.crank();
+				await this.pause(560);
+				return;
 			case 'win':
 				sfx.win();
 				haptic('success');
@@ -992,7 +1132,7 @@ export class Jogo {
 				if (next.phase === 'estrada') {
 					// Behind the words the company is already there: nobody gets up in front of what beat them.
 					this.turnTo(next);
-					this.v = { ...next, day: v.day, season: v.season };
+					this.v = { ...next, day: v.day, season: v.season, ice: v.ice };
 					this.stage = [];
 					this.tale = null;
 					this.act_ = null;
@@ -1016,35 +1156,72 @@ export class Jogo {
 				await this.pause(mine ? 180 : 60);
 				return;
 			case 'day': {
-				if (e.amount === 1) {
-					// How it all began, once, for whoever hasn't left home yet.
-					this.opening = true;
-					await this.pause(9000, true);
-					this.opening = false;
-					return;
-				}
+				// The first one is the story's to tell.
+				if (e.amount === 1) return;
 				v.day = e.amount ?? v.day;
 				const gains = [...this.night].map(([id, g]) => `${heroName(id)} ${[g.hp > 0 && `+${g.hp} de vida`, g.brasa > 0 && `+${g.brasa} ${g.brasa === 1 ? 'Brasa' : 'Brasas'}`].filter(Boolean).join(', ')}`).filter((s) => s.includes('+'));
 				this.night.clear();
-				// The First Snow says the day itself.
-				if (this.ahead.some((o) => o.type === 'first_snow')) return;
 				sfx.day();
-				await this.sign(`Dia ${e.amount}`, [seasonName[next.season] ?? '', ...gains].join('\n'), 'neutro', next.season === 'neve' ? 'neve' : 'folha', gains.length ? 1500 : 1000);
+				await this.sign(`Dia ${e.amount}`, [this.iced, ...gains].filter(Boolean).join('\n'), 'neutro', next.season === 'neve' || next.season === 'geada' ? 'neve' : 'folha', gains.length || this.iced ? 1700 : 1000);
+				this.iced = '';
 				return;
 			}
+			case 'ice': {
+				const days = next.ice.days;
+				const left = days === 1 ? 'Falta 1 dia' : `Faltam ${days} dias`;
+				this.iced = `${e.amount ? 'O gelo desceu mais um pouco.' : v.ice.hold > next.ice.hold ? 'O gelo ficou parado esta noite.' : 'O gelo avança devagar.'} ${left} para ele chegar a Trigal.`;
+				// The land under it turns white while it comes.
+				v.ice = { ...v.ice, row: Math.min(v.ice.row, e.y ?? 0) };
+				if (v.map && next.map) {
+					const cold = new Set(next.map.tiles.filter((t) => t.ice).map((t) => `${t.x},${t.y}`));
+					for (const t of v.map.tiles) if (cold.has(`${t.x},${t.y}`)) t.ice = true;
+				}
+				if (road && e.amount) sfx.frost();
+				await this.pause(road ? 520 : 0);
+				return;
+			}
+			case 'frozen': {
+				const p = v.map?.places.find((o) => o.id === e.place);
+				if (p) p.frozen = true;
+				if (!e.text) {
+					// Somewhere they have never been: there was nothing to be done about it.
+					this.toast('Bem ao norte, as luzes de uma vila se apagaram. O gelo chegou lá primeiro.', 'neutro', 5000);
+					return;
+				}
+				sfx.omen();
+				haptic('warning');
+				await this.sign(e.text ?? 'Uma vila', 'O gelo tomou a vila. Sem cama, mercado nem ferreiro, até alguém acender as lareiras de novo.', 'mau', 'neve', 2800);
+				return;
+			}
+			case 'held': {
+				const p = v.map?.places.find((o) => o.id === e.place);
+				if (p) [p.frozen, p.held] = [false, true];
+				sfx.win();
+				haptic('success');
+				await this.sign(`${e.text} continua acesa`, `O gelo perdeu ${e.amount === 2 ? '2 dias' : 'um dia'}, e tudo aqui passa a custar menos.`, 'bom', 'fogo', 2600);
+				return;
+			}
+			case 'wood':
+				sfx.win();
+				haptic('success');
+				await this.sign('Lenha para o alto', `${e.text} mandou uma carroça montanha acima. O gelo perdeu um dia.`, 'bom', 'fogo', 2400);
+				return;
+			case 'prowl': {
+				const p = v.map?.places.find((o) => o.id === e.place);
+				if (p) [p.x, p.y] = [e.x ?? 0, e.y ?? 0];
+				if (road) sfx.prowl();
+				await this.pause(road ? 240 : 0);
+				return;
+			}
+			case 'story':
+				await this.read(e.text ?? '');
+				return;
+			case 'mend':
+				if (v.phase !== 'combate') this.toast(`${item(e.item ?? '').name} em bom estado de novo.`, 'bom');
+				sfx.item();
+				return;
 			case 'season':
 				this.toast(`${seasonName[e.text ?? ''] ?? 'O tempo mudou'}.`, 'neutro');
-				return;
-			case 'first_snow':
-				// It comes down over the map, from the mountains south, while the title stands over it.
-				haptic('warning');
-				sfx.snow();
-				this.sheet = null;
-				this.snowing = true;
-				v.season = 'neve';
-				v.day = next.day;
-				await this.pause(900);
-				await this.sign('A Primeira Neve', `Dia ${next.day}. Dormir ao relento agora apaga 1 Brasa, as criaturas acertam mais e andam em grupos maiores. O passo fecha no dia ${next.close}.`, 'neutro', 'neve', 4200, true);
 				return;
 			case 'cold_night':
 				{
@@ -1116,7 +1293,8 @@ export class Jogo {
 					await this.pause(300);
 					return;
 				}
-				if (road && e.item) this.toast(`${e.hero ? `${name}: ` : 'No alforje: '}${item(e.item).name}.`, 'bom');
+				if (e.item && !e.hero && road) this.found(next, e.item);
+				if ((road || next.phase === 'estrada') && e.item) this.toast(`${e.hero ? `${name}: ` : 'No alforje: '}${item(e.item).name}.`, 'bom');
 				sfx.item();
 				return;
 
@@ -1133,20 +1311,19 @@ export class Jogo {
 				return;
 			case 'over':
 				if (next.ending?.won) return;
-				// The snow comes down on the map first, then over everything: the last screen is under it.
+				// The ice comes down on the map first, then over everything: the last screen is under it.
 				haptic('warning');
 				sfx.snow();
 				this.sheet = null;
 				this.term = '';
 				this.act_ = null;
 				this.toasts = [];
-				v.day = v.close;
 				if (road) {
 					v.season = 'neve';
 					this.snowing = true;
 					await this.pause(700);
 				}
-				await this.sign('A neve fechou o passo', `Acabou o dia ${v.close}, e o Sino não tocou.`, 'neutro', 'neve', 2800, false, true);
+				await this.sign('O gelo chegou', 'Trigal-de-Baixo apagou as lareiras. Não há mais para onde descer.', 'neutro', 'neve', 3000, false, true);
 				return;
 		}
 	}

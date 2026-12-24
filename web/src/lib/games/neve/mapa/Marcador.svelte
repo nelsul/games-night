@@ -13,8 +13,9 @@
 </script>
 
 {#if img}
-	<g class="marcador" class:done={place.done && place.kind !== 'vila' && place.kind !== 'passagem'}>
+	<g class="marcador" class:done={place.done && place.kind !== 'vila' && place.kind !== 'passagem'} class:frozen={place.frozen}>
 		<image href={img.src} x={-size / 2} y={16 - size * 0.88} width={size} height={size} />
+		{#if place.frozen || place.held}<g transform="translate(15 11)"><circle r="9" fill={place.held ? '#ffd27a' : '#cfe6fb'} stroke="#3b3a45" stroke-width="1.4" />{#if place.held}<path d="M0-6c1 3 5 4 5 8a5 5 0 0 1-10 0c0-3 2-4 3-6 .5 1.5 1 2 2 2.500C-.5-3 0-4 0-6z" fill="#c4521f" />{:else}<path d="M0-6V6M-5.2-3 5.2 3M5.2-3-5.2 3" stroke="#2f567d" stroke-width="1.8" stroke-linecap="round" />{/if}</g>{/if}
 		{#if ticked}<g stroke="#3b3a45" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><circle cx="13" cy="12" r="7" fill="#f4ede0" stroke-width="1.4" /><path d="M10 12l2.5 2.5L16.5 9.5" /></g>{/if}
 	</g>
 {:else}
@@ -42,6 +43,8 @@
 	{:else if place.kind === 'passagem'}
 		<path d="M-22 15V-14h9v29zM13 15V-14h9v29z" fill="#b8ad9c" /><path d="M-25-14h50v-7h-50z" fill="#a89b88" />
 		{#if place.done}<path d="M-13 15V-14M13 15V-14" opacity=".5" />{:else}<path d="M-13 14V-14h26v28zM-6 14v-28M0 14v-28M6 14v-28M-13-4h26M-13 6h26" stroke-width="1.8" fill="#6e6a75" fill-opacity=".45" />{/if}
+	{:else if place.kind === 'vestigio'}
+		<path d="M-6 12c-5-1-7-5-4-8 2-2 6-2 7 1s1 7-3 7zM6-1C1-2-1-6 2-9c2-2 6-2 7 1s1 7-3 7z" fill="#7a5a3c" opacity=".75" stroke="none" /><path d="M14 6l1.6 3.4L19 11l-3.4 1.6L14 16l-1.6-3.4L9 11l3.4-1.6z" fill="#f2c14e" stroke-width="1" />
 	{:else if place.kind === 'torre'}
 		<path d="M-10 15-8-14H8l2 29z" fill="#d9d0c1" /><path d="M-13-14H13L0-33z" fill="#6f7f92" /><path d="M-5-3c0-9 10-9 10 0v6H-5z" fill="#4e5a6b" /><path d="M0-4c3 0 3 3 3.5 5h-7C-3-1-3-4 0-4z" fill="#f2c14e" />
 		<path d="M-3 15v-6h6v6z" fill="#5e4a3a" />
@@ -53,6 +56,9 @@
 {/if}
 
 <style>
+	.frozen > image {
+		filter: saturate(0.35) brightness(1.12) hue-rotate(160deg);
+	}
 	.done {
 		opacity: 0.72;
 	}

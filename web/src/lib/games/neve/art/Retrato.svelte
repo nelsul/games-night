@@ -1,31 +1,15 @@
 <script lang="ts">
-	// A round portrait: the figure's head. A painted figure brings it as a small picture of
-	// its own ("retrato"), or says where the head is in the whole one ("face": center x,
-	// center y and side, as parts of the image's width).
-	import Heroi from './Heroi.svelte';
-	import Inimigo from './Inimigo.svelte';
+	// A round portrait: the head of a hero, of a creature or of somebody of the villages, a small
+	// picture of its own ("retrato" in figuras.json).
 	import { pintada } from './pintadas';
 
-	let { tipo = 'heroi', id, size = 44, ring = 'var(--nv-line)', twice = false, label = '' }: { tipo?: 'heroi' | 'inimigo'; id: string; size?: number; ring?: string; twice?: boolean; label?: string } = $props();
+	let { tipo = 'heroi', id, size = 44, ring = 'var(--nv-line)', twice = false, label = '' }: { tipo?: 'heroi' | 'inimigo' | 'gente'; id: string; size?: number; ring?: string; twice?: boolean; label?: string } = $props();
 
 	const img = $derived(pintada(`${tipo}/${id}`));
-	const crop = $derived.by(() => {
-		if (!img) return '';
-		if (img.retrato) return 'width: 100%; height: 100%; left: 0; top: 0';
-		const [x, y, side] = img.face ?? [0.5, 0.18, 0.5];
-		const k = 1 / side;
-		return `width: ${k * 100}%; left: ${(0.5 - x * k) * 100}%; top: ${50 - y * k * 100}%`;
-	});
 </script>
 
 <span class="retrato" class:twice style="width: {size}px; height: {size}px; --nv-ring: {ring}" role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : 'true'}>
-	{#if img}
-		<img src={img.retrato ?? img.src} alt="" style={crop} draggable="false" />
-	{:else if tipo === 'heroi'}
-		<Heroi {id} face />
-	{:else}
-		<Inimigo {id} />
-	{/if}
+	{#if img}<img src={img.retrato ?? img.src} alt="" draggable="false" />{/if}
 </span>
 
 <style>
@@ -51,6 +35,10 @@
 	}
 	img {
 		position: absolute;
-		max-width: none;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: 50% 0;
 	}
 </style>

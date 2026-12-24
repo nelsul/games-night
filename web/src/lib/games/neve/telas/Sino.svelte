@@ -15,7 +15,7 @@
 	<div class="scene"><Torre ringing={jogo.ringing} /></div>
 	<div class="text nv-wood" inert={jogo.ringing}>
 		<h2>O badalo voltou para casa</h2>
-		<p>Lá embaixo, a serra inteira está quieta. {heroName(ringer?.id)} segura a corda.</p>
+		<p>Ela está sentada no chão, de olhos fechados, como quem espera uma palavra. {heroName(ringer?.id)} segura a corda.</p>
 		<button class="nv-btn main" disabled={jogo.locked || !mine} onclick={() => jogo.act({ type: 'ring', hero: ringer?.id })}><Glifo nome="sineta" size={20} />{mine ? 'Tocar o Sino' : `${jogo.person(ringer?.owner ?? '')} vai tocar o Sino`}</button>
 		<PorOutro hero={ringer} />
 	</div>
@@ -44,6 +44,14 @@
 		width: 100%;
 		max-width: 720px;
 		margin: 0 auto;
+	}
+	@media (min-width: 900px) {
+		:global(main.neve:has(.top .heard, .top .text)) {
+			background: #1d120d url(/games/neve/ui/madeira.webp) 0 0 / 420px;
+		}
+		.top {
+			border-inline: 3px solid #b98a42;
+		}
 	}
 	.scene {
 		flex: 1;
