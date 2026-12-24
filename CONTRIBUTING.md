@@ -86,6 +86,10 @@ The hub finds the game by itself (Go `init()` registration and Vite's `import.me
 - **Achievements** have a kebab-case `ID`, unique in the game, and a pt-BR `Name` and `Description` (how to earn it). The id is stored for everyone who earns it, so it is **stable**: never rename or reuse one. `estreia`, `primeira-vitoria` and `veterano` are the hub's.
 - **Glance** is short pt-BR text: a `Title` ("Rodada 7 de 20"), a `Status` ("Vez de Ana"), `Waiting` (each player the table waits on, with their push text), up to 4 rows (`Shared`, then that player's `Rows`), `Progress` and a timer's `EndsAt`.
 
+### When a game panics
+
+A panic inside a call from the hub (`View`, `Act`, `BotStep`, a job's `Run`…) comes back as an error: that transaction is rolled back, the stack goes to the log, and the server and the other rooms carry on. The people in that room get an error, or the room with no match in it, until the match can be read again. The hub can't catch a panic in a goroutine the game starts itself, and one of those takes the whole server down: don't start goroutines in a game, use `Worker` for slow work.
+
 ### Native games
 
 A game can have its match drawn by the iOS app itself instead of the web view, when a page can't draw it well (Folia puts thousands of 3D figures on screen with Metal). Everything else stays as for any game: the room, the game's page, the Go package that keeps the match and checks what it is told, and a web match screen. That screen asks the app whether it has the game's **stage** (`nativeGame(id)` in `web/src/lib/native.ts`), opens it (`playNative(id, config, onEvent)`), sends the server what the stage reports, and tells people in a browser, or in an app without the stage, where the game runs.

@@ -82,7 +82,8 @@ func clip(s string, n int) string {
 	return strings.TrimSpace(string(r[:n-1])) + "…"
 }
 
-// engine finds a room's game for the apps' glances; tests swap in games of their own.
+// engine finds a room's game for what runs in the background (views, glances, bots, jobs);
+// tests swap in games of their own.
 func (a *App) engine(id string) (games.Engine, bool) {
 	if a.engines != nil {
 		return a.engines(id)

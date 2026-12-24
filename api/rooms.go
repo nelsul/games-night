@@ -139,7 +139,7 @@ func (a *App) roomView(ctx context.Context, roomID string) (RoomView, error) {
 
 // matchView is the game's view of the room's current match for one person, or nil.
 func (a *App) matchView(ctx context.Context, roomID, gameID, userID string) any {
-	e, ok := findEngine(gameID)
+	e, ok := a.engine(gameID)
 	if !ok {
 		return nil
 	}

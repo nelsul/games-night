@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -77,7 +78,7 @@ func (a *App) workStep(roomID string) (bool, error) {
 	if err := a.db.QueryRow(ctx, `SELECT game, status FROM rooms WHERE id = $1`, roomID).Scan(&gameID, &status); err != nil {
 		return false, err
 	}
-	e, ok := findEngine(gameID)
+	e, ok := a.engine(gameID)
 	w, isWorker := e.(games.Worker)
 	if !ok || !isWorker || status != "playing" {
 		return false, nil
@@ -96,7 +97,16 @@ func (a *App) workStep(roomID string) (bool, error) {
 
 	// The slow part: no transaction, no database.
 	runCtx, stopRun := context.WithTimeout(context.Background(), games.MaxJobTime)
-	result, runErr := job.Run(runCtx)
+	var result []byte
+	runErr := guard(gameID, func() (err error) {
+		result, err = job.Run(runCtx)
+		return err
+	})
+	// The game hears that the job failed; the stack stays in the log.
+	if p := (*gamePanic)(nil); errors.As(runErr, &p) {
+		a.log.Error("game job", "room", roomID, "err", p)
+		runErr = errors.New("the job panicked")
+	}
 	stopRun()
 
 	ctx, cancel = context.WithTimeout(context.Background(), 10*time.Second)

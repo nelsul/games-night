@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"runtime/debug"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -63,12 +64,36 @@ func setupGameDB(ctx context.Context, db *pgxpool.Pool, e games.Engine) error {
 	})
 }
 
-// asGame runs fn inside tx as the game's role, then switches back to the hub.
+// gamePanic is a panic in a game's code as an error. Its text carries the stack, for the log.
+type gamePanic struct {
+	game  string
+	value any
+	stack []byte
+}
+
+func (p *gamePanic) Error() string {
+	return fmt.Sprintf("game %s panicked: %v\n%s", p.game, p.value, p.stack)
+}
+
+// guard runs a game's code and turns a panic in it into a *gamePanic.
+// Most calls into games come from the hub's own goroutines (sending views, bots, jobs,
+// pushes), where a panic would take the whole server down, and every other room with it.
+func guard(gameID string, fn func() error) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			err = &gamePanic{gameID, p, debug.Stack()}
+		}
+	}()
+	return fn()
+}
+
+// asGame runs fn inside tx as the game's role, then switches back to the hub. A panic in fn
+// comes back as an error, so the caller rolls back like for any other.
 func asGame(ctx context.Context, tx pgx.Tx, e games.Engine, fn func() error) error {
 	if _, err := tx.Exec(ctx, `SET LOCAL ROLE `+pgx.Identifier{games.Role(e.Info().ID)}.Sanitize()); err != nil {
 		return err
 	}
-	if err := fn(); err != nil {
+	if err := guard(e.Info().ID, fn); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, `RESET ROLE`)

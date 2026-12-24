@@ -117,7 +117,7 @@ type App struct {
 	santaHeals santaHeals
 	// push sends the phone apps' notifications (notify.go); nil when APNs and FCM are both off.
 	push *pushes
-	// engines, when set, finds games instead of the registry (tests: games with a Glancer).
+	// engines, when set, finds games instead of the registry (tests: games with a Glancer, or that panic).
 	engines func(id string) (games.Engine, bool)
 	// background is work that goes on after the answer (sending album invites again).
 	background sync.WaitGroup
