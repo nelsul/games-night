@@ -1005,6 +1005,12 @@
 		"w": 1560,
 		"h": 880
 	},
+	"cena/historia/marreta": {
+		"src": "/games/neve/cenas/historia-marreta.webp",
+		"w": 1560,
+		"h": 880,
+		"foco": 86
+	},
 	"cena/historia/ataque": {
 		"src": "/games/neve/cenas/historia-ataque.webp",
 		"w": 1560,
@@ -1107,6 +1113,11 @@
 	},
 	"item/escudo_da_alvorada": {
 		"src": "/games/neve/itens/escudo_da_alvorada.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/marreta_do_marreta_preta": {
+		"src": "/games/neve/itens/marreta_do_marreta_preta.webp",
 		"w": 144,
 		"h": 144
 	},
@@ -1398,5 +1409,11 @@
 		"src": "/games/neve/elenco/monge-caido.webp",
 		"w": 720,
 		"h": 314
+	},
+	"inimigo/grande_sapo": {
+		"src": "/games/neve/figuras/grande_sapo.webp",
+		"w": 524,
+		"h": 481,
+		"retrato": "/games/neve/rostos/inimigo-grande_sapo.webp"
 	}
 }

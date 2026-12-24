@@ -265,9 +265,12 @@ export const POSES = {
 	coruja: como(CORVO, { pronto: { hr: [0, 2, 0], c: [0, 4, 0], n: [6, 4, 0], k: [20, 4, 8], ae: [6, 4, 0, 0], ad: [6, 4, 0, 0] }, golpe: { hp: [0.06, 0.34, 0], hr: [40, -20, 0], c: [44, -12, 0], n: [26, 10, 0], k: [12, 14, 0], ae: [88, 20, 0, 10], ad: [70, 6, 0, 10], env: 1.45, pe: [0.24, 0.4, 0, -0.5], pd: [0.14, 0.32, 0, -0.5] },
 		fim: { hr: [0, 12, 0], c: [0, 18, 0], n: [4, 20, 0], k: [10, 18, -6] }, arma: { hp: [-0.06, -0.08, 0], hr: [44, -10, 0], c: [48, -12, 0], n: [30, -10, 0], k: [14, 2, 0], ae: [96, 14, 0, 6], ad: [78, 4, 0, 8], env: 1.35, pe: [0.06, 0, 0], pd: [-0.04, 0, 0] }, gesto: { hp: [0, 0.02, 0], hr: [40, 0, 0], c: [44, -4, 0], n: [38, 4, 0], k: [26, 8, 34], ae: [70, -10, 0, 6], ad: [70, -10, 0, 6], env: 1.4 }, vence: { n: [40, 0, 0], k: [96, -2, 0] }, voo: { voa: 0.36, hr: [44, 24, 0], c: [48, 22, 0], n: [30, 8, 0], k: [18, -4, 0], ae: [86, 12, 0, 12], ad: [64, 0, 0, 14], env: 1.6 } }),
 	sapo: como(SAPO, {}),
+	// The old one: it sleeps like a stone.
+	sapao: como(SAPO, {
+		dorme: { hp: [-0.03, -0.02, 0], hr: [0, 2, 0], c: [0, 6, 0], k: [0, 16, 0], j: -2, lingua: 0 } }),
 	tecela: como(TECELA, {})
 };
-const CORPOS = { lobo: Fera, raposa: Fera, javali: Fera, urso: Fera, cervo: Fera, lince: Fera, uivante: Fera, corvo: Ave, garca: Ave, coruja: Ave, sapo: Sapo, tecela: Aranha };
+const CORPOS = { lobo: Fera, raposa: Fera, javali: Fera, urso: Fera, cervo: Fera, lince: Fera, uivante: Fera, corvo: Ave, garca: Ave, coruja: Ave, sapo: Sapo, sapao: Sapo, tecela: Aranha };
 
 /** Whatever is between two poses. */
 export function mix(a, b, t) {
@@ -363,18 +366,19 @@ export async function bicho(quem, { arquivo = quem, pele = arquivo, forma, alto,
 	}
 	const itens = {};
 	let boca;
-	if (forma === 'sapo') {
+	if (forma === 'sapo' || forma === 'sapao') {
+		const desce = forma === 'sapao' ? -0.033 : 0;
 		boca = lingua();
 		bones.Cabeca0.add(boca.g, boca.fundo);
 		const inv = bones.Cabeca0.getWorldQuaternion(Q()).invert();
 		const s = 1 / bones.Cabeca0.getWorldScale(V()).x;
 		const onde = (x, y) => bones.Cabeca0.worldToLocal(body.localToWorld(V(x, y, 0)));
 		boca.g.quaternion.copy(inv);
-		boca.g.scale.setScalar(s);
-		boca.g.position.copy(onde(0.36, 0.135));
+		boca.g.scale.setScalar(forma === 'sapao' ? s * 1.9 : s);
+		boca.g.position.copy(onde(0.36, 0.135 + desce));
 		boca.fundo.quaternion.copy(inv);
 		boca.fundo.scale.set(0.12, 0.1, 0.2).multiplyScalar(s * u);
-		boca.fundo.position.copy(onde(0.3, 0.12));
+		boca.fundo.position.copy(onde(0.3, 0.12 + desce));
 		itens.lingua = boca.g;
 	}
 	const poses = {};

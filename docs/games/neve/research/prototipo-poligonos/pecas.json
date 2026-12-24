@@ -1522,6 +1522,27 @@
     "ref-cabecas"
    ],
    "text": "A portrait for a game: the head and shoulders of one single person, seen from the front and turned very slightly to one side, looking at whoever watches, the head large and exactly in the middle of the square. The FIRST picture shows heads of other people of this game, photographed from their 3D models: simple low-polygon models of a storybook, made of few, big, flat, clear facets with hand-painted textures; hair as a few big solid carved locks with flat faces; a big head with simple features, big expressive eyes, a tiny nose, a small mouth. It is a rendering of a 3D model, not a drawing: no outlines and no ink lines anywhere, not around the head, not inside it; no cel shading. Make this one exactly the same way, as if it came out of the same game, but it is somebody else. Fully transparent background, no frame, no text. An original character: Seu Remígio, an old eel fisherman of the marsh, about seventy-five, small and bony, tanned wrinkled light brown skin, a stubbly white chin, a toothless closed smile, one eye half shut; a floppy wide felt hat of moss green and a patched oilskin cape, a coil of thin rope over one shoulder."
+  },
+  {
+   "id": "grande_sapo",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "sapo_boi",
+    "ref-folha"
+   ],
+   "text": "{quatro} {criatura} The FIRST picture is a common bullfrog of the swamp of this game: this animal is its giant ancestor, as old as the swamp itself, a legend. Keep the same build and exactly the same pose, but make it far heavier, wider and older, a mountain of a toad: dark skin, almost black, of deep moss brown and bronze, with big round warts like polished river stones, some of them old gold; its broad back has turned into a mossy boulder, with four or five big flat gray stones grown into the skin and thick solid cushions of green moss between them; one single big pale-pink water lily flower lies open on top of its head between the eyes; a short thick beard of green moss hangs in few solid locks under the chin; a very wide mouth with a pale golden rim, closed, with a satisfied and stubborn look; heavy wrinkled lids half closed over two huge glowing amber eyes; an enormous swollen belly of pale old gold that almost touches the ground, as if it had swallowed something far too big; the two short thick front legs straight and apart, the two massive back legs folded at the sides, big webbed toes. No reeds, no sticks, no thin loose parts. The same pose in all four views. {limpo}"
+  },
+  {
+   "id": "cena-historia-marreta",
+   "size": "2K",
+   "ratio": "16:9",
+   "cheio": true,
+   "refs": [
+    "ref-cena-canoa_emborcada",
+    "grande_sapo"
+   ],
+   "text": "Background art of a quiet modern Japanese fantasy anime, clean smooth digital gouache painted edge to edge, simplified shapes with delicate thin linework and detail, muted palette, soft hazy distance, calm and wistful, no paper texture, no border, no text, no letters, no signs, no signature. The FIRST picture is another place of the same game: paint exactly the way it is painted. Long ago, at the edge of a wide quiet marsh in warm hazy evening light, water between tufts of grass. The SECOND picture shows a gigantic old toad: it is in this picture too, but it sits so still that everybody takes it for a boulder. On the left, very large, taller than a man, the round mossy back and the head of that toad, half in the shade, moss and flat gray stones on it and one pink water lily on top, its mouth closed; only one of its amber eyes has just opened a little and looks down at what leans against it: a huge sledgehammer with a long dark wooden handle and a big black iron head with two gold bands, almost as tall as a man, resting against the side of the toad like against a rock. On the right, in front of the water, large in the picture, kneels the hero of this legend: a Black man, with deep dark brown skin and short tightly coiled black hair with a short full beard, about forty, very broad and powerful, noble and calm. He wears heavy full plate armor of dark, almost black steel with worn golden edges, huge rounded shoulder plates, a thick breastplate, plated legs and boots, and a short deep red cape; his helmet and his two steel gauntlets lie on the grass beside him. He is seen from the side, his face in clear profile, and lifts water to his mouth in his bare hands, eyes closed, suspecting nothing. From him a newly made road of broken stone leads away to the mountains at the back. One man only. Nobody hurt."
   }
  ]
 }

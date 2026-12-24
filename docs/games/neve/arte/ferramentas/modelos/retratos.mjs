@@ -114,6 +114,7 @@ const CROPS = {
 	cogumelo_andante: [0.1, 0.2, 0.42],
 	tecela_de_folhas: [0.12, 0.3, 0.62],
 	sapo_boi: [0.12, 0, 0.42],
+	grande_sapo: [-0.06, -0.02, 0.36],
 	rola_neve: [0.02, 0.02, 0.3],
 	urso_sonolento: [-0.06, 0.02, 0.34],
 	javali_ruivo: [-0.02, -0.04, 0.42],

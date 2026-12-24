@@ -1,5 +1,5 @@
 {
-"reais": 75.2293,
+"reais": 76.5073,
 "pedidos": [
 [
 "feiticeira",
@@ -696,6 +696,18 @@
 [
 "cena-poster",
 0.297
+],
+[
+"grande_sapo",
+0.662
+],
+[
+"cena-historia-marreta",
+0.308
+],
+[
+"cena-historia-marreta",
+0.308
 ]
 ]
 }

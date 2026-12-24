@@ -168,6 +168,7 @@ export const CRIATURAS = {
 	// Charneca das Brumas
 	eco_da_bruma: { nome: 'Eco da Bruma', alto: 1.6, gente: gente(1.6, { maos_: { unhas: true, longos: 1.25 }, roupa: { pronta: true }, tunica: true, flutua: 0.14, muda: BRUMA }), arma: 'gestos' },
 	sapo_boi: { nome: 'Sapo-Boi do Charco', alto: 0.82, bicho: { forma: 'sapo' } },
+	grande_sapo: { nome: 'O Grande Sapo Lendário', alto: 1.8, bicho: { forma: 'sapao' } },
 	fogo_fatuo: { nome: 'Fogo-Fátuo', alto: 0.85, faz: fogoFatuo },
 	cavaleiro_afogado: { nome: 'Cavaleiro Afogado', alto: 1.74, gente: gente(1.74, { roupa: {} }), arma: 'espada_longa_da_guarda', escudo: 'broquel_de_tabua', tinge: { arma: '#b98a68', escudo: '#93a876' } },
 	garca_cinzenta: { nome: 'Garça Cinzenta', alto: 1.5, bicho: { forma: 'garca' } },

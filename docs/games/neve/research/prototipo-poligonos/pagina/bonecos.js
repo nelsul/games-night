@@ -62,6 +62,7 @@ export const ARMAS = {
 	carrilhao_de_viagem: sino('Carrilhão de Viagem', A.carrilhao, { boa: 2 }),
 	sineta_de_tobias: sino('Sineta de Tobias', () => A.sineta({ cor: '#c3ccd2', pau: '#6b3f2a', fio: true }), { boa: 3 }),
 	machado_de_alda: uma('Machado da Alda', A.machadoDaAlda, 1.08, { boa: 3, muda: OMBRO, novo: true }),
+	marreta_do_marreta_preta: pesada('Marreta do Marreta Preta', A.marreta, 1.3, { boa: 3, novo: true }),
 	lanca_da_promessa: { nome: 'Lança da Promessa', faz: A.lancaDaPromessa, chaves: LANCA, duas: true, vira: 'chapa', corre: true, alcance: 1.75, boa: 3, novo: true },
 	besta_da_vigia: { nome: 'Besta da Vigia', faz: A.bestaDaVigia, chaves: BESTA, duas: true, vira: 'topo', tiro: 'flecha', boa: 3, novo: true },
 	machadinha_de_lenha: uma('Machadinha de Lenha', A.machadinhaDeLenha, 0.98, { muda: AO_LADO, novo: true }),
@@ -72,7 +73,7 @@ export const ARMAS = {
 };
 /** The weapons as the page shows them. */
 export const GRUPOS = {
-	'De perto': ['espada_de_feira', 'alfanje_gasto', 'machadinha_de_lenha', 'lanca_de_colheita', 'lanca_do_passo', 'par_de_adagas', 'malho_de_ferrador', 'espada_longa_da_guarda', 'machado_dentado', 'cetro_da_romaria', 'lanca_de_caca', 'bordao_de_peregrino', 'montante', 'machado_de_guerra', 'montante_do_passo', 'ticao_de_baltazar', 'machado_de_alda', 'lanca_da_promessa'],
+	'De perto': ['espada_de_feira', 'alfanje_gasto', 'machadinha_de_lenha', 'lanca_de_colheita', 'lanca_do_passo', 'par_de_adagas', 'malho_de_ferrador', 'espada_longa_da_guarda', 'machado_dentado', 'cetro_da_romaria', 'lanca_de_caca', 'bordao_de_peregrino', 'montante', 'machado_de_guerra', 'montante_do_passo', 'ticao_de_baltazar', 'machado_de_alda', 'lanca_da_promessa', 'marreta_do_marreta_preta'],
 	'De longe': ['arco_de_teixo', 'funda_de_pastor', 'besta_de_mateiro', 'arco_composto', 'besta_de_manivela', 'arco_de_nuno', 'besta_da_vigia'],
 	Magia: ['varinha_de_aveleira', 'cartilha_de_feiticos', 'cajado_nodoso', 'cajado_de_vidro', 'grimorio_do_moleiro', 'cajado_de_ambar', 'cajado_de_gelo', 'cajado_de_hilda'],
 	'Sinos e música': ['sineta_de_capela', 'turibulo', 'sino_de_bronze', 'alaude', 'alaude_de_festa', 'carrilhao_de_viagem', 'sineta_de_tobias']
