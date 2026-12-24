@@ -342,6 +342,17 @@ func draw(rng *rand.Rand) (Map, bool) {
 			return m, false
 		}
 	}
+	// The Grande Sapo sleeps in the marsh, away from the road: nobody finds it by accident.
+	away := 0
+	for i := 2 * regRows * Cols; i < 3*regRows*Cols; i++ {
+		if h := hexAt(i); free(h, 1) && !m.narrow(h) {
+			away = max(away, toRoad(2, h))
+		}
+	}
+	m.add(Place{Kind: KindGroup, Def: toad, At: spot(2, 1, func(h Hex) bool { return !m.narrow(h) && toRoad(2, h) >= min(away, 3) }), Foes: []string{toad}})
+	if !ok || away < 2 {
+		return m, false
+	}
 	return m, m.check(start)
 }
 

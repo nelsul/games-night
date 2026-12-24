@@ -346,6 +346,7 @@ type FoeView struct {
 	Weapon *Thing   `json:"weapon,omitempty"`
 	Shield *Thing   `json:"shield,omitempty"`
 	Outfit *Thing   `json:"outfit,omitempty"`
+	Belly  *Thing   `json:"belly,omitempty"` // a hero's weapon it swallowed
 }
 
 // Intent is what a creature is about to do.
@@ -1003,6 +1004,9 @@ func (s *State) mapView() *MapView {
 				continue
 			}
 			pv.Name, pv.Foes, pv.Quest = "Inimigos", s.foeCards(p), p.For != ""
+			if p.Def == toad {
+				pv.Name, pv.Text = foes[toad].Name, "Parece uma pedra com musgo. Engoliu a marreta do Marreta Preta, e ninguém foi buscar."
+			}
 		case KindBand:
 			if p.Gone {
 				continue
@@ -1151,6 +1155,9 @@ func (s *State) meetView() *MeetView {
 		v.Name = omenDef(p.Def).Name
 	default:
 		v.Name = "Inimigos na estrada"
+		if p.Def == toad {
+			v.Name = "A pedra que respira"
+		}
 	}
 	if p.Def == gateIDs[2] {
 		v.Toll = ferryToll
@@ -1296,7 +1303,7 @@ func (s *State) fightView() *FightView {
 			continue // only her next face is left on stage
 		}
 		arm, res := e.defense()
-		fv := FoeView{ID: e.ID, Def: e.Def, Name: def.Name, Level: e.Level, HP: e.HP, Max: e.Max, Armor: arm, Resist: res, Row: row(e.Back), Look: e.Look, Weapon: e.Weapon, Shield: e.Shield, Outfit: e.Outfit,
+		fv := FoeView{ID: e.ID, Def: e.Def, Name: def.Name, Level: e.Level, HP: e.HP, Max: e.Max, Armor: arm, Resist: res, Row: row(e.Back), Look: e.Look, Weapon: e.Weapon, Shield: e.Shield, Outfit: e.Outfit, Belly: e.Belly,
 			Speed: def.Speed, Aim: s.aim(e), Trait: def.TraitTxt, Status: e.Status, Fled: e.Fled, Aloft: e.Aloft, Flies: def.Trait == TraitFlies, NoStun: !e.stuns(), Moves: []Words{}}
 		if fv.Status == nil {
 			fv.Status = []Status{}

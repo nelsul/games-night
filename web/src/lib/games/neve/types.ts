@@ -326,6 +326,8 @@ export interface Foe {
 	weapon?: Thing;
 	shield?: Thing;
 	outfit?: Thing;
+	/** A hero's weapon it swallowed. */
+	belly?: Thing;
 }
 
 export interface Aim {

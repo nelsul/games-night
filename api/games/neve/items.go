@@ -52,6 +52,7 @@ const (
 	RarityGood   = "bom"
 	RarityRare   = "raro"
 	RarityRelic  = "reliquia"
+	RarityLegend = "lendaria" // one in the whole valley, inside whoever swallowed it
 )
 
 // pierceAll ignores every point of armor or resistance.
@@ -150,6 +151,8 @@ func lasts(rarity string) int {
 		return 26
 	case RarityRelic:
 		return 36
+	case RarityLegend:
+		return 48
 	}
 	return 16
 }
@@ -163,7 +166,11 @@ func weapon(id, name, kind string, hands int, uses Attr, rarity string, price in
 	return &Item{ID: id, Name: name, Kind: ItemWeapon, Type: kind, Hands: hands, Uses: uses, Far: far, Rarity: rarity, Price: price, Dur: lasts(rarity), Abilities: [2]Ability{basic, special}}
 }
 
-// fists is what is left to somebody whose weapon broke.
+// hammer opened the road of the Passo, and then a toad swallowed it: only whoever beats the
+// Grande Sapo has it.
+const hammer = "marreta_do_marreta_preta"
+
+// fists is what is left to somebody whose weapon broke, or is in a toad's belly.
 var fists = &Item{ID: "punhos", Name: "Punhos", Kind: ItemWeapon, Type: TypeFists, Hands: 1, Uses: For, Rarity: RarityStart, Abilities: [2]Ability{
 	{Name: "Soco", Power: 4, Slots: 3},
 	{Name: "Empurrão", Power: 2, Slots: 2, Perfect: st("alvo", StRattled, 0)},
@@ -207,6 +214,9 @@ func init() {
 		weapon("machado_de_alda", "Machado da Alda", TypeAxe, 1, For, relic, 0,
 			Ability{Name: "Lenha de inverno", Power: 17, Slots: 3, Perfect: st("si", StInspired, 0)},
 			Ability{Name: "Rachar o gelo", Power: 11, Slots: 2, Pierce: pierceAll, Perfect: st("alvo", StExposed, 0)}),
+		weapon(hammer, "Marreta do Marreta Preta", TypeHammer, 2, For, RarityLegend, 0,
+			Ability{Name: "Marretada", Power: 25, Slots: 4, Mod: -10, Pierce: 4, Perfect: st("alvo", StStunned, 0)},
+			Ability{Name: "Abrir estrada", Power: 16, Slots: 4, Mod: -5, All: true, Perfect: st("inimigos", StExposed, 0)}),
 
 		// Destreza.
 		weapon("arco_de_teixo", "Arco de Teixo", TypeBow, 2, Des, c, 20,
@@ -427,9 +437,10 @@ func init() {
 
 func baseID(id string) string { return strings.TrimSuffix(id, "+") }
 
+// isRelic says a thing is one of a kind: it can't be sold, dropped or taken apart.
 func isRelic(id string) bool {
 	it := items[id]
-	return it != nil && it.Rarity == RarityRelic
+	return it != nil && (it.Rarity == RarityRelic || it.Rarity == RarityLegend)
 }
 
 // pool lists the items of a rarity, of the given kinds.

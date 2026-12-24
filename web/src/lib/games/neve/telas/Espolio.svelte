@@ -3,7 +3,7 @@
 	// left on the ground goes into the bag when the company moves on.
 	import Glifo from '../art/Glifo.svelte';
 	import Item from '../art/Item.svelte';
-	import { gain, heroName, item, join, scrapOf, trinketAt } from '../dados';
+	import { gain, heroName, item, join, scrapOf, trinketAt, unique } from '../dados';
 	import Desgaste from '../partes/Desgaste.svelte';
 	import { useJogo } from '../jogo.svelte';
 	import type { Hero } from '../types';
@@ -27,7 +27,7 @@
 	const wanted = $derived(everyone.map((all) => all.filter((o) => dressed.some((h) => h.id === o.h.id))));
 	const order = $derived(l.items.map((_, i) => i).sort((a, b) => Number(!!l.items[a].by) - Number(!!l.items[b].by) || (wanted[b][0]?.n ?? 0) - (wanted[a][0]?.n ?? 0) || Number(!!l.items[a].max) - Number(!!l.items[b].max)));
 	/** Gear nobody is better off with: it can all go for gold at once. */
-	const scrap = $derived(l.one ? [] : l.items.map((_, i) => i).filter((i) => !l.items[i].by && l.items[i].max && !everyone[i].length && item(l.items[i].item).rarity !== 'reliquia'));
+	const scrap = $derived(l.one ? [] : l.items.map((_, i) => i).filter((i) => !l.items[i].by && l.items[i].max && !everyone[i].length && !unique(l.items[i].item)));
 	const melts = $derived(scrap.reduce((n, i) => n + scrapOf(l.items[i]), 0));
 	/** Asked once more: it can't be undone. */
 	let melting = $state(false);
@@ -86,7 +86,7 @@
 			<button class="nv-link" onclick={() => (bag = !bag)}>Alforje: {v.bag_used} de {v.bag_size}. {bag ? 'Fechar' : 'Largar algo'}</button>
 			{#if bag}
 				{#each v.bag as t (t.uid)}
-					{#if item(t.item).rarity !== 'reliquia' && item(t.item).kind !== 'carga'}
+					{#if !unique(t.item) && item(t.item).kind !== 'carga'}
 						<div class="nv-row"><Item id={t.item} size={24} /><span class="grow"><b>{item(t.item).name}</b><Desgaste thing={t} words /></span><button class="nv-btn small" disabled={jogo.locked} onclick={() => jogo.act({ type: 'drop', uid: t.uid })}>Largar</button></div>
 					{/if}
 				{/each}

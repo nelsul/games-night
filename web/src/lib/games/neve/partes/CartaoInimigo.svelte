@@ -3,8 +3,9 @@
 	// do, to whom and for how much; its name and life; and what it carries, wearing out. Touching
 	// it chooses the creature, as touching the creature does.
 	import Glifo from '../art/Glifo.svelte';
+	import Item from '../art/Item.svelte';
 	import Retrato from '../art/Retrato.svelte';
-	import { heroName, statusDef } from '../dados';
+	import { heroName, item, statusDef } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import type { Foe } from '../types';
 	import Estados from './Estados.svelte';
@@ -17,7 +18,7 @@
 	/** "Espantalho Torto 2" is "Espantalho 2" where there is no room. */
 	const short = $derived.by(() => {
 		const [name, n] = [foe.name.replace(/ \d+$/, ''), / (\d+)$/.exec(foe.name)?.[1]];
-		return `${name.replace(/^[OA] /, '').split(/,| |-d[eo]-/)[0]}${n ? ` ${n}` : ''}`;
+		return `${name.replace(/^[OA] (Grande )?/, '').split(/,| |-d[eo]-/)[0]}${n ? ` ${n}` : ''}`;
 	});
 	const gone = $derived(foe.hp <= 0 || !!foe.fled);
 	const acting = $derived(jogo.act_?.foe === foe.id ? jogo.act_ : null);
@@ -26,11 +27,13 @@
 	const NEAR: Record<string, string> = { 'fileira de trás': 'atrás', voando: 'no ar', 'você está atrás': 'longe' };
 	const icon = { golpe: 'lutar', todos: 'todos', estado: 'magia', espera: 'esperar' } as const;
 	const things = $derived([foe.weapon, foe.shield, foe.outfit]);
+	const belly = $derived(foe.belly ? item(foe.belly.item).name : '');
 	const who = $derived(!intent ? '' : intent.kind === 'todos' ? 'em todos' : intent.target ? `em ${heroName(intent.target)}` : '');
 	const said = $derived(
 		[
 			`${foe.name}, ${foe.hp} de ${foe.max} de vida, ${foe.row === 'tras' ? 'na fileira de trás' : 'na frente'}`,
 			...foe.status.map((s) => statusDef(s.id).name),
+			belly && !gone ? `engoliu ${belly}` : '',
 			intent && !gone ? `${intent.next ? 'na próxima rodada ' : ''}vai usar ${intent.name} ${who}${intent.max ? `, até ${intent.max} de dano` : ''}${intent.far ? ', alcança as duas fileiras' : ''}` : '',
 			out ? `fora de alcance: ${out}` : '',
 			toll ? `este golpe pode tirar ${toll.text.slice(1)}${toll.fells ? ', e derrubar' : ''}` : '',
@@ -59,6 +62,7 @@
 		<span class="name short">{short}</span>
 		<Vida hp={foe.hp} max={foe.max} foe small cut={toll?.most ?? 0} />
 		{#if toll}<span class="toll">{toll.text}{#if toll.fells && !brief}<small>pode derrubar</small>{/if}</span>{/if}
+		{#if belly && !gone}<span class="belly"><Item id={foe.belly!.item} size={13} />{brief ? '' : 'na barriga'}</span>{/if}
 		{#if out}<span class="why">{brief ? (NEAR[out] ?? out) : out}</span>{/if}
 		{#if (!brief && !out && things.some(Boolean)) || foe.status.length}<span class="row">{#if !brief && !out}<Pecas {things} size={17} />{/if}<Estados list={foe.status} size={brief ? 11 : 12} max={brief ? 2 : 3} /></span>{/if}
 	</span>
@@ -226,6 +230,14 @@
 		justify-content: center;
 		flex-wrap: wrap;
 		gap: 2px 5px;
+	}
+	.belly {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+		font-size: 11.5px;
+		line-height: 1.1;
+		color: #ffd9a0;
 	}
 	.why {
 		font-size: 12px;

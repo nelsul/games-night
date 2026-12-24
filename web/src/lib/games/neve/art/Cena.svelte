@@ -9,7 +9,7 @@
 	let { id, label = '', winter = false }: { id: string; label?: string; winter?: boolean } = $props();
 	const uid = $props.id();
 
-	const all = figuras as Record<string, { src: string }>;
+	const all = figuras as Record<string, { src: string; foco?: number }>;
 	const snowed = $derived(winter ? all[`cena/${id}_neve`] : undefined);
 	const img = $derived(snowed ?? all[`cena/${id}`]);
 	/** A picture that didn't come: the drawing shows, and it is asked for once more. */
@@ -127,7 +127,7 @@
 
 <span class="cena" role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : 'true'}>
 	{#if img && !failed.includes(img.src)}
-		<img class:bleak={winter && !snowed && scenes[id]?.[0] !== 'serra'} src={img.src} alt="" draggable="false" onerror={() => lost(img.src)} />
+		<img style:object-position={img.foco === undefined ? undefined : `${img.foco}% 50%`} class:bleak={winter && !snowed && scenes[id]?.[0] !== 'serra'} src={img.src} alt="" draggable="false" onerror={() => lost(img.src)} />
 	{:else}
 		<svg viewBox="0 0 780 520" width="100%" height="100%" preserveAspectRatio={what === 'badalo' || what === 'porta' ? 'xMidYMid slice' : 'xMidYMax slice'} fill="none" stroke="#3b3a45" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
 			<defs>

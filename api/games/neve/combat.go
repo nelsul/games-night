@@ -26,6 +26,8 @@ type Foe struct {
 	Mark   bool     `json:"mark,omitempty"`   // Flecha-guia: the next ally's attack has +20%
 	Gold   int      `json:"gold,omitempty"`   // stolen
 	Loot   string   `json:"loot,omitempty"`   // stolen
+	Belly  *Thing   `json:"belly,omitempty"`  // a hero's weapon, swallowed
+	Whose  string   `json:"whose,omitempty"`  // and that hero
 	Called bool     `json:"called,omitempty"` // summoned: worth nothing
 	Dazed  bool     `json:"dazed,omitempty"`  // it was stunned once in this fight
 	Fled   bool     `json:"fled,omitempty"`
@@ -1158,6 +1160,37 @@ func (s *State) fell(e *Foe) {
 		s.give(e.Loot)
 		e.Loot = ""
 	}
+	s.spit(e)
+}
+
+// swallow takes a hero's weapon out of their hands and into a creature: they fight with their
+// fists, or with another one out of the bag, until it is given back.
+func (s *State) swallow(e *Foe, h *Hero) {
+	if e.Belly != nil || h.Weapon == nil || h.Weapon.broken() || h.Weapon.Item == fists.ID {
+		return
+	}
+	e.Belly, e.Whose = h.Weapon, h.ID
+	h.Weapon = s.thing(fists.ID)
+	delete(s.Fight.Empty, h.ID)
+	clampHero(h)
+	s.emit(Event{Type: EvItem, Hero: h.ID, Foe: e.ID, Item: e.Belly.Item, Amount: -1})
+}
+
+// spit gives back what a creature swallowed: to the hands it came from, or to the bag when
+// they have taken something else.
+func (s *State) spit(e *Foe) {
+	if e.Belly == nil {
+		return
+	}
+	t, h := e.Belly, s.hero(e.Whose)
+	e.Belly, e.Whose = nil, ""
+	if h.Weapon != nil && h.Weapon.Item != fists.ID {
+		s.put(t)
+		return
+	}
+	h.Weapon = t
+	clampHero(h)
+	s.emit(Event{Type: EvArm, Hero: h.ID, Item: t.Item})
 }
 
 // leave takes a hero out of the fight. Whoever started it goes back where they came from.
@@ -1501,6 +1534,12 @@ func (s *State) special(e *Foe, m *Move, hit []*Hero, hits, hurt int, rng *rand.
 				s.emit(Event{Type: EvItem, Foe: e.ID, Item: e.Loot, Amount: -1})
 			}
 		}
+	case "engolir":
+		if hits >= m.Need && len(hit) > 0 {
+			s.swallow(e, hit[0])
+		}
+	case "cuspir":
+		s.spit(e)
 	case "apagar":
 		for _, h := range s.standing() {
 			s.aimed(h)
@@ -1682,6 +1721,9 @@ func bounty(def *FoeDef, level, region int, fled bool) (xp, gold int) {
 
 // closeFight puts the heroes' affairs in order once it is over.
 func (s *State) closeFight() {
+	for _, e := range s.Fight.Foes {
+		s.spit(e) // whoever ran doesn't leave their weapon behind
+	}
 	for _, h := range s.Heroes {
 		h.Roll, h.Later = h.Later, nil
 		var keep []Status
@@ -1753,6 +1795,14 @@ func (s *State) victory(rng *rand.Rand) {
 		loot.Title = "A última porta está aberta"
 		s.note("Nuno baixou o arco.")
 		s.tell("nuno")
+	case first.ID == toad:
+		loot.Title = "O que tinha na barriga do sapo"
+		drop(hammer)
+		drop(drawItem(rng, RarityCommon, ItemUse))
+		gold += 60
+		s.Stats.Toad = true
+		s.note("O Grande Sapo Lendário caiu, e a marreta saiu de dentro dele.")
+		s.tell("marreta")
 	case f.Town > 0:
 		loot.Title = "As lareiras estão acesas"
 		s.hold(s.Map.place(f.Town))

@@ -47,7 +47,7 @@ var townDefs = map[string]*TownDef{
 		Folks: []Folk{
 			{ID: "garca", Name: "Irmã Garça", Line: "Acendo a lanterna do cais toda noite. Às vezes ninguém chega. Aí eu acendo no dia seguinte.",
 				After: "A lanterna não apagou nem quando o cais congelou. Vocês viram?"},
-			{ID: "quim", Name: "Quim, o mascate", Line: "Vendo, compro e conserto. Se quebrou na minha mão, já veio quebrado.",
+			{ID: "quim", Name: "Quim, o mascate", Line: "Vendo, compro e conserto. Marreta eu não tenho: a do Marreta Preta quem tem é o Grande Sapo, na barriga. Marquei no mapa de vocês. Eu é que não vou lá.",
 				After: "Para quem segurou esta vila eu faço preço de parente. Dos que eu gosto."},
 		}},
 	"refugio_do_passo": {ID: "refugio_do_passo", Name: "Refúgio do Passo", Chapel: true, Forge: 50, Uses: 2, Gear: []string{RarityGood, RarityRare}, Smith: "Oto",
@@ -59,6 +59,15 @@ var townDefs = map[string]*TownDef{
 			{ID: "anselmo", Name: "Anselmo, o aprendiz", Line: "Li tudo o que há sobre a Invernia. São onze livros, e nenhum pergunta o nome dela.",
 				After: "Esta noite sonhei com uma fila de tochas. Anotei antes de esquecer."},
 		}},
+}
+
+// rumor is Quim telling where the Grande Sapo sleeps.
+func (s *State) rumor() {
+	for i := range s.Map.Places {
+		if p := &s.Map.Places[i]; p.Def == toad && !p.Gone {
+			s.revealAround(p.At, 0)
+		}
+	}
 }
 
 // stock fills a village's market.

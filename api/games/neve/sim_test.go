@@ -588,6 +588,13 @@ func (r *run) goal() *Place {
 			if p.For != "" && fit {
 				v = 6
 			}
+			if p.Def == toad {
+				// Nobody has to: only a company that is whole, for the hammer.
+				v = 0
+				if r.health() > 0.85 && s.Heroes[0].Level >= 6 {
+					v = 9
+				}
+			}
 		case KindOmen:
 			if r.health() > 0.85 {
 				v = 6

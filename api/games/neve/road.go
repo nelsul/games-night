@@ -360,6 +360,9 @@ func (s *State) arrive(h *Hero, rng *rand.Rand) {
 		return
 	}
 	p.Visited = true
+	if p.Def == townIDs[2] {
+		s.rumor()
+	}
 	if p.Kind == KindTown {
 		to := map[string]string{"carvoaria": "à", "refugio_do_passo": "ao"}[p.Def]
 		if to == "" {
@@ -690,7 +693,7 @@ func (s *State) puts(h *Hero, t *Thing, slot int) error {
 	default:
 		return ruleErr("%s não é de vestir.", it.Name)
 	}
-	if *at != nil {
+	if *at != nil && (*at).Item != fists.ID {
 		s.Bag = append(s.Bag, *at)
 	}
 	*at = t

@@ -68,7 +68,7 @@ export interface ItemAbility {
 export interface Item {
 	name: string;
 	kind: 'arma' | 'escudo' | 'traje' | 'acessorio' | 'consumivel' | 'material' | 'carga';
-	rarity: 'inicial' | 'comum' | 'bom' | 'raro' | 'reliquia';
+	rarity: 'inicial' | 'comum' | 'bom' | 'raro' | 'reliquia' | 'lendaria';
 	price: number;
 	text?: string;
 	/** Of weapon (typeName), and the hands it takes. */
@@ -125,8 +125,13 @@ export const rarityName: Record<Item['rarity'], string> = {
 	comum: 'Comum',
 	bom: 'Bom',
 	raro: 'Raro',
-	reliquia: 'Relíquia'
+	reliquia: 'Relíquia',
+	lendaria: 'Lendária'
 };
+/** One of a kind: nobody sells it, drops it or takes it apart. */
+export const unique = (id: string) => ['reliquia', 'lendaria'].includes(item(id).rarity);
+/** What is left to whoever has no weapon: it broke, or a toad has it. */
+export const barehanded = (weapon?: Thing | null) => !weapon || broken(weapon) || weapon.item === 'punhos';
 export const kindName: Record<Item['kind'], string> = {
 	arma: 'Arma',
 	escudo: 'Escudo',
@@ -327,7 +332,7 @@ const glyphs: [RegExp, string][] = [
 	[/^funda/, 'funda'],
 	[/^lanca/, 'lanca'],
 	[/^machado/, 'machado'],
-	[/^malho/, 'malho'],
+	[/^(malho|marreta)/, 'malho'],
 	[/^montante/, 'montante'],
 	[/^par_de_adagas/, 'adagas'],
 	[/^(ticao|varinha)/, 'varinha'],

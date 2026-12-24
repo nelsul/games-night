@@ -98,4 +98,8 @@
 		border: 3px solid #d9942a;
 		background: radial-gradient(circle at 50% 35%, #fff6d8, #f0c566);
 	}
+	.frame.lendaria {
+		border: 3px solid #8b3fb0;
+		background: radial-gradient(circle at 50% 35%, #fff0c9, #e3b34f 55%, #b98ad0);
+	}
 </style>

@@ -15,7 +15,7 @@
 	import Glifo from '../art/Glifo.svelte';
 	import Item from '../art/Item.svelte';
 	import Retrato from '../art/Retrato.svelte';
-	import { atLeast, broken, classOf, compare, glyphOf, heroName, inName, item, left, natural, rowName, statusDef, typeRule } from '../dados';
+	import { atLeast, barehanded, broken, classOf, compare, glyphOf, heroName, inName, item, left, natural, rowName, statusDef, typeRule } from '../dados';
 	import { foeKey, heroKey, useJogo } from '../jogo.svelte';
 	import Brasas from '../partes/Brasas.svelte';
 	import CartaoInimigo from '../partes/CartaoInimigo.svelte';
@@ -58,7 +58,8 @@
 
 	/** Weapons and shields in the bag that this hero could take up instead. */
 	const spare = $derived(actor ? v.bag.filter((t) => ['arma', 'escudo'].includes(item(t.item).kind) && !broken(t)) : []);
-	const fists = $derived(!!actor && broken(actor.weapon));
+	const fists = $derived(!!actor && barehanded(actor.weapon));
+	const swallowed = $derived(actor?.weapon.item === 'punhos');
 	/** The best of them, for whoever's weapon broke: what comes naturally first, then what hits harder. */
 	const better = $derived.by(() => {
 		if (!actor || !fists) return undefined;
@@ -237,7 +238,7 @@
 			h.hp <= 0 ? 'caiu' : `${h.hp} de ${h.max} de vida`,
 			`${h.brasa} de ${h.max_brasa} Brasas`,
 			(f.rows[h.id] ?? h.row) === 'tras' ? 'na fileira de trás' : 'na frente',
-			broken(h.weapon) ? 'sem arma' : '',
+			barehanded(h.weapon) ? 'sem arma' : '',
 			f.guard.includes(h.id) ? 'em guarda' : '',
 			f.cover.by && f.cover.by !== h.id && h.hp > 0 ? `${heroName(f.cover.by)} protege` : '',
 			...h.status.map((s) => statusDef(s.id).name)
@@ -384,8 +385,8 @@
 				<button class="held" class:warn={fists || (uses !== null && uses <= 3)} onclick={() => jogo.open({ kind: 'ficha', hero: actor.id })} aria-label="{heroName(actor.id)}, com {fists ? 'os punhos' : item(actor.weapon.item).name}. Abrir a ficha">
 					{#if fists}<Glifo nome="fraco" size={22} />{:else}<Item id={actor.weapon.item} size={22} />{/if}
 					<span>
-						<b>{fists ? `${item(actor.weapon.item).name}: quebrou` : item(actor.weapon.item).name}</b>
-						{#if fists}<small>Luta com os punhos</small>
+						<b>{fists && !swallowed ? `${item(actor.weapon.item).name}: quebrou` : item(actor.weapon.item).name}</b>
+						{#if fists}<small>{swallowed ? 'O sapo engoliu a arma' : 'Luta com os punhos'}</small>
 						{:else if uses !== null && uses <= 3}<small>{uses === 1 ? 'Falta 1 uso' : `Faltam ${uses} usos`} para quebrar</small>
 						{:else if actor.foreign}<small>Fora do ofício: −10%</small>
 						{:else}<Desgaste thing={actor.weapon} />{/if}

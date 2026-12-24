@@ -10,6 +10,8 @@ export interface Pintada {
 	retrato?: string;
 	/** Where the Bell hangs in the last scene: x and y of its beam and its width, as parts of the picture. */
 	sino?: [number, number, number];
+	/** What to keep in sight where a scene is cut at the sides: from 0, its left, to 100. */
+	foco?: number;
 }
 
 const all = figuras as unknown as Record<string, Pintada>;

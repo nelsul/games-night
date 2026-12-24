@@ -62,7 +62,7 @@ What reaches 0 is **broken**: it stays where it is and does nothing. With a brok
 |---|---|---|
 | Espada | 1 (montantes 2) | Balanced; a Perfeito makes it bleed |
 | Machado | 1 or 2 | Wears the enemy's armor and shield twice as fast, and their weapon too |
-| Malho | 1 | Stuns |
+| Malho | 1 (the Marreta do Marreta Preta 2) | Stuns |
 | Lança | 2 | Reaches the back row |
 | Adagas | 2 | Many small cuts |
 | Arco | 2 | From afar, any row; reaches what flies |
@@ -120,6 +120,8 @@ Each round the creatures show what they are about to do, to whom, and for how mu
 A creature is stunned once in a fight at most: after that, and always for guardians, omens and the great ones, a stun only rattles it (Atrapalhado). From round 8 on, in fights with none of the great creatures, the weapons' cures are worth half.
 
 When everybody still standing runs, the creatures stay as they were left; the great ones (guardians, omens, Nuno) get half their life back each night. If the fight is lost, they are all whole again. Nobody dies. A fallen hero gets up after the fight at the price of a **candle**. With none left, each fallen hero costs the company 2 days instead, up to 3 days a fight.
+
+**The Grande Sapo Lendário** sleeps in the marsh of every map, off the road, where nobody has to pass. Whoever gets to Porto-Bruma has it marked on the map by Quim. It looks like a stone: it does nothing in the first round. **Engolir** takes the weapon out of its target's hands, who fights with their fists or with another one out of the bag until the **Barrigada** spits it back; whoever runs, falls or wins always gets it back too. Inside it, and nowhere else, is the **Marreta do Marreta Preta**, the game's one *lendária*: two hands, 25 of damage that ignores 4 of armor and stuns, or 16 to everybody, for 48 uses. Marreta Preta was a Black hero in heavy armor who opened the road of the Passo with it, alone, before there were villages.
 
 At the tower, the last door is held by **Nuno**, and behind it the **Invernia** has three phases. When the first ends, the landmarks visited heal the company and give Brasa back. In the second, the Coração in the back row gives her of its own life, round by round (two of its own for every three she gets), until it runs out or is brought down. The storm she gathers can be broken by 40 of damage in the round. In the third she is Alvorada, and with 5 clues she stops for a moment before the first blow. Running from any of them starts over.
 

@@ -329,6 +329,9 @@
 	.chip.reliquia {
 		border-color: #d9942a;
 	}
+	.chip.lendaria {
+		border-color: #8b3fb0;
+	}
 	.chip.lift {
 		opacity: 0.35;
 	}

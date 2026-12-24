@@ -134,6 +134,12 @@ export const sfx = {
 					play(a, out, 'harpa', freq(['D4', 'E4', 'F#4', 'A4', 'B4', 'D5'][i]), t + i * 0.07, 0.8, 0.13);
 				}
 				return;
+			case 'estrada':
+				tone(a, t, 58, 92, 0.44, 0.22, 'sawtooth', 0.3);
+				hiss(a, t, { dur: 0.42, vol: 0.09, f: 240, to: 900, attack: 0.3 });
+				tone(a, t + 0.46, 96, 28, 0.6, 0.6, 'sine');
+				drum(a, out, 'b', t + 0.46, 0.5);
+				return [0, 0.06, 0.13, 0.22, 0.31].forEach((d, i) => hiss(a, t + 0.48 + d, { dur: 0.1, vol: 0.2 - i * 0.03, f: 1500 - i * 190, to: 320, q: 0.8 }));
 			case 'manivela':
 				for (let i = 0; i < 5; i++) hiss(a, t + i * 0.075, { dur: 0.03, vol: 0.16, f: 1500 + i * 170, q: 3 });
 				return tone(a, t + 0.42, 330, 70, 0.3, 0.32, 'triangle', 0.002);
