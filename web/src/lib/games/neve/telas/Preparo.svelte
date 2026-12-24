@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Choosing who goes: six neighbors, three places. Alone, one person takes all three.
+	// Choosing who goes: ten travelers, three places. Alone, one person takes all three.
 	import Cena from '../art/Cena.svelte';
 	import Figura from '../art/Figura.svelte';
 	import Glifo from '../art/Glifo.svelte';
@@ -8,7 +8,8 @@
 	import CartaoItem from '../partes/CartaoItem.svelte';
 	import Folha from '../partes/Folha.svelte';
 	import { sfx } from '../audio/sfx';
-	import { attrIcons, attrs, heroDef, heroes, levelName, levels } from '../dados';
+	import { attrIcons, attrs, classes, classOf, heroDef, heroes, levelName, levels, peopleOf, typeName } from '../dados';
+	import { arrows } from '../partes/teclas';
 	import { useJogo } from '../jogo.svelte';
 
 	const jogo = useJogo();
@@ -17,9 +18,21 @@
 	const def = $derived(open ? heroDef(open) : null);
 	const taken = $derived(new Map(v.heroes.map((h) => [h.id, h.owner])));
 	const myTurn = $derived(v.picker === jogo.me);
+	const alone = $derived(jogo.room.players.length < 2);
 	const own = $derived(v.heroes.filter((h) => h.owner === jogo.me).length);
 	const full = $derived(v.heroes.length >= 3);
 	const level = $derived(levels[v.difficulty]);
+	/** Only one class, or everybody. */
+	let only = $state('');
+	const list = $derived(only ? heroes.filter((h) => h.class === only) : heroes);
+	/** What the company still has nobody for, said once two are in. */
+	const missing = $derived.by(() => {
+		if (v.heroes.length < 2 || full) return '';
+		const has = (...ids: string[]) => v.heroes.some((h) => ids.includes(heroDef(h.id).class));
+		if (!has('tanque', 'cavaleiro')) return 'Falta alguém para a fileira da frente.';
+		if (!has('curandeiro', 'bardo')) return 'Ninguém cura ainda.';
+		return '';
+	});
 
 	function look(id: string) {
 		open = id;
@@ -34,19 +47,24 @@
 	}
 </script>
 
-<div class="behind" aria-hidden="true"><Cena id="trigal_de_baixo" /></div>
+<div class="behind" aria-hidden="true"><Cena id="historia/ataque" /></div>
+<div class="head">
+	<p class="intro"><span class="tale">O gelo desce o vale. Três sobem para encontrar quem o manda.</span>{' '}<span>{levelName[v.difficulty]}: uns {level.days} dias até ele chegar aqui, {level.candles} Velas.</span></p>
+	<div class="kinds" role="radiogroup" aria-label="Mostrar só uma classe" use:arrows>
+		{#each [{ id: '', name: 'Todos' }, ...classes] as c (c.id)}<button role="radio" aria-checked={only === c.id} class:on={only === c.id} onclick={() => (only = c.id)}>{c.name}</button>{/each}
+	</div>
+</div>
 <div class="scroll">
-	<p class="intro"><span class="tale">Três vizinhos levam o badalo até o Sino, antes que a neve feche o caminho.</span>{' '}<span>{levelName[v.difficulty]}: neve no dia {level.snow + 1}, passo fecha no dia {level.close}, {level.candles} Velas.</span></p>
 	<div class="grid">
-		{#each heroes as h (h.id)}
+		{#each list as h (h.id)}
 			{@const owner = taken.get(h.id)}
 			<button class="hero nv-plaque nv-paper" class:taken={!!owner} onclick={() => look(h.id)} aria-label="{h.name}, {h.craft}{owner ? `, com ${jogo.person(owner)}` : ''}">
 				<span class="fig"><Figura tipo="heroi" id={h.id} height="100%" /></span>
 				<span class="info nv-wood">
 					<b>{h.name}</b><small>{h.craft}</small>
-					<span class="nums"><span><Glifo nome="vigor" size={14} />{h.life}</span><span><Glifo nome="brasa" size={14} />{h.hearth}</span>{#each h.keys as k (k)}<span class="key"><Glifo nome={attrIcons[k]} size={15} label={attrs[k]} /></span>{/each}</span>
+					<span class="nums"><span><Glifo nome="vida" size={14} />{h.life}</span><span><Glifo nome="brasa" size={14} />{h.hearth}</span>{#each h.keys as k (k)}<span class="key"><Glifo nome={attrIcons[k]} size={15} label={attrs[k]} /></span>{/each}</span>
 				</span>
-				{#if owner}<span class="who">{jogo.person(owner)}</span>{/if}
+				{#if owner}<span class="who"><Glifo nome="certo" size={13} />{alone ? 'Vai' : jogo.person(owner)}</span>{/if}
 			</button>
 		{/each}
 	</div>
@@ -57,14 +75,14 @@
 		{#each [0, 1, 2] as i (i)}
 			{@const h = v.heroes[i]}
 			{#if h}
-				<button class="place" onclick={() => look(h.id)} aria-label="{heroDef(h.id).name}, com {jogo.person(h.owner)}"><Retrato id={h.id} size={46} ring={h.owner === jogo.me ? '#c98f45' : '#6f93b8'} /><small>{jogo.person(h.owner)}</small></button>
-			{:else}<span class="place"><span class="gap" class:next={i === v.heroes.length}></span><small>{i === v.heroes.length && v.picker ? jogo.person(v.picker) : ''}</small></span>{/if}
+				<button class="place" onclick={() => look(h.id)} aria-label="{heroDef(h.id).name}, com {jogo.person(h.owner)}"><Retrato id={h.id} size={46} ring={h.owner === jogo.me ? '#c98f45' : '#6f93b8'} /><small>{alone ? heroDef(h.id).name : jogo.person(h.owner)}</small></button>
+			{:else}<span class="place"><span class="gap" class:next={i === v.heroes.length}></span><small>{i === v.heroes.length && v.picker && !alone ? jogo.person(v.picker) : ''}</small></span>{/if}
 		{/each}
 	</div>
 	{#if full && jogo.host}
 		<button class="nv-btn main" disabled={jogo.locked} onclick={() => jogo.act({ type: 'depart' })}>Pegar a estrada</button>
 	{:else}
-		<p class="state" role="status">{full ? 'Esperando o anfitrião abrir a estrada' : myTurn ? (own ? 'Escolha mais um herói' : 'Escolha um herói') : `Vez de ${jogo.waited(v.picker ?? '')} escolher`}</p>
+		<p class="state" role="status">{missing ? `${missing} ` : ''}{full ? 'Esperando o anfitrião abrir a estrada' : myTurn ? (own ? 'Escolha mais um herói' : 'Escolha um herói') : `Vez de ${jogo.waited(v.picker ?? '')} escolher`}</p>
 	{/if}
 </footer>
 
@@ -75,7 +93,7 @@
 			<Figura tipo="heroi" id={def.id} height={170} />
 			<div>
 				<p>{def.about}</p>
-				<p class="nv-muted">{def.age} anos · {def.life} de vida</p>
+				<p class="nv-muted">{peopleOf(def.id).name}, {peopleOf(def.id).from.replace(/^de passagem$/, 'sempre de passagem')} · {def.age} anos · {def.life} de vida</p>
 				<Brasas n={def.brasa} max={def.hearth} size={18} />
 				<p class="nv-muted">Começa com {def.brasa} de {def.hearth} Brasas.</p>
 			</div>
@@ -85,10 +103,12 @@
 				<div class:key={def.keys.includes(i)}><Glifo nome={attrIcons[i]} size={18} /><dt>{attrs[i]}</dt><dd>{n}</dd><i style="width: {n}%"></i></div>
 			{/each}
 		</dl>
-		<section><h3>{def.skill.name}</h3><p>{def.skill.text} <span class="nv-muted">Uma vez por combate.</span></p></section>
-		<section><h3>{def.passive[0]}</h3><p>{def.passive[1]}</p></section>
+		<section><h3>{classOf(def.id).name}: {classOf(def.id).skill.name}</h3><p>{classOf(def.id).skill.text} <span class="nv-muted">Uma vez por combate.</span></p></section>
+		<section><h3>{classOf(def.id).passive[0]}</h3><p>{classOf(def.id).passive[1]}</p></section>
+		<section><h3>{peopleOf(def.id).name}: {peopleOf(def.id).trait[0]}</h3><p>{peopleOf(def.id).trait[1]}</p></section>
+		<p class="nv-muted">Armas do ofício: {classOf(def.id).types.map((t) => typeName[t].toLowerCase()).join(', ')}. Luta {classOf(def.id).front ? 'na fileira da frente' : 'na fileira de trás'}.</p>
 		<h3>Leva</h3>
-		{#each [def.weapon, def.outfit, def.trinket, ...def.pack].filter(Boolean) as id (id)}<CartaoItem {id} slim />{/each}
+		{#each ([def.weapon, def.shield, def.outfit, ...def.pack].filter(Boolean) as string[]) as id (id)}<CartaoItem {id} slim />{/each}
 		<blockquote>{def.line}</blockquote>
 		{#snippet foot()}
 			{#if owner}
@@ -112,12 +132,19 @@
 		inset: 0;
 		background: linear-gradient(rgba(29, 18, 13, 0.78), rgba(29, 18, 13, 0.42) 30%, rgba(29, 18, 13, 0.75));
 	}
+	/* What filters the list stays above it, clear of the buttons in the corners. */
+	.head {
+		position: relative;
+		flex: none;
+		padding: calc(var(--nv-top) + 8px) 12px 0;
+	}
 	.scroll {
 		position: relative;
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;
-		padding: calc(var(--nv-top) + 16px) 12px 14px;
+		padding: 6px 12px 14px;
+		mask: linear-gradient(transparent, #000 10px);
 		display: flex;
 		flex-direction: column;
 	}
@@ -131,15 +158,39 @@
 		color: #f6e9cd;
 		text-shadow: 0 1px 3px #140c09;
 	}
+	.kinds {
+		flex: none;
+		display: flex;
+		gap: 6px;
+		margin: 0 -12px 12px;
+		padding: 0 12px 2px;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.kinds button {
+		flex: none;
+		min-height: 44px;
+		padding: 0 14px;
+		border: 1.5px solid #8a6533;
+		border-radius: 22px;
+		background: rgba(43, 31, 26, 0.82);
+		color: #f6e9cd;
+		font-size: 15.5px;
+		font-weight: 700;
+	}
+	.kinds .on {
+		border-color: #f1d08a;
+		background: #6b4522;
+		color: #ffe3a6;
+	}
 	.grid {
-		flex: 1;
+		flex: none;
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		grid-auto-rows: minmax(188px, 1fr);
+		grid-auto-rows: 190px;
 		gap: 12px 10px;
 		width: 100%;
-		max-width: 860px;
-		max-height: 600px;
+		max-width: 1120px;
 		margin: 0 auto;
 	}
 	.hero {
@@ -152,8 +203,12 @@
 	.hero:active {
 		transform: translateY(2px) scale(0.985);
 	}
+	.hero.taken {
+		outline: 2.5px solid #ffc866;
+		outline-offset: -1px;
+	}
 	.hero.taken .fig {
-		filter: saturate(0.35) opacity(0.6);
+		filter: drop-shadow(0 0 7px #ffc866);
 	}
 	.fig {
 		flex: 1;
@@ -203,8 +258,11 @@
 		margin-left: -3px;
 	}
 	.who {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
 		position: absolute;
-		right: 4px;
+		left: 4px;
 		top: 6px;
 		max-width: 92%;
 		padding: 1px 9px 2px;
@@ -333,9 +391,15 @@
 		font: italic 500 18px/1.3 var(--nv-serif);
 	}
 	@media (min-width: 900px) {
+		.kinds {
+			justify-content: center;
+		}
 		.grid {
-			gap: 18px;
-			max-height: 680px;
+			flex: 1;
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+			grid-auto-rows: minmax(230px, 1fr);
+			gap: 16px;
+			max-height: 760px;
 		}
 		.info b {
 			font-size: 27px;
@@ -355,20 +419,22 @@
 		}
 	}
 	@media (max-height: 620px) {
-		/* All six in sight. */
+		/* As many as fit, and the main button always there. */
+		.head {
+			padding-top: calc(var(--nv-top) + 8px);
+		}
 		.scroll {
-			padding: calc(var(--nv-top) + 8px) 10px 8px;
+			padding: 6px 10px 8px;
 		}
-		.intro {
-			margin-bottom: 8px;
-			font-size: 14.5px;
+		.kinds {
+			margin-bottom: 4px;
 		}
-		.tale,
+		.intro,
 		.info small {
 			display: none;
 		}
 		.grid {
-			grid-auto-rows: minmax(146px, 1fr);
+			grid-auto-rows: 146px;
 			gap: 9px 8px;
 		}
 		.info b {

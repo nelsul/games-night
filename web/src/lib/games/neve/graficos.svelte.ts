@@ -2,13 +2,13 @@
 // an automatic choice that follows the profile's graphics setting and what the device can do.
 import { feel, reducedMotion, richGraphics } from '$lib/feel.svelte';
 
-/** Flat pictures that move · the same in a scene with depth and a camera · and with bodies that have volume. */
-export type Luta = 'auto' | 'classica' | 'cena' | 'volume';
+/** Figures in 3D with everything · the same without shadows and with fewer dots · still pictures. */
+export type Luta = 'auto' | 'completa' | 'leve' | 'parada';
 /** The drawn board · a model of the land, seen from the south. */
 export type Mapa = 'auto' | 'classico' | 'relevo';
 
 const KEY = 'gn-neve-graficos';
-const LUTAS: Luta[] = ['auto', 'classica', 'cena', 'volume'];
+const LUTAS: Luta[] = ['auto', 'completa', 'leve', 'parada'];
 const MAPAS: Mapa[] = ['auto', 'classico', 'relevo'];
 
 export const graficos = $state({
@@ -16,9 +16,9 @@ export const graficos = $state({
 	mapa: 'auto' as Mapa,
 	/** The camera of the fight's scene goes along with the blows. */
 	camera: true,
-	/** The automatic choice was too much for this device once: it stays with the light one, until
-	 *  the person asks for it again. */
-	lutaLenta: false,
+	/** The automatic choice was too much for this device: once, and it stays with the light one; twice,
+	 *  with still pictures. Until the person asks for it again. */
+	lutaLenta: 0,
 	mapaLento: false
 });
 
@@ -27,7 +27,7 @@ try {
 	if (LUTAS.includes(kept.luta)) graficos.luta = kept.luta;
 	if (MAPAS.includes(kept.mapa)) graficos.mapa = kept.mapa;
 	graficos.camera = kept.camera !== false;
-	graficos.lutaLenta = kept.lutaLenta === true;
+	graficos.lutaLenta = [0, 1, 2].includes(kept.lutaLenta) ? kept.lutaLenta : 0;
 	graficos.mapaLento = kept.mapaLento === true;
 } catch {
 	/* private mode or bad JSON: keep the defaults */
@@ -46,7 +46,7 @@ export function guarda(change: Partial<typeof graficos>) {
 export const pedido = $state({ luta: 0, mapa: 0 });
 export function escolhe(change: { luta: Luta } | { mapa: Mapa }) {
 	if ('luta' in change) {
-		guarda({ ...change, lutaLenta: false });
+		guarda({ ...change, lutaLenta: 0 });
 		pedido.luta++;
 	} else {
 		guarda({ ...change, mapaLento: false });
@@ -69,13 +69,13 @@ export function tem3d(): boolean {
 	return gl2;
 }
 
-type Drawn = 'parada' | Exclude<Luta, 'auto'>;
-/** What the automatic choice gives, whatever is chosen now. 'parada': still pictures. */
-export const lutaAuto = (): Drawn => (feel.graphics === 'leve' ? 'parada' : !graficos.lutaLenta && richGraphics() ? 'cena' : 'classica');
+type Drawn = Exclude<Luta, 'auto'>;
+/** What the automatic choice gives, whatever is chosen now. */
+export const lutaAuto = (): Drawn => (feel.graphics === 'leve' || graficos.lutaLenta > 1 || !tem3d() ? 'parada' : !graficos.lutaLenta && richGraphics() ? 'completa' : 'leve');
 export const mapaAuto = (): Exclude<Mapa, 'auto'> => (!graficos.mapaLento && richGraphics() ? 'relevo' : 'classico');
 
 /** The fight as it is drawn now. Whoever asked for less motion gets still pictures. */
-export const luta = (): Drawn => (reducedMotion ? 'parada' : graficos.luta === 'auto' ? lutaAuto() : graficos.luta);
+export const luta = (): Drawn => (reducedMotion || !tem3d() ? 'parada' : graficos.luta === 'auto' ? lutaAuto() : graficos.luta);
 /** The map as it is drawn now. */
 export const mapa = (): Exclude<Mapa, 'auto'> => (graficos.mapa === 'auto' ? mapaAuto() : graficos.mapa);
 

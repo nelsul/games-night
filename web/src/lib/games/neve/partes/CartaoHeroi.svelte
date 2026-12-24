@@ -13,32 +13,40 @@
 	const jogo = useJogo();
 	const mine = $derived(jogo.can(hero.id));
 	const on = $derived(jogo.current?.id === hero.id && mine);
+	/** Whose turn it is now, and which place in the line the others have. */
+	const turn = $derived(jogo.onTurn(hero.id));
+	const place = $derived(jogo.v.queue.filter((id) => !jogo.hero(id)?.done).indexOf(hero.id));
 	const doing = $derived(hero.roll ? 'rolando' : hero.busy ? hero.busy.name || 'ocupado' : '');
-	const slept = $derived(hero.rested === 'inn' ? 'na cama' : hero.rested === 'vigil' ? 'em vigília' : 'acampou');
+	const slept = $derived(hero.rested === 'inn' ? 'na cama' : hero.rested === 'vigil' ? 'em vigília' : hero.ambush ? 'de tocaia' : 'acampou');
 	const label = $derived(
 		[
 			heroName(hero.id),
 			jogo.person(hero.owner),
+			turn ? 'é a vez' : '',
 			hero.done ? slept : doing || (hero.steps === 1 ? '1 passo' : `${hero.steps} passos`),
 			`${hero.hp} de ${hero.max} de vida`,
 			`${hero.brasa} de ${hero.max_brasa} Brasas`,
+			hero.done ? '' : hero.acted ? 'ação usada' : 'ação livre',
 			...hero.status.map((s) => statusDef(s.id).name)
-		].join(', ')
+		]
+			.filter(Boolean)
+			.join(', ')
 	);
 </script>
 
 <div class="wrap">
-	<button class="card nv-wood" class:on class:done={hero.done} onclick={onpick} aria-pressed={on} aria-label={label}>
+	<button class="card nv-wood" class:on class:turn class:done={hero.done} onclick={onpick} aria-pressed={on} aria-label={label}>
 		<span class="head">
 			<Retrato id={hero.id} size={38} ring={mine ? '#c98f45' : '#6f93b8'} twice={on} />
 			<span class="name"><b>{heroName(hero.id)}</b>
-				<small class="now">{#if hero.done}<Glifo nome="lua" size={12} />{slept}{:else if doing}{doing}{:else}<span class="feet">{#each Array(Math.max(hero.max_steps, hero.steps)) as _, i (i)}<i class:left={i < hero.steps}></i>{/each}</span>{/if}</small>
+				<small class="now">{#if hero.done}<Glifo nome="lua" size={12} />{slept}{:else if doing}{doing}{:else}<span class="feet">{#each Array(Math.max(hero.max_steps, hero.steps)) as _, i (i)}<i class:left={i < hero.steps}></i>{/each}<i class="act" class:left={!hero.acted}></i></span>{/if}</small>
 				{#if !mine}<small class="of">{jogo.person(hero.owner)}</small>{/if}</span>
 		</span>
 		<Vida hp={hero.hp} max={hero.max} small />
 		<span class="low"><Brasas n={hero.brasa} max={hero.max_brasa} sparks={hero.sparks} size={12} /></span>
 		{#if hero.status.length}<span class="st"><Estados list={hero.status} size={12} max={3} /></span>{/if}
 	</button>
+	{#if turn}<span class="flag">é a vez</span>{:else if !hero.done && place > 0}<span class="flag wait">{place + 1}º</span>{/if}
 	{#each jogo.floats.filter((f) => f.key === heroKey(hero.id)) as f (f.id)}<span class="nv-float {f.tone}">{f.text}</span>{/each}
 </div>
 
@@ -86,6 +94,26 @@
 			0 0 14px 2px rgba(255, 190, 96, 0.65),
 			0 8px 14px rgba(20, 12, 9, 0.5);
 	}
+	.card.turn:not(.on) {
+		border-color: #f1d08a;
+	}
+	/* Hanging from the card's foot: whose turn it is, and who comes after. */
+	.flag {
+		position: absolute;
+		left: 8px;
+		bottom: -7px;
+		padding: 0 7px;
+		border-radius: 3px;
+		background: #f1d08a;
+		box-shadow: 0 0 0 1.5px #20140f;
+		color: #2b1f1a;
+		font: 800 12.5px/15px var(--sans);
+		pointer-events: none;
+	}
+	.flag.wait {
+		background: #5a4335;
+		color: #f6e9cd;
+	}
 	.card.done {
 		filter: saturate(0.5) brightness(0.8);
 	}
@@ -104,7 +132,7 @@
 		padding-top: 11px;
 	}
 	b {
-		font: 700 clamp(16.5px, 4.7vw, 20px)/1 var(--nv-serif);
+		font: 700 clamp(15.5px, 4.35vw, 20px)/1 var(--nv-serif);
 		white-space: nowrap;
 		text-shadow: 0 1.5px 0 #140c09;
 	}
@@ -126,6 +154,14 @@
 		background: linear-gradient(135deg, #ffe3a6, #d9943c);
 		box-shadow: 0 0 0 1px #20140f;
 	}
+	/* The turn's one action: round, among the square steps. */
+	.feet .act {
+		margin-left: 3px;
+		border-radius: 50%;
+	}
+	.feet .act.left {
+		background: radial-gradient(circle at 40% 35%, #ffd9b0, #d9622a);
+	}
 	small {
 		display: flex;
 		align-items: center;
@@ -137,7 +173,7 @@
 		overflow: hidden;
 	}
 	/* "acampou" is the longest of them: on a narrow phone it goes without its moon. */
-	@media (max-width: 385px) {
+	@media (max-width: 399px) {
 		.done small:not(.of) :global(svg) {
 			display: none;
 		}

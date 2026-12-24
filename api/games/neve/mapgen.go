@@ -29,14 +29,15 @@ const (
 	KindGate     = "passagem"
 	KindTower    = "torre"
 	KindOmen     = "pressagio"
+	KindBand     = "patrulha" // frozen warriors, walking with the ice
+	KindTrace    = "vestigio" // ground worth searching
 	placeSpacing = 2
 )
 
 // Offer is one thing a market sells.
 type Offer struct {
-	Item  string `json:"item"`
-	Sold  bool   `json:"sold,omitempty"`
-	Extra bool   `json:"extra,omitempty"` // only when Quim is in town
+	Item string `json:"item"`
+	Sold bool   `json:"sold,omitempty"`
 }
 
 // Place is something on the map.
@@ -53,10 +54,22 @@ type Place struct {
 	Offers  []Offer  `json:"offers,omitempty"`
 	Quest   string   `json:"quest,omitempty"` // a village's errand
 	Candle  bool     `json:"candle,omitempty"`
+	Wood    bool     `json:"wood,omitempty"` // it already sent firewood up the mountain
 	Item    string   `json:"item,omitempty"` // in a chest
 	Gold    int      `json:"gold,omitempty"`
-	For     string   `json:"for,omitempty"`  // the errand a group belongs to
-	Home    int      `json:"home,omitempty"` // the region an omen's creature woke in
+	For     string   `json:"for,omitempty"`    // the errand a group belongs to
+	Home    int      `json:"home,omitempty"`   // the region an omen's creature woke in
+	Roams   bool     `json:"roams,omitempty"`  // a group that comes closer when it senses somebody
+	Frozen  bool     `json:"frozen,omitempty"` // a village the ice took
+	Held    bool     `json:"held,omitempty"`   // one that stood, or was lit again
+}
+
+// home is the region that says how strong whoever stands there is.
+func (p *Place) home() int {
+	if p.Kind == KindOmen {
+		return p.Home
+	}
+	return p.At.region()
 }
 
 // Map is the whole board. Only what was revealed leaves the server.
@@ -106,7 +119,7 @@ func (m *Map) add(p Place) *Place {
 // blocks says creatures hold the place: nobody walks past them.
 func (p *Place) blocks() bool {
 	switch p.Kind {
-	case KindGroup, KindGate, KindTower, KindOmen:
+	case KindGroup, KindGate, KindTower, KindOmen, KindBand:
 		return true
 	}
 	return false
@@ -259,7 +272,7 @@ func draw(rng *rand.Rand) (Map, bool) {
 		if r < regions-1 {
 			m.add(Place{Kind: KindGate, At: gates[r], Def: gateIDs[r], Foes: []string{guardians[r]}})
 		} else {
-			m.add(Place{Kind: KindTower, At: gates[r], Def: "torre_do_sino", Foes: []string{"invernia"}})
+			m.add(Place{Kind: KindTower, At: gates[r], Def: "torre_do_sino", Foes: []string{"nuno"}})
 		}
 		order := rng.Perm(len(groups[r]))
 		m.add(Place{Kind: KindGroup, At: gaps[r], Foes: slices.Clone(groups[r][order[0]])})
@@ -278,6 +291,8 @@ func draw(rng *rand.Rand) (Map, bool) {
 		if r == regions-1 {
 			tower := gates[r]
 			m.add(Place{Kind: KindEvent, At: spot(r, 1, func(h Hex) bool { d := dist(h, tower); return d >= 2 && d <= 4 && h.Y > gaps[r].Y }), Def: "ultima_fogueira"})
+			// The cairn everyone who climbed left a torch in: by the road, as it should be.
+			m.add(Place{Kind: KindEvent, At: spot(r, 1, func(h Hex) bool { return toRoad(r, h) <= 1 && h.Y < tower.Y-1 }), Def: "fogueira_da_promessa"})
 		}
 
 		marks := slices.Clone(regionMarks[r])
@@ -290,30 +305,38 @@ func draw(rng *rand.Rand) (Map, bool) {
 				away = max(away, toRoad(r, h))
 			}
 		}
-		farMark := spot(r, placeSpacing, func(h Hex) bool { return toRoad(r, h) >= min(away, 4) })
-		m.add(Place{Kind: KindMark, At: farMark, Def: marks[1]})
-		site := spot(r, placeSpacing, func(h Hex) bool { return toRoad(r, h) >= 1 })
-		m.add(Place{Kind: KindSite, At: site, Def: siteIDs[r]})
+		m.add(Place{Kind: KindMark, At: spot(r, placeSpacing, func(h Hex) bool { return toRoad(r, h) >= min(away, 4) }), Def: marks[1]})
+		m.add(Place{Kind: KindSite, At: spot(r, placeSpacing, func(h Hex) bool { return toRoad(r, h) >= 1 }), Def: siteIDs[r]})
 		m.add(Place{Kind: KindFire, At: spot(r, placeSpacing, func(h Hex) bool { return toRoad(r, h) <= 1 && h.Y > gaps[r].Y-2 })})
 		events := slices.Clone(regionEvents[r])
 		rng.Shuffle(len(events), func(i, j int) { events[i], events[j] = events[j], events[i] })
 		n := 3
 		if r == regions-1 {
-			n = 2 // A Última Fogueira is the third
+			n = 2 // A Última Fogueira and the cairn are there too
 		}
 		for _, e := range events[:n] {
 			m.add(Place{Kind: KindEvent, At: spot(r, 1, func(h Hex) bool { return toRoad(r, h) <= 3 }), Def: e})
 		}
 		chests := 1 + rng.IntN(2)
-		var chest Hex
 		for range chests {
-			chest = spot(r, 1, func(h Hex) bool { return toRoad(r, h) >= 1 })
-			m.add(Place{Kind: KindChest, At: chest, Gold: 15 + rng.IntN(26), Item: drawGear(r, rng)})
+			m.add(Place{Kind: KindChest, At: spot(r, 1, func(h Hex) bool { return toRoad(r, h) >= 1 }), Gold: 15 + rng.IntN(26), Item: drawGear(r, rng)})
 		}
-		// One more group by the road, and two watching what is worth a detour.
-		m.add(Place{Kind: KindGroup, At: spot(r, 1, func(h Hex) bool { return toRoad(r, h) <= 1 && dist(h, town) >= 2 && dist(h, gaps[r]) >= 2 }), Foes: slices.Clone(groups[r][order[1]])})
-		for i, w := range []Hex{farMark, []Hex{site, chest}[rng.IntN(2)]} {
-			m.add(Place{Kind: KindGroup, At: spot(r, 1, func(h Hex) bool { return dist(h, w) == 1 && dist(h, town) >= 2 }), Foes: slices.Clone(groups[r][order[2+i]])})
+		// Down in the valley one more group walks by the road. Higher up, what walks came with the
+		// ice (band).
+		if r < 2 {
+			m.add(Place{Kind: KindGroup, Roams: true, At: spot(r, 1, func(h Hex) bool { return toRoad(r, h) <= 1 && dist(h, town) >= 2 && dist(h, gaps[r]) >= 2 }), Foes: slices.Clone(groups[r][order[1]])})
+		}
+		// Ground worth searching, where there is room left for it.
+		for range traces {
+			var list []Hex
+			for i := r * regRows * Cols; i < (r+1)*regRows*Cols; i++ {
+				if h := hexAt(i); free(h, 1) && !m.narrow(h) {
+					list = append(list, h)
+				}
+			}
+			if len(list) > 0 {
+				m.add(Place{Kind: KindTrace, At: list[rng.IntN(len(list))]})
+			}
 		}
 		if !ok {
 			return m, false
@@ -321,6 +344,9 @@ func draw(rng *rand.Rand) (Map, bool) {
 	}
 	return m, m.check(start)
 }
+
+// traces is how many places worth searching each region has.
+const traces = 4
 
 // Bounds of the shortest way from the first village to the tower, in steps.
 const (
@@ -388,7 +414,7 @@ func drawGear(region int, rng *rand.Rand) string {
 	case region >= 2:
 		rarity = RarityRare
 	}
-	return drawItem(rng, rarity, ItemWeapon, ItemOutfit, ItemTrinket)
+	return drawItem(rng, rarity, gear...)
 }
 
 func drawItem(rng *rand.Rand, rarity string, kinds ...string) string {

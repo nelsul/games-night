@@ -1,63 +1,73 @@
 <script lang="ts">
 	// The shared bag: 16 places. An item opens with what can be done with it now.
 	import Item from '../art/Item.svelte';
-	import { heroName, item } from '../dados';
+	import { broken, heroName, item } from '../dados';
 	import { useJogo } from '../jogo.svelte';
+	import type { Thing } from '../types';
 	import CartaoItem from './CartaoItem.svelte';
+	import Desgaste from './Desgaste.svelte';
 	import Vestir from './Vestir.svelte';
 
 	const jogo = useJogo();
 	const v = $derived(jogo.v);
-	let at = $state(-1);
-	const open = $derived(at >= 0 ? (v.bag[at] ?? '') : '');
-	const it = $derived(open ? item(open) : null);
+	// By the very thing: somebody else may take or drop others meanwhile.
+	let uid = $state(0);
+	const open = $derived<Thing | undefined>(v.bag.find((t) => t.uid === uid) ?? v.bag.find((t) => !!kind && t.item === kind));
+	/** Of a pile, any of them will do once the one that was picked is used. */
+	let kind = $state('');
+	const it = $derived(open ? item(open.item) : null);
+	/** Things to wear first, the best on top; then what is used, what smiths want, and errands. */
+	const order = ['arma', 'escudo', 'traje', 'acessorio', 'consumivel', 'material', 'carga'];
+	const ranks = ['reliquia', 'raro', 'bom', 'comum', 'inicial'];
+	const piles = (t: Thing) => ['consumivel', 'material'].includes(item(t.item).kind);
+	const count = (t: Thing) => (piles(t) ? v.bag.filter((o) => o.item === t.item).length : 1);
+	/** One of each pile: what is used and what beasts leave take one place for each kind. */
+	const bag = $derived(
+		v.bag.filter((t, i) => !piles(t) || v.bag.findIndex((o) => o.item === t.item) === i).toSorted((a, b) => {
+			const [x, y] = [item(a.item), item(b.item)];
+			return order.indexOf(x.kind) - order.indexOf(y.kind) || ranks.indexOf(x.rarity) - ranks.indexOf(y.rarity) || x.name.localeCompare(y.name) || b.dur - a.dur;
+		})
+	);
 	const relic = $derived(it?.rarity === 'reliquia' || it?.kind === 'carga');
 	const road = $derived(v.phase === 'estrada');
 	const actor = $derived(jogo.current);
-	const wearable = $derived(it && ['arma', 'traje', 'acessorio'].includes(it.kind));
+	const wearable = $derived(it && ['arma', 'escudo', 'traje', 'acessorio'].includes(it.kind));
 	let sure = $state(false);
 
-	// Somebody else may take or drop things meanwhile: what is open stays open while it is
-	// still in the bag, wherever it went.
-	let was = '';
-	let had = 0;
-	$effect(() => {
-		const n = v.bag.filter((id) => id === was).length;
-		if (was && open !== was) at = n && n >= had ? v.bag.indexOf(was) : -1;
-		was = at >= 0 ? (v.bag[at] ?? '') : '';
-		had = v.bag.filter((id) => id === was).length;
-	});
-	function pick(i: number) {
-		was = '';
-		at = at === i ? -1 : i;
+	function pick(t: Thing) {
+		uid = open?.uid === t.uid ? 0 : t.uid;
+		kind = uid && piles(t) ? t.item : '';
 		sure = false;
 	}
-	const use = (ally?: string) => jogo.act({ type: 'use', hero: actor?.id, item: open, ally });
-	const wear = (hero: string, index: number) => jogo.act({ type: 'equip', hero, item: open, index });
+	const use = (ally?: string) => jogo.act({ type: 'use', hero: actor?.id, item: open!.item, ally });
+	async function wear(hero: string, index: number) {
+		const what = open!;
+		if (await jogo.act({ type: 'equip', hero, uid: what.uid, index })) jogo.toast(`${heroName(hero)} agora usa: ${item(what.item).name}.`, 'bom');
+	}
 	async function drop() {
 		if (!sure) {
 			sure = true;
 			return;
 		}
-		await jogo.act({ type: 'drop', hero: actor?.id, item: open });
+		await jogo.act({ type: 'drop', hero: actor?.id, uid: open!.uid });
 	}
 </script>
 
-<p class="nv-muted">{v.bag.length > v.bag_size ? `${v.bag.length} coisas onde cabem ${v.bag_size}: sem comprar nem guardar mais até sobrar lugar.` : `${v.bag.length} de ${v.bag_size} lugares.`}{road ? '' : ' Fora da estrada, só dá para olhar.'}</p>
+<p class="nv-muted">{v.bag_used > v.bag_size ? `${v.bag_used} lugares tomados onde cabem ${v.bag_size}: sem comprar nem guardar mais até sobrar lugar.` : `${v.bag_used} de ${v.bag_size} lugares.`}{road ? '' : ' Fora da estrada, só dá para olhar.'}</p>
 <div class="grid">
-	{#each Array(Math.max(v.bag_size, v.bag.length)) as _, i (i)}
-		{@const id = v.bag[i]}
-		{#if id}
-			<button class="cell {item(id).rarity}" class:on={at === i} onclick={() => pick(i)} aria-label={item(id).name}><Item id={id} size={30} /></button>
-		{:else}<span class="cell empty" aria-hidden="true"></span>{/if}
+	{#each bag as t (t.uid)}
+		<button class="cell {item(t.item).rarity}" class:on={open?.uid === t.uid || (!!open && piles(t) && open.item === t.item)} class:gone={broken(t)} onclick={() => pick(t)} aria-label="{item(t.item).name}{broken(t) ? ', quebrado' : ''}"><Item id={t.item} size={30} />{#if t.max}<span class="wear"><Desgaste thing={t} /></span>{/if}{#if count(t) > 1}<i>{count(t)}</i>{/if}</button>
 	{/each}
+	{#each Array(Math.max(0, v.bag_size - v.bag_used)) as _, i (i)}<span class="cell empty" aria-hidden="true"></span>{/each}
 </div>
 {#if open && it}
 	<div class="nv-card" {@attach (n) => n.scrollIntoView({ block: 'nearest' })}>
-		<CartaoItem id={open} />
+		<CartaoItem id={open.item} thing={open} />
 		{#if road && actor}
 			{#if wearable}
-				<Vestir id={open} heroes={jogo.controlled} off={(h) => jogo.locked || !!h.roll} onwear={(h, i) => wear(h.id, i)} />
+				<Vestir id={open.item} heroes={jogo.controlled} off={(h) => jogo.locked || !!h.roll} onwear={(h, i) => wear(h.id, i)} />
+			{:else if open.item === 'kit_de_reparo'}
+				<p class="nv-muted">Serve no turno de cada herói: é uma das ações, no botão da fogueira.</p>
 			{:else if it.kind === 'consumivel' && it.where !== 'combate'}
 				<div class="acts">
 					{#if it.aim === 'aliado'}
@@ -93,6 +103,28 @@
 		background: radial-gradient(circle at 50% 35%, #fffaf0, #e2d0a8);
 		box-shadow: inset 0 0 0 1.5px rgba(43, 31, 26, 0.55), 0 2px 0 rgba(120, 88, 44, 0.5);
 		padding: 0;
+	}
+	.cell {
+		position: relative;
+	}
+	.cell i {
+		position: absolute;
+		right: -5px;
+		bottom: -5px;
+		min-width: 21px;
+		padding: 0 4px;
+		border-radius: 11px;
+		background: #2b1f1a;
+		box-shadow: 0 0 0 1.5px #b98a42;
+		color: #f6e9cd;
+		font: 800 13px/20px var(--sans);
+	}
+	.cell.gone :global(img) {
+		filter: grayscale(1) opacity(0.6);
+	}
+	.wear {
+		position: absolute;
+		inset: auto 5px 3px;
 	}
 	.cell.empty {
 		border: 2px solid #c6ad7d;

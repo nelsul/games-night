@@ -5,15 +5,24 @@ import (
 	"slices"
 )
 
+// Folk is somebody who lives in a village, and what they say.
+type Folk struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Line string `json:"line"`
+	// What they say once the village stood, or was lit again.
+	After string `json:"after,omitempty"`
+}
+
 // TownDef is one of the four villages.
 type TownDef struct {
 	ID     string
 	Name   string
-	Folk   string // who lives there
-	Line   string
+	Folks  []Folk // the first one is who receives the company
 	Chapel bool
-	Forge  int // price of its work; 0 when there is none
-	// Its market besides bread and tea: consumables, then gear by rarity.
+	Forge  int    // price of making something better; 0 when nobody there knows how
+	Smith  string // who mends what is worn, in every village
+	// Its market besides bread, tea and a repair kit: consumables, then gear by rarity.
 	Uses int
 	Gear []string
 }
@@ -21,17 +30,38 @@ type TownDef struct {
 var townIDs = [regions]string{"trigal_de_baixo", "carvoaria", "porto_bruma", "refugio_do_passo"}
 
 var townDefs = map[string]*TownDef{
-	"trigal_de_baixo": {ID: "trigal_de_baixo", Name: "Trigal-de-Baixo", Folk: "Vó Alda", Chapel: true, Uses: 2, Gear: []string{RarityCommon},
-		Line: "O sino fica no fim da estrada. A estrada vocês já conhecem: é só não parar de andar. Mas parem um pouco, de vez em quando."},
-	"carvoaria": {ID: "carvoaria", Name: "Carvoaria", Folk: "Mestre Ferrão", Forge: 30, Uses: 2, Gear: []string{RarityCommon, RarityGood},
-		Line: "Um tal de Baltazar deixou uma espada aqui pra consertar. Faz sessenta anos. Falta o minério da Gruta das Raízes. Eu espero."},
-	"porto_bruma": {ID: "porto_bruma", Name: "Porto-Bruma", Folk: "Irmã Garça", Chapel: true, Uses: 2, Gear: []string{RarityGood, RarityGood},
-		Line: "Acendo a lanterna do cais toda noite. Às vezes ninguém chega. Aí eu acendo no dia seguinte."},
-	"refugio_do_passo": {ID: "refugio_do_passo", Name: "Refúgio do Passo", Folk: "Oto, o último guarda", Chapel: true, Forge: 50, Uses: 2, Gear: []string{RarityGood, RarityRare},
-		Line: "Conto os dias na parede. Tem riscos aqui que não são meus. São de quem esperou vocês antes de mim."},
+	"trigal_de_baixo": {ID: "trigal_de_baixo", Name: "Trigal-de-Baixo", Chapel: true, Uses: 2, Gear: []string{RarityCommon}, Smith: "Bento",
+		Folks: []Folk{
+			{ID: "alda", Name: "Vó Alda", Line: "O sino fica no fim da estrada. É não parar de andar, e parar um pouco de vez em quando. Se virem um fogo aceso lá em cima, não apaguem. Depois eu explico."},
+			{ID: "bento", Name: "Bento, o padeiro", Line: "Conserto panela, enxada e espada. O pão é melhor, mas o pão vocês comem."},
+			{ID: "dalia", Name: "Dália, a sineira", Line: "Sino que não toca enferruja. Gente também. A vó sabe mais do que contou, viu?"},
+		}},
+	"carvoaria": {ID: "carvoaria", Name: "Carvoaria", Forge: 30, Uses: 2, Gear: []string{RarityCommon, RarityGood}, Smith: "Mestre Ferrão",
+		Folks: []Folk{
+			{ID: "ferrao", Name: "Mestre Ferrão", Line: "Um tal de Baltazar deixou uma espada aqui pra consertar. Faz sessenta anos. Falta o minério da Gruta das Raízes. Eu espero.",
+				After: "A forja está acesa por causa de vocês. Nunca me deu tanto orgulho."},
+			{ID: "coruja", Name: "Coruja, a batedora", Line: "Os de gelo andam em dupla. Um na frente, um atrás. Se der, derrubem o de trás primeiro.",
+				After: "Eu vi primeiro. Vi vocês segurando a rua inteira."},
+		}},
+	"porto_bruma": {ID: "porto_bruma", Name: "Porto-Bruma", Chapel: true, Uses: 2, Gear: []string{RarityGood, RarityGood}, Smith: "Quim",
+		Folks: []Folk{
+			{ID: "garca", Name: "Irmã Garça", Line: "Acendo a lanterna do cais toda noite. Às vezes ninguém chega. Aí eu acendo no dia seguinte.",
+				After: "A lanterna não apagou nem quando o cais congelou. Vocês viram?"},
+			{ID: "quim", Name: "Quim, o mascate", Line: "Vendo, compro e conserto. Se quebrou na minha mão, já veio quebrado.",
+				After: "Para quem segurou esta vila eu faço preço de parente. Dos que eu gosto."},
+		}},
+	"refugio_do_passo": {ID: "refugio_do_passo", Name: "Refúgio do Passo", Chapel: true, Forge: 50, Uses: 2, Gear: []string{RarityGood, RarityRare}, Smith: "Oto",
+		Folks: []Folk{
+			{ID: "oto", Name: "Oto, o último guarda", Line: "Conto os dias na parede. Tem riscos aqui que não são meus. São de quem esperou vocês antes de mim.",
+				After: "A porta aguentou. Os riscos da parede também."},
+			{ID: "isolda", Name: "Isolda, a andarilha", Line: "Estrada boa é a que tem volta. Dos cinco que subiram esta aqui, voltaram quatro. A Alda nunca quis contar por quê.",
+				After: "Andei por todo o vale e nunca tinha parado para segurar uma vila."},
+			{ID: "anselmo", Name: "Anselmo, o aprendiz", Line: "Li tudo o que há sobre a Invernia. São onze livros, e nenhum pergunta o nome dela.",
+				After: "Esta noite sonhei com uma fila de tochas. Anotei antes de esquecer."},
+		}},
 }
 
-// stock fills a village's market. The last offer is for when Quim is in town.
+// stock fills a village's market.
 func (s *State) stock(p *Place, rng *rand.Rand) {
 	def := townDefs[p.Def]
 	seen := map[string]bool{"pao_de_viagem": true, "cha_de_casca": true}
@@ -54,36 +84,40 @@ func (s *State) stock(p *Place, rng *rand.Rand) {
 		}
 		p.Offers = append(p.Offers, Offer{Item: id})
 	}
-	kinds := []string{ItemWeapon, ItemOutfit, ItemTrinket}
+	kinds := gear
 	if p.Def == townIDs[0] {
-		kinds = kinds[:2]
+		kinds = gear[:3]
 	}
 	for _, r := range def.Gear {
 		p.Offers = append(p.Offers, Offer{Item: draw(r, kinds...)})
 	}
-	p.Offers = append(p.Offers, Offer{Item: draw(def.Gear[len(def.Gear)-1], ItemWeapon, ItemOutfit, ItemTrinket), Extra: true})
 }
 
-// quimIn says Quim is in the village, with everything that brings.
-func (s *State) quimIn(p *Place) bool {
-	h := s.hero(Quim)
-	return h != nil && h.At == p.At
-}
+// always is what every market has.
+var always = []string{"pao_de_viagem", "cha_de_casca", "kit_de_reparo"}
 
 func (s *State) price(p *Place, n int) int {
 	if s.omen("fome_de_inverno") {
 		n = (n*3 + 1) / 2
 	}
-	if s.quimIn(p) {
-		n = (n*4 + 2) / 5
+	if p.Held {
+		n = (n*4 + 2) / 5 // they don't forget who stood in their streets
 	}
 	return n
 }
 
-func (s *State) worth(p *Place, id string) int {
-	n := item(baseID(id)).Price
-	if s.quimIn(p) {
-		return n / 2
+// worth is what a village gives for a thing: less, the more it is worn.
+func (s *State) worth(t *Thing) int {
+	it := t.def()
+	n := it.Price
+	if b := item(baseID(t.Item)); b != nil {
+		n = b.Price
+	}
+	if it.Kind == ItemStuff {
+		return n / 3
+	}
+	if t.Max > 0 {
+		n = n * (t.Max + 3*t.Dur) / (4 * t.Max)
 	}
 	return n / 4
 }
@@ -94,6 +128,8 @@ const (
 	blessPrice = 10
 
 	soupLife = 10
+
+	woodPrice = 180 // a cartload of firewood for the top of the mountain
 )
 
 // candlePrices is what the chapels ask for the first candle, the second and the third.
@@ -126,6 +162,9 @@ func (s *State) town(h *Hero, a Action, rng *rand.Rand) error {
 		return ruleErr("%s não está numa vila.", h.name())
 	}
 	def := townDefs[p.Def]
+	if p.Frozen {
+		return s.free(h, p, a, rng)
+	}
 	switch a.Do {
 	case "inn":
 		list := []*Hero{h}
@@ -154,7 +193,9 @@ func (s *State) town(h *Hero, a Action, rng *rand.Rand) error {
 			s.addBrasa(o, o.maxBrasa())
 			o.Rested, o.Done, o.Busy = "inn", true, nil
 		}
-		s.dusk(rng)
+		if !s.pass() {
+			s.dusk(rng)
+		}
 		return nil
 	case "soup":
 		if h.HP >= h.maxHP() {
@@ -191,14 +232,24 @@ func (s *State) town(h *Hero, a Action, rng *rand.Rand) error {
 		s.Candles++
 		s.emit(Event{Type: EvCandle, Amount: s.Candles})
 		return nil
+	case "wood":
+		if p.Wood || p.Def == townIDs[0] {
+			return ruleErr("Daqui não sai mais lenha.")
+		}
+		if err := s.pay(s.price(p, woodPrice)); err != nil {
+			return err
+		}
+		p.Wood = true
+		s.Hold++
+		s.emit(Event{Type: EvWood, Text: def.Name})
+		s.note("%s mandou uma carroça de lenha para o alto. Fazia muito tempo que isso não acontecia.", def.Name)
+		return nil
 	case "buy":
-		if len(s.Bag) >= BagSize {
+		if s.full(&Thing{Item: a.Item}) {
 			return ruleErr("O alforje está cheio.")
 		}
-		if a.Item != "pao_de_viagem" && a.Item != "cha_de_casca" {
-			i := slices.IndexFunc(p.Offers, func(o Offer) bool {
-				return o.Item == a.Item && !o.Sold && (!o.Extra || s.quimIn(p))
-			})
+		if !slices.Contains(always, a.Item) {
+			i := slices.IndexFunc(p.Offers, func(o Offer) bool { return o.Item == a.Item && !o.Sold })
 			if i < 0 {
 				return ruleErr("Isso não está à venda aqui.")
 			}
@@ -210,31 +261,78 @@ func (s *State) town(h *Hero, a Action, rng *rand.Rand) error {
 		s.give(a.Item)
 		return nil
 	case "sell":
-		it := item(a.Item)
-		if it == nil || s.worth(p, a.Item) == 0 {
-			return ruleErr("Ninguém aqui compra isso.")
+		i := s.inBag(a.UID)
+		if i < 0 {
+			i = s.ofKind(a.Item)
 		}
-		if !s.takeItem(a.Item) {
+		if i < 0 {
 			return ruleErr("Isso não está no alforje.")
 		}
-		n := s.worth(p, a.Item)
+		n := s.worth(s.Bag[i])
+		if n == 0 || keeps(s.Bag[i].Item) {
+			return ruleErr("Ninguém aqui compra isso.")
+		}
+		s.take(i)
 		s.Purse += n
 		s.emit(Event{Type: EvGold, Amount: n})
+		return nil
+	case "mend":
+		list := s.mendable()
+		if a.All && a.Option == "uso" {
+			// Only what somebody is wearing: what waits in the bag may be on its way to the market.
+			list = slices.DeleteFunc(list, func(t *Thing) bool { return s.inBag(t.UID) >= 0 })
+		}
+		if !a.All {
+			t := s.find(a.UID)
+			if t == nil || !slices.Contains(list, t) {
+				return ruleErr("Isso não precisa de conserto.")
+			}
+			list = []*Thing{t}
+		}
+		cost := 0
+		for _, t := range list {
+			cost += s.mendPrice(p, t)
+		}
+		if cost == 0 {
+			return ruleErr("Está tudo inteiro.")
+		}
+		if err := s.pay(cost); err != nil {
+			return err
+		}
+		for _, t := range list {
+			t.Dur = t.Max
+		}
+		s.emit(Event{Type: EvMend, Hero: h.ID, Item: list[0].Item, Amount: list[0].Dur})
 		return nil
 	case "forge":
 		if def.Forge == 0 {
 			return ruleErr("Aqui não há forja.")
 		}
-		if item(h.Weapon).Plus {
-			return ruleErr("Essa arma já passou pela forja.")
+		t := h.Weapon
+		if a.UID != 0 {
+			t = s.find(a.UID)
 		}
+		if t == nil || t.Max == 0 {
+			return ruleErr("Escolha uma arma, um escudo ou um traje.")
+		}
+		if t.def().Plus {
+			return ruleErr("Isso já passou pela forja.")
+		}
+		cost, spent := s.forgePrice(p, t)
 		if s.Flags[flagBronze] > 0 {
 			delete(s.Flags, flagBronze)
-		} else if err := s.pay(s.price(p, def.Forge)); err != nil {
+			spent = ""
+		} else if err := s.pay(cost); err != nil {
 			return err
 		}
-		h.Weapon += "+"
-		s.emit(Event{Type: EvItem, Hero: h.ID, Item: h.Weapon})
+		if spent != "" {
+			s.takeItem(spent)
+		}
+		was := t.Max
+		t.Item += "+"
+		t.Max = t.def().Dur
+		t.Dur = min(t.Dur+t.Max-was, t.Max)
+		s.emit(Event{Type: EvItem, Hero: h.ID, Item: t.Item})
 		return nil
 	case "quest":
 		if p.Quest == "" {
@@ -255,6 +353,31 @@ func (s *State) town(h *Hero, a Action, rng *rand.Rand) error {
 		return s.relic(p)
 	}
 	return ruleErr("Ação inválida.")
+}
+
+// forgePrice is what a smith asks to make a thing better: what the company brought from the
+// beasts pays for part of it, the best of it first.
+func (s *State) forgePrice(p *Place, t *Thing) (gold int, spent string) {
+	gold = s.price(p, townDefs[p.Def].Forge)
+	best := 0
+	for _, o := range s.Bag {
+		if n := stuff(o.Item, t.def().Kind); n > best {
+			best, spent = n, o.Item
+		}
+	}
+	return max(gold-best, 5), spent
+}
+
+// free is what can be done in a village the ice took: fight whoever stands in it.
+func (s *State) free(h *Hero, p *Place, a Action, rng *rand.Rand) error {
+	if a.Do != "free" {
+		return ruleErr("%s está congelada: ninguém atende.", townDefs[p.Def].Name)
+	}
+	if h.Done || s.Turn != h.ID {
+		return ruleErr("Espere o turno de %s.", h.name())
+	}
+	s.startFight(h, &Fight{Town: p.ID, From: h.At}, p.Foes, p.HP, rng)
+	return nil
 }
 
 // relicHere says which of the Comitiva's things someone in the village is ready to hand over.
@@ -308,7 +431,7 @@ var townQuests = [regions][]string{
 var questDefs = map[string]*QuestDef{
 	"corvos_no_restolho": {ID: "corvos_no_restolho", Name: "Corvos no restolho", Text: "Vencer os corvos marcados no mapa.",
 		Reward: "25 de ouro e uma Pena de Corvo", Foes: []string{"corvo_do_restolho", "corvo_do_restolho", "corvo_do_restolho"}, Gold: 25, Items: []string{"pena_de_corvo"}},
-	"carta_para_a_carvoaria": {ID: "carta_para_a_carvoaria", Name: "Carta para a Carvoaria", Text: "Chegar à Carvoaria com a carta.",
+	"carta_para_a_carvoaria": {ID: "carta_para_a_carvoaria", Name: "Carta para a Carvoaria", Text: "Levar a carta até a Carvoaria, ao norte, no Bosque de Cobre.",
 		Reward: "30 de ouro", Gold: 30},
 	"lobo_de_pelo_claro": {ID: "lobo_de_pelo_claro", Name: "O lobo de pelo claro", Text: "Vencer o lobo marcado no mapa e os dois que andam com ele.",
 		Reward: "40 de ouro e um item bom", Foes: []string{"lobo_claro", "lobo_de_cobre", "lobo_de_cobre"}, Region: 1, Gold: 40, Draw: RarityGood},
@@ -350,6 +473,20 @@ func (s *State) acceptQuest(p *Place, rng *rand.Rand) {
 		q.Place = g.ID
 		s.revealAround(g.At, 1)
 	}
+	// Whoever asks says where it is: that much of the map opens.
+	switch def.ID {
+	case "carta_para_a_carvoaria":
+		q.Place = s.Map.village(1).ID
+	case "lenha_para_o_refugio":
+		q.Place = s.Map.village(3).ID
+	case "luz_para_os_perdidos":
+		if i := slices.IndexFunc(s.Map.Places, func(p Place) bool { return p.Kind == KindFire && p.At.region() == def.Region }); i >= 0 {
+			q.Place = s.Map.Places[i].ID
+		}
+	}
+	if p := s.Map.place(q.Place); p != nil {
+		s.revealAround(p.At, 0)
+	}
 	if def.ID == "lenha_para_o_refugio" {
 		s.give("fardo_de_lenha")
 		s.give("fardo_de_lenha")
@@ -368,11 +505,12 @@ func (s *State) deliver(p *Place, rng *rand.Rand) {
 		if !slices.ContainsFunc(s.Quests, func(q Quest) bool { return q.Def == "lenha_para_o_refugio" && !q.Done }) {
 			return
 		}
-		if s.takeItem("fardo_de_lenha") {
+		if i := s.ofKind("fardo_de_lenha"); i >= 0 {
+			one := s.take(i)
 			if s.takeItem("fardo_de_lenha") {
 				s.questDone("lenha_para_o_refugio", rng)
 			} else {
-				s.Bag = append(s.Bag, "fardo_de_lenha")
+				s.Bag = append(s.Bag, one)
 			}
 		}
 	}
@@ -389,7 +527,7 @@ func (s *State) questDone(id string, rng *rand.Rand) {
 	s.emit(Event{Type: EvGold, Amount: def.Gold})
 	got := slices.Clone(def.Items)
 	if def.Draw != "" {
-		got = append(got, drawItem(rng, def.Draw, ItemWeapon, ItemOutfit, ItemTrinket))
+		got = append(got, drawItem(rng, def.Draw, gear...))
 	}
 	for _, id := range got {
 		s.give(id)

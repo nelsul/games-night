@@ -71,13 +71,20 @@ export class Camera {
 		const free = this.frame.h - this.frame.top - this.frame.bottom;
 		return clamp((free * 0.94) / (this.land.h * this.land.fit * this.land.flat), 0.4, 1);
 	}
+	/** Where it starts: on a phone a little nearer than the whole width, for faces and numbers to be
+	 *  told apart. */
+	get snug() {
+		return this.middle * 2 < 560 ? 1.28 : 1;
+	}
 	get nearest() {
 		return NEAREST;
 	}
 
 	/** Another window, another land: the same place stays in sight. */
 	size(frame: Frame, land: Land) {
+		const first = !this.frame.w;
 		this.frame = frame;
+		if (first) this.k = this.snug;
 		this.land = land;
 		this.k = clamp(this.k, this.farthest, NEAREST);
 		Object.assign(this, this.within(this.x, this.y, this.k));

@@ -22,7 +22,7 @@ var attrNames = [6]string{"Força", "Destreza", "Arcano", "Devoção", "Vigor", 
 
 const (
 	minChance = 5
-	maxChance = 95
+	maxChance = 90
 	// sparksPerBrasa is how many failed rolls it takes to get an ember back.
 	sparksPerBrasa = 4
 )
@@ -186,7 +186,7 @@ func (s *State) enough(h *Hero, r *Roll) (done, but string) {
 	}
 	if ab.helps() {
 		for _, o := range s.standing() {
-			if room := o.maxHP() - o.HP; (ab.All || o.ID == r.Ally) && min(s.mended(o, s.mend(ab, hits)), room) != min(s.mended(o, s.mend(ab, all)), room) {
+			if room := o.maxHP() - o.HP; (ab.All || o.ID == r.Ally) && min(s.mended(o, s.mend(h, ab, hits)), room) != min(s.mended(o, s.mend(h, ab, all)), room) {
 				return "", ""
 			}
 		}
@@ -197,7 +197,7 @@ func (s *State) enough(h *Hero, r *Roll) (done, but string) {
 	} else {
 		done = "Já derruba."
 		for _, e := range s.foesUp() {
-			if ab.All && !reachable(item(h.Weapon), e) || !ab.All && e.ID != r.Target {
+			if ab.All && !s.reachable(h, e) || !ab.All && e.ID != r.Target {
 				continue
 			}
 			now, then := s.blow(h, ab, e, hits, r.Burned > 0, r.Pierce), s.blow(h, ab, e, all, true, r.Pierce)
@@ -212,18 +212,24 @@ func (s *State) enough(h *Hero, r *Roll) (done, but string) {
 				but = "A última Brasa aqui vale uma conquista."
 			}
 		}
+		// Nothing is worth more than the end of the fight.
+		if but == "" && done == "Já derruba." && !slices.ContainsFunc(s.foesUp(), func(e *Foe) bool {
+			return !(ab.All && s.reachable(h, e) || !ab.All && e.ID == r.Target)
+		}) && !slices.ContainsFunc(s.foesUp(), func(e *Foe) bool { return bosses[e.Def] != "" }) {
+			return "Já acaba com a luta.", ""
+		}
 		// What a Perfeito does to a creature that falls anyway is nothing.
 		if p := ab.Perfect; p != nil && (done != "Já derruba." || p.To != "alvo" && p.To != "inimigos") {
 			return "", ""
 		}
 	}
 	if but == "" {
-		// Dália shares a spark when somebody rolls a Perfeito.
+		// A Bardo shares a spark when somebody rolls a Perfeito.
 		for _, o := range s.standing() {
-			if o != h && h.ID == Dalia {
+			if o != h && h.is(ClassBard) {
 				but = "Perfeito: 1 Faísca para cada aliado."
-			} else if o != h && o.ID == Dalia {
-				but = "Perfeito: 1 Faísca para a Dália."
+			} else if o != h && o.is(ClassBard) {
+				but = "Perfeito: 1 Faísca para " + o.name() + "."
 			}
 		}
 	}
@@ -233,9 +239,9 @@ func (s *State) enough(h *Hero, r *Roll) (done, but string) {
 // rolled is the ability of h's weapon that a roll is for.
 func (h *Hero) rolled(r *Roll) *Ability {
 	if r.Ability == "especial" {
-		return &item(h.Weapon).Abilities[1]
+		return &h.arm().Abilities[1]
 	}
-	return &item(h.Weapon).Abilities[0]
+	return &h.arm().Abilities[0]
 }
 
 // reignite spends Brasa on the slots the player chose.

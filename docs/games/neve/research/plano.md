@@ -772,7 +772,7 @@ Tudo o que o plano pedia, de 1 a 11, está no jogo, em um pull request só. O qu
 
 ### Depois dos testes
 
-Seis pessoas de teste, sem saber nada do projeto, jogaram a versão pronta: uma para cada foco (telas, facilidade de uso, jogabilidade, design, história e defeitos), e mais uma no fim, para conferir. O que mudou por causa delas:
+Seis agentes de IA, sem saber nada do projeto, jogaram ou leram a versão pronta: um para cada foco (telas, facilidade de uso, jogabilidade, design, história e defeitos), e mais um no fim, para conferir. O que mudou por causa deles:
 
 - **Voto secreto** no final: antes, o primeiro voto puxava os outros.
 - **Lenha para o alto:** cada vila pode mandar uma carroça, por ouro, e o gelo perde um dia. Dá uso ao ouro que sobrava, e conta de novo a promessa.

@@ -23,17 +23,31 @@ func (l *loaded) Uint64() uint64 {
 	return (l.from+l.n%5)*(math.MaxUint64/100) + 1<<40
 }
 
+// Who the tests put on the road.
+const (
+	Berila   = "tanque"
+	Junco    = "cacador"
+	Nimbo    = "mago"
+	Benedita = "curandeira"
+	Petrucio = "cavaleiro"
+	Sabia    = "barda"
+	Teodora  = "cavaleira"
+	Jatoba   = "besteiro"
+	Jurema   = "feiticeira"
+)
+
 func lucky() *rand.Rand   { return rand.New(&loaded{from: 0}) }
 func unlucky() *rand.Rand { return rand.New(&loaded{from: 95}) }
 
-func onRoad(t *testing.T, heroes ...string) *State {
+// departed is a company that has just left: it is in the middle of the first night's fight.
+func departed(t *testing.T, heroes ...string) *State {
 	t.Helper()
 	s, err := Setup([]string{"ana"}, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(heroes) == 0 {
-		heroes = []string{Bento, Coruja, Anselmo}
+		heroes = []string{Berila, Junco, Nimbo}
 	}
 	for _, h := range heroes {
 		must(t, s, Action{Type: "pick", Hero: h})
@@ -41,6 +55,62 @@ func onRoad(t *testing.T, heroes ...string) *State {
 	must(t, s, Action{Type: "depart"})
 	return s
 }
+
+// onRoad is a company on the morning after, as if the first night had cost and given nothing.
+// The first of them plays first.
+func onRoad(t *testing.T, heroes ...string) *State {
+	t.Helper()
+	s := departed(t, heroes...)
+	s.closeFight()
+	s.clapper()
+	s.take(s.ofKind("broquel_da_alda"))
+	s.Phase, s.Stats, s.Events = PhaseRoad, Stats{}, nil
+	for _, h := range s.Heroes {
+		h.Brasa, h.Sparks = h.def().Brasa, 0
+		for _, t := range []*Thing{h.Weapon, h.Shield, h.Outfit} {
+			if t != nil {
+				t.Dur = t.Max
+			}
+		}
+	}
+	turnOf(s, s.Heroes[0].ID)
+	return s
+}
+
+// turnOf makes it a hero's turn on the road, whatever the order of the day.
+func turnOf(s *State, id string) *Hero {
+	s.Queue = slices.DeleteFunc(s.Queue, func(o string) bool { return o == id })
+	s.Queue = append([]string{id}, s.Queue...)
+	s.Turn = id
+	h := s.hero(id)
+	h.Done, h.Acted = false, false
+	return h
+}
+
+// pack fills the bag with these things and nothing else.
+func pack(s *State, ids ...string) {
+	s.Bag = nil
+	for _, id := range ids {
+		s.Bag = append(s.Bag, s.thing(id))
+	}
+}
+
+// beside clears one of the hexes next to a place, and paves it.
+func beside(s *State, at Hex) Hex {
+	x := at.around()[0]
+	for i := range s.Map.Places {
+		if p := &s.Map.Places[i]; p.At == x {
+			p.At = Hex{0, Rows - 1} // out of the way
+		}
+	}
+	s.Map.Tiles[x.index()] = Road
+	return x
+}
+
+func carries(s *State, id string) bool { return s.ofKind(id) >= 0 }
+
+// arms puts a new weapon in a hero's hands.
+func arms(s *State, h *Hero, id string) { h.Weapon = s.thing(id) }
 
 func act(s *State, a Action, rng *rand.Rand) error {
 	if a.Hero == "" && s.Fight != nil && s.acting() != nil {
@@ -119,8 +189,8 @@ func TestDamageBySlots(t *testing.T) {
 	if mend(heal, 0) != 4 || mend(heal, 1) != 4 || mend(heal, 3) != 13 {
 		t.Error("a cure never gives less than a third")
 	}
-	if clampChance(200) != 95 || clampChance(-3) != 5 {
-		t.Error("chances stay from 5 to 95")
+	if clampChance(200) != maxChance || clampChance(-3) != 5 {
+		t.Error("chances stay from 5 to 90")
 	}
 }
 
@@ -137,7 +207,7 @@ func TestPerfectOdds(t *testing.T) {
 
 func TestRekindle(t *testing.T) {
 	s := onRoad(t)
-	h := s.hero(Bento)
+	h := s.hero(Berila)
 	r := &Roll{Slots: []Slot{{OK: true}, {}, {}}}
 	h.Brasa = 1
 	for _, bad := range [][]int{{0}, {1, 1}, {5}, {1, 2}} {
@@ -152,7 +222,7 @@ func TestRekindle(t *testing.T) {
 
 func TestSparks(t *testing.T) {
 	s := onRoad(t)
-	h := s.hero(Bento)
+	h := s.hero(Berila)
 	h.Brasa = 0
 	for range 4 {
 		s.addSpark(h)
@@ -172,6 +242,7 @@ func TestSparks(t *testing.T) {
 // ---- Heroes and items ----
 
 func TestHeroes(t *testing.T) {
+	byClass, byPeople := map[string]int{}, map[string]int{}
 	for _, d := range heroList {
 		sum := 0
 		for _, a := range d.Attr {
@@ -180,31 +251,52 @@ func TestHeroes(t *testing.T) {
 		if sum != 360 {
 			t.Errorf("%s has %d points, not 360", d.Name, sum)
 		}
-		if item(d.Weapon) == nil || item(d.Outfit) == nil || d.Trinket != "" && item(d.Trinket) == nil {
+		if item(d.Weapon) == nil || item(d.Outfit) == nil || d.Shield != "" && item(d.Shield) == nil {
 			t.Errorf("%s starts with something that doesn't exist", d.Name)
+		}
+		if d.Shield != "" && item(d.Weapon).Hands > 1 {
+			t.Errorf("%s starts with a shield and no hand for it", d.Name)
 		}
 		for _, id := range d.Pack {
 			if item(id) == nil {
 				t.Errorf("%s packs %s", d.Name, id)
 			}
 		}
-		if d.Life != startLife(d.Attr[Vig]) || d.Ending == "" || d.Line == "" || d.About == "" {
+		if d.Life != startLife(d.Attr[Vig]) || d.Line == "" || d.About == "" || d.Endings.Kill == "" || d.Endings.Ring == "" || d.Endings.Name == "" || d.Endings.Lost == "" {
 			t.Errorf("%s is missing something", d.Name)
+		}
+		if classDefs[d.Class] == nil || peopleDefs[d.People] == nil {
+			t.Fatalf("%s is a %s of the %s", d.Name, d.Class, d.People)
+		}
+		byClass[d.Class]++
+		byPeople[d.People]++
+		s := &State{}
+		if h := s.newHero(d, "ana"); !h.natural(h.arm()) || h.Back == classDefs[d.Class].Front {
+			t.Errorf("%s fights with %s, in the back row: %v", d.Name, h.arm().Name, h.Back)
+		}
+	}
+	if len(heroList) != 10 || len(byClass) != len(classList) || len(byPeople) != len(peopleList) {
+		t.Errorf("%v of %v", byClass, byPeople)
+	}
+	// Mages carry one more Brasa, and so do the Valeiros.
+	for id, want := range map[string]int{Berila: 4, Nimbo: 5, Teodora: 5} {
+		if d := heroDefs[id]; d.Hearth != want || d.Brasa != want-2 {
+			t.Errorf("%s starts with %d of %d Brasas", d.Name, d.Brasa, d.Hearth)
 		}
 	}
 }
 
 func TestLevels(t *testing.T) {
-	s := onRoad(t, Bento, Anselmo, Dalia)
-	b, a := s.hero(Bento), s.hero(Anselmo)
+	s := onRoad(t, Berila, Nimbo, Benedita)
+	b, a := s.hero(Berila), s.hero(Nimbo)
 	life, force := b.Life, b.Attr[For]
 	s.gainXP(b, 20)
-	s.gainXP(a, 16)
-	if b.Level != 2 || b.Life != life+5 || b.Attr[For] != force+2 {
-		t.Errorf("Bento at level 2: %+v", b)
+	s.gainXP(a, 20)
+	if b.Level != 2 || b.Life != life+5 || b.Attr[For] != force+1 {
+		t.Errorf("Berila at level 2: %+v", b)
 	}
-	if a.Level != 2 || a.XP != 20 {
-		t.Error("Anselmo learns a quarter faster")
+	if a.Level != 2 || a.Life != a.def().Life+4 || a.XP != 20 {
+		t.Errorf("Nimbo at level 2: %+v", a)
 	}
 	s.gainXP(b, 10000)
 	if b.Level != MaxLevel {
@@ -224,14 +316,30 @@ func TestItems(t *testing.T) {
 					t.Errorf("%s: %+v does nothing", id, ab)
 				}
 			}
-		case ItemUse:
+			if it.Type == "" || it.Hands < 1 || it.Hands > 2 {
+				t.Errorf("%s is a %q for %d hands", id, it.Type, it.Hands)
+			}
+		case ItemUse, ItemStuff:
 			if it.Text == "" || it.Price == 0 {
 				t.Errorf("%s has no text or price", id)
 			}
 		}
+		if wears := it.Kind == ItemWeapon || it.Kind == ItemShield || it.Kind == ItemOutfit; wears != (it.Dur > 0) && it != fists {
+			t.Errorf("%s takes %d before it breaks", id, it.Dur)
+		}
+		if it.Kind == ItemOutfit && (it.Weight == "" || it.Look < 0 || it.Look > 4) {
+			t.Errorf("%s is %q, look %d", id, it.Weight, it.Look)
+		}
 		if it.Plus {
-			if base := item(baseID(id)); it.Abilities[0].Power+it.Abilities[0].Heal != base.Abilities[0].Power+base.Abilities[0].Heal+2 {
+			base := item(baseID(id))
+			if it.Kind == ItemWeapon && it.Abilities[0].Power+it.Abilities[0].Heal != base.Abilities[0].Power+base.Abilities[0].Heal+2 {
 				t.Errorf("%s isn't two points better", id)
+			}
+			if it.Kind != ItemWeapon && it.Armor+it.Resist != base.Armor+base.Resist+1 {
+				t.Errorf("%s isn't one point better", id)
+			}
+			if it.Dur <= base.Dur {
+				t.Errorf("%s doesn't last longer", id)
 			}
 		}
 	}
@@ -242,7 +350,7 @@ func TestItems(t *testing.T) {
 		}
 		return
 	}
-	for _, kind := range []string{ItemWeapon, ItemOutfit, ItemTrinket} {
+	for _, kind := range gear {
 		_, c := price(RarityCommon, kind)
 		gl, gh := price(RarityGood, kind)
 		rl, _ := price(RarityRare, kind)
@@ -250,7 +358,7 @@ func TestItems(t *testing.T) {
 			t.Errorf("%s prices don't follow rarity: common up to %d, good %d to %d, rare from %d", kind, c, gl, gh, rl)
 		}
 	}
-	for _, id := range pool(RarityRelic, ItemWeapon, ItemOutfit, ItemTrinket) {
+	for _, id := range pool(RarityRelic, gear...) {
 		if item(id).Price != 0 {
 			t.Errorf("%s is a relic with a price", id)
 		}
@@ -259,10 +367,13 @@ func TestItems(t *testing.T) {
 
 func TestConsumables(t *testing.T) {
 	for _, id := range pool(RarityCommon, ItemUse) {
+		if id == "kit_de_reparo" {
+			continue // it is for things, not for people: TestKit
+		}
 		for _, fight := range []bool{false, true} {
 			s := onRoad(t)
-			h := s.hero(Bento)
-			s.Bag = []string{id}
+			h := s.hero(Berila)
+			pack(s, id)
 			s.Candles = 1
 			for _, o := range s.Heroes {
 				o.HP, o.Brasa = 5, 0
@@ -272,14 +383,14 @@ func TestConsumables(t *testing.T) {
 				h.At = h.At.around()[0]
 			}
 			if id == "giz_de_runas" {
-				h.Weapon = "ticao_de_baltazar" // chalk is for magic
+				arms(s, h, "ticao_de_baltazar") // chalk is for magic
 			}
 			if fight {
 				brawl(t, s, "javali_ruivo", "javali_ruivo")
-				h = until(t, s, Bento)
+				h = until(t, s, Berila)
 				h.Status = put(h.Status, StExposed, 0, false)
 			}
-			a := Action{Type: "use", Hero: Bento, Item: id, Ally: Bento}
+			a := Action{Type: "use", Hero: Berila, Item: id, Ally: Berila}
 			if fight {
 				a.Type, a.Target = "item", s.Fight.Foes[0].ID
 			}
@@ -293,7 +404,7 @@ func TestConsumables(t *testing.T) {
 			if len(before) == len(after) && string(before) == string(after) {
 				t.Errorf("%s did nothing", id)
 			}
-			if slices.Contains(s.Bag, id) {
+			if carries(s, id) {
 				t.Errorf("%s is still in the bag", id)
 			}
 			switch id {
@@ -320,25 +431,39 @@ func TestConsumables(t *testing.T) {
 
 func TestGear(t *testing.T) {
 	s := onRoad(t)
-	s.Bag = []string{"espada_longa_da_guarda", "capa_de_la", "pingente_de_ambar"}
-	must(t, s, Action{Type: "equip", Hero: Bento, Item: "espada_longa_da_guarda"})
-	must(t, s, Action{Type: "equip", Hero: Bento, Item: "capa_de_la"})
-	must(t, s, Action{Type: "equip", Hero: Bento, Item: "pingente_de_ambar", Index: 1})
-	h := s.hero(Bento)
-	if h.Weapon != "espada_longa_da_guarda" || h.Outfit != "capa_de_la" || h.Trinkets[1] != "pingente_de_ambar" {
+	pack(s, "espada_longa_da_guarda", "capa_de_la", "pingente_de_ambar", "escudo_da_guarda")
+	h := s.hero(Berila)
+	was := h.Weapon.UID
+	must(t, s, Action{Type: "equip", Hero: Berila, UID: s.Bag[s.ofKind("espada_longa_da_guarda")].UID})
+	must(t, s, Action{Type: "equip", Hero: Berila, UID: s.Bag[s.ofKind("capa_de_la")].UID})
+	must(t, s, Action{Type: "equip", Hero: Berila, UID: s.Bag[s.ofKind("escudo_da_guarda")].UID})
+	must(t, s, Action{Type: "equip", Hero: Berila, Item: "pingente_de_ambar", Index: 1})
+	if h.Weapon.Item != "espada_longa_da_guarda" || h.Outfit.Item != "capa_de_la" || h.Shield.Item != "escudo_da_guarda" || h.Trinkets[1].Item != "pingente_de_ambar" {
 		t.Fatalf("%+v", h)
 	}
-	if !slices.Contains(s.Bag, "espada_de_feira") || !slices.Contains(s.Bag, "gibao_acolchoado") {
+	if s.inBag(was) < 0 || !carries(s, "gibao_acolchoado") || !carries(s, "broquel_de_tabua") {
 		t.Fatal("what came off isn't in the bag")
 	}
-	must(t, s, Action{Type: "unequip", Hero: Bento, Do: ItemTrinket, Index: 1})
-	if h.Trinkets[1] != "" || !slices.Contains(s.Bag, "pingente_de_ambar") {
+	must(t, s, Action{Type: "unequip", Hero: Berila, UID: h.Trinkets[1].UID})
+	if h.Trinkets[1] != nil || !carries(s, "pingente_de_ambar") {
 		t.Fatal("the trinket is still on")
 	}
-	refuse(t, s, Action{Type: "unequip", Hero: Bento, Do: ItemWeapon}, "desarmado")
-	refuse(t, s, Action{Type: "equip", Hero: Bento, Item: "ticao_de_baltazar"}, "alforje")
-	s.Bag = append(s.Bag, "arco_de_nuno")
-	refuse(t, s, Action{Type: "drop", Hero: Bento, Item: "arco_de_nuno"}, "larga")
+	must(t, s, Action{Type: "unequip", Hero: Berila, UID: h.Outfit.UID})
+	if h.Outfit != nil {
+		t.Fatal("the coat is still on")
+	}
+	refuse(t, s, Action{Type: "unequip", Hero: Berila, UID: h.Weapon.UID}, "desarmado")
+	refuse(t, s, Action{Type: "unequip", Hero: Berila, UID: 9999}, "nada aí")
+	refuse(t, s, Action{Type: "equip", Hero: Berila, Item: "ticao_de_baltazar"}, "alforje")
+	s.Bag = append(s.Bag, s.thing("arco_de_nuno"))
+	refuse(t, s, Action{Type: "drop", Hero: Berila, Item: "arco_de_nuno"}, "larga")
+	// Two swords of a kind are two things: the one that is asked for is the one that goes.
+	pack(s, "espada_de_feira", "espada_de_feira")
+	s.Bag[1].Dur = 3
+	must(t, s, Action{Type: "drop", Hero: Berila, UID: s.Bag[1].UID})
+	if len(s.Bag) != 1 || s.Bag[0].Dur != s.Bag[0].Max {
+		t.Errorf("the wrong sword went: %+v", s.Bag[0])
+	}
 }
 
 // ---- Fights ----
@@ -356,23 +481,22 @@ func TestWhoJoins(t *testing.T) {
 func TestAmbush(t *testing.T) {
 	for _, good := range []bool{true, false} {
 		s := onRoad(t)
-		h := s.hero(Coruja)
+		h := turnOf(s, Junco)
 		for _, o := range s.Heroes {
 			o.Brasa = 0
 		}
-		g := s.Map.add(Place{Kind: KindGroup, At: h.At.around()[0], Foes: []string{"javali_ruivo"}})
-		s.Map.Tiles[g.At.index()] = Road
+		g := s.Map.add(Place{Kind: KindGroup, At: beside(s, h.At), Foes: []string{"javali_ruivo"}})
 		from := h.At
-		must(t, s, Action{Type: "move", Hero: Coruja, X: g.At.X, Y: g.At.Y})
+		must(t, s, Action{Type: "move", Hero: Junco, X: g.At.X, Y: g.At.Y})
 		if s.Phase != PhaseMeet || s.Meeting.From != from {
 			t.Fatalf("no meeting: %+v", s.Meeting)
 		}
-		refuse(t, s, Action{Type: "engage", Hero: Bento, How: "fight"}, "Coruja")
+		refuse(t, s, Action{Type: "engage", Hero: Berila, How: "fight"}, "Junco")
 		rng := unlucky()
 		if good {
 			rng = lucky()
 		}
-		must(t, s, Action{Type: "engage", Hero: Coruja, How: "ambush"}, rng)
+		must(t, s, Action{Type: "engage", Hero: Junco, How: "ambush"}, rng)
 		if s.Phase != PhaseFight || (s.Fight.First == "herois") != good || good && s.Fight.Order[0].Hero == "" || !good && s.Fight.Order[0].Foe == 0 {
 			t.Fatalf("ambush worked %v: %+v", good, s.Fight.Order)
 		}
@@ -381,12 +505,11 @@ func TestAmbush(t *testing.T) {
 
 func TestRetreatFromMeeting(t *testing.T) {
 	s := onRoad(t)
-	h := s.hero(Bento)
+	h := s.hero(Berila)
 	from := h.At
-	g := s.Map.add(Place{Kind: KindGroup, At: from.around()[0], Foes: []string{"javali_ruivo"}})
-	s.Map.Tiles[g.At.index()] = Road
-	must(t, s, Action{Type: "move", Hero: Bento, X: g.At.X, Y: g.At.Y})
-	must(t, s, Action{Type: "engage", Hero: Bento, How: "retreat"})
+	g := s.Map.add(Place{Kind: KindGroup, At: beside(s, from), Foes: []string{"javali_ruivo"}})
+	must(t, s, Action{Type: "move", Hero: Berila, X: g.At.X, Y: g.At.Y})
+	must(t, s, Action{Type: "engage", Hero: Berila, How: "retreat"})
 	if s.Phase != PhaseRoad || h.At != from || h.Steps != 0 {
 		t.Fatalf("retreat: %+v", h)
 	}
@@ -434,17 +557,17 @@ func TestStatuses(t *testing.T) {
 	}
 	s := onRoad(t)
 	brawl(t, s, "javali_ruivo")
-	h := until(t, s, Bento)
-	base := s.odds(h, &item(h.Weapon).Abilities[0], nil, false)
+	h := until(t, s, Berila)
+	base := s.odds(h, &h.arm().Abilities[0], nil, false)
 	for id, d := range map[string]int{StInspired: 10, StRattled: -10, StSlow: -10} {
 		h.Status = put(nil, id, 0, false)
 		s.Fight.Boost = false
-		if got := s.odds(h, &item(h.Weapon).Abilities[0], nil, false); got-clampChance(base-20+d) > 1 && got-(base+d) != 0 {
+		if got := s.odds(h, &h.arm().Abilities[0], nil, false); got-clampChance(base-20+d) > 1 && got-(base+d) != 0 {
 			t.Errorf("%s changes the chance from %d to %d", id, base, got)
 		}
 	}
 	e := s.Fight.Foes[0]
-	ab := &item(h.Weapon).Abilities[0]
+	ab := &h.arm().Abilities[0]
 	h.Status = nil
 	plain := s.blow(h, ab, e, 3, false, false)
 	h.Status = put(nil, StWeak, 0, false)
@@ -471,33 +594,35 @@ func TestStatuses(t *testing.T) {
 		t.Error("a stunned hero acted")
 	}
 	h.Status = put(nil, StMuted, 0, false)
-	refuse(t, s, Action{Type: "class", Hero: Bento, Ally: Coruja}, "calado")
+	refuse(t, s, Action{Type: "class", Hero: Berila, Ally: Junco}, "calado")
 }
 
 func TestInterpose(t *testing.T) {
-	s := onRoad(t)
+	s := onRoad(t, Berila, Petrucio, Nimbo)
 	brawl(t, s, "javali_ruivo")
-	until(t, s, Bento)
+	until(t, s, Berila)
 	e := s.Fight.Foes[0]
-	e.Target = Coruja
-	must(t, s, Action{Type: "class", Hero: Bento, Ally: Coruja}, unlucky())
+	e.Move, e.Target = 1, Petrucio
+	must(t, s, Action{Type: "class", Hero: Berila}, unlucky())
 	if !has(s, EvCover, nil) {
 		t.Fatal("nobody covers anyone")
 	}
-	s.Fight.Cover = Cover{By: Bento, For: Coruja}
-	e.Target = Coruja
-	if s.victim(e).ID != Bento {
-		t.Fatal("the blow doesn't land on Bento")
+	s.Fight.Cover = Cover{By: Berila}
+	for _, id := range []string{Petrucio, Berila} {
+		e.Move, e.Target = 1, id
+		if s.victim(e).ID != Berila {
+			t.Fatalf("the blow meant for %s doesn't land on Berila", id)
+		}
 	}
 }
 
 func TestStubborn(t *testing.T) {
 	s := onRoad(t)
 	brawl(t, s, "javali_ruivo")
-	h := s.hero(Bento)
+	h := s.hero(Berila)
 	s.hurt(h, 500, Event{Type: EvHit})
 	if h.HP != 1 {
-		t.Fatalf("Bento has %d", h.HP)
+		t.Fatalf("Berila has %d", h.HP)
 	}
 	s.hurt(h, 500, Event{Type: EvHit})
 	if h.HP != 0 {
@@ -506,73 +631,85 @@ func TestStubborn(t *testing.T) {
 }
 
 func TestClasses(t *testing.T) {
-	// Isolda's blow ignores armor; Coruja's failures roll again; Anselmo's next spell is
-	// Perfect; Dália cures without rolling; Quim still acts after using something.
-	s := onRoad(t, Isolda, Coruja, Anselmo)
+	// A Cavaleiro's blow ignores armor; a Caçador's failures roll again; a Mago's next spell is
+	// Perfect; a Curandeiro cures without rolling; a Bardo lifts everyone.
+	s := onRoad(t, Petrucio, Junco, Nimbo)
+	arms(s, s.hero(Petrucio), "alfanje_gasto")
 	brawl(t, s, "cavaleiro_afogado", "cavaleiro_afogado")
-	h := until(t, s, Isolda)
+	h := until(t, s, Petrucio)
 	e := s.Fight.Foes[0]
-	ab := &item(h.Weapon).Abilities[0]
+	ab := &h.arm().Abilities[0]
 	want := e.HP - s.blow(h, ab, e, 3, false, true)
 	if s.blow(h, ab, e, 3, false, true) <= s.blow(h, ab, e, 3, false, false) {
 		t.Fatal("armor still counts")
 	}
 	must(t, s, Action{Type: "class", Target: e.ID}, lucky())
 	if e.HP != want {
-		t.Errorf("Isolda left it with %d, want %d", e.HP, want)
+		t.Errorf("Petrúcio left it with %d, want %d", e.HP, want)
 	}
-	h = until(t, s, Anselmo)
+	until(t, s, Nimbo)
 	must(t, s, Action{Type: "class"}, unlucky())
-	if !s.Fight.Ready {
-		t.Fatal("Anselmo prepared nothing")
+	if !s.Fight.Ready[Nimbo] {
+		t.Fatal("Nimbo prepared nothing")
 	}
-	h = until(t, s, Anselmo)
+	h = until(t, s, Nimbo)
 	h.HP = h.maxHP()
 	s.Events = nil
 	must(t, s, Action{Type: "ability", Ability: "basica", Target: s.foesUp()[0].ID}, unlucky())
-	if !has(s, EvRoll, func(e Event) bool { return e.Hero == Anselmo && e.Perfect }) {
+	if !has(s, EvRoll, func(e Event) bool { return e.Hero == Nimbo && e.Perfect }) || s.Fight.Ready[Nimbo] {
 		t.Error("the prepared spell wasn't Perfect")
 	}
-	refuse(t, s, Action{Type: "class", Hero: until(t, s, Anselmo).ID}, "já foi usada")
+	refuse(t, s, Action{Type: "class", Hero: until(t, s, Nimbo).ID}, "já foi usada")
 
-	s = onRoad(t, Dalia, Quim, Bento)
+	s = onRoad(t, Benedita, Sabia, Berila)
 	brawl(t, s, "cavaleiro_afogado")
 	for _, o := range s.Heroes {
 		o.HP = 10
 	}
-	until(t, s, Dalia)
-	hp := s.hero(Bento).HP
+	until(t, s, Benedita)
+	hp := s.hero(Berila).HP
+	s.hero(Berila).Status = put(nil, StWeak, 0, false)
 	s.Events = nil
 	must(t, s, Action{Type: "class"}, unlucky())
-	if !has(s, EvHeal, func(e Event) bool { return e.Hero == Bento && e.HP == hp+5 }) {
-		t.Error("Dália's bell didn't cure 5")
+	// 4 and her level, and 15% more from her hands.
+	if !has(s, EvHeal, func(e Event) bool { return e.Hero == Berila && e.HP == hp+6 }) || hasStatus(s.hero(Berila).Status, StWeak) {
+		t.Error("Benedita didn't cure 6, or left them weak")
 	}
-	h = until(t, s, Quim)
-	s.Bag = []string{"pao_de_viagem"}
-	must(t, s, Action{Type: "class", Item: "pao_de_viagem", Ally: Quim})
-	if s.acting() != h {
-		t.Error("Quim lost the turn")
+	until(t, s, Sabia)
+	for _, o := range s.Heroes {
+		o.Sparks = 0
+	}
+	s.Events = nil
+	must(t, s, Action{Type: "class"}, unlucky())
+	for _, o := range s.Heroes {
+		if !has(s, EvStatus, func(e Event) bool { return e.Hero == o.ID && e.Status == StInspired }) || !has(s, EvSpark, func(e Event) bool { return e.Hero == o.ID }) {
+			t.Errorf("Sabiá's chorus did nothing for %s", o.ID)
+		}
+	}
+	// And she still has her turn, but not another chorus.
+	refuse(t, s, Action{Type: "class", Hero: Sabia}, "já foi usada")
+	if h := s.acting(); h == nil || h.ID != Sabia {
+		t.Error("the chorus took her turn")
 	}
 }
 
 func TestFlee(t *testing.T) {
 	s := onRoad(t)
-	h := s.hero(Bento)
+	h := s.hero(Berila)
 	from := h.At
-	g := s.Map.add(Place{Kind: KindGroup, At: from.around()[0], Foes: []string{"cavaleiro_afogado"}})
-	s.Map.Tiles[g.At.index()] = Road
+	g := s.Map.add(Place{Kind: KindGroup, At: beside(s, from), Foes: []string{"cavaleiro_afogado"}})
 	id, at := g.ID, g.At
-	must(t, s, Action{Type: "move", Hero: Bento, X: at.X, Y: at.Y})
+	must(t, s, Action{Type: "move", Hero: Berila, X: at.X, Y: at.Y})
 	for _, o := range s.Heroes {
 		o.Brasa = 0
 	}
-	must(t, s, Action{Type: "engage", Hero: Bento, How: "fight"}, seeded(2))
+	must(t, s, Action{Type: "engage", Hero: Berila, How: "fight"}, seeded(2))
 	s.Fight.Foes[0].HP = 20
 	for s.Phase == PhaseFight {
 		must(t, s, Action{Type: "flee"}, lucky())
 	}
 	if s.Phase != PhaseRoad || h.At != from {
-		t.Fatalf("phase %s, Bento at %v", s.Phase, h.At)
+		t.Fatalf("phase %s, Berila at %v", s.Phase, h.At)
 	}
 	if p := s.Map.place(id); p.Gone || len(p.HP) != 1 || p.HP[0] != 20 {
 		t.Fatalf("the creature should stay as it was: %+v", p)
@@ -584,13 +721,13 @@ func TestFallenHeroes(t *testing.T) {
 		s := onRoad(t)
 		s.Candles = candles
 		brawl(t, s, "raposa_gatuna")
-		b := s.hero(Bento)
+		b := s.hero(Berila)
 		b.HP = 0
 		s.Fight.Foes[0].HP = 1
-		until(t, s, Coruja)
+		until(t, s, Junco)
 		must(t, s, Action{Type: "ability", Ability: "basica", Target: s.Fight.Foes[0].ID}, lucky())
 		if s.Phase != PhaseLoot || b.HP < 1 || s.Candles != 0 {
-			t.Fatalf("phase %s, Bento %d, %d candles", s.Phase, b.HP, s.Candles)
+			t.Fatalf("phase %s, Berila %d, %d candles", s.Phase, b.HP, s.Candles)
 		}
 		if want := map[int]int{1: 1, 0: 3}[candles]; s.Day != want {
 			t.Errorf("with %d candles it is day %d, want %d", candles, s.Day, want)
@@ -601,13 +738,12 @@ func TestFallenHeroes(t *testing.T) {
 func TestDefeat(t *testing.T) {
 	s := onRoad(t)
 	haven := s.Haven
-	g := s.Map.add(Place{Kind: KindGroup, At: haven.around()[0], Foes: []string{"cavaleiro_afogado"}})
-	s.Map.Tiles[g.At.index()] = Road
+	g := s.Map.add(Place{Kind: KindGroup, At: beside(s, haven), Foes: []string{"cavaleiro_afogado"}})
 	id := g.ID
-	must(t, s, Action{Type: "move", Hero: Bento, X: g.At.X, Y: g.At.Y})
-	must(t, s, Action{Type: "engage", Hero: Bento, How: "fight"}, unlucky())
+	must(t, s, Action{Type: "move", Hero: Berila, X: g.At.X, Y: g.At.Y})
+	must(t, s, Action{Type: "engage", Hero: Berila, How: "fight"}, unlucky())
 	s.Fight.Foes[0].HP = 5
-	s.Fight.Used["teimoso"] = true
+	s.Fight.Used["teimoso:"+Berila] = true
 	for _, h := range s.Heroes {
 		h.HP = 0
 	}
@@ -626,9 +762,9 @@ func TestDefeat(t *testing.T) {
 }
 
 func TestTraits(t *testing.T) {
-	s := onRoad(t, Bento, Anselmo, Coruja)
+	s := onRoad(t, Berila, Nimbo, Junco)
 	brawl(t, s, "espantalho_torto", "eco_da_bruma", "garca_cinzenta", "gelido")
-	b, a, c := s.hero(Bento), s.hero(Anselmo), s.hero(Coruja)
+	b, a, c := s.hero(Berila), s.hero(Nimbo), s.hero(Junco)
 	straw, ghost, bird, stone := s.Fight.Foes[0], s.Fight.Foes[1], s.Fight.Foes[2], s.Fight.Foes[3]
 	spell, cut := &Ability{Power: 10, Slots: 2, Magic: true}, &Ability{Power: 10, Slots: 2}
 	if n := s.blow(a, spell, straw, 1, false, false); n != 7 {
@@ -641,9 +777,10 @@ func TestTraits(t *testing.T) {
 		t.Error("brittle to the heat")
 	}
 	bird.Aloft = true
-	if reachable(item(b.Weapon), bird) || !reachable(item(c.Weapon), bird) {
+	if s.reachable(b, bird) || !s.reachable(c, bird) {
 		t.Error("only ranged weapons reach what flies")
 	}
+	refuse(t, s, Action{Type: "ability", Hero: until(t, s, Berila).ID, Ability: "basica", Target: bird.ID}, "voando")
 }
 
 func TestFoesAreWhole(t *testing.T) {
@@ -707,140 +844,184 @@ func TestIntents(t *testing.T) {
 	}
 }
 
+// The last fight has three faces, and the tower's door has Nuno in front of it.
 func TestInvernia(t *testing.T) {
 	s := onRoad(t)
 	s.Marks = []string{"a", "b", "c", "d"}
 	brawl(t, s, "invernia")
-	s.hero(Bento).HP = 0
+	s.hero(Berila).HP = 0
 	s.Fight.Foes[0].HP = 1
-	h := until(t, s, Coruja)
+	h := until(t, s, Junco)
 	h.HP = 1
 	must(t, s, Action{Type: "ability", Ability: "basica", Target: s.Fight.Foes[0].ID}, lucky())
-	if s.Phase != PhaseFight || len(s.foesUp()) != 1 || s.foesUp()[0].Def != "coracao_da_invernia" {
-		t.Fatal("the heart didn't show")
+	if s.Phase != PhaseFight || len(s.foesUp()) != 2 || s.foesUp()[0].Def != "invernia_tormenta" || s.foesUp()[1].Def != "coracao_da_invernia" {
+		t.Fatalf("the storm didn't show: %+v", s.Fight)
 	}
-	if s.hero(Bento).HP == 0 || !has(s, EvPhase2, nil) {
-		t.Error("the bell should lift the fallen")
+	if s.hero(Berila).HP == 0 || !has(s, EvPhase2, func(e Event) bool { return e.Text == "invernia_tormenta" && e.Amount == 4 }) {
+		t.Error("the memory of who came before should lift the fallen")
 	}
-	s.foesUp()[0].HP = 1
-	until(t, s, Coruja)
-	must(t, s, Action{Type: "ability", Ability: "basica", Target: s.foesUp()[0].ID}, lucky())
-	if s.Phase != PhaseBell {
+	// The heart stands behind her, and mends her until it is gone.
+	storm, heart := s.foesUp()[0], s.foesUp()[1]
+	if s.reachable(s.hero(Berila), heart) || !s.reachable(h, heart) {
+		t.Error("only from afar does anybody reach the heart")
+	}
+	storm.HP -= 30
+	heart.Move = 0
+	hp := storm.HP
+	s.foeTurn(heart, seeded(1))
+	if storm.HP != hp+beat || heart.HP != heart.Max-(beat*2+2)/3 {
+		t.Errorf("the heart gave her %d, and has %d of %d", storm.HP-hp, heart.HP, heart.Max)
+	}
+	storm.HP = 1
+	until(t, s, Junco)
+	storm.HP = 1
+	must(t, s, Action{Type: "ability", Ability: "basica", Target: storm.ID}, lucky())
+	up := s.foesUp()
+	if s.Phase != PhaseFight || len(up) != 1 || up[0].Def != "alvorada" || !heart.Fled {
+		t.Fatalf("with the storm down: %+v", up)
+	}
+	if v := s.fightView(); len(v.Foes) != 1 || v.Scene != "cume" || !v.Tower {
+		t.Errorf("the screen shows %d creatures in %s", len(v.Foes), v.Scene)
+	}
+	until(t, s, Junco)
+	up[0].HP = 1
+	must(t, s, Action{Type: "ability", Ability: "basica", Target: up[0].ID}, lucky())
+	if s.Phase != PhaseVote || !slices.Contains(s.Stories, "alvorada") {
 		t.Fatalf("phase %s", s.Phase)
-	}
-	ringer := s.ringer().ID
-	for _, o := range s.Heroes {
-		if o.ID != ringer {
-			refuse(t, s, Action{Type: "ring", Hero: o.ID}, "Quem toca")
-		}
-	}
-	must(t, s, Action{Type: "ring", Hero: ringer})
-	if s.Phase != PhaseOver || !s.Won {
-		t.Fatal("the bell rang and nothing ended")
 	}
 }
 
 // ---- The road ----
 
 func TestWalking(t *testing.T) {
-	s := onRoad(t, Isolda, Coruja, Bento)
-	if s.steps(s.hero(Isolda)) != 5 || s.steps(s.hero(Bento)) != 4 {
-		t.Error("Isolda walks 5, everyone else 4")
+	s := onRoad(t, Berila, Jurema, Junco)
+	b := s.hero(Berila)
+	if s.steps(b) != 4 {
+		t.Errorf("%d steps", s.steps(b))
 	}
-	for tile, want := range map[string]int{Road: 1, Field: 1} {
+	b.Goat = 2
+	if s.steps(b) != 5 {
+		t.Error("the goat is worth a step")
+	}
+	b.Goat = 0
+	for tile, want := range map[string]int{Road: 1, Field: 1, Forest: 2, Slope: 2} {
 		if terrainCost(tile) != want {
 			t.Errorf("%s costs %d", tile, terrainCost(tile))
 		}
 	}
-	h := s.hero(Bento)
 	x := Hex{3, 2}
-	s.Map.Tiles[x.index()] = Drift
-	before := s.ground(x)
-	s.Day = s.level().Snow + 1
-	if before != 2 || s.ground(x) != 3 {
-		t.Errorf("a drift costs %d, and %d after the snow", before, s.ground(x))
+	s.Map.Tiles[x.index()] = Forest
+	if s.ground(x, b) != 2 || s.ground(x, s.hero(Jurema)) != 1 || s.ground(x, nil) != 2 {
+		t.Error("only the Galhados walk the woods in 1")
 	}
+	s.Map.Tiles[x.index()] = Drift
+	before := s.ground(x, b)
+	s.Ice = 20
+	if before != 2 || s.ground(x, b) != 3 {
+		t.Errorf("a drift costs %d, and %d under the ice", before, s.ground(x, b))
+	}
+	s.Ice = 300
 	s.Map.Tiles[x.index()] = Swamp
 	s.Flags[flagMist] = 1
-	if s.ground(x) != 1 {
+	if s.ground(x, b) != 1 {
 		t.Error("whoever reads the mist crosses marsh in 1")
 	}
-	refuse(t, s, Action{Type: "move", Hero: Bento, X: 3, Y: 30}, "viu")
-	refuse(t, s, Action{Type: "march", Hero: Bento}, "acabam")
-	h.Steps, h.Brasa = 0, 0
-	must(t, s, Action{Type: "march", Hero: Bento}, lucky())
-	if h.Steps != 2 {
-		t.Errorf("a good march gives 2 steps, not %d", h.Steps)
+	if s.sight(b) != 3 || s.sight(s.hero(Junco)) != 4 {
+		t.Errorf("they see %d and %d", s.sight(b), s.sight(s.hero(Junco)))
 	}
-	refuse(t, s, Action{Type: "march", Hero: Bento}, "já fez")
+	refuse(t, s, Action{Type: "move", Hero: Berila, X: 3, Y: 30}, "viu")
+	refuse(t, s, Action{Type: "march", Hero: Berila}, "acabam")
+	b.Steps, b.Brasa = 0, 0
+	must(t, s, Action{Type: "march", Hero: Berila}, lucky())
+	if b.Steps != 2 {
+		t.Errorf("a good march gives 2 steps, not %d", b.Steps)
+	}
+	b.Steps = 0
+	refuse(t, s, Action{Type: "march", Hero: Berila}, "já usou a ação")
 }
 
 func TestNights(t *testing.T) {
 	s := onRoad(t)
 	away := Hex{s.Heroes[0].At.X, 5}
 	s.Map.Places = nil
+	s.Omens = nil
+	s.Bands = regions
 	for _, h := range s.Heroes {
 		h.At, h.HP, h.Brasa = away, 5, 0
 	}
-	must(t, s, Action{Type: "end_day", Hero: Bento})
-	must(t, s, Action{Type: "end_day", Hero: Coruja})
+	// Berila spent her action, and the others camp well with theirs.
+	s.hero(Berila).Acted = true
+	must(t, s, Action{Type: "end_day", Hero: Berila})
+	refuse(t, s, Action{Type: "end_day", Hero: Berila}, "já encerrou")
+	turnOf(s, Junco)
+	must(t, s, Action{Type: "end_day", Hero: Junco})
 	if s.Day != 1 {
 		t.Fatal("the day turned without everyone")
 	}
-	must(t, s, Action{Type: "wake", Hero: Coruja})
-	must(t, s, Action{Type: "end_day", Hero: Anselmo, All: true})
+	must(t, s, Action{Type: "end_day", Hero: Nimbo, All: true})
 	if s.Day != 2 || s.Stats.Camps != 1 {
 		t.Fatalf("day %d, %d camps", s.Day, s.Stats.Camps)
 	}
 	for _, h := range s.Heroes {
-		if h.HP != 5+h.maxHP()*15/100 || h.Brasa != 1 || h.Done || h.Steps != s.steps(h) {
+		pct, brasa := 27, 2
+		if h.ID == Berila {
+			pct, brasa = 15, 1
+		}
+		if h.HP != 5+h.maxHP()*pct/100 || h.Brasa != brasa || h.Done || h.Acted || h.Camped || h.Steps != s.steps(h) {
 			t.Errorf("%s woke with %d life, %d Brasa, %d steps", h.ID, h.HP, h.Brasa, h.Steps)
 		}
 	}
 	// By a fire, everything comes back; on a cold night, out in the open, a Brasa goes.
-	s.Bag = append(s.Bag, "lenha_seca")
-	must(t, s, Action{Type: "use", Hero: Bento, Item: "lenha_seca"})
-	must(t, s, Action{Type: "end_day", Hero: Bento, All: true})
-	if h := s.hero(Bento); h.Brasa != h.maxBrasa() {
+	s.Bag = append(s.Bag, s.thing("lenha_seca"))
+	turnOf(s, Berila)
+	must(t, s, Action{Type: "use", Hero: Berila, Item: "lenha_seca"})
+	must(t, s, Action{Type: "end_day", Hero: Berila, All: true})
+	if h := s.hero(Berila); h.Brasa != h.maxBrasa() {
 		t.Error("the fire gives every Brasa back")
 	}
-	s.Day = s.level().Snow + 1
-	h := s.hero(Bento)
+	s.Ice = 40
+	h := s.hero(Berila)
 	h.Brasa = 2
-	s.hero(Coruja).At, s.hero(Anselmo).At = Hex{0, 9}, Hex{6, 9}
-	s.hero(Coruja).Brasa = 0
-	hp := s.hero(Coruja).HP
-	must(t, s, Action{Type: "end_day", Hero: Bento, All: true})
-	if h.Brasa != 1 {
-		t.Errorf("the cold left Bento with %d Brasa", h.Brasa)
+	s.hero(Junco).At, s.hero(Nimbo).At = Hex{0, 9}, Hex{6, 9}
+	s.hero(Junco).Brasa = 0
+	hp := s.hero(Junco).HP
+	for _, o := range s.Heroes {
+		o.Acted = true
 	}
-	if c := s.hero(Coruja); c.HP != min(hp+c.maxHP()*10/100, c.maxHP())-4 {
+	turnOf(s, Berila).Acted = true
+	must(t, s, Action{Type: "end_day", Hero: Berila, All: true})
+	if h.Brasa != 1 {
+		t.Errorf("the cold left Berila with %d Brasa", h.Brasa)
+	}
+	if c := s.hero(Junco); c.HP != min(hp+c.maxHP()*10/100, c.maxHP())-4 {
 		t.Errorf("without Brasa the cold takes 4 life: %d to %d", hp, c.HP)
 	}
 }
 
 func TestSeasonsAndClose(t *testing.T) {
 	s := onRoad(t)
-	seen := []string{}
-	for d := 1; d <= s.level().Close; d++ {
-		if x := s.season(d); len(seen) == 0 || seen[len(seen)-1] != x {
+	s.Omens = nil
+	seen := []string{s.season()}
+	for s.Phase != PhaseOver {
+		if x := s.season(); seen[len(seen)-1] != x {
 			seen = append(seen, x)
+		}
+		if s.Day > 60 {
+			t.Fatal("the ice never gets home")
+		}
+		left := s.daysLeft()
+		s.dawn(seeded(uint64(s.Day)))
+		if s.Phase != PhaseOver && s.daysLeft() != left-1 {
+			t.Errorf("on day %d there were %d days left, and then %d", s.Day-1, left, s.daysLeft())
 		}
 	}
 	if !slices.Equal(seen, []string{SeasonGold, SeasonLeaves, SeasonFrost, SeasonSnow}) {
 		t.Errorf("seasons: %v", seen)
 	}
-	s.Day = s.level().Snow
-	if s.snowing() {
-		t.Error("it snows from the night of that day on")
+	if s.Won || s.Day != 1+(Rows*10+s.level().Pace-1)/s.level().Pace {
+		t.Fatalf("the ice was home on day %d", s.Day)
 	}
-	s.Omens = nil
-	s.Day = s.level().Close
-	must(t, s, Action{Type: "end_day", Hero: Bento, All: true})
-	if s.Phase != PhaseOver || s.Won {
-		t.Fatal("the pass didn't close")
-	}
-	if o := s.Outcome(); o == nil || !strings.HasPrefix(o.Summary, "A neve fechou o passo") {
+	if o := s.Outcome(); o == nil || !strings.HasPrefix(o.Summary, "O gelo chegou a Trigal-de-Baixo") {
 		t.Errorf("%+v", s.Outcome())
 	}
 }
@@ -848,7 +1029,7 @@ func TestSeasonsAndClose(t *testing.T) {
 func TestOmens(t *testing.T) {
 	s := onRoad(t)
 	s.Day = s.Omens[0].Day - 1
-	must(t, s, Action{Type: "end_day", Hero: Bento, All: true})
+	must(t, s, Action{Type: "end_day", Hero: s.Turn, All: true})
 	o := s.Omens[0]
 	p := s.Map.place(o.Place)
 	if !o.Awake || p == nil || dist(p.At, s.Heroes[0].At) < 2 {
@@ -858,7 +1039,7 @@ func TestOmens(t *testing.T) {
 	for _, h := range s.Heroes {
 		h.At = s.Map.village(0).At
 	}
-	must(t, s, Action{Type: "end_day", Hero: Bento, All: true})
+	must(t, s, Action{Type: "end_day", Hero: s.Turn, All: true})
 	if s.Phase == PhaseRoad && dist(s.Map.place(o.Place).At, s.Heroes[0].At) > d {
 		t.Error("the omen walked away")
 	}
@@ -867,62 +1048,69 @@ func TestOmens(t *testing.T) {
 // ---- Villages ----
 
 func TestVillage(t *testing.T) {
-	s := onRoad(t, Bento, Quim, Dalia)
+	s := onRoad(t, Berila, Sabia, Benedita)
 	p := s.Map.village(0)
-	b, q := s.hero(Bento), s.hero(Quim)
-	if s.price(p, 45) != 36 {
-		t.Errorf("Quim's price for a candle: %d", s.price(p, 45))
-	}
+	b, q := s.hero(Berila), s.hero(Sabia)
 	q.At = Hex{q.At.X, 3}
 	if s.price(p, 45) != 45 {
-		t.Error("without Quim it is the full price")
+		t.Error("nobody has done anything for them yet")
 	}
+	p.Held = true
+	if s.price(p, 45) != 36 {
+		t.Errorf("a village that stood asks %d for a candle", s.price(p, 45))
+	}
+	p.Held = false
 	s.Omens = []Omen{{Def: "fome_de_inverno", Awake: true}}
 	if s.price(p, 12) != 18 {
 		t.Error("the hunger makes everything half again as expensive")
 	}
 	s.Omens = nil
 	s.Purse = 0
-	refuse(t, s, Action{Type: "town", Hero: Bento, Do: "candle"}, "custa 45")
-	refuse(t, s, Action{Type: "town", Hero: Quim, Do: "soup"}, "vila")
-	refuse(t, s, Action{Type: "town", Hero: Bento, Do: "forge"}, "forja")
+	refuse(t, s, Action{Type: "town", Hero: Berila, Do: "candle"}, "custa 45")
+	refuse(t, s, Action{Type: "town", Hero: Sabia, Do: "soup"}, "vila")
+	refuse(t, s, Action{Type: "town", Hero: Berila, Do: "forge"}, "forja")
 	s.Purse = 100
 	c := s.Candles
-	must(t, s, Action{Type: "town", Hero: Bento, Do: "candle"})
+	must(t, s, Action{Type: "town", Hero: Berila, Do: "candle"})
 	if s.Candles != c+1 || s.Purse != 55 {
 		t.Fatalf("%d candles, %d gold", s.Candles, s.Purse)
 	}
-	refuse(t, s, Action{Type: "town", Hero: Bento, Do: "candle"}, "não há mais")
-	s.Bag = []string{"cota_de_malha"}
-	must(t, s, Action{Type: "town", Hero: Bento, Do: "sell", Item: "cota_de_malha"})
-	if s.Purse != 55+item("cota_de_malha").Price/4 {
+	refuse(t, s, Action{Type: "town", Hero: Berila, Do: "candle"}, "não há mais")
+	pack(s, "cota_de_malha", "cota_de_malha")
+	s.Bag[1].Dur = 0
+	whole, torn := s.worth(s.Bag[0]), s.worth(s.Bag[1])
+	if whole != item("cota_de_malha").Price/4 || torn >= whole || torn == 0 {
+		t.Errorf("a whole mail is worth %d, a torn one %d", whole, torn)
+	}
+	must(t, s, Action{Type: "town", Hero: Berila, Do: "sell", UID: s.Bag[1].UID})
+	must(t, s, Action{Type: "town", Hero: Berila, Do: "sell", Item: "cota_de_malha"})
+	if s.Purse != 55+whole+torn {
 		t.Errorf("sold for %d", s.Purse-55)
 	}
+	// Whoever isn't in their turn can still shop, and go to bed.
+	turnOf(s, Sabia)
 	b.HP, b.Brasa = 3, 0
-	must(t, s, Action{Type: "town", Hero: Bento, Do: "inn"})
-	if b.HP != b.maxHP() || b.Brasa != b.maxBrasa() || !b.Done {
+	must(t, s, Action{Type: "town", Hero: Berila, Do: "inn"})
+	if b.HP != b.maxHP() || b.Brasa != b.maxBrasa() || !b.Done || s.Turn != Sabia || s.Day != 1 {
 		t.Errorf("after the inn: %+v", b)
 	}
-	s.Bag = []string{"ticao_de_baltazar"}
-	refuse(t, s, Action{Type: "town", Hero: Bento, Do: "sell", Item: "ticao_de_baltazar"}, "compra")
-	extra := 0
-	for _, o := range p.Offers {
-		if o.Extra {
-			extra++
-			refuse(t, s, Action{Type: "town", Hero: Bento, Do: "buy", Item: o.Item}, "venda")
+	pack(s, "ticao_de_baltazar", "fardo_de_lenha")
+	refuse(t, s, Action{Type: "town", Hero: Berila, Do: "sell", Item: "ticao_de_baltazar"}, "compra")
+	refuse(t, s, Action{Type: "town", Hero: Berila, Do: "sell", Item: "fardo_de_lenha"}, "compra")
+	must(t, s, Action{Type: "town", Hero: Berila, Do: "buy", Item: p.Offers[0].Item})
+	refuse(t, s, Action{Type: "town", Hero: Berila, Do: "buy", Item: p.Offers[0].Item}, "venda")
+	for _, id := range always {
+		s.Purse = 100
+		must(t, s, Action{Type: "town", Hero: Berila, Do: "buy", Item: id})
+		if !carries(s, id) {
+			t.Errorf("no %s for sale", id)
 		}
 	}
-	if extra != 1 {
-		t.Errorf("%d offers only for Quim", extra)
+	for _, id := range townIDs {
+		if def := townDefs[id]; def.Smith == "" || len(def.Folks) < 2 {
+			t.Errorf("%s has nobody to mend a pan", id)
+		}
 	}
-	f := s.Map.village(1)
-	b.At, b.Done = f.At, false
-	s.Purse = 100
-	must(t, s, Action{Type: "town", Hero: Bento, Do: "forge"})
-	if b.Weapon != "espada_de_feira+" || s.Purse != 70 {
-		t.Errorf("%s, %d", b.Weapon, s.Purse)
-	}
-	refuse(t, s, Action{Type: "town", Hero: Bento, Do: "forge"}, "já passou")
 }
 
 func TestQuests(t *testing.T) {
@@ -933,7 +1121,7 @@ func TestQuests(t *testing.T) {
 		p.Quest = id
 		s.Heroes[0].At = p.At
 		town := p.At
-		must(t, s, Action{Type: "town", Hero: Bento, Do: "quest"})
+		must(t, s, Action{Type: "town", Hero: Berila, Do: "quest"})
 		if s.Map.at(town).Quest != "" || len(s.Quests) != 1 {
 			t.Fatalf("%s wasn't taken", id)
 		}
@@ -955,7 +1143,7 @@ func TestQuests(t *testing.T) {
 	// The errands that are a delivery settle on arrival.
 	s := onRoad(t)
 	s.Quests = []Quest{{Def: "carta_para_a_carvoaria"}, {Def: "lenha_para_o_refugio"}}
-	s.Bag = []string{"fardo_de_lenha", "fardo_de_lenha"}
+	pack(s, "fardo_de_lenha", "fardo_de_lenha")
 	s.Heroes[0].At = s.Map.village(1).At
 	s.arrive(s.Heroes[0], seeded(1))
 	s.Heroes[0].At = s.Map.village(3).At
@@ -969,6 +1157,7 @@ func TestQuests(t *testing.T) {
 
 // visit puts a hero in front of a place.
 func visit(s *State, h *Hero, kind, def string) *Place {
+	turnOf(s, h.ID)
 	for p := s.Map.at(h.At); p != nil; p = s.Map.at(h.At) {
 		p.At = Hex{0, Rows - 1} // out of the way
 	}
@@ -985,20 +1174,20 @@ func TestEveryChoice(t *testing.T) {
 				if !good && c.Slots == 0 {
 					continue
 				}
-				who, other := Bento, Anselmo
+				// Somebody it is for, and two it isn't.
+				who, rest := Berila, []string{}
 				if c.Only != "" {
-					who = c.Only
+					who = heroList[slices.IndexFunc(heroList, func(d *HeroDef) bool { return d.Class == c.Only || d.People == c.Only })].ID
 				}
-				if who == Anselmo {
-					other = Coruja
+				for _, d := range heroList {
+					if d.ID != who && d.Class != c.Only && d.People != c.Only {
+						rest = append(rest, d.ID)
+					}
 				}
-				third := Dalia
-				if who == Dalia {
-					third = Bento
-				}
-				s := onRoad(t, who, other, third)
+				other := rest[0]
+				s := onRoad(t, who, other, rest[1])
 				s.Purse = 100
-				s.Bag = []string{"pao_de_viagem"}
+				pack(s, "pao_de_viagem", "lenha_seca")
 				h := s.hero(who)
 				for _, o := range s.Heroes {
 					o.At, o.Brasa, o.HP = Hex{3, 13}, 0, 12
@@ -1013,10 +1202,12 @@ func TestEveryChoice(t *testing.T) {
 				if c.Only != "" {
 					o := s.hero(other)
 					o.Busy = h.Busy
-					if slices.ContainsFunc(s.busyView(o, solo).Choices, func(v ChoiceView) bool { return v.ID == c.ID }) {
+					if slices.ContainsFunc(s.busyView(o, "ana").Choices, func(v ChoiceView) bool { return v.ID == c.ID }) {
 						t.Errorf("%s: %s is offered to %s", id, c.ID, other)
 					}
+					turnOf(s, other)
 					refuse(t, s, Action{Type: "choose", Hero: other, Option: c.ID}, "não existe")
+					turnOf(s, who)
 					o.Busy = nil
 				}
 				rng := unlucky()
@@ -1025,7 +1216,7 @@ func TestEveryChoice(t *testing.T) {
 				}
 				must(t, s, Action{Type: "choose", Hero: who, Option: c.ID}, rng)
 				switch {
-				case s.Phase == PhaseFight || s.Phase == PhaseLoot:
+				case s.Phase == PhaseFight || s.Phase == PhaseLoot || s.Phase == PhaseMeet:
 				case h.Busy == nil && s.Day > 1:
 				case h.Busy == nil || !h.Busy.Over || h.Busy.Text == "":
 					t.Errorf("%s: %s, good %v, ends without a word: %+v", id, c.ID, good, h.Busy)
@@ -1052,19 +1243,21 @@ func TestEveryChoice(t *testing.T) {
 
 func TestLastFire(t *testing.T) {
 	s := onRoad(t)
-	h := s.hero(Bento)
-	s.hero(Coruja).At = Hex{h.At.X, 6}
+	h := s.hero(Berila)
+	s.hero(Junco).At = Hex{h.At.X, 6}
 	p := visit(s, h, KindEvent, "ultima_fogueira")
-	must(t, s, Action{Type: "choose", Hero: Bento, Option: "acender"})
+	must(t, s, Action{Type: "choose", Hero: Berila, Option: "acender"})
 	if p.Gone || len(s.Map.Fires) != 1 {
 		t.Fatal("without the three it is only a fire for the night")
 	}
-	s.hero(Coruja).At = h.At
+	s.hero(Junco).At = h.At
 	s.enter(h, p, seeded(1))
+	refuse(t, s, Action{Type: "choose", Hero: Berila, Option: "acender"}, "já usou a ação")
+	h.Acted = false
 	for _, o := range s.Heroes {
 		o.HP, o.Brasa = 1, 0
 	}
-	must(t, s, Action{Type: "choose", Hero: Bento, Option: "acender"})
+	must(t, s, Action{Type: "choose", Hero: Berila, Option: "acender"})
 	for _, o := range s.Heroes {
 		if o.HP != o.maxHP() || o.Brasa != o.maxBrasa() {
 			t.Errorf("%s left the fire with %d and %d", o.ID, o.HP, o.Brasa)
@@ -1079,13 +1272,13 @@ func TestLandmarks(t *testing.T) {
 	for id, def := range markDefs {
 		for _, side := range []string{"a", "b"} {
 			s := onRoad(t)
-			h := s.hero(Bento)
+			h := s.hero(Berila)
 			for _, o := range s.Heroes {
 				o.HP = 5
 			}
 			visit(s, h, KindMark, id)
 			before := ViewOf(s, "ana")
-			must(t, s, Action{Type: "choose", Hero: Bento, Option: side, Ally: Bento})
+			must(t, s, Action{Type: "choose", Hero: Berila, Option: side, Ally: Berila})
 			after := ViewOf(s, "ana")
 			a, _ := json.Marshal([]any{before.Heroes, before.Candles, before.Bag, before.Effects})
 			b, _ := json.Marshal([]any{after.Heroes, after.Candles, after.Bag, after.Effects})
@@ -1095,7 +1288,7 @@ func TestLandmarks(t *testing.T) {
 			if string(a) == string(b) || !slices.Equal(s.Marks, []string{id}) {
 				t.Errorf("%s %s gave nothing", def.Name, side)
 			}
-			if err := act(s, Action{Type: "choose", Hero: Bento, Option: side}, seeded(1)); err == nil {
+			if err := act(s, Action{Type: "choose", Hero: Berila, Option: side}, seeded(1)); err == nil {
 				t.Errorf("%s was blessed twice", def.Name)
 			}
 		}
@@ -1107,7 +1300,7 @@ func TestSites(t *testing.T) {
 		for _, good := range []bool{true, false} {
 			s := onRoad(t)
 			s.Bag = nil
-			h := s.hero(Bento)
+			h := s.hero(Berila)
 			p := visit(s, h, KindSite, id)
 			pid := p.ID
 			for i, room := range def.Rooms {
@@ -1117,9 +1310,10 @@ func TestSites(t *testing.T) {
 				for _, o := range s.Heroes {
 					o.Brasa = 0
 				}
-				a := Action{Type: "choose", Hero: Bento, Option: "x"}
+				h.Acted = false // a day later, say
+				a := Action{Type: "choose", Hero: Berila, Option: "x"}
 				if room.Slots > 0 {
-					a.Ally = Coruja
+					a.Ally = Junco
 				}
 				rng := unlucky()
 				if good {
@@ -1136,7 +1330,7 @@ func TestSites(t *testing.T) {
 			}
 			p = s.Map.place(pid)
 			last := def.Rooms[len(def.Rooms)-1]
-			if !p.Gone || len(s.Bag) == 0 || last.Relic != "" && !slices.Contains(s.Bag, last.Relic) || last.Flag != "" && s.Flags[last.Flag] == 0 {
+			if !p.Gone || len(s.Bag) == 0 || last.Relic != "" && !carries(s, last.Relic) || last.Flag != "" && s.Flags[last.Flag] == 0 {
 				t.Errorf("%s ended with %v, %v", id, s.Bag, s.Flags)
 			}
 		}
@@ -1145,42 +1339,47 @@ func TestSites(t *testing.T) {
 
 func TestOneAtATime(t *testing.T) {
 	s := onRoad(t)
-	p := visit(s, s.hero(Bento), KindSite, "torre_torta")
-	s.enter(s.hero(Coruja), p, seeded(1))
-	must(t, s, Action{Type: "choose", Hero: Bento, Option: "teste", Ally: Bento}, unlucky())
-	if s.hero(Bento).Roll == nil {
+	p := visit(s, s.hero(Berila), KindSite, "torre_torta")
+	s.enter(s.hero(Junco), p, seeded(1))
+	must(t, s, Action{Type: "choose", Hero: Berila, Option: "teste", Ally: Berila}, unlucky())
+	if s.hero(Berila).Roll == nil {
 		t.Fatal("with Brasa, a failed roll waits")
 	}
-	refuse(t, s, Action{Type: "choose", Hero: Coruja, Option: "teste", Ally: Coruja}, "já está tentando")
+	turnOf(s, Junco)
+	refuse(t, s, Action{Type: "choose", Hero: Junco, Option: "teste", Ally: Junco}, "já está tentando")
+	// And nobody's turn ends over a roll that is still open.
+	refuse(t, s, Action{Type: "end_day", Hero: Junco}, "rolagem")
+	refuse(t, s, Action{Type: "wait", Hero: Junco}, "rolagem")
 }
 
 func TestRelics(t *testing.T) {
 	s := onRoad(t)
-	b := s.hero(Bento)
+	b := s.hero(Berila)
 	b.At = s.Map.village(1).At
-	refuse(t, s, Action{Type: "town", Hero: Bento, Do: "relic"}, "Ainda não")
+	refuse(t, s, Action{Type: "town", Hero: Berila, Do: "relic"}, "Ainda não")
 	s.Flags[flagOre] = 1
-	must(t, s, Action{Type: "town", Hero: Bento, Do: "relic"})
-	refuse(t, s, Action{Type: "town", Hero: Bento, Do: "relic"}, "Ainda não")
+	must(t, s, Action{Type: "town", Hero: Berila, Do: "relic"})
+	refuse(t, s, Action{Type: "town", Hero: Berila, Do: "relic"}, "Ainda não")
 	b.At = s.Map.village(3).At
 	s.Marks = []string{"a", "b", "c", "d"}
-	must(t, s, Action{Type: "town", Hero: Bento, Do: "relic"})
-	if !slices.Contains(s.Bag, "ticao_de_baltazar") || !slices.Contains(s.Bag, "sineta_de_tobias") {
+	must(t, s, Action{Type: "town", Hero: Berila, Do: "relic"})
+	if !carries(s, "ticao_de_baltazar") || !carries(s, "sineta_de_tobias") {
 		t.Fatalf("%v", s.Bag)
 	}
 }
 
 func TestLoot(t *testing.T) {
 	s := onRoad(t)
-	s.Bag = nil
+	pack(s)
 	s.Phase = PhaseLoot
-	s.Loot = &Loot{One: true, Items: []LootItem{{Item: "cota_de_malha"}, {Item: "montante_do_passo"}}}
+	s.Loot = &Loot{One: true, Items: []LootItem{{Thing: s.thing("cota_de_malha")}, {Thing: s.used("montante_do_passo", 50)}}}
 	refuse(t, s, Action{Type: "move_on"}, "Escolha")
-	must(t, s, Action{Type: "take", Hero: Bento, Index: 1})
+	must(t, s, Action{Type: "take", Hero: Berila, Index: 1})
 	refuse(t, s, Action{Type: "take", Index: 0}, "Só dá")
 	must(t, s, Action{Type: "move_on"})
-	if s.hero(Bento).Weapon != "montante_do_passo" || !slices.Equal(s.Bag, []string{"espada_de_feira"}) || s.Phase != PhaseRoad {
-		t.Fatalf("%s, %v, %s", s.hero(Bento).Weapon, s.Bag, s.Phase)
+	h := s.hero(Berila)
+	if h.Weapon.Item != "montante_do_passo" || h.Weapon.Dur != 13 || len(s.Bag) != 1 || s.Bag[0].Item != "malho_de_ferrador" || s.Phase != PhaseRoad {
+		t.Fatalf("%+v, %v, %s", h.Weapon, s.Bag, s.Phase)
 	}
 }
 
@@ -1188,11 +1387,11 @@ func TestToll(t *testing.T) {
 	s := onRoad(t)
 	i := slices.IndexFunc(s.Map.Places, func(p Place) bool { return p.Def == gateIDs[2] })
 	gate := &s.Map.Places[i]
-	s.meet(s.hero(Bento), gate, s.hero(Bento).At, false)
+	s.meet(s.hero(Berila), gate, s.hero(Berila).At, false)
 	s.Purse = 119
-	refuse(t, s, Action{Type: "engage", Hero: Bento, How: "pay"}, "120")
+	refuse(t, s, Action{Type: "engage", Hero: Berila, How: "pay"}, "120")
 	s.Purse = 120
-	must(t, s, Action{Type: "engage", Hero: Bento, How: "pay"})
+	must(t, s, Action{Type: "engage", Hero: Berila, How: "pay"})
 	if !gate.Gone || s.Purse != 0 || !s.Stats.Paid || s.Phase != PhaseRoad {
 		t.Fatalf("%+v", gate)
 	}
@@ -1206,16 +1405,16 @@ func TestWhoPlaysWhom(t *testing.T) {
 	pick := func(user, hero string) error {
 		return Apply(s, user, user == "ana", Action{Type: "pick", Hero: hero}, rng)
 	}
-	if pick("bia", Bento) == nil {
+	if pick("bia", Berila) == nil {
 		t.Error("Bia picked out of turn")
 	}
-	if err := errors.Join(pick("ana", Bento), pick("bia", Coruja)); err != nil {
+	if err := errors.Join(pick("ana", Berila), pick("bia", Junco)); err != nil {
 		t.Fatal(err)
 	}
-	if pick(s.picker(), Coruja) == nil {
+	if pick(s.picker(), Junco) == nil {
 		t.Error("two Corujas")
 	}
-	if err := pick(s.picker(), Dalia); err != nil {
+	if err := pick(s.picker(), Benedita); err != nil {
 		t.Fatal(err)
 	}
 	if Apply(s, "bia", false, Action{Type: "depart"}, rng) == nil {
@@ -1224,13 +1423,19 @@ func TestWhoPlaysWhom(t *testing.T) {
 	if err := Apply(s, "ana", true, Action{Type: "depart"}, rng); err != nil {
 		t.Fatal(err)
 	}
-	if Apply(s, "bia", false, Action{Type: "end_day", Hero: Bento}, rng) == nil {
+	s.closeFight()
+	s.clapper()
+	s.Phase = PhaseRoad
+	turnOf(s, Berila)
+	if Apply(s, "bia", false, Action{Type: "end_day", Hero: Berila}, rng) == nil {
 		t.Error("Bia played Ana's hero")
 	}
-	if err := Apply(s, "ana", true, Action{Type: "end_day", Hero: Coruja}, rng); err != nil {
+	turnOf(s, Junco)
+	if err := Apply(s, "ana", true, Action{Type: "end_day", Hero: Junco}, rng); err != nil {
 		t.Errorf("the host plays for whoever is away: %v", err)
 	}
-	if Apply(s, "caio", false, Action{Type: "end_day", Hero: Coruja}, rng) == nil {
+	turnOf(s, Junco)
+	if Apply(s, "caio", false, Action{Type: "end_day", Hero: Junco}, rng) == nil {
 		t.Error("a stranger played")
 	}
 }
@@ -1276,7 +1481,7 @@ func TestViewLeaksNothing(t *testing.T) {
 	raw, _ = json.Marshal(ViewOf(s, "ana").Map)
 	for i := range s.Map.Places {
 		p := &s.Map.Places[i]
-		if p.Kind == KindEvent && p.Def != "ultima_fogueira" && strings.Contains(string(raw), p.Def) {
+		if p.Kind == KindEvent && p.Def != "ultima_fogueira" && p.Def != "fogueira_da_promessa" && strings.Contains(string(raw), p.Def) {
 			t.Errorf("the map gives away %s", p.Def)
 		}
 		if p.Kind == KindChest && strings.Contains(string(raw), `"`+p.Item+`"`) {
@@ -1308,11 +1513,10 @@ func TestGlance(t *testing.T) {
 	s := onRoad(t)
 	s.Players = []string{"ana", "bia"}
 	s.Heroes[1].Owner = "bia"
-	if g := GlanceAt(s); len(g.Waiting) != 0 {
-		t.Errorf("nobody has camped yet: %v", g.Waiting)
+	if g := GlanceAt(s); len(g.Waiting) != 1 || g.Waiting["ana"] == "" || !strings.Contains(g.Status, "Berila") {
+		t.Errorf("it is Berila's turn: %q, %v", g.Status, g.Waiting)
 	}
-	must(t, s, Action{Type: "end_day", Hero: Bento})
-	must(t, s, Action{Type: "end_day", Hero: Anselmo})
+	turnOf(s, Junco)
 	if g := GlanceAt(s); len(g.Waiting) != 1 || g.Waiting["bia"] == "" {
 		t.Errorf("%v", g.Waiting)
 	}
@@ -1320,68 +1524,90 @@ func TestGlance(t *testing.T) {
 	if g := GlanceAt(s); g.Waiting[s.acting().Owner] == "" || len(g.Waiting) != 1 {
 		t.Errorf("%v", g.Waiting)
 	}
+	s.Phase, s.Fight, s.Votes = PhaseVote, nil, map[string]string{"ana": EndRing}
+	if g := GlanceAt(s); len(g.Waiting) != 1 || g.Waiting["bia"] == "" {
+		t.Errorf("waiting for votes: %v", g.Waiting)
+	}
 }
 
 // ---- The ending ----
 
 func TestAchievements(t *testing.T) {
-	end := func(edit func(*State)) []string {
+	end := func(how string, edit func(*State)) []string {
 		s := onRoad(t)
-		s.Day = s.level().Snow + 2
-		s.Stats.CandlesLit = 1
+		s.Ice = 70
+		s.Stats.CandlesLit, s.Stats.Broken = 1, 1
 		edit(s)
-		s.finish(s.Won)
+		s.finish(how)
 		return s.Outcome().Earned["ana"]
 	}
-	won := func(edit func(*State)) func(*State) { return func(s *State) { s.Won = true; edit(s) } }
-	for id, edit := range map[string]func(*State){
-		achEarly:   won(func(s *State) { s.Day = 5 }),
-		achHard:    won(func(s *State) { s.Difficulty = Hard; s.Day = 22 }),
-		achMarks:   func(s *State) { s.Marks = make([]string, 8) },
-		achCandles: won(func(s *State) { s.Stats.CandlesLit = 0 }),
-		achOmens:   func(s *State) { s.Stats.Omens = 3 },
-		achSure:    func(s *State) { s.Stats.SureHand = []string{"ana"} },
-		achEmber:   func(s *State) { s.Stats.LastEmber = []string{"ana"} },
-		achCamp:    func(s *State) { s.Stats.Camps = 3 },
-		achToll:    func(s *State) { s.Stats.Paid = true },
-		achHeirs: func(s *State) {
-			s.Heroes[0].Weapon, s.Heroes[1].Weapon, s.Heroes[2].Outfit = "ticao_de_baltazar+", "arco_de_nuno", "capa_da_comitiva"
-		},
-		achNoHurry: won(func(s *State) { s.Stats.Leaves = true }),
+	for _, c := range []struct {
+		id, how string
+		edit    func(*State)
+	}{
+		{achEarly, EndKill, func(s *State) { s.Ice = 90 }},
+		{achKill, EndKill, func(*State) {}},
+		{achSixty, EndRing, func(*State) {}},
+		{achHard, EndKill, func(s *State) { s.Difficulty = Hard }},
+		{achMarks, "", func(s *State) { s.Marks = make([]string, 8) }},
+		{achCandles, EndKill, func(s *State) { s.Stats.CandlesLit = 0 }},
+		{achOmens, "", func(s *State) { s.Stats.Omens = 3 }},
+		{achSure, "", func(s *State) { s.Stats.SureHand = []string{"ana"} }},
+		{achEmber, "", func(s *State) { s.Stats.LastEmber = []string{"ana"} }},
+		{achCamp, "", func(s *State) { s.Stats.Camps = 3 }},
+		{achToll, "", func(s *State) { s.Stats.Paid = true }},
+		{achHeirs, "", func(s *State) {
+			arms(s, s.Heroes[0], "ticao_de_baltazar+")
+			s.Heroes[1].Shield, s.Heroes[2].Outfit = s.thing("escudo_da_alvorada"), s.thing("capa_da_comitiva")
+		}},
+		{achNoHurry, EndRing, func(s *State) { s.Stats.Leaves = true }},
+		{achName, EndName, func(*State) {}},
+		{achVillages, "", func(s *State) { s.Stats.Villages = 3 }},
+		{achWhole, EndRing, func(s *State) { s.Stats.Broken = 0 }},
 	} {
-		got := slices.DeleteFunc(end(edit), func(x string) bool { return x == achBell })
-		if !slices.Equal(got, []string{id}) {
-			t.Errorf("%s: earned %v", id, got)
+		got := slices.DeleteFunc(end(c.how, c.edit), func(x string) bool { return x == achBell || x != c.id && (x == achKill || x == achSixty) })
+		if !slices.Equal(got, []string{c.id}) {
+			t.Errorf("%s: earned %v", c.id, got)
 		}
 	}
-	if got := end(func(*State) {}); len(got) != 0 {
+	if got := end("", func(*State) {}); len(got) != 0 {
 		t.Errorf("a lost journey earned %v", got)
 	}
-	if got := end(won(func(*State) {})); !slices.Equal(got, []string{achBell}) {
+	if got := end(EndRing, func(*State) {}); !slices.Equal(got, []string{achBell, achSixty}) {
 		t.Errorf("a plain win earned %v", got)
 	}
-	if got := end(won(func(s *State) { s.Difficulty = Easy; s.Day = 5 })); slices.Contains(got, achEarly) {
-		t.Error("the stroll doesn't count as before the snow")
+	if got := end(EndRing, func(s *State) { s.Difficulty = Easy; s.Ice = 200 }); slices.Contains(got, achEarly) {
+		t.Error("the stroll doesn't count as before the ice")
 	}
-	if len(achievements) != 12 {
+	// Whoever earned one of the first twelve keeps it: their ids never change.
+	for i, id := range []string{"sino-tocado", "antes-da-neve", "invernada", "quem-veio-antes", "velas-inteiras", "mau-agouro", "mao-certa", "ultima-brasa", "roda-de-fogueira", "troco-certo", "heranca", "sem-pressa"} {
+		if achievements[i].ID != id {
+			t.Errorf("achievement %d is %s, want %s", i, achievements[i].ID, id)
+		}
+	}
+	if len(achievements) != 17 {
 		t.Errorf("%d achievements", len(achievements))
 	}
 }
 
 func TestScore(t *testing.T) {
 	s := onRoad(t)
-	s.Won, s.Day, s.Candles = true, s.level().Close-4, 2
+	s.Won, s.Ending, s.Candles = true, EndRing, 2
+	s.Ice = 4 * s.level().Pace
 	s.Marks = make([]string, 5)
-	s.Stats.Omens = 1
-	want := 1000 + 4*40 + 5*60 + 100 + 2*50
+	s.Stats.Omens, s.Stats.Villages = 1, 2
+	want := 1000 + 4*40 + 5*60 + 100 + 2*80 + 2*50
 	if got := s.score(); got != want {
 		t.Errorf("%d, want %d", got, want)
 	}
-	if got := s.summary(); !strings.Contains(got, "com 5 marcos visitados") {
-		t.Error(got)
+	for how, says := range map[string]string{EndKill: "matou a Invernia", EndRing: "tocou o Sino", EndName: "disse o nome"} {
+		s.Ending = how
+		if got := s.summary(); !strings.Contains(got, says) || !strings.Contains(got, "com 5 marcos visitados") {
+			t.Error(got)
+		}
 	}
-	s.Won, s.Stats.Farthest = false, 20
-	if got := s.score(); got != 5*60+100+100+200 {
+	s.Won, s.Ending, s.Stats.Farthest = false, "", 20
+	if got := s.score(); got != 5*60+100+2*80+100+200 {
 		t.Errorf("a loss is worth %d", got)
 	}
 }
@@ -1423,7 +1649,7 @@ func TestTradingAsksWhichThing(t *testing.T) {
 	s := onRoad(t)
 	h := s.Heroes[0]
 	p := visit(s, h, KindEvent, "cabana_do_carvoeiro")
-	s.Bag = []string{"rojao_de_feira", "pao_de_viagem", "pao_de_viagem"}
+	pack(s, "rojao_de_feira", "pao_de_viagem", "pao_de_viagem")
 	var offered []string
 	for _, c := range s.busyView(h, h.Owner).Choices {
 		if c.Option == "trocar" {
@@ -1434,7 +1660,8 @@ func TestTradingAsksWhichThing(t *testing.T) {
 		t.Fatalf("offered %v in %d", offered, p.ID)
 	}
 	must(t, s, Action{Type: "choose", Hero: h.ID, Option: "trocar", Item: "pao_de_viagem"})
-	if !slices.Contains(s.Bag, "rojao_de_feira") || slices.Index(s.Bag, "pao_de_viagem") < 0 || slices.Contains(s.Bag[slices.Index(s.Bag, "pao_de_viagem")+1:], "pao_de_viagem") {
+	loaves := slices.DeleteFunc(slices.Clone(s.Bag), func(t *Thing) bool { return t.Item != "pao_de_viagem" })
+	if !carries(s, "rojao_de_feira") || len(loaves) != 1 {
 		t.Errorf("the bag is now %v", s.Bag)
 	}
 }
@@ -1473,7 +1700,7 @@ func TestACloverInThePreview(t *testing.T) {
 	s := onRoad(t)
 	h := s.Heroes[0]
 	s.startFight(h, &Fight{Event: -1, From: s.Haven, First: "herois"}, []string{"lobo_de_cobre"}, nil, seeded(3))
-	h.Trinkets = [2]string{"trevo_prensado"}
+	h.Trinkets = [2]*Thing{s.thing("trevo_prensado")}
 	r := &Roll{Kind: RollFlee, Hero: h.ID, Need: 1, Slots: make([]Slot, 1)}
 	if got := s.rollView(h, r).ByHits[0]; got != "dá certo (Trevo Prensado)" {
 		t.Errorf("with a clover: %q", got)
@@ -1503,7 +1730,7 @@ func TestLeavingWithTheGuardianDown(t *testing.T) {
 		h.At, h.Brasa = s.Haven, 0
 	}
 	s.startFight(s.Heroes[0], &Fight{Place: gate.ID, Event: -1, From: s.Haven, First: "herois"}, gate.Foes, nil, seeded(3))
-	s.addFoe("lobo_de_cobre", 0).Called = true
+	s.addFoe("lobo_de_cobre", 0, seeded(3)).Called = true
 	s.Fight.Foes[0].HP = 0
 	for n := range 200 {
 		if s.Fight == nil {
@@ -1525,7 +1752,7 @@ func TestLeavingBetweenTheTwoHalves(t *testing.T) {
 	i := slices.IndexFunc(s.Map.Places, func(p Place) bool { return p.Kind == KindTower })
 	id := s.Map.Places[i].ID
 	s.startFight(s.Heroes[0], &Fight{Place: id, Event: -1, From: s.Haven, First: "herois"}, []string{"invernia"}, nil, seeded(3))
-	s.addFoe("lobo_de_cobre", 0).Called = true
+	s.addFoe("lobo_de_cobre", 0, seeded(3)).Called = true
 	s.Fight.Foes[0].HP = 0
 	for _, h := range s.standing() {
 		s.leave(h)
@@ -1555,9 +1782,9 @@ func TestThievesThatRanStayAway(t *testing.T) {
 
 func TestOneFireAHex(t *testing.T) {
 	s := onRoad(t)
-	s.Bag = []string{"lenha_seca", "lenha_seca"}
-	must(t, s, Action{Type: "use", Hero: Bento, Item: "lenha_seca"})
-	refuse(t, s, Action{Type: "use", Hero: Bento, Item: "lenha_seca"}, "Já tem um fogo")
+	pack(s, "lenha_seca", "lenha_seca")
+	must(t, s, Action{Type: "use", Hero: Berila, Item: "lenha_seca"})
+	refuse(t, s, Action{Type: "use", Hero: Berila, Item: "lenha_seca"}, "Já tem um fogo")
 	seen := map[int]bool{}
 	for _, p := range ViewOf(s, "ana").Map.Places {
 		if seen[p.ID] {
@@ -1569,18 +1796,15 @@ func TestOneFireAHex(t *testing.T) {
 
 func TestVigilLastsTheNight(t *testing.T) {
 	s := onRoad(t)
-	p := s.Map.add(Place{Kind: KindEvent, At: s.Heroes[0].At, Def: "ninho_da_gargula"})
-	var c *Choice
-	for _, def := range eventDefs {
-		if x := def.choice("vigiar"); x != nil {
-			c, p.Def = x, def.ID
-		}
+	h := s.Heroes[0]
+	p := visit(s, h, KindEvent, "monge_que_nao_dorme")
+	must(t, s, Action{Type: "choose", Hero: h.ID, Option: "vigiar"})
+	if !h.Done || h.Rested != "vigil" || s.Turn == h.ID || s.Flags[flagVigil] == 0 {
+		t.Fatalf("%+v at %+v, turn of %s", h, p, s.Turn)
 	}
-	s.eventResult(s.Heroes[0], p, c, 0, false, seeded(1))
-	refuse(t, s, Action{Type: "wake", Hero: s.Heroes[0].ID}, "vigília")
-	must(t, s, Action{Type: "end_day", Hero: Coruja, All: true})
-	if s.Day != 2 || s.Heroes[0].Done || s.Heroes[0].Rested != "" {
-		t.Errorf("day %d, %+v: want everyone up on day 2", s.Day, s.Heroes[0])
+	must(t, s, Action{Type: "end_day", Hero: s.Turn, All: true})
+	if s.Day != 2 || h.Done || h.Rested != "" || s.Flags[flagVigil] != 0 {
+		t.Errorf("day %d, %+v: want everyone up on day 2", s.Day, h)
 	}
 }
 
@@ -1588,12 +1812,11 @@ func TestLateAndRepeatedActions(t *testing.T) {
 	s := onRoad(t)
 	must(t, s, Action{Type: "depart"}) // already on the road: nothing to do
 	must(t, s, Action{Type: "move_on"})
-	must(t, s, Action{Type: "end_day", Hero: Bento, All: true, Day: 1})
-	refuse(t, s, Action{Type: "end_day", Hero: Bento, All: true, Day: 1}, "já passou")
+	must(t, s, Action{Type: "end_day", Hero: Berila, All: true, Day: 1})
+	refuse(t, s, Action{Type: "end_day", Hero: Berila, All: true, Day: 1}, "já passou")
 	if s.Day != 2 {
 		t.Errorf("day %d, want 2", s.Day)
 	}
-	refuse(t, s, Action{Type: "wake", Hero: Bento}, "já está de pé")
 }
 
 func TestHostChoosesForSomeoneAway(t *testing.T) {
@@ -1601,62 +1824,62 @@ func TestHostChoosesForSomeoneAway(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	must(t, s, Action{Type: "pick", Hero: Bento})
-	refuse(t, s, Action{Type: "pick", Hero: Coruja}, "vez de outra pessoa")
-	if Apply(s, "bia", false, Action{Type: "pick", Hero: Coruja, For: "ana"}, seeded(1)) == nil {
+	must(t, s, Action{Type: "pick", Hero: Berila})
+	refuse(t, s, Action{Type: "pick", Hero: Junco}, "vez de outra pessoa")
+	if Apply(s, "bia", false, Action{Type: "pick", Hero: Junco, For: "ana"}, seeded(1)) == nil {
 		t.Error("bia chose for ana")
 	}
-	must(t, s, Action{Type: "pick", Hero: Coruja, For: "bia"})
-	if h := s.hero(Coruja); h == nil || h.Owner != "bia" {
-		t.Errorf("Coruja is %+v, want bia's", h)
+	must(t, s, Action{Type: "pick", Hero: Junco, For: "bia"})
+	if h := s.hero(Junco); h == nil || h.Owner != "bia" {
+		t.Errorf("Junco is %+v, want bia's", h)
 	}
 }
 
 func TestLootGoesOnYourOwnHeroes(t *testing.T) {
 	s := onRoad(t)
 	s.Players = []string{"ana", "bia"}
-	s.hero(Coruja).Owner = "bia"
-	s.Phase, s.Loot = PhaseLoot, &Loot{Items: []LootItem{{Item: "capa_de_la"}, {Item: "capa_de_la"}}}
-	take := Action{Type: "take", Hero: Coruja, Index: 0}
+	s.hero(Junco).Owner = "bia"
+	s.Phase, s.Loot = PhaseLoot, &Loot{Items: []LootItem{{Thing: s.thing("capa_de_la")}, {Thing: s.thing("capa_de_la")}}}
+	take := Action{Type: "take", Hero: Junco, Index: 0}
 	s.Heroes[0].Owner = "bia"
-	if Apply(s, "bia", false, Action{Type: "take", Hero: Anselmo}, seeded(1)) == nil {
+	if Apply(s, "bia", false, Action{Type: "take", Hero: Nimbo}, seeded(1)) == nil {
 		t.Error("bia dressed ana's hero")
 	}
-	for len(s.Bag) < BagSize {
-		s.Bag = append(s.Bag, "pao_de_viagem")
+	for s.places() < BagSize {
+		s.Bag = append(s.Bag, s.thing("espada_de_feira"))
 	}
-	if s.hero(Coruja).Outfit != "" {
+	if s.hero(Junco).Outfit != nil {
 		refuse(t, s, take, "alforje está cheio")
 	}
 	s.Bag = s.Bag[:3]
 	must(t, s, take)
-	s.Bag = append(s.Bag, "fardo_de_lenha")
+	s.Bag = append(s.Bag, s.thing("fardo_de_lenha"))
 	refuse(t, s, Action{Type: "drop", Item: "fardo_de_lenha"}, "não se larga")
 }
 
 // What the screens say an ability does is what it does.
 func TestSkillPreviews(t *testing.T) {
-	s := onRoad(t, Isolda, Coruja, Anselmo)
+	s := onRoad(t, Petrucio, Junco, Nimbo)
 	brawl(t, s, "ceifador_de_palha")
-	h := until(t, s, Isolda)
+	h := until(t, s, Petrucio)
 	a := s.acts(h)
 	plain, skill := a.Abilities[0].Aims[0], a.Class.Aims[0]
 	if skill.Chance != min(plain.Chance+15, maxChance) {
-		t.Errorf("Isolda's blow shows %d%%, the basic one %d%%", skill.Chance, plain.Chance)
+		t.Errorf("Petrucio's blow shows %d%%, the basic one %d%%", skill.Chance, plain.Chance)
 	}
 	if n := len(skill.Damage) - 1; skill.Damage[n] <= plain.Damage[n] {
 		t.Errorf("past the armor %v, against it %v", skill.Damage, plain.Damage)
 	}
-	h = until(t, s, Coruja)
+	h = until(t, s, Junco)
 	a = s.acts(h)
 	if plain, skill = a.Abilities[0].Aims[0], a.Class.Aims[0]; skill.Chance <= plain.Chance {
-		t.Errorf("Coruja's shot shows %d%%, the basic one %d%%", skill.Chance, plain.Chance)
+		t.Errorf("Junco's shot shows %d%%, the basic one %d%%", skill.Chance, plain.Chance)
 	}
-	until(t, s, Anselmo)
+	until(t, s, Nimbo)
 	must(t, s, Action{Type: "class"})
 	if s.Fight != nil {
-		if a = s.acts(until(t, s, Anselmo)); !a.Ready {
-			t.Error("Anselmo's sure hit isn't shown")
+		if a = s.acts(until(t, s, Nimbo)); !a.Ready {
+			t.Error("Nimbo's sure hit isn't shown")
 		}
 	}
 }
@@ -1665,7 +1888,7 @@ func TestHealingPreviews(t *testing.T) {
 	s := onRoad(t)
 	h := s.Heroes[0]
 	h.HP = 1
-	h.Outfit = "habito_de_romeiro"
+	h.Outfit = s.thing("habito_de_romeiro")
 	s.Flags[flagBaker] = 1
 	want := s.mended(h, 10)
 	if got := s.heal(h, 10, ""); got != want || want != 15 {
@@ -1678,19 +1901,26 @@ func TestNightPreview(t *testing.T) {
 	for _, h := range s.Heroes {
 		h.At, h.HP, h.Brasa = Hex{4, 3}, 5, 0
 	}
-	if n := s.night(s.Heroes[0]); !strings.HasSuffix(n, "de vida e 1 Brasa") {
-		t.Errorf("together: %q", n)
+	h := s.Heroes[0]
+	camp := s.night(h)
+	if !strings.HasSuffix(camp, "de vida, +2 Brasas") {
+		t.Errorf("together, with the action to spend: %q", camp)
+	}
+	h.Acted = true
+	if n := s.night(h); !strings.HasSuffix(n, "de vida, +1 Brasa") || n == camp {
+		t.Errorf("together, after it: %q", n)
 	}
 	s.light(Hex{4, 3})
-	if n := s.night(s.Heroes[0]); !strings.Contains(n, "todas as Brasas") {
+	if n := s.night(h); !strings.Contains(n, "todas as Brasas") {
 		t.Errorf("by the fire: %q", n)
 	}
 }
 
 func TestTheMeetingCountsWhoJoins(t *testing.T) {
 	s := onRoad(t)
-	s.Day = s.level().Snow + 1
+	s.Ice = 5
 	h := s.Heroes[0]
+	h.At = Hex{h.At.X, 1}
 	p := s.Map.add(Place{Kind: KindGroup, At: h.At, Foes: []string{"lobo_de_cobre", "lobo_de_cobre"}})
 	shown := len(s.foeCards(p))
 	s.startFight(h, &Fight{Place: p.ID, From: h.At, First: "herois"}, p.Foes, nil, seeded(3))
@@ -1698,7 +1928,7 @@ func TestTheMeetingCountsWhoJoins(t *testing.T) {
 		t.Errorf("%d shown, %d fighting, want 3 and 3", shown, len(s.Fight.Foes))
 	}
 	s = onRoad(t)
-	s.Day = s.level().Snow + 1
+	s.Ice = 5
 	s.startFight(s.Heroes[0], &Fight{Event: 1}, []string{"fogo_fatuo", "fogo_fatuo"}, nil, seeded(3))
 	if len(s.Fight.Foes) != 2 {
 		t.Errorf("an event that promised 2 brought %d", len(s.Fight.Foes))
@@ -1720,9 +1950,9 @@ func TestOmensKeepTheirStrength(t *testing.T) {
 func TestLostDaysWakeEveryone(t *testing.T) {
 	s := onRoad(t)
 	h := s.Heroes[0]
-	h.Done, h.Rested, h.Marched, h.Steps, h.Roll = true, "inn", true, 0, &Roll{Kind: RollMarch}
+	h.Done, h.Rested, h.Acted, h.Camped, h.Steps, h.Roll = true, "inn", true, true, 0, &Roll{Kind: RollMarch}
 	s.loseDays(2, seeded(1))
-	if h.Done || h.Rested != "" || h.Marched || h.Roll != nil || h.Steps != s.steps(h) {
+	if h.Done || h.Rested != "" || h.Acted || h.Camped || h.Roll != nil || h.Steps != s.steps(h) || s.Turn == "" {
 		t.Errorf("after two days %+v", h)
 	}
 }
@@ -1730,8 +1960,8 @@ func TestLostDaysWakeEveryone(t *testing.T) {
 func TestWhetstoneAddsTwo(t *testing.T) {
 	s := onRoad(t)
 	brawl(t, s, "espantalho_torto")
-	h, e := s.hero(Bento), s.Fight.Foes[0]
-	ab := &item(h.Weapon).Abilities[0]
+	h, e := s.hero(Berila), s.Fight.Foes[0]
+	ab := &h.arm().Abilities[0]
 	for k := 1; k <= ab.Slots; k++ {
 		s.Fight.Whet[h.ID] = 0
 		before := s.blow(h, ab, e, k, false, true)

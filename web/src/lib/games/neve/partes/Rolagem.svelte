@@ -25,7 +25,7 @@
 	const waiting = $derived.by((): Hero | undefined => {
 		if (jogo.held) return undefined;
 		const v = jogo.v;
-		if (v.phase === 'combate') return jogo.hero(v.fight?.acting)?.roll ? jogo.hero(v.fight?.acting) : undefined;
+		if (v.phase === 'combate') return [jogo.hero(v.fight?.acting), ...v.heroes].find((h) => h?.roll && v.fight?.heroes.includes(h.id));
 		if (v.phase === 'encontro') return jogo.hero(v.meeting?.hero)?.roll ? jogo.hero(v.meeting?.hero) : undefined;
 		// After a fight the loot comes first: a roll left on the road waits its turn.
 		return v.phase === 'estrada' ? jogo.controlled.find((h) => h.roll) : undefined;
@@ -70,6 +70,9 @@
 		sfx.tap();
 		haptic('tap');
 	}
+	/** What costs something is said in red. */
+	const hurts = (what: string) => /^(perde|perdem|sofre|leva \d)|\bperde \d|quebra/i.test(what);
+	const nothing = (what: string) => /^(0 |nada)/i.test(what);
 	const answer = (slots: number[]) => waiting && jogo.act({ type: 'reignite', hero: waiting.id, slots });
 </script>
 
@@ -94,7 +97,7 @@
 				<Slots slots={roll.slots} size={docked ? 44 : 54} {picked} onpick={mine ? pick : undefined} />
 				<p class="note">
 					{#if roll.need}<span class="need">Precisa de {roll.need}:</span>{/if}
-					<strong class:good={!roll.need || hits >= roll.need}>{hits === roll.slots.length && roll.kind === 'habilidade' ? 'Perfeito: ' : ''}{worth}</strong>
+					<strong class:bad={hurts(worth)} class:good={!hurts(worth) && !nothing(worth) && (!roll.need || hits >= roll.need)}>{hits === roll.slots.length && roll.kind === 'habilidade' ? 'Perfeito: ' : ''}{worth}</strong>
 				</p>
 				{#if mine}
 					<p class="hint" class:why={enough}>{enough ? enough : waiting.brasa ? 'Cada slot reaceso gasta 1 Brasa e dá certo.' : 'Sem Brasa para reacender.'}</p>
@@ -133,6 +136,15 @@
 		padding: 0;
 		background: #2b1f1a url(/games/neve/ui/madeira.webp) 0 0 / 260px;
 	}
+	/* On a wide screen it is the panel's own content, and makes it as tall as it needs. */
+	@media (min-width: 900px) and (min-height: 560px) {
+		.docked {
+			position: static;
+			grid-column: 1 / -1;
+			min-height: 0;
+			background: none;
+		}
+	}
 	.docked .card {
 		max-width: 460px;
 		justify-self: center;
@@ -144,6 +156,34 @@
 		background: none;
 		box-shadow: none;
 	}
+	/* Side by side, there: who, the slots, the answer. */
+	@media (min-width: 900px) and (min-height: 560px) {
+		.docked .card {
+			max-width: none;
+			justify-self: stretch;
+			display: grid;
+			grid-template: 'who slots two' auto 'hint note two' auto / 1fr auto 1fr;
+			align-items: center;
+			gap: 10px 26px;
+			padding: 4px 6px;
+		}
+		.docked .who {
+			grid-area: who;
+		}
+		.docked .card > :global(.slots) {
+			grid-area: slots;
+		}
+		.docked .note {
+			grid-area: note;
+		}
+		.docked .hint {
+			grid-area: hint;
+			text-align: left;
+		}
+		.docked .two {
+			grid-area: two;
+		}
+	}
 	.docked .card.perfect {
 		filter: none;
 	}
@@ -153,8 +193,13 @@
 	}
 	/* The panel is as tall as the actions were: the heroes' lives stay in sight above it. */
 	@media (max-height: 620px) {
-		.docked .hint:not(.why) {
-			display: none;
+		.docked .card {
+			gap: 4px;
+			padding-top: 4px;
+		}
+		.docked .hint {
+			font-size: 14px;
+			line-height: 1.1;
 		}
 	}
 	/* A long name keeps to its line: another one would cover the heroes' lives. */
@@ -217,6 +262,9 @@
 		color: var(--nv-ink-2);
 		font-size: 14px;
 		margin-right: 6px;
+	}
+	.bad {
+		color: #ff9c8a;
 	}
 	.good {
 		color: var(--nv-good);

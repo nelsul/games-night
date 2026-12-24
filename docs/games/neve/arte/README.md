@@ -1,6 +1,14 @@
 # Antes da Neve: the art
 
-**All 244 pictures are painted**, with Gemini (Nano Banana 3), in 15 waves. Before them everything was drawn in code (SVG, in `web/src/lib/games/neve/art/`, `mapa/` and `KeyArt.svelte`), and those drawings are still there: a picture that isn't in `figuras.json` goes back to its drawing. This guide is for changing a picture or painting a new one.
+Three kinds of pictures, each made its own way:
+
+| What | How it is made | Where the tools are |
+|---|---|---|
+| People, creatures, and what they hold | Faceted 3D models. The game draws them in a fight, and shows stills of them everywhere else. | `ferramentas/modelos/` here, from the masters in [../research/prototipo-poligonos/](../research/prototipo-poligonos/README.md) |
+| Places, the villages' people, the poster, and the scenes of the story | Painted with Gemini (Nano Banana 3) | `ferramentas/` here, and for the newest ones `cenas.py` in the same research folder |
+| Items | Painted by the same hand; weapons, shields and outfits after their own 3D models | `icones.py`, in the same research folder |
+
+A scene or an item that isn't in `figuras.json` goes back to a drawing in code (SVG, in `web/src/lib/games/neve/art/` and `mapa/`). This guide is for changing a picture or painting a new one.
 
 - [How a picture is replaced](#how-a-picture-is-replaced)
 - [What is in this folder](#what-is-in-this-folder)
@@ -18,9 +26,9 @@ The game looks for each picture in `web/src/lib/games/neve/art/figuras.json` (th
 | Key in `figuras.json` | How many | Where it shows |
 |---|---|---|
 | `cena/poster` | 1 | The home page's carousel, the game's page (`/jogos/neve`) and room invites. The game's name sits over its dark bottom edge. |
-| `heroi/<id>` | 6 | Choosing heroes, fights, a hero's sheet, "Comitiva" on the game's page, and the round portraits everywhere (map, turn order, cards). |
-| `heroi/<id>/caido` | 6 | A hero at 0 of life in a fight, in place of the standing figure lying on its side. Which way each one looks is in `partes/palco.ts` (`MIRRORED`). |
-| `inimigo/<id>` | 31 | Meeting creatures, fights, and their round portraits on the map and in the turn order. |
+| `heroi/<id>` | 10 | Choosing heroes, still fights, and the round portraits everywhere. **Not painted:** pictures of the 3D figures (see below). |
+| `heroi/<id>/caido` | 10 | The same hero fallen, for still fights. A picture of the 3D figure. |
+| `inimigo/<id>` | 39 | Meeting creatures, still fights, and their round portraits on the map and in the turn order. Pictures of the 3D figures. |
 | `cena/combate/0` to `3`, `cena/combate/torre` | 5 | Behind a fight, by region; `torre` is the last fight. Heroes stand on the left and creatures on the right, face to face, all on the ground of the picture's lower half (`partes/Palco.svelte`), so that half has to be open ground. |
 | `cena/<village>`, `cena/<landmark>`, `cena/<site>` | 16 | The top of that place's screen. |
 | `cena/evento/<id>` | 24 | The top of an event's screen. Until it is painted, the region's fight scene. |
@@ -31,11 +39,10 @@ The game looks for each picture in `web/src/lib/games/neve/art/figuras.json` (th
 | `item/<id>` | 77 | Every item, small: the bag, a hero's sheet, shops, loot, the item list in a fight. An item and its improved version (`+`) share one. Until it is painted, its glyph. |
 | `mapa/<kind>` | 9 | What stands on a hex: `vila`, `fogueira`, `marco`, `sitio`, `evento`, `bau`, `passagem`, `passagem_aberta`, `torre`. |
 | `mapa/terreno/<name>` | 13 | The patch drawn on each hex: `campo`, `floresta`, `pinhal`, `charco`, `encosta`, `neve_funda`, `penhasco`, and a `_inverno` version of six of them, shown from the frost on. Water stays drawn: a river crosses many hexes, and painted it was a row of little ponds. The hex's color under it is still the season's. |
-| `poses/heroi/<id>` | 6 | A hero in a fight: eight poses painted together in one picture. Listed in `art/poses.json` (through `art/poses.ts`), not in `figuras.json`. Without it, or while it loads, the one standing figure fights. |
-| `poses/heroi/<id>/outras` | 6 | The same hero with another kind of weapon in hand. Pose names are `<family>_<pose>`: `perto` (a plain sword), `arco` (a bow), `luz` (a staff); a family of its own is in the hero's first sheet. |
-| `poses/inimigo/<id>` | 31 | The same for a creature: six poses, or eight for the two that fly. |
 
 A figure also gets its round portrait as a small file of its own (`rostos/`), cut from the picture as it was painted, so portraits stay sharp.
+
+**Heroes and creatures are 3D figures now**, and their pictures are taken from them by `ferramentas/modelos/` (how: [graficos.md](../graficos.md#where-the-figures-come-from)). What this guide says about painting figures and poses is how they were made before. `preparar.py` still thinks those pictures are its own: running it would remove them and put the old ones back, so take `heroi`, `inimigo` and the poses out of it first.
 
 ## What is in this folder
 

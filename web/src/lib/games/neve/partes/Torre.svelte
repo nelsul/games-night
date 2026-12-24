@@ -14,7 +14,7 @@
 
 {#if scene && bell && at && !lost}
 	<div class="torre" class:ringing class:calm class:still={reducedMotion}>
-		<div class="pic" style="--r: {scene.w / scene.h}">
+		<div class="pic" style="--r: {scene.w / scene.h}; --x: {at[0]}; --y: {at[1] + at[2] * 0.55 * (scene.w / scene.h)}">
 			<img class="back" src={scene.src} alt="" draggable="false" onerror={() => (lost = true)} />
 			<span class="glow" style="left: {at[0] * 100}%; top: {at[1] * 100}%; width: {at[2] * 260}%"></span>
 			<span class="bell" style="left: {at[0] * 100}%; top: {at[1] * 100}%; width: {at[2] * 100}%; aspect-ratio: {bell.w} / {bell.h}"><img src={bell.src} alt="" draggable="false" onerror={() => (lost = true)} /></span>
@@ -34,11 +34,13 @@
 	/* The picture covers the box, as `object-fit: cover` would, and the Bell keeps its place on it. */
 	.pic {
 		position: absolute;
-		left: 50%;
-		top: 42%;
-		width: max(100cqw, 100cqh * var(--r));
-		aspect-ratio: var(--r);
-		transform: translate(-50%, -42%);
+		--w: max(100cqw, 100cqh * var(--r));
+		--h: calc(var(--w) / var(--r));
+		/* The Bell goes to the middle, as far as the picture still covers everything. */
+		left: clamp(100cqw - var(--w), 50cqw - var(--x) * var(--w), 0px);
+		top: clamp(100cqh - var(--h), 50cqh - var(--y) * var(--h), 0px);
+		width: var(--w);
+		height: var(--h);
 	}
 	img {
 		position: absolute;

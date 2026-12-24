@@ -1,10 +1,10 @@
 <script lang="ts">
 	// A word of the game's own that explains itself when tapped.
 	import type { Snippet } from 'svelte';
-	import type { Termo } from '../glossario';
+	import type { Palavra } from '../glossario';
 	import { useJogo } from '../jogo.svelte';
 
-	let { id, children }: { id: Termo; children: Snippet } = $props();
+	let { id, children }: { id: Palavra; children: Snippet } = $props();
 	const jogo = useJogo();
 </script>
 

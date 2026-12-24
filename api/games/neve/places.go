@@ -72,7 +72,7 @@ func (s *State) healAll() {
 
 var markDefs = map[string]*MarkDef{
 	"banco_do_mirante": {ID: "banco_do_mirante", Name: "O Banco do Mirante",
-		Memory: []string{"Baltazar levou uma tarde inteira para fazer um banco torto.", "Disse que era para ver o pôr do sol.", "Era para a Alda descansar as pernas, e todo mundo sabia."},
+		Memory: []string{"Baltazar levou uma tarde inteira para fazer um banco torto.", "Disse que era para ver o pôr do sol.", "Era para a Alda descansar as pernas, e todo mundo sabia.", "No encosto, riscado por alguém mais antigo que ele: uma pessoinha segurando uma tocha."},
 		A: Blessing{Name: "Pernas descansadas", Text: "Todos ganham +5 de vida máxima.", Run: func(s *State, _ *Hero) {
 			s.everyone(func(h *Hero) { h.Life += 5; h.HP += 5 })
 		}},
@@ -81,7 +81,7 @@ var markDefs = map[string]*MarkDef{
 			s.addBrasa(h, 1)
 		}}},
 	"forno_de_pedra": {ID: "forno_de_pedra", Name: "O Forno de Pedra",
-		Memory: []string{"Tobias assou pão para uma vila que a geada tinha deixado sem colheita.", "Errou a conta e fez o dobro.", "Ninguém reclamou."},
+		Memory: []string{"Tobias assou pão para uma vila que a geada tinha deixado sem colheita.", "Errou a conta e fez o dobro.", "O forno já estava aqui quando ele chegou. Na boca, uma frase quase apagada: PARA QUEM SOBE COM FOGO."},
 		A: Blessing{Name: "Pão dobrado", Text: "3 Pães de Viagem, e todos curam tudo.", Run: func(s *State, _ *Hero) {
 			for range 3 {
 				s.give("pao_de_viagem")
@@ -90,17 +90,17 @@ var markDefs = map[string]*MarkDef{
 		}},
 		B: Blessing{Name: "Mão de padeiro", Text: "Até o fim da jornada, toda cura vale 20% mais.", Run: func(s *State, _ *Hero) { s.Flags[flagBaker] = 1 }}},
 	"arvore_de_hilda": {ID: "arvore_de_hilda", Name: "A Árvore de Hilda",
-		Memory: []string{"Hilda plantou uma bolota aqui.", "Alguém perguntou para quê, se ela não ia ver a árvore crescer.", "Ela disse: \"Alguém vai.\""},
+		Memory: []string{"Hilda plantou uma bolota aqui.", "Alguém perguntou para quê, se ela não ia ver a árvore crescer.", "Ela disse: \"Alguém vai.\"", "Numa estaca, uma fita com a letra dela: \"Antes vinha gente todo ano, com fogo. Está nos livros do Refúgio.\""},
 		A:      Blessing{Name: "Sombra", Text: "+1 Vela.", Vela: true, Run: func(s *State, _ *Hero) { s.addCandle() }},
 		B:      Blessing{Name: "Raiz", Text: "Todos ganham +4 de Arcano e de Devoção.", Run: raiseAttr(Arc, Dev)}},
 	"marcas_na_porta": {ID: "marcas_na_porta", Name: "As Marcas na Porta",
-		Memory: []string{"Numa cabana vazia, cinco riscos na ombreira da porta, cada um com uma inicial.", "O da Alda é o mais baixo.", "Tem um segundo risco dela, um dedo acima, feito na volta."},
+		Memory: []string{"Numa cabana vazia, cinco riscos na ombreira da porta, cada um com uma inicial.", "O da Alda é o mais baixo.", "Tem um segundo risco dela, um dedo acima, feito na volta.", "Na volta são quatro riscos. Falta o do Nuno."},
 		A: Blessing{Name: "Um dedo acima", Text: "Todos ganham 30 de experiência.", Run: func(s *State, _ *Hero) {
 			s.everyone(func(h *Hero) { s.gainXP(h, 30) })
 		}},
 		B: Blessing{Name: "Cinco riscos", Text: "Todos ganham +4 de Força e de Destreza.", Run: raiseAttr(For, Des)}},
 	"canoa_emborcada": {ID: "canoa_emborcada", Name: "A Canoa Emborcada",
-		Memory: []string{"Nuno ensinou a Alda a ler a bruma debaixo desta canoa, numa noite de chuva.", "Ela diz que não aprendeu.", "Chegou em casa mesmo assim."},
+		Memory: []string{"Nuno ensinou a Alda a ler a bruma debaixo desta canoa, numa noite de chuva.", "Ela diz que não aprendeu.", "No casco, com faca, na letra da Alda: \"Ele tinha razão. Quem prendeu o inverno também sente frio.\""},
 		A: Blessing{Name: "Ler a bruma", Text: "Todos veem 1 hexágono mais longe, e charco custa 1 passo.", Run: func(s *State, _ *Hero) {
 			s.Flags[flagMist] = 1
 			s.everyone(s.reveal)
@@ -110,17 +110,17 @@ var markDefs = map[string]*MarkDef{
 			s.give("cha_de_casca")
 		}}},
 	"sino_pequeno": {ID: "sino_pequeno", Name: "O Sino Pequeno",
-		Memory: []string{"Um sininho num poste, com um cordão.", "A Comitiva deixou para quem se perdesse na bruma.", "O cordão é novo: alguém troca todo ano."},
+		Memory: []string{"Um sininho num poste, com um cordão.", "Os Cinco deixaram para quem se perdesse na bruma.", "O cordão é novo: alguém troca todo ano.", "Quando ele toca, o vento da serra para. Por um segundo só, como quem escuta o próprio nome."},
 		A:      Blessing{Name: "Tocar", Text: "+1 Vela.", Vela: true, Run: func(s *State, _ *Hero) { s.addCandle() }},
 		B:      Blessing{Name: "Trocar o cordão", Text: "Até o fim da jornada, a primeira habilidade de arma de cada herói em todo combate tem +10%.", Run: func(s *State, _ *Hero) { s.Flags[flagCord] = 1 }}},
 	"abrigo_dos_cinco": {ID: "abrigo_dos_cinco", Name: "O Abrigo dos Cinco",
-		Memory: []string{"Cinco nomes riscados numa viga.", "Embaixo, um espaço vazio.", "E uma faca velha enfiada na madeira, esperando."},
-		A:      Blessing{Name: "O que ficou no gancho", Text: "A Capa da Comitiva, uma relíquia.", Run: func(s *State, _ *Hero) { s.give("capa_da_comitiva") }},
+		Memory: []string{"Cinco nomes riscados numa viga.", "Embaixo, um espaço vazio.", "E uma faca velha enfiada na madeira, esperando.", "Do outro lado da viga: \"Ela tinha um nome. Puseram num sino.\""},
+		A:      Blessing{Name: "O que ficou no gancho", Text: "A Capa dos Cinco, uma relíquia.", Run: func(s *State, _ *Hero) { s.give("capa_da_comitiva") }},
 		B:      Blessing{Name: "Lugar na viga", Text: "Ninguém da comitiva perde Brasa na noite gelada.", Run: func(s *State, _ *Hero) { s.Flags[flagBeam] = 1 }}},
 	"pedra_do_nuno": {ID: "pedra_do_nuno", Name: "A Pedra do Nuno",
-		Memory: []string{"Uma pilha de pedras à beira do caminho.", "Nuno ficou aqui na descida.", "Em cima, um arco sem corda que ninguém teve coragem de levar."},
-		A:      Blessing{Name: "Levar o arco", Text: "O Arco de Nuno, uma relíquia.", Run: func(s *State, _ *Hero) { s.give("arco_de_nuno") }},
-		B: Blessing{Name: "Deixar o arco", Text: "+1 Vela, e todos curam tudo.", Run: func(s *State, _ *Hero) {
+		Memory: []string{"Uma pilha de pedras à beira do caminho.", "A Alda contou na vila que enterrou o Nuno aqui, na descida.", "Não tem ninguém embaixo das pedras. Tem um machado de lenha, embrulhado num avental. No cabo, o nome da Alda."},
+		A:      Blessing{Name: "Levar o machado", Text: "O Machado da Alda, uma relíquia.", Run: func(s *State, _ *Hero) { s.give("machado_de_alda") }},
+		B: Blessing{Name: "Refazer a pilha", Text: "+1 Vela, e todos curam tudo.", Run: func(s *State, _ *Hero) {
 			s.addCandle()
 			s.healAll()
 		}}},
@@ -175,14 +175,14 @@ var siteDefs = map[string]*SiteDef{
 		Rooms: []Room{
 			{Name: "Teto Solto", Text: "Cada passo derruba um pouco de poeira. Depois, um pouco de pedra.", Attr: Pre, Slots: 3, Need: 2, Hurt: 6},
 			{Name: "A fundição", Text: "Um monge sem rosto vela o sino rachado.", Foes: []string{"gargula_de_gelo", "monge_oco"}},
-			{Name: "O veio", Text: "Bronze bruto, do mesmo que tocou há sessenta anos.", Gold: 50, Rarity: RarityRare, Flag: flagBronze},
+			{Name: "O veio", Text: "Bronze bruto, e um escudo que alguém fez com a sobra do Sino. O sol dele tem rosto de mulher.", Gold: 50, Relic: "escudo_da_alvorada", Flag: flagBronze},
 		}},
 }
 
 // enter opens what stands on a hero's hex. Only that hero stops: the others keep walking.
 func (s *State) enter(h *Hero, p *Place, rng *rand.Rand) {
 	switch p.Kind {
-	case KindEvent, KindMark, KindSite:
+	case KindEvent, KindMark, KindSite, KindTrace:
 		if !p.Gone {
 			h.Busy = &Busy{Kind: p.Kind, Place: p.ID}
 		}
@@ -193,7 +193,7 @@ func (s *State) enter(h *Hero, p *Place, rng *rand.Rand) {
 		p.Gone = true
 		s.Purse += p.Gold
 		s.emit(Event{Type: EvGold, Amount: p.Gold})
-		h.Busy = &Busy{Kind: p.Kind, Place: p.ID, Over: true, Text: "Dentro havia " + itoa(p.Gold) + " de ouro e " + itemName(p.Item) + "."}
+		h.Busy = &Busy{Kind: p.Kind, Place: p.ID, Over: true, Text: "Dentro havia " + itoa(p.Gold) + " de ouro. E mais uma coisa: " + itemName(p.Item) + "."}
 		s.note("%s abriu um baú: %s.", h.name(), itemName(p.Item))
 		s.give(p.Item)
 	}
@@ -256,6 +256,7 @@ func (s *State) choose(h *Hero, a Action, rng *rand.Rand) error {
 			}
 		}
 		p.Gone, p.Visited = true, true
+		h.Acted = true
 		s.Marks = append(s.Marks, p.Def)
 		h.Busy.Over = true
 		h.Busy.Text = b.Name + ". " + b.Text
@@ -275,8 +276,69 @@ func (s *State) choose(h *Hero, a Action, rng *rand.Rand) error {
 		return s.chooseRoom(h, p, a, rng)
 	case KindEvent:
 		return s.chooseEvent(h, p, a, rng)
+	case KindTrace:
+		attr := s.traceAttr(p)
+		h.Acted = true
+		r := &Roll{Kind: RollChoice, Hero: h.ID, Label: "Vasculhar", Attr: attr, Chance: h.chance(s, attr), Place: p.ID}
+		r.Slots = throw(3, r.Chance, rng)
+		s.roadPlay(h, r, rng)
+		return nil
 	}
 	return ruleErr("Ação inválida.")
+}
+
+// traceText is what a piece of ground worth searching looks like, by its terrain.
+var traceText = map[string]string{
+	Road:   "Marcas de roda que saem da estrada e não voltam.",
+	Field:  "O mato está amassado, como se alguém tivesse dormido aqui.",
+	Forest: "Um galho quebrado à altura do ombro, e um pano preso nele.",
+	Swamp:  "Uma bota de pé na lama, cheia de água da chuva.",
+	Slope:  "Uma pilha de pedras que não caiu sozinha.",
+	Drift:  "A neve está mais baixa num pedaço quadrado.",
+}
+
+// traceAttr is what searching somewhere asks for.
+func (s *State) traceAttr(p *Place) Attr {
+	switch s.Map.tile(p.At) {
+	case Forest:
+		return Des
+	case Swamp:
+		return Vig
+	case Slope, Drift:
+		return For
+	}
+	return Pre
+}
+
+// search is what a hero finds in a place, by how well they looked.
+func (s *State) search(h *Hero, p *Place, hits int, rng *rand.Rand) {
+	p.Gone = true
+	found := func(text string) {
+		h.Busy = &Busy{Kind: KindTrace, Place: p.ID, Text: text, Over: true}
+	}
+	gold := 4 + 2*p.At.region() + rng.IntN(6)
+	switch hits {
+	case 0:
+		found("Nada. Quem passou por aqui levou tudo, ou não tinha nada.")
+		return
+	case 1:
+		found("No chão, " + itoa(gold) + " de ouro.")
+	case 2:
+		id := drawItem(rng, RarityCommon, ItemUse)
+		if rng.IntN(3) == 0 {
+			id = "ferro_velho"
+		}
+		s.give(id)
+		found("Uma bolsa com " + itoa(gold) + " de ouro e " + itemName(id) + ".")
+	default:
+		// Something somebody had to leave behind: it has seen some use.
+		t := s.used(drawGear(p.At.region(), rng), 40+rng.IntN(40))
+		s.put(t)
+		gold *= 2
+		found("Embrulhado num pano: " + t.def().Name + ". E mais " + itoa(gold) + " de ouro.")
+	}
+	s.Purse += gold
+	s.emit(Event{Type: EvGold, Amount: gold})
 }
 
 func (s *State) chooseRoom(h *Hero, p *Place, a Action, rng *rand.Rand) error {
@@ -285,6 +347,7 @@ func (s *State) chooseRoom(h *Hero, p *Place, a Action, rng *rand.Rand) error {
 		return ruleErr("Essa sala já passou.")
 	}
 	room := &def.Rooms[p.Room]
+	h.Acted = true
 	switch {
 	case len(room.Foes) > 0:
 		s.startFight(h, &Fight{Site: p.ID, From: h.At}, room.Foes, nil, rng)
@@ -296,7 +359,7 @@ func (s *State) chooseRoom(h *Hero, p *Place, a Action, rng *rand.Rand) error {
 		if who == nil || dist(who.At, p.At) > 2 {
 			return ruleErr("Esse herói está longe demais.")
 		}
-		if who.Roll != nil || who.Done {
+		if who.Roll != nil {
 			return ruleErr("%s não pode agora.", who.name())
 		}
 		r := &Roll{Kind: RollChoice, Hero: who.ID, Label: room.Name, Attr: room.Attr, Chance: who.chance(s, room.Attr), Need: room.Need, Place: p.ID}
@@ -306,7 +369,7 @@ func (s *State) chooseRoom(h *Hero, p *Place, a Action, rng *rand.Rand) error {
 		p.Gone, p.Visited = true, true
 		got := slices.Clone(room.Items)
 		if room.Rarity != "" {
-			got = append(got, drawItem(rng, room.Rarity, ItemWeapon, ItemOutfit, ItemTrinket))
+			got = append(got, drawItem(rng, room.Rarity, gear...))
 		}
 		if room.Relic != "" {
 			got = append(got, room.Relic)
@@ -368,8 +431,12 @@ func (s *State) roomResolve(h *Hero, p *Place, r *Roll) {
 
 func (s *State) choiceResolve(h *Hero, r *Roll, rng *rand.Rand) {
 	p := s.Map.place(r.Place)
-	if p.Kind == KindSite {
+	switch p.Kind {
+	case KindSite:
 		s.roomResolve(h, p, r)
+		return
+	case KindTrace:
+		s.search(h, p, r.hits(), rng)
 		return
 	}
 	if c := eventDefs[p.Def].choice(r.Option); c != nil {

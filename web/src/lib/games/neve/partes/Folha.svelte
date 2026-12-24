@@ -11,6 +11,12 @@
 
 	let { title, onclose, children, foot, art, wide = false }: { title: string; onclose: () => void; children: Snippet; foot?: Snippet; art?: Snippet; wide?: boolean } = $props();
 	const id = $props.id();
+	let body = $state<HTMLElement>();
+	// Another page in the same sheet starts at its top.
+	$effect(() => {
+		void title;
+		body?.scrollTo(0, 0);
+	});
 </script>
 
 <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()} in:fade={{ duration: ms(150) }}>
@@ -20,7 +26,7 @@
 			<h2 {id}>{title}</h2>
 			<button class="x" onclick={onclose} aria-label="Fechar"><Icon name="close" size={20} /></button>
 		</header>
-		<div class="body">{@render children()}</div>
+		<div class="body" bind:this={body}>{@render children()}</div>
 		{#if foot}<footer>{@render foot()}</footer>{/if}
 	</div>
 </div>
@@ -102,7 +108,17 @@
 	}
 	@media (max-height: 620px) {
 		.art {
-			height: 80px;
+			height: 62px;
+		}
+		header {
+			padding-block: 1px;
+		}
+		.body {
+			padding-top: 10px;
+			gap: 9px;
+		}
+		footer {
+			padding-block: 7px calc(8px + var(--safe-bottom));
 		}
 		/* A strip this low would be all sky: it shows where things stand. */
 		.art :global(img) {
@@ -138,7 +154,10 @@
 			max-width: 760px;
 		}
 		.wide .art {
-			height: min(26dvh, 220px);
+			height: min(19dvh, 160px);
+		}
+		.wide .art :global(img) {
+			object-position: 50% 78%;
 		}
 	}
 </style>

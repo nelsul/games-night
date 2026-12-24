@@ -12,7 +12,7 @@
 	import { Music, musicWanted, saveMusicWanted } from './audio/music';
 	import { Wind } from './audio/sfx';
 	import { heroName, levelName } from './dados';
-	import { glossario } from './glossario';
+	import { explica, glossario } from './glossario';
 	import { Jogo, provide } from './jogo.svelte';
 	import Calendario from './mapa/Calendario.svelte';
 	import Tempo from './mapa/Tempo.svelte';
@@ -23,12 +23,13 @@
 	import Graficos from './partes/Graficos.svelte';
 	import Rolagem from './partes/Rolagem.svelte';
 	import { rules } from './rules';
-	import Abertura from './telas/Abertura.svelte';
 	import Combate from './telas/Combate.svelte';
 	import Encontro from './telas/Encontro.svelte';
+	import Escolha from './telas/Escolha.svelte';
 	import Espolio from './telas/Espolio.svelte';
 	import Estrada from './telas/Estrada.svelte';
 	import Fim from './telas/Fim.svelte';
+	import Historia from './telas/Historia.svelte';
 	import Preparo from './telas/Preparo.svelte';
 	import Sino from './telas/Sino.svelte';
 	import Title from './Title.svelte';
@@ -100,7 +101,7 @@
 
 	/** The same from a keyboard. */
 	function onskipkey(e: KeyboardEvent) {
-		if (!jogo.held || !['Enter', ' ', 'Escape'].includes(e.key) || (e.target as Element).closest?.('header, [role="presentation"]')) return;
+		if (!jogo.held || jogo.scene || !['Enter', ' ', 'Escape'].includes(e.key) || (e.target as Element).closest?.('header, [role="presentation"]')) return;
 		e.stopPropagation();
 		e.preventDefault();
 		if (!e.repeat) jogo.skip();
@@ -134,6 +135,8 @@
 	}
 	/** A tap while something plays only skips it: it never lands on what was underneath. */
 	function ontap(e: MouseEvent) {
+		// A scene is read at its own pace: its taps are its own.
+		if (jogo.scene) return;
 		if (early(e)) {
 			e.stopPropagation();
 			e.preventDefault();
@@ -151,7 +154,8 @@
 
 	const v = $derived(jogo.v);
 	const sheet = $derived(jogo.sheet);
-	const snowing = $derived(v.season === 'neve');
+	/** Whoever is looked at stands where the ice has come. */
+	const snowing = $derived((jogo.current?.y ?? 0) >= v.ice.row);
 
 	// ---- Sound ----
 	const music = new Music();
@@ -163,6 +167,7 @@
 		switch (v.phase) {
 			case 'preparo':
 				return ['tema', {}];
+			case 'escolha':
 			case 'sino':
 				return ['fogueira', {}];
 			case 'fim':
@@ -170,15 +175,17 @@
 			case 'encontro':
 			case 'combate': {
 				const defs = v.fight?.foes.map((f) => f.def) ?? v.meeting?.foes.map((f) => f.def) ?? [];
-				const heart = v.fight?.foes.find((f) => f.def === 'coracao_da_invernia');
-				// The bell's theme comes in, one part more for each quarter of her life gone.
-				if (heart) return ['coracao', { build: Math.min(3, Math.floor((1 - heart.hp / heart.max) * 4)) }];
+				// The bell's theme comes in, one part more for each quarter of her life gone: whole
+				// once she is only herself.
+				const face = v.fight?.foes.find((f) => f.def === 'invernia_tormenta' || f.def === 'alvorada');
+				if (face) return ['coracao', { build: face.def === 'alvorada' ? 3 : Math.min(2, Math.floor((1 - face.hp / face.max) * 3)) }];
 				if (defs.includes('invernia')) return ['manto', {}];
-				const great = ['ceifador_de_palha', 'velha_galhada', 'barqueiro', 'uivante', 'ceifeira_de_geada', 'coruja_palida', 'lobo_magro', 'dama_do_silencio'];
+				const great = ['nuno', 'ceifador_de_palha', 'velha_galhada', 'barqueiro', 'uivante', 'ceifeira_de_geada', 'coruja_palida', 'lobo_magro', 'dama_do_silencio'];
 				return [defs.some((d) => great.includes(d)) ? 'guardiao' : 'combate', {}];
 			}
 		}
-		if (jogo.sheet?.kind === 'vila') return ['vila', {}];
+		if (jogo.scene) return ['fogueira', {}];
+		if (jogo.sheet?.kind === 'vila') return [v.towns.find((t) => t.heroes.includes(jogo.current?.id ?? ''))?.frozen ? 'charneca' : 'vila', {}];
 		const busy = jogo.controlled.find((h) => h.busy)?.busy;
 		if (busy?.kind === 'marco') return ['fogueira', {}];
 		if (jogo.controlled.length && jogo.controlled.every((h) => h.done)) return ['fogueira', {}];
@@ -271,11 +278,12 @@
 		<button class="round nv-wood" onclick={onchat} aria-label={unread ? `Chat, ${unread} novas` : 'Chat'}><Icon name="chat" size={21} />{#if unread}<i aria-hidden="true">{unread}</i>{/if}</button>
 	</header>
 
-	{#if jogo.stoodBy}<p class="stood">{jogo.person(jogo.stoodBy)} está jogando por você. É só fazer uma jogada para assumir de volta.</p>{/if}
+	{#if jogo.stoodBy && v.phase !== 'fim'}<p class="stood">{jogo.person(jogo.stoodBy)} está jogando por você. Jogue, e a vez volta a ser sua.</p>{/if}
 	{#if v.phase === 'preparo'}<Preparo />
 	{:else if v.phase === 'encontro' && v.meeting}<Encontro />
 	{:else if v.phase === 'combate' && v.fight}<Combate />
 	{:else if v.phase === 'espolio' && v.loot}<Espolio />
+	{:else if v.phase === 'escolha' && v.vote}<Escolha />
 	{:else if v.phase === 'sino'}<Sino />
 	{:else if v.phase === 'fim' && v.ending}<Fim onagain={again} onlobby={toLobby} busy={ending} />
 	{:else if v.map}<Estrada />{/if}
@@ -286,7 +294,7 @@
 
 	{#if sheet?.kind === 'alforje'}<Folha title="Alforje" onclose={jogo.close}><Alforje /></Folha>
 	{:else if sheet?.kind === 'diario'}<Folha title="Diário" onclose={jogo.close}><Diario /></Folha>
-	{:else if sheet?.kind === 'calendario'}<Folha title="Calendário" onclose={jogo.close}><Calendario full /></Folha>
+	{:else if sheet?.kind === 'calendario'}<Folha title="A jornada" onclose={jogo.close}><Calendario full /></Folha>
 	{:else if sheet?.kind === 'ficha' && jogo.hero(sheet.hero)}<Folha title={heroName(sheet.hero)} onclose={jogo.close}><Ficha hero={jogo.hero(sheet.hero)!} /></Folha>
 	{:else if sheet?.kind === 'regras'}
 		<Folha title="Como jogar" onclose={jogo.close}><ol class="rules">{#each rules as r, i (i)}<li>{r}</li>{/each}</ol>
@@ -298,6 +306,7 @@
 		<Folha title="Antes da Neve" onclose={jogo.close}>
 			<p class="nv-muted">Sala {room.code} · {levelName[v.difficulty]}</p>
 			<button class="nv-row" onclick={() => jogo.open({ kind: 'regras' })}><Icon name="book" size={20} /><span class="grow"><b>Como jogar</b></span></button>
+			{#if v.phase !== 'preparo'}<button class="nv-row" onclick={() => jogo.open({ kind: 'diario' })}><Glifo nome="diario" size={22} /><span class="grow"><b>Diário</b><small>O que aconteceu e a história até aqui</small></span></button>{/if}
 			<button class="nv-row" role="switch" aria-checked={musicOn} onclick={flipMusic}><Glifo nome="musica" size={22} /><span class="grow"><b>Música</b></span><span>{musicOn ? 'Ligada' : 'Desligada'}</span></button>
 			<button class="nv-row" role="switch" aria-checked={feel.sound} onclick={flipSound}><Icon name={feel.sound ? 'sound' : 'mute'} size={20} /><span class="grow"><b>Efeitos</b></span><span>{feel.sound ? 'Ligados' : 'Desligados'}</span></button>
 			<button class="nv-row" onclick={() => jogo.open({ kind: 'graficos' })}><Glifo nome="ajustes" size={22} /><span class="grow"><b>Gráficos</b><small>A luta e o mapa, do seu jeito</small></span></button>
@@ -317,11 +326,11 @@
 	{/if}
 
 	{#if jogo.term}
-		{@const [name, text] = glossario[jogo.term]}
+		{@const [name, text] = explica(jogo.term)}
 		<Folha title={name} onclose={() => (jogo.term = '')}><p class="term">{text}</p></Folha>
 	{/if}
 
-	{#if jogo.opening}<Abertura />{/if}
+	{#if jogo.scene}{#key jogo.scene}<Historia />{/key}{/if}
 
 	{#each jogo.banner ? [jogo.banner] : [] as b (b.id)}
 		<div class="banner {b.tone}" class:clear={b.clear} class:storm={b.storm} in:fade={{ duration: ms(b.storm ? 700 : 220) }} out:fade={{ duration: ms(b.storm ? 700 : 180) }}>
@@ -391,6 +400,15 @@
 	.neve :global(:focus-visible:not([role='dialog'], [role='status'])) {
 		outline: 3px solid #3b5a7a;
 		outline-offset: 2px;
+	}
+	/* On wood a dark ring is lost. */
+	.neve :global(:is(.nv-wood, .nv-wood *):focus-visible:not([role='dialog'], [role='status'])) {
+		outline-color: #ffd98a;
+	}
+	/* The system's white bars would cut through paper and wood. */
+	:global(:where(.neve, .neve *)) {
+		scrollbar-width: thin;
+		scrollbar-color: #b98a42 transparent;
 	}
 	/* What floats over the world is wood and brass, and what is read is paper. */
 	:global(:where(.neve) .nv-wood) {
@@ -795,7 +813,8 @@
 	.stood {
 		flex: none;
 		margin: 0;
-		padding: calc(var(--nv-top) + 2px) 14px 7px;
+		padding: calc(var(--safe-top) + 5px) 62px 6px;
+		line-height: 1.15;
 		background: var(--nv-face-on);
 		font-size: 13.5px;
 		text-align: center;

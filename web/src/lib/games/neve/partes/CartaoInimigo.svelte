@@ -1,242 +1,320 @@
 <script lang="ts">
-	// A creature's card, over the field: what it is about to do, its name and its life. The
-	// creature itself stands on the ground (Palco.svelte).
+	// A creature's label, over its head on the stage (Palco.svelte places it): what it is about to
+	// do, to whom and for how much; its name and life; and what it carries, wearing out. Touching
+	// it chooses the creature, as touching the creature does.
 	import Glifo from '../art/Glifo.svelte';
+	import Retrato from '../art/Retrato.svelte';
 	import { heroName, statusDef } from '../dados';
 	import { useJogo } from '../jogo.svelte';
 	import type { Foe } from '../types';
 	import Estados from './Estados.svelte';
+	import Pecas from './Pecas.svelte';
 	import Slots from './Slots.svelte';
 	import Vida from './Vida.svelte';
 
-	let { foe, aimed, open, out, alone, onpick }: { foe: Foe; aimed: boolean; open: boolean; out: boolean; /** The only one there: its words have the whole width. */ alone: boolean; onpick: () => void } = $props();
+	let { foe, aimed, open, out = '', brief = false, toll = null, onpick, onlook }: { foe: Foe; /** Many of them in little room: only what it means to do and its life. */ brief?: boolean; /** What the blow being chosen could take from it. */ toll?: { text: string; most: number; fells: boolean } | null; aimed: boolean; /** It can be chosen now. */ open: boolean; /** Why it can't be reached with what is being chosen. */ out?: string; onpick: () => void; /** The mouse is over it, or left. */ onlook?: (over: boolean) => void } = $props();
 	const jogo = useJogo();
+	/** "Espantalho Torto 2" is "Espantalho 2" where there is no room. */
+	const short = $derived.by(() => {
+		const [name, n] = [foe.name.replace(/ \d+$/, ''), / (\d+)$/.exec(foe.name)?.[1]];
+		return `${name.replace(/^[OA] /, '').split(/,| |-d[eo]-/)[0]}${n ? ` ${n}` : ''}`;
+	});
 	const gone = $derived(foe.hp <= 0 || !!foe.fled);
 	const acting = $derived(jogo.act_?.foe === foe.id ? jogo.act_ : null);
 	const intent = $derived(foe.intent);
-	const acted = $derived.by(() => {
-		const f = jogo.v.fight;
-		const turn = f?.order.findIndex((o) => o.foe === foe.id) ?? -1;
-		return !gone && turn >= 0 && turn < (f?.at ?? 0);
-	});
+	/** Why it can't be reached, in a word. */
+	const NEAR: Record<string, string> = { 'fileira de trás': 'atrás', voando: 'no ar', 'você está atrás': 'longe' };
 	const icon = { golpe: 'lutar', todos: 'todos', estado: 'magia', espera: 'esperar' } as const;
+	const things = $derived([foe.weapon, foe.shield, foe.outfit]);
 	const who = $derived(!intent ? '' : intent.kind === 'todos' ? 'em todos' : intent.target ? `em ${heroName(intent.target)}` : '');
+	const said = $derived(
+		[
+			`${foe.name}, ${foe.hp} de ${foe.max} de vida, ${foe.row === 'tras' ? 'na fileira de trás' : 'na frente'}`,
+			...foe.status.map((s) => statusDef(s.id).name),
+			intent && !gone ? `${intent.next ? 'na próxima rodada ' : ''}vai usar ${intent.name} ${who}${intent.max ? `, até ${intent.max} de dano` : ''}${intent.far ? ', alcança as duas fileiras' : ''}` : '',
+			out ? `fora de alcance: ${out}` : '',
+			toll ? `este golpe pode tirar ${toll.text.slice(1)}${toll.fells ? ', e derrubar' : ''}` : '',
+			aimed ? 'escolhido; tocar de novo abre a ficha' : open ? 'escolher como alvo' : 'abrir a ficha'
+		]
+			.filter(Boolean)
+			.join('. ')
+	);
 </script>
 
-<button class="foe" class:alone class:gone class:open class:aimed class:out onclick={onpick} disabled={gone} aria-label="{foe.name}, {foe.hp} de {foe.max} de vida{foe.status.map((s) => `, ${statusDef(s.id).name}`).join('')}{intent ? `. Vai usar ${intent.name} ${who}${intent.max ? `, até ${intent.max} de dano` : ''}` : ''}{aimed ? '. Escolhido; tocar de novo abre a ficha' : open ? '. Escolher como alvo' : '. Abrir a ficha'}">
-	<span class="intent" class:hot={!!acting}>
-		{#if acting}
-			<b>{acting.text}</b>
-			{#if acting.slots.length}<Slots slots={acting.slots} shown={acting.shown} size={13} />{/if}
-		{:else if intent && !gone}
-			<span class="what"><Glifo nome={icon[intent.kind]} size={13} /><b>{intent.name}</b></span>
-			<small>{who}{intent.max ? ` até ${intent.max}` : ''}{!who && !intent.max ? (intent.text ?? '') : ''}</small>
-		{:else if acted}<small>já agiu</small>{/if}
-	</span>
+<button class="foe" class:brief class:gone class:open class:aimed class:off={!!out} onclick={onpick} onpointerenter={(e) => e.pointerType === 'mouse' && onlook?.(true)} onpointerleave={() => onlook?.(false)} disabled={gone} aria-label={said}>
+	{#if acting}
+		<span class="intent hot"><b>{acting.text}</b>{#if acting.slots.length}<Slots slots={acting.slots} shown={acting.shown} size={12} />{/if}</span>
+	{:else if intent && !gone}
+		<span class="intent {intent.kind}" class:later={intent.next}>
+			{#if intent.next}<i>depois</i>{/if}
+			<Glifo nome={icon[intent.kind]} size={14} />
+			{#if intent.max}<b class="n">{intent.max}</b>{:else}<b class="what">{intent.name}</b>{/if}
+			{#if intent.kind === 'todos'}<small>todos</small>
+			{:else if intent.target}<span class="to"><Retrato id={intent.target} size={17} ring="#8a6533" /></span>{/if}
+			{#if intent.far && intent.kind !== 'todos' && !(brief && !intent.max)}<span class="far"><Glifo nome="mira" size={12} /></span>{/if}
+		</span>
+	{/if}
 	<span class="plate">
-		<span class="name" class:long={foe.name.length > 14}><span>{foe.name}</span>{#if foe.aloft}<small>voa</small>{/if}</span>
-		<Vida hp={foe.hp} max={foe.max} foe small />
-		<span class="st"><Estados list={foe.status} size={13} /></span>
+		{#if !brief}<span class="name">{foe.name}</span>{/if}
+		<span class="name short">{short}</span>
+		<Vida hp={foe.hp} max={foe.max} foe small cut={toll?.most ?? 0} />
+		{#if toll}<span class="toll">{toll.text}{#if toll.fells && !brief}<small>pode derrubar</small>{/if}</span>{/if}
+		{#if out}<span class="why">{brief ? (NEAR[out] ?? out) : out}</span>{/if}
+		{#if (!brief && !out && things.some(Boolean)) || foe.status.length}<span class="row">{#if !brief && !out}<Pecas {things} size={17} />{/if}<Estados list={foe.status} size={brief ? 11 : 12} max={brief ? 2 : 3} /></span>{/if}
 	</span>
 </button>
 
 <style>
 	.foe {
 		position: relative;
-		flex: 1 1 0;
-		min-width: 0;
-		max-width: 190px;
+		/* As wide as whatever is widest, so nobody's label covers another's. */
+		width: max-content;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 3px;
 		padding: 0;
 		border: 0;
 		background: none;
-		border-radius: 12px;
-		transition: opacity 0.4s;
 	}
-	.alone {
-		flex: 0 1 auto;
-		max-width: 100%;
-		align-items: flex-end;
-	}
-	.alone .plate {
-		width: 190px;
-	}
-	.gone {
-		opacity: 0;
-		pointer-events: none;
-		/* The life is seen to end before the card goes. */
-		transition-delay: 0.38s;
+	/* A finger's room around it, however small it looks. */
+	.foe::before {
+		content: '';
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		width: max(100%, 52px);
+		height: max(100%, 48px);
+		transform: translate(-50%, -50%);
 	}
 	.intent {
+		position: relative;
 		z-index: 1;
-		/* As tall as any of the things it says: what is under it never moves. */
-		min-height: 36px;
-		max-width: 100%;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 1px;
-		padding: 2px 7px;
-		border: 1px solid transparent;
-		border-radius: 6px;
-		font-size: 15px;
-		line-height: 1.05;
-		text-align: center;
-	}
-	.intent:not(:empty) {
-		background: #f7efdd url(/games/neve/ui/pergaminho.webp) 0 0 / 300px;
-		border-color: #8a6533;
-		box-shadow: 0 2px 5px rgba(20, 12, 9, 0.4);
-	}
-	.intent.hot {
-		border-color: #8a3d35;
-		box-shadow: 0 0 0 1.5px #c04a37, 0 0 12px 2px rgba(236, 100, 76, 0.6);
-	}
-	.what {
+		max-width: 124px;
 		display: inline-flex;
 		align-items: center;
-		gap: 3px;
-	}
-	.intent small {
-		max-width: 100%;
-		font-size: 14px;
-		color: #5a5966;
+		justify-content: center;
+		gap: 4px;
+		min-height: 22px;
+		margin-bottom: -3px;
+		padding: 1px 7px;
+		border: 1.5px solid #8a6533;
+		border-radius: 11px;
+		background: #f7efdd url(/games/neve/ui/pergaminho.webp) 0 0 / 300px;
+		box-shadow: 0 2px 5px rgba(20, 12, 9, 0.45);
+		color: #3b3a45;
+		font-size: 13.5px;
+		line-height: 1;
 		white-space: nowrap;
+	}
+	.intent b {
 		overflow: hidden;
 		text-overflow: ellipsis;
-		/* The feet of its letters aren't cut. */
-		padding-bottom: 2px;
-		margin-bottom: -2px;
+	}
+	.intent .n {
+		font: 800 17px/1 var(--sans);
+		color: #942f25;
+	}
+	.intent small {
+		font-size: 12.5px;
+		font-weight: 700;
+	}
+	.intent.espera {
+		color: #5a5966;
+	}
+	/* For the next round: it has already acted in this one. */
+	.later {
+		min-height: 19px;
+		border-style: dashed;
+		background: rgba(226, 214, 190, 0.86);
+		box-shadow: none;
+		opacity: 0.82;
+	}
+	.later i {
+		font-size: 11.5px;
+		font-style: normal;
+		font-weight: 600;
+		color: #6a5d50;
+	}
+	.later .n {
+		font-size: 14px;
+		color: #6d4a42;
+	}
+	.hot {
+		flex-direction: column;
+		gap: 2px;
+		border-color: #8a3d35;
+		border-radius: 8px;
+		box-shadow: 0 0 0 1.5px #c04a37, 0 0 12px 2px rgba(236, 100, 76, 0.6);
+	}
+	.to :global(.retrato) {
+		box-shadow: 0 0 0 1.5px #8a6533;
+	}
+	.brief {
+		--wide: 66px;
+	}
+	.brief .plate {
+		padding: 3px;
+	}
+	.brief .plate::after {
+		border-width: 4px;
+		border-bottom: 0;
+	}
+	/* Its name, for a mouse that asks. */
+	.brief:hover .short {
+		display: block;
+	}
+	.toll {
+		display: flex;
+		align-items: baseline;
+		justify-content: center;
+		flex-wrap: wrap;
+		gap: 1px 5px;
+		white-space: nowrap;
+		font: 800 15px/1 var(--sans);
+		font-variant-numeric: tabular-nums;
+		color: #ffd2b8;
+	}
+	.toll small {
+		font: 700 11.5px/1 var(--sans);
+		color: #ffe3a6;
+	}
+	.brief .toll {
+		font-size: 13px;
+	}
+	.far {
+		display: inline-flex;
+		color: #3b5a7a;
 	}
 	.plate {
 		position: relative;
-		width: 100%;
+		width: var(--wide, 92px);
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		padding: 4px 5px;
+		padding: 4px 5px 4px;
 		border-radius: 6px;
-		background: linear-gradient(rgba(62, 45, 37, 0.94), rgba(35, 25, 21, 0.94));
+		background: linear-gradient(rgba(62, 45, 37, 0.93), rgba(35, 25, 21, 0.93));
 		border: 1.5px solid #8a6533;
 		box-shadow: inset 0 0 0 1px #1a100c, 0 3px 6px rgba(20, 12, 9, 0.45);
 		color: #f6e9cd;
 	}
+	/* It points at whom it is about. */
+	.plate::after {
+		content: '';
+		position: absolute;
+		left: 50%;
+		top: 100%;
+		border: 5px solid transparent;
+		border-top-color: #8a6533;
+		border-bottom: 0;
+		transform: translateX(-50%);
+	}
 	.name {
-		display: flex;
-		align-items: baseline;
-		justify-content: center;
-		gap: 4px;
-		font-size: 15.5px;
+		font-size: 13.5px;
 		font-weight: 700;
 		line-height: 1.05;
+		text-align: center;
 		text-shadow: 0 1.5px 0 #140c09;
 		text-wrap: balance;
 	}
-	.name small {
-		flex: none;
-		font-weight: 500;
-		color: #d3bd96;
+	.short {
+		display: none;
 	}
-	/* Under the card, so a new state never moves the field. */
-	.st {
-		position: absolute;
-		top: calc(100% + 2px);
-		inset-inline: 0;
+	.row {
 		display: flex;
+		align-items: center;
 		justify-content: center;
+		flex-wrap: wrap;
+		gap: 2px 5px;
+	}
+	.why {
+		font-size: 12px;
+		font-weight: 600;
+		line-height: 1.1;
+		text-align: center;
+		color: #ffc3a8;
 	}
 	.open .plate {
 		border-color: #f0a35e;
-		border-style: dashed;
 	}
 	.aimed .plate {
 		border-color: #ffe3a6;
-		border-style: solid;
 		background: linear-gradient(#a9582a, #6a3414);
 		box-shadow: 0 0 0 1.5px #a8501f, 0 0 12px 2px rgba(255, 190, 96, 0.65);
 	}
-	.out .plate {
-		background: rgba(70, 62, 57, 0.9);
+	.aimed .plate::after {
+		border-top-color: #ffe3a6;
 	}
-	/* Little room: what it means to do and who it is share one card. */
-	@media (max-height: 620px) {
-		.foe {
-			gap: 0;
-			border-radius: 6px;
-			background: linear-gradient(rgba(62, 45, 37, 0.94), rgba(35, 25, 21, 0.94));
-			box-shadow: 0 0 0 1.5px #8a6533, 0 3px 6px 1px rgba(20, 12, 9, 0.45);
-			color: #f6e9cd;
-		}
-		.alone {
-			width: 268px;
-			align-items: center;
-		}
-		.alone .plate {
-			width: 100%;
-		}
-		.foe.aimed {
-			background: linear-gradient(#a9582a, #6a3414);
-			box-shadow: 0 0 0 2px #ffe3a6, 0 0 12px 3px rgba(255, 190, 96, 0.6);
-		}
-		.intent {
-			min-height: 33px;
-			padding: 2px 2px 0;
-		}
-		.foe .intent,
-		.foe .plate {
-			border-color: transparent;
-			background: none;
-			box-shadow: none;
-		}
-		.foe .intent small {
-			color: #ead9b8;
-		}
-		.intent.hot b {
-			color: #ffb3a4;
-		}
-		.plate {
-			padding-block: 0 3px;
-		}
-		/* A long name keeps to its line: another one would come out of the stage. */
-		.name {
-			width: 100%;
-			line-height: 1.3;
-			white-space: nowrap;
-		}
-		.name.long {
-			font-size: 12.5px;
-			line-height: 1.55;
-			letter-spacing: -0.02em;
-		}
-		.name.long small {
-			font-size: 12px;
-			margin-left: -2px;
-		}
-		.name span {
-			min-width: 0;
-			overflow: hidden;
-			text-overflow: ellipsis;
+	.off .plate {
+		background: rgba(66, 58, 54, 0.9);
+		border-color: #6d6157;
+	}
+	.off .name,
+	.off .intent {
+		opacity: 0.75;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.open:hover .plate {
+			border-color: #ffe3a6;
 		}
 	}
 	@media (min-width: 900px) {
-		.foe:not(.alone) {
-			max-width: 240px;
+		.foe {
+			--wide: 122px;
 		}
-		.intent,
-		.intent small,
+		.intent {
+			max-width: 160px;
+		}
 		.name {
-			font-size: 16px;
+			font-size: 15.5px;
+		}
+		.intent {
+			font-size: 15px;
+			min-height: 25px;
+		}
+		.intent .n {
+			font-size: 19px;
 		}
 	}
-	@media (prefers-reduced-motion: reduce) {
-		.foe,
-		.foe :global(*) {
-			animation: none !important;
-			transition: none;
+	/* A low stage: a short name for each, and little else. */
+	@media (max-height: 620px) {
+		.foe {
+			--wide: 84px;
+		}
+		.brief {
+			--wide: 62px;
+		}
+		.name {
+			display: none;
+		}
+		.name.short {
+			display: block;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+			font-size: 12.5px;
+			line-height: 1;
+		}
+		.plate,
+		.brief .plate {
+			padding: 2px 3px 3px;
+		}
+		.why {
+			font-size: 11.5px;
+		}
+		.brief .what {
+			display: none;
+		}
+		.toll small {
+			display: none;
+		}
+		.intent {
+			min-height: 19px;
+			padding: 0 5px;
+			font-size: 12px;
+		}
+		.intent .n {
+			font-size: 15px;
 		}
 	}
 </style>

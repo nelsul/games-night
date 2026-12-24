@@ -1,12 +1,14 @@
 <script lang="ts">
 	// A life bar with its number. The bar slides; a pale part shows what was just lost.
-	let { hp, max, label = 'Vida', foe = false, small = false }: { hp: number; max: number; label?: string; foe?: boolean; small?: boolean } = $props();
+	let { hp, max, label = 'Vida', foe = false, small = false, cut = 0 }: { hp: number; max: number; label?: string; foe?: boolean; small?: boolean; /** What a blow being chosen could take: a paler end. */ cut?: number } = $props();
+	const left = $derived(Math.max(0, Math.min(100, ((hp - cut) / Math.max(1, max)) * 100)));
 	const pct = $derived(Math.max(0, Math.min(100, (hp / Math.max(1, max)) * 100)));
 </script>
 
 <span class="vida" class:foe class:small class:low={pct <= 30} role="img" aria-label="{label}: {hp} de {max}">
 	<i class="lost" style="width: {pct}%"></i>
 	<i style="width: {pct}%"></i>
+	{#if cut > 0}<i class="cut" style="left: {left}%; width: {pct - left}%"></i>{/if}
 	<span>{hp}<small>/{max}</small></span>
 </span>
 
@@ -26,18 +28,23 @@
 	i {
 		position: absolute;
 		inset: 0 auto 0 0;
-		background: linear-gradient(#8fd0a4, #4f9a72 45%, #37795a);
+		background: linear-gradient(#5fae83, #35805a 45%, #245f43);
 		transition: width 0.3s ease-out;
 	}
 	i.lost {
 		background: #f6d9a0;
 		transition: width 0.7s 0.25s ease-out;
 	}
-	.foe i:not(.lost) {
+	.foe i:not(.lost, .cut) {
 		background: linear-gradient(#ec8a72, #c04a37 45%, #942f25);
 	}
-	.low:not(.foe) i:not(.lost) {
-		background: linear-gradient(#ffcf7d, #dc8f35 45%, #b56c1d);
+	.low:not(.foe) i:not(.lost, .cut) {
+		background: linear-gradient(#e9a94c, #b06a1c 45%, #8a4f12);
+	}
+	i.cut {
+		inset: 0 auto 0 auto;
+		background: repeating-linear-gradient(115deg, rgba(255, 226, 180, 0.85) 0 3px, rgba(255, 226, 180, 0.5) 3px 6px);
+		transition: none;
 	}
 	span span {
 		position: absolute;
@@ -49,7 +56,7 @@
 		font: 800 13px/1 var(--sans);
 		font-variant-numeric: tabular-nums;
 		color: #fff;
-		text-shadow: 0 1px 1px #20140f, 0 0 2px #20140f;
+		text-shadow: 0 0 2px #140c09, 0 0 2px #140c09, 0 1px 2px #140c09;
 	}
 	small {
 		font-weight: 700;

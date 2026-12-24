@@ -8,6 +8,9 @@ import "encoding/json"
 
 type catalog struct {
 	Heroes   []*HeroDef           `json:"heroes"`
+	Classes  []*ClassDef          `json:"classes"`
+	Peoples  []*PeopleDef         `json:"peoples"`
+	Scenes   []Scene              `json:"scenes"`
 	Attrs    [6]string            `json:"attrs"`
 	Items    map[string]itemEntry `json:"items"`
 	Foes     map[string]foeEntry  `json:"foes"`
@@ -27,8 +30,7 @@ type textEntry struct {
 }
 
 type levelInfo struct {
-	Snow    int `json:"snow"`
-	Close   int `json:"close"`
+	Days    int `json:"days"` // about how many the ice takes
 	Candles int `json:"candles"`
 }
 
@@ -41,6 +43,7 @@ type abilityEntry struct {
 	All   bool   `json:"all,omitempty"`
 	Magic bool   `json:"magic,omitempty"`
 	Text  string `json:"text,omitempty"`
+	Bolt  bool   `json:"bolt,omitempty"` // it shoots what was loaded
 }
 
 type itemEntry struct {
@@ -49,6 +52,11 @@ type itemEntry struct {
 	Rarity    string         `json:"rarity"`
 	Price     int            `json:"price"`
 	Text      string         `json:"text,omitempty"`
+	Type      string         `json:"type,omitempty"`
+	Hands     int            `json:"hands,omitempty"`
+	Weight    string         `json:"weight,omitempty"`
+	Look      int            `json:"look,omitempty"` // which of each hero's five looks an outfit is
+	Dur       int            `json:"dur,omitempty"`  // how much it takes before it breaks
 	Uses      *Attr          `json:"uses,omitempty"`
 	Far       bool           `json:"far,omitempty"`
 	Abilities []abilityEntry `json:"abilities,omitempty"`
@@ -66,22 +74,23 @@ type foeEntry struct {
 	Name   string `json:"name"`
 	Region int    `json:"region"`
 	Great  bool   `json:"great,omitempty"` // guardians, omens and the Invernia
+	Back   bool   `json:"back,omitempty"`  // it fights from the back row
 }
 
 func catalogJSON() ([]byte, error) {
 	c := catalog{
-		Heroes: heroList, Attrs: attrNames, Items: map[string]itemEntry{}, Foes: map[string]foeEntry{}, Statuses: map[string]textEntry{},
+		Heroes: heroList, Classes: classList, Peoples: peopleList, Scenes: scenes, Attrs: attrNames, Items: map[string]itemEntry{}, Foes: map[string]foeEntry{}, Statuses: map[string]textEntry{},
 		Levels: map[string]levelInfo{}, Regions: regionNames[:], Towns: townIDs[:], Sites: siteIDs[:],
 	}
 	for id, it := range items {
-		e := itemEntry{Name: it.Name, Kind: it.Kind, Rarity: it.Rarity, Price: it.Price, Text: it.Text, Armor: it.Armor, Resist: it.Resist, Life: it.Life, Hearth: it.Hearth}
+		e := itemEntry{Name: it.Name, Kind: it.Kind, Rarity: it.Rarity, Price: it.Price, Text: it.Text, Armor: it.Armor, Resist: it.Resist, Life: it.Life, Hearth: it.Hearth, Type: it.Type, Hands: it.Hands, Weight: it.Weight, Look: it.Look, Dur: it.Dur}
 		switch it.Kind {
 		case ItemWeapon:
 			uses := it.Uses
 			e.Uses, e.Far = &uses, it.Far
 			for i := range it.Abilities {
 				a := &it.Abilities[i]
-				e.Abilities = append(e.Abilities, abilityEntry{a.Name, a.Power, a.Heal, a.Slots, a.Mod, a.All, a.Magic, a.text()})
+				e.Abilities = append(e.Abilities, abilityEntry{a.Name, a.Power, a.Heal, a.Slots, a.Mod, a.All, a.Magic, a.text(), a.Bolt})
 			}
 		case ItemUse:
 			e.Aim, e.Heals = aimOf(id), justHeals(id)
@@ -98,19 +107,19 @@ func catalogJSON() ([]byte, error) {
 		c.Items[id] = e
 	}
 	for id, f := range foes {
-		c.Foes[id] = foeEntry{f.Name, f.Region, f.Elite || f.Guardian > 0}
+		c.Foes[id] = foeEntry{f.Name, f.Region, f.Elite || f.Guardian > 0, f.Back}
 	}
 	for id, name := range statusNames {
 		c.Statuses[id] = textEntry{name, statusTexts[id], bad(id)}
 	}
 	for id, l := range levels {
-		c.Levels[id] = levelInfo{l.Snow, l.Close, l.Candles}
+		c.Levels[id] = levelInfo{(Rows*10 + l.Pace - 1) / l.Pace, l.Candles}
 	}
 	for r := range regions {
 		c.Marks = append(c.Marks, regionMarks[r]...)
 		c.Events = append(c.Events, regionEvents[r]...)
 	}
-	c.Events = append(c.Events, "ultima_fogueira")
+	c.Events = append(c.Events, "fogueira_da_promessa", "ultima_fogueira")
 	b, err := json.MarshalIndent(c, "", "\t")
 	return append(b, '\n'), err
 }

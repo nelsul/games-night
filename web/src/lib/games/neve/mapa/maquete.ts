@@ -136,6 +136,7 @@ const PIECES: Record<string, () => BufferGeometry> = {
 	marco: () => join(lump(0.27, 0, 0.36, 0, '#93a487', 1.75, 0.2), box(0.2, 0.03, 0.05, 0, 0.6, 0.23, BEAM), tube(0.05, 0.12, 0.19, 0, 0.38, 0.28, BRASS, 8), lump(0.1, 0.28, 0.04, 0.16, '#a7a99c')),
 	sitio: () => join(lump(0.42, 0, 0.14, -0.08, '#a08a72', 0.95, 0.25), lump(0.2, -0.36, 0.06, 0.14, '#8d7963'), lump(0.18, 0.37, 0.05, 0.12, '#b09a80'), paint(new CircleGeometry(0.22, 10).scale(1, 1.15, 1).translate(0, 0.17, 0.34), DARK)),
 	evento: () => join(tube(0.035, 0.04, 0.78, 0, 0, 0, WOOD, 5), box(0.52, 0.16, 0.04, 0.06, 0.55, 0.03, '#f0dcaa'), box(0.44, 0.15, 0.04, -0.07, 0.33, 0.03, '#e3c88e'), box(0.34, 0.025, 0.02, 0.06, 0.62, 0.055, WOOD), box(0.28, 0.025, 0.02, -0.07, 0.395, 0.055, WOOD), lump(0.08, 0.05, 0.02, 0.06, STONE)),
+	vestigio: () => join(tube(0.018, 0.022, 0.56, -0.1, 0, 0, WOOD, 4), box(0.2, 0.12, 0.02, 0.01, 0.42, 0, '#c4521f'), lump(0.12, 0.14, 0.06, 0.08, '#8a5f3e', 0.85), lump(0.06, -0.24, 0.02, 0.1, STONE)),
 	bau: () => join(box(0.42, 0.18, 0.28, 0, 0, 0, '#a8703f'), paint(new CylinderGeometry(0.14, 0.14, 0.42, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).rotateX(Math.PI / 2).translate(0, 0.18, 0), '#c08a52'), box(0.05, 0.2, 0.29, -0.13, 0, 0, '#5e4a3a'), box(0.05, 0.2, 0.29, 0.13, 0, 0, '#5e4a3a'), box(0.09, 0.1, 0.03, 0, 0.12, 0.14, '#f2c14e')),
 	passagem: () => join(...[-1, 1].flatMap((s) => [box(0.22, 0.72, 0.26, s * 0.44, 0, 0, STONE), box(0.26, 0.07, 0.3, s * 0.44, 0.72, 0, '#98958e')]), box(1.1, 0.12, 0.22, 0, 0.6, 0, STONE), ...[-2, -1, 0, 1, 2].map((i) => box(0.035, 0.6, 0.035, i * 0.13, 0, 0, '#5d5a64')), box(0.66, 0.035, 0.04, 0, 0.18, 0, '#5d5a64'), box(0.66, 0.035, 0.04, 0, 0.42, 0, '#5d5a64')),
 	passagem_aberta: () => join(...[-1, 1].flatMap((s) => [box(0.22, 0.72, 0.26, s * 0.44, 0, 0, STONE), box(0.26, 0.07, 0.3, s * 0.44, 0.72, 0, '#98958e')]), box(1.1, 0.12, 0.22, 0, 0.6, 0, STONE), box(0.66, 0.07, 0.04, 0, 0.53, 0, '#5d5a64')),
@@ -293,7 +294,7 @@ export class Maquete {
 		const c = new Color();
 		const crowd: Record<string, Stand[]> = { arvore: [], pinheiro: [], capim: [], junco: [], penhasco: [], pedra: [], poca: [] };
 		const grounds = new Map(map.tiles.map((t) => [`${t.x},${t.y}`, t.t]));
-		const taken = new Set(map.places.filter((p) => !(p.kind === 'grupo' || p.kind === 'pressagio')).map((p) => `${p.x},${p.y}`));
+		const taken = new Set(map.places.filter((p) => !['grupo', 'pressagio', 'patrulha'].includes(p.kind)).map((p) => `${p.x},${p.y}`));
 		const roads = new Set<string>();
 		map.tiles.forEach((t, i) => {
 			const key = `${t.x},${t.y}`;
@@ -391,7 +392,7 @@ export class Maquete {
 		const known = new Set(this.tiles.map((t) => t.y));
 		lands.forEach((name, i) => {
 			// Where somebody has been, the land itself is there.
-			if ([2, 3, 4, 5].some((k) => known.has(i * 8 + k))) return;
+			if ([2, 3, 4, 5, 6].some((k) => known.has(i * 8 + k))) return;
 			const k = document.createElement('canvas');
 			k.width = 1024;
 			k.height = 128;
@@ -405,7 +406,7 @@ export class Maquete {
 			map.colorSpace = SRGBColorSpace;
 			map.anisotropy = 4;
 			const m = new Mesh(new PlaneGeometry(11.2, 1.9).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: false }));
-			m.position.set(0, -0.68, center(0, i * 8 + 4, this.map!.rows).cy / R);
+			m.position.set(0, -0.68, center(0, i * 8 + 5, this.map!.rows).cy / R);
 			this.land.add(m);
 		});
 	}

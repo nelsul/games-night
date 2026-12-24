@@ -68,13 +68,18 @@
 	});
 	const symbol = (t: string, y: number) => (t === 'floresta' && y >= 24 ? 'pinhal' : t);
 	// A painted patch of ground listed in figuras.json ("mapa/terreno/<name>") takes a symbol's
-	// place; once the frost comes, its winter version ("<name>_inverno") if there is one.
-	const cold = $derived(jogo.v.season === 'geada' || jogo.v.season === 'neve');
-	const patch = (name: string) => (cold && pintada(`mapa/terreno/${name}_inverno`)) || pintada(`mapa/terreno/${name}`);
+	// place; where the ice has come, its winter version ("<name>_inverno") if there is one.
+	const patch = (name: string, cold = false) => (cold && pintada(`mapa/terreno/${name}_inverno`)) || pintada(`mapa/terreno/${name}`);
+	/** The first frozen row: its southern edges are the front of the ice. */
+	const front = $derived(Math.ceil(jogo.v.ice.row));
+	const brink = `M${-W / 2} ${R / 2}L0 ${R}L${W / 2} ${R / 2}`;
 
 	// Creatures stand on the map as portraits, not as drawings in it.
-	const crowds = $derived(map.places.filter((p) => (p.kind === 'grupo' || p.kind === 'pressagio') && !p.done && p.foes?.length));
-	const marks = $derived(map.places.filter((p) => p.kind !== 'grupo' && p.kind !== 'pressagio'));
+	const CROWDS = ['grupo', 'pressagio', 'patrulha'];
+	const crowds = $derived(map.places.filter((p) => CROWDS.includes(p.kind) && !p.done && p.foes?.length));
+	const marks = $derived(map.places.filter((p) => !CROWDS.includes(p.kind)));
+	/** Where somebody said they mean to go. */
+	const flags = $derived(jogo.v.heroes.filter((o) => o.goal && !(o.goal.x === o.x && o.goal.y === o.y)));
 	const pc = (x: number, y: number) => {
 		const c = center(x, y, map.rows);
 		return `left: ${(c.cx / w) * 100}%; top: ${(c.cy / h) * 100}%`;
@@ -172,7 +177,7 @@
 	function home() {
 		if (!eyed) return;
 		const c = center(eyed.x, eyed.y, map.rows);
-		camera.go(c.cx, c.cy, { k: 1 });
+		camera.go(c.cx, c.cy, { k: camera.snug });
 	}
 
 	onMount(() => {
@@ -293,7 +298,11 @@
 		<Retrato tipo="inimigo" id={p.foes![0].def} size={34} ring={p.kind === 'pressagio' ? '#a98be0' : '#d0503f'} />
 		{#if p.foes!.length > 1}<i>×{p.foes!.length}</i>{/if}
 		{#if p.quest}<i class="quest">!</i>{/if}
+		{#if p.roams}<i class="walks"><Glifo nome="lua" size={11} /></i>{/if}
 	</span>
+{/snippet}
+{#snippet flag(o: Hero)}
+	<span class="flag" style={deep ? undefined : pc(o.goal!.x, o.goal!.y)} role="img" aria-label="{heroName(o.id)} quer ir para cá"><Retrato id={o.id} size={20} ring={jogo.can(o.id) ? '#c98f45' : '#6f93b8'} /></span>
 {/snippet}
 
 <!-- Two fingers may land on the buttons too. -->
@@ -301,7 +310,7 @@
 <div class="frame" class:deep onpointerdown={(e) => camera.down(e)} onpointermove={drag} onpointerup={lift} onpointercancel={lift} onclickcapture={drop}>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 	<div class="box" class:grabbed bind:this={box} tabindex="0" role="application" aria-label="Mapa. Use as setas para andar com o cursor, Enter para escolher, mais e menos para aproximar e afastar." onkeydown={onkey} onblur={() => (cursor = null)}>
-		{#if relief && Model && box}<Model bind:this={model} {box} {camera} {map} {reach} way={path} {target} {cursor} {crowds} {marks} {onpick} onhero={tap} onready={() => (ready = true)} onfail={() => (failed = true)} face={token} crowd={foes} />{/if}
+		{#if relief && Model && box}<Model bind:this={model} {box} {camera} {map} {reach} way={path} {target} {cursor} {crowds} {marks} {onpick} onhero={tap} onready={() => (ready = true)} onfail={() => (failed = true)} {flags} face={token} crowd={foes} {flag} />{/if}
 		<div class="sheet" bind:this={sheet} style="width: {(w * fit * laid).toFixed(1)}px; height: {(h * fit * laid).toFixed(1)}px; {Object.entries(colors).map(([k, c]) => `--${k}: ${c}`).join(';')}">
 			{#if !deep && (!relief || late)}
 			<svg viewBox="0 0 {w} {h}" aria-hidden="true">
@@ -317,13 +326,14 @@
 						<polygon points={full} class="ground {t.t}" />
 						<polygon points={hex} fill="#fff" opacity={k * 0.16} />
 						{#if t.t !== 'estrada'}
-							{@const painted = patch(symbol(t.t, t.y))}
+							{@const painted = patch(symbol(t.t, t.y), t.ice)}
 							{#if painted}
 								<image href={painted.src} x="-25" y="-26" width="50" height="50" transform={k > 0.5 ? 'scale(-1 1)' : undefined} />
 							{:else}
 								<use href="#nv-{symbol(t.t, t.y)}" transform={k > 0.5 ? 'scale(-1 1)' : undefined} />
 							{/if}
 						{/if}
+						{#if t.ice}<polygon points={full} class="frozen" />{/if}
 					</g>
 				{/each}
 				<path d={roads} class="road edge" /><path d={roads} class="road" />
@@ -333,6 +343,7 @@
 					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 					<polygon points={hex} transform="translate({c.cx.toFixed(2)} {c.cy.toFixed(2)})" class="cell" class:can={!!s} onclick={() => onpick(t.x, t.y)} />
 				{/each}
+				{#each map.tiles as t (key(t.x, t.y))}{#if t.ice && t.y === front}{@const c = center(t.x, t.y, map.rows)}<path d={brink} transform="translate({c.cx.toFixed(2)} {c.cy.toFixed(2)})" class="brink" />{/if}{/each}
 				{#each marks as p, i (`${p.id}:${i}`)}
 					{@const c = center(p.x, p.y, map.rows)}
 					<g transform="translate({c.cx.toFixed(2)} {(c.cy - 1).toFixed(2)})" class="mark"><Marcador place={p} /></g>
@@ -350,6 +361,8 @@
 				{/if}
 			</svg>
 			{#each crowds as p (p.id)}{@render foes(p)}{/each}
+			{#each marks.filter((p) => p.quest) as p (p.id)}<span class="pin" style={pc(p.x, p.y)} role="img" aria-label="Missão: {p.name}">!</span>{/each}
+			{#each flags as o (o.id)}{@render flag(o)}{/each}
 			<!-- what each step costs, over whoever stands there -->
 			<svg class="costs" viewBox="0 0 {w} {h}" aria-hidden="true">
 				{#each reach.values() as s (key(s.x, s.y))}
@@ -361,8 +374,8 @@
 			{/if}
 		</div>
 	</div>
-	<Tempo season={jogo.v.season} {storm} />
-	<div class="lens" style="top: {top}px; bottom: {side ? 10 : bottom}px; right: {side + 8}px">
+	<Tempo season={(eyed?.y ?? 0) >= jogo.v.ice.row ? 'neve' : jogo.v.season === 'neve' ? 'geada' : jogo.v.season} {storm} />
+	<div class="lens" style="top: {top}px; --under: {bottom}px; right: {side ? side + 28 : 8}px">
 		<button class="nv-wood" onclick={() => camera.zoom(1.5, undefined, true)} disabled={near.most} aria-label="Aproximar o mapa"><Glifo nome="mais" size={20} /></button>
 		<button class="nv-wood" onclick={() => camera.zoom(1 / 1.5, undefined, true)} disabled={near.least} aria-label="Afastar o mapa"><Glifo nome="menos" size={20} /></button>
 		<button class="nv-wood" onclick={home} disabled={!eyed} aria-label={eyed ? `Voltar a ${heroName(eyed.id)}` : 'Voltar à comitiva'}><Glifo nome="mira" size={20} /></button>
@@ -559,6 +572,67 @@
 		min-width: 17px;
 		background: #35634d;
 	}
+	.crowd i.walks {
+		right: auto;
+		left: -8px;
+		top: auto;
+		bottom: -4px;
+		min-width: 18px;
+		padding: 0 2px;
+		background: #3f4b72;
+	}
+	/* An errand ends here. */
+	.pin {
+		position: absolute;
+		z-index: 1;
+		transform: scale(var(--face, 1)) translate(8px, -34px);
+		transform-origin: 0 0;
+		width: 24px;
+		height: 24px;
+		border-radius: 50% 50% 50% 4px;
+		background: #35634d;
+		box-shadow: 0 0 0 2px #f1d08a, 0 3px 6px rgba(20, 12, 9, 0.5);
+		color: #fff;
+		font: 800 16px/24px var(--sans);
+		text-align: center;
+		pointer-events: none;
+	}
+	/* A pennant with a face on it, where somebody means to go. */
+	.flag {
+		position: absolute;
+		transform: scale(var(--face, 1)) translate(-50%, -120%);
+		transform-origin: 0 0;
+		padding: 4px 4px 9px;
+		background: #f7efdd;
+		clip-path: polygon(0 0, 100% 0, 100% 74%, 50% 100%, 0 74%);
+		pointer-events: none;
+	}
+	.deep .flag {
+		position: relative;
+		display: block;
+		transform: none;
+	}
+	/* The land under the ice, and the edge it comes with. */
+	.frozen {
+		fill: #e9f4fd;
+		opacity: 0.62;
+		pointer-events: none;
+	}
+	.brink {
+		fill: none;
+		stroke: #fff;
+		stroke-width: 5;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		filter: drop-shadow(0 2px 3px #4f86b8);
+		pointer-events: none;
+		animation: brink 2.6s ease-in-out infinite alternate;
+	}
+	@keyframes brink {
+		to {
+			stroke: #bfe0ff;
+		}
+	}
 	.crowd.omen {
 		filter: drop-shadow(0 0 7px rgba(90, 77, 122, 0.8));
 	}
@@ -591,12 +665,19 @@
 	}
 	.lens {
 		position: absolute;
+		bottom: var(--under);
 		z-index: 3;
 		/* Over the south, which is behind them already. */
 		display: flex;
 		align-items: flex-end;
 		padding-bottom: 8px;
 		pointer-events: none;
+	}
+	/* Wide enough for them to stand beside what is at the bottom. */
+	@container (min-width: 1300px) {
+		.lens {
+			bottom: 10px;
+		}
 	}
 	.lens button {
 		width: 44px;
@@ -623,6 +704,9 @@
 		.token,
 		.ground {
 			transition: none;
+		}
+		.brink {
+			animation: none;
 		}
 	}
 </style>

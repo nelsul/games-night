@@ -6,8 +6,6 @@ export interface Pintada {
 	src: string;
 	w: number;
 	h: number;
-	/** A figure's head: center x, center y and side, as parts of the picture's width. */
-	face?: [number, number, number];
 	/** The head again, as a small square picture of its own. */
 	retrato?: string;
 	/** Where the Bell hangs in the last scene: x and y of its beam and its width, as parts of the picture. */
