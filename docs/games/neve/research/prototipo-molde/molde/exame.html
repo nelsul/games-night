@@ -1,0 +1,10 @@
+<!DOCTYPE html><meta charset="utf-8"><title>exame</title><base href="/prototipo-molde/pagina/">
+<script type="module">
+const send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b });
+window.onerror = (e) => send('erro.txt', String(e)); window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const { monta } = await import('/prototipo-molde/raw/monta.js'), ms = {}, base = { espada: true, escudo: true };
+// body, clothes, face, skin, hair, color: every piece at least once, and every outfit on both bodies
+const list = [['m', 'tunica', 'cabeca', 'clara', 'curto', 'palha'], ['f', 'tunica', 'moca', 'dourada', 'solto', 'castanho'], ['m', 'cavaleiro', 'velho', 'clara', 'curto', 'grisalho'], ['f', 'cavaleiro', 'moca', 'escura', 'cacheado', 'preto'], ['m', 'manto', 'cabeca', 'morena', 'cacheado', 'castanho'], ['f', 'manto', 'moca', 'clara', 'rabo', 'ruivo'], ['m', 'manto', 'velho', 'brumeira', 'solto', 'grisalho'], ['f', 'cavaleiro', 'cabeca', 'clara', 'careca', 'palha']];
+for (const [corpo, roupa, rosto, pele, cabelo, cor] of list) { const n = [roupa, corpo, rosto, pele, cabelo, cor].join('-'), r = await monta({ ...base, corpo, roupa, rosto, pele, cabelo, cor }); ms[n] = Math.round(r.ms); await send(n + '.png', await new Promise((k) => r.canvas.toBlob(k, 'image/png'))); }
+await send('tempos.json', JSON.stringify(ms)); await send('_fim', '');
+</script>

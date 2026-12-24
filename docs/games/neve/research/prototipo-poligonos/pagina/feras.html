@@ -1,0 +1,56 @@
+<!DOCTYPE html><meta charset="utf-8"><title>As criaturas</title><script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script type="module">
+// Every creature, for the eye and for the tape. Run by ferramentas/fotografar.py pagina=feras:
+//   modo=bando pose=golpe [so=nuno,invernia] [colunas=6]   all of them side by side, each at its true size, looking at the heroes
+//   modo=poses [so=...]                                     one row for each, with every pose it has
+//   modo=roda [so=...]                                      one row for each, at rest and on guard, from six sides
+//   modo=exame [so=...]                                     measures (feras-exame.json), in centimeters
+//   modo=perto poses=arma.golpe [so=...]                    as large as in a fight (330 px for a person), over cena=combate-3
+// gelo=1 adds the frozen warriors.
+const ask = new URLSearchParams(location.search), send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b });
+window.onerror = (e) => send('erro.txt', String(e)); window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const THREE = await import('three'), { CRIATURAS, criatura, congelado } = await import('./criaturas.js'), { luzes, revela, viva } = await import('./luz.js');
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), modo = ask.get('modo') ?? 'bando', so = ask.get('so')?.split('.'), nome = ask.get('nome') ?? '';
+const FRIOS = [['cavaleiro', 'placas', 'espada_longa_da_guarda', 'broquel_da_alda'], ['cavaleira', 'brigantina', 'lanca_de_caca'], ['besteiro', 'tronco', 'besta_de_manivela'], ['mago', 'astronomo', 'cajado_nodoso'], ['tanque', 'granito', 'malho_de_ferrador', 'escudo_da_serra']];
+const quem = [...Object.keys(CRIATURAS).filter((k) => !so || so.includes(k)).map((k) => [k, CRIATURAS[k].nome, () => criatura(k)]), ...(ask.get('gelo') ? FRIOS.map(([q, t, arma, escudo]) => [`congelado-${q}`, 'Guerreiro congelado', () => congelado(q, t, { arma, escudo })]) : [])];
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), cena = new THREE.Scene(); r.setClearColor(ask.get('fundo') ?? '#96a5b0'); revela(r); luzes(cena);
+const jpg = (c) => new Promise((k) => c.toBlob(k, 'image/jpeg', 0.9)), sombra = () => { const g = document.createElement('canvas'); g.width = g.height = 64; const x = g.getContext('2d'), h = x.createRadialGradient(32, 32, 4, 32, 32, 32); h.addColorStop(0, 'rgba(30,34,48,.42)'); h.addColorStop(1, 'rgba(30,34,48,0)'); x.fillStyle = h; x.fillRect(0, 0, 64, 64); return new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(g), transparent: true, depthWrite: false })); };
+if (modo === 'bando') {
+	const C = Number(ask.get('colunas') ?? 7), L = Number(ask.get('lado') ?? 460), n = Math.ceil(quem.length / C), alto = Number(ask.get('alto') ?? 3.1), folha = Object.assign(document.createElement('canvas'), { width: C * L, height: n * L }), x = folha.getContext('2d'), cam = new THREE.PerspectiveCamera(20, 1, 0.1, 60); x.fillStyle = '#96a5b0'; x.fillRect(0, 0, folha.width, folha.height); r.setSize(L, L, false);
+	cam.position.set(0, alto * 0.62, (alto / 2 / Math.tan(Math.PI / 18)) * 1.02); cam.lookAt(0, alto * 0.44, 0); const chao = sombra(); cena.add(chao); chao.position.y = 0.004;
+	for (const [i, [id, diz, faz]] of quem.entries()) {
+		const b = await faz(); b.root.rotation.y = Math.PI; b.poe(b.poses[ask.get('pose') ?? 'pronto'] ?? b.poses.pronto); cena.add(b.root); const caixa = new THREE.Box3().setFromObject(b.root, true), k = Math.min(1, (alto * 0.94) / Math.max(caixa.max.y, caixa.max.x - caixa.min.x)); b.root.scale.setScalar(k); b.root.position.x = (-(caixa.min.x + caixa.max.x) / 2) * k; chao.scale.set((caixa.max.x - caixa.min.x) * k * 1.15, 1, Math.max(0.6, (caixa.max.z - caixa.min.z) * k * 1.1));
+		r.render(cena, cam); x.drawImage(viva(r.domElement), (i % C) * L, Math.floor(i / C) * L); x.font = `600 ${L * 0.043}px sans-serif`; x.textAlign = 'center'; x.fillStyle = '#1d2733'; x.fillText(diz + (id.startsWith('invernia_') ? ', sem o manto' : ''), ((i % C) + 0.5) * L, (Math.floor(i / C) + 0.975) * L); cena.remove(b.root); b.larga?.();
+	}
+	await send(`feras-${ask.get('pose') ?? 'pronto'}${nome}.jpg`, await jpg(folha));
+} else if (modo === 'poses' || modo === 'roda') {
+	const L = Number(ask.get('lado') ?? 300); r.setSize(L, L, false); const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 60);
+	const linhas = []; for (const [id, , faz] of quem) { const b = await faz(); b.root.rotation.y = Math.PI; cena.add(b.root); const Z = Math.max(b.alto / 1.55, (b.largo ?? 0) / 1.5), nomes = modo === 'roda' ? [0, 60, 120, 180, 240, 300] : Object.keys(b.poses), c = Object.assign(document.createElement('canvas'), { width: L * nomes.length, height: L }), x = c.getContext('2d'); nomes.forEach((p, i) => { b.poe(b.poses[modo === 'roda' ? 'pronto' : p]); if (modo === 'roda') b.root.rotation.y = Math.PI + (p * Math.PI) / 180; cam.position.set(-0.05, Z * 0.9 + 0.3, 6.1 * Z); cam.lookAt(-0.05, 0.78 * Z, 0); r.render(cena, cam); x.drawImage(viva(r.domElement), i * L, 0); x.fillStyle = '#fff'; x.font = '15px sans-serif'; x.fillText(`${id} · ${p}`, i * L + 5, 16); }); linhas.push(c); cena.remove(b.root); b.larga?.(); }
+	const folha = Object.assign(document.createElement('canvas'), { width: Math.max(...linhas.map((c) => c.width)), height: L * linhas.length }), x = folha.getContext('2d'); linhas.forEach((c, i) => x.drawImage(c, 0, i * L)); await send(`feras-${modo}${nome}.jpg`, await jpg(folha));
+} else if (modo === 'perto') {
+	// The size and the place of the fight. Each one stands on the painted ground.
+	const px = 220, C = Number(ask.get('colunas') ?? 4), LG = Number(ask.get('lado') ?? 480), AL = Number(ask.get('altura') ?? 480), quais = (ask.get('poses') ?? 'pronto.arma.golpe').split('.'), lista = [];
+	r.setClearColor(0, 0); const fundo = ask.get('cena') ? await new Promise((k, no) => { const i = new Image(); i.onload = () => k(i); i.onerror = () => no(new Error('cena?')); i.src = `cenas/${ask.get('cena')}.webp`; }) : null;
+	for (const [id, , faz] of quem) { const b = await faz(); b.root.rotation.y = Math.PI; cena.add(b.root); for (const p of quais) { const P = b.poses[p]; if (!P) continue; b.poe(P); const caixa = new THREE.Box3().setFromObject(b.root, true), cx = (caixa.min.x + caixa.max.x) / 2, k = Math.min(px, (AL * 0.86) / Math.max(caixa.max.y, 0.2), (LG * 0.96) / (caixa.max.x - caixa.min.x)); r.setSize(LG, AL, false); r.setPixelRatio(1); const D = 9, cam = new THREE.PerspectiveCamera((2 * Math.atan(AL / 2 / k / D) * 180) / Math.PI, LG / AL, 0.1, 60); cam.position.set(cx, (AL * 0.42) / k + 0.55, D); cam.lookAt(cx, (AL * 0.42) / k - 0.05, 0); r.render(cena, cam); const c = Object.assign(document.createElement('canvas'), { width: LG, height: AL }), x = c.getContext('2d'); if (fundo) { const h = fundo.height * 0.75, w = (h * LG) / AL; x.drawImage(fundo, (fundo.width - w) * 0.6, fundo.height * 0.25, w, h, 0, 0, LG, AL); } else { x.fillStyle = '#96a5b0'; x.fillRect(0, 0, LG, AL); } x.drawImage(r.domElement, 0, 0); x.fillStyle = '#fff'; x.shadowBlur = 4; x.shadowColor = '#000'; x.font = '14px sans-serif'; x.fillText(`${id} · ${p}`, 6, 16); lista.push(c); } cena.remove(b.root); b.larga?.(); }
+	const folha = Object.assign(document.createElement('canvas'), { width: C * LG, height: Math.ceil(lista.length / C) * AL }), x = folha.getContext('2d'); lista.forEach((c, i) => x.drawImage(c, (i % C) * LG, Math.floor(i / C) * AL)); await send(`feras-perto${nome}.jpg`, await jpg(folha));
+} else {
+	const ruins = [], tempo = [], feitos = []; let quantas = 0;
+	for (const [id, , faz] of quem) {
+		const t0 = performance.now(), b = await faz(); tempo.push([Math.round(performance.now() - t0), id]); feitos.push(id); cena.add(b.root); const pele = b.skin, p = pele?.geometry.attributes.position, ix = pele?.geometry.index, pes = b.corpo?.pes, quieto = b.poses.pronto;
+		let cantos, resto; if (pele) { cantos = new Set(); for (let i = 0; i < ix.count; i += 3) for (let j = 0; j < 3; j++) { const [a, c] = [ix.getX(i + j), ix.getX(i + ((j + 1) % 3))]; cantos.add(a < c ? a * 1e6 + c : c * 1e6 + a); } cantos = [...cantos].map((k) => [Math.floor(k / 1e6), k % 1e6]); }
+		const onde = () => { const o = new Float32Array(p.count * 3), v = V(); for (let i = 0; i < p.count; i++) pele.localToWorld(pele.applyBoneTransform(i, v.fromBufferAttribute(p, i))).toArray(o, i * 3); return o; }, longe = (o, a, c) => Math.hypot(o[a * 3] - o[c * 3], o[a * 3 + 1] - o[c * 3 + 1], o[a * 3 + 2] - o[c * 3 + 2]);
+		if (pele) { b.poe(quieto); resto = onde(); }
+		for (const [n, P] of Object.entries(b.poses)) {
+			b.poe(P); quantas++; const diz = (o_que, v) => ruins.push([o_que, id, n, Math.round(v * 100)]); const caixa = new THREE.Box3().setFromObject(b.root, true); if (caixa.min.y < -0.035) diz('no chão', -caixa.min.y);
+			if (!pele) continue; const o = onde(); let y = 9; for (let i = 1; i < o.length; i += 3) y = Math.min(y, o[i]);
+			const noAr = P.voa || CRIATURAS[id]?.gente?.flutua || (pes ? Object.keys(pes).every((k) => (P[k]?.[1] ?? 0) > 0.03) : (P.lu ?? 0) > 0.02 && (P.ru ?? 0) > 0.02); if (!noAr && y > 0.045) diz('não pisa', y);
+			for (const [k, v] of Object.entries(b.corpo.short ?? {})) if (v > 0.03 * b.alto && !P.voa && n !== 'cai') diz('perna curta ' + k, v);
+			let pior = 0, muitos = 0; for (const [a, c] of cantos) { const d = longe(o, a, c); if (d > 0.09 * b.alto && d > longe(resto, a, c) * 3.2) (muitos++), (pior = Math.max(pior, d)); } if (muitos > 2) diz(`estica (${muitos})`, pior);
+			const arma = b.itens.arma, S = b.corpo.grip?.R; if (arma?.children.length && S && P.ls !== undefined) { const A = arma.localToWorld(V(0, -0.3, 0)), D = arma.localToWorld(V(0, 0.7, 0)).sub(A).normalize(), H = b.corpo.grip.L, q = H.h.localToWorld(H.meio.clone()).sub(A), solto = q.addScaledVector(D, -q.dot(D)).length(); if (solto > 0.06 * b.alto) diz('mão solta', solto); }
+		}
+		cena.remove(b.root); b.larga?.();
+	}
+	await send(`feras-exame${nome}.json`, JSON.stringify({ feitos, quantas, ruins, tempo }));
+}
+await send('_fim', '');
+</script>

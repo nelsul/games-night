@@ -1,0 +1,29 @@
+<!DOCTYPE html><meta charset="utf-8"><title>O exame</title><script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script type="module">
+// Every outfit of a person with every weapon in every pose: ferramentas/exame.py runs one of these for each.
+// Measures what an eye can miss, in centimeters, and makes one sheet for each pose asked for: outfits down, weapons across.
+const ask = new URLSearchParams(location.search), send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b }); window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const THREE = await import('three'), { pessoa, GENTE, ARMAS, ESCUDOS, NOMES } = await import('./bonecos.js'), { luzes, revela, viva } = await import('./luz.js');
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), S = 250, C = 16, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), cena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.1, 50); r.setSize(S, S, false); r.setClearColor('#96a5b0'); revela(r); luzes(cena); cam.position.set(0.15, 1.35, 6); cam.lookAt(0.15, 0.95, 0);
+const trajes = Object.entries(GENTE).filter(([q]) => !ask.get('so') || q === ask.get('so')).flatMap(([q, g]) => Object.keys(g.trajes).map((t) => [q, t])), armas = Object.keys(ARMAS), fotos = ask.get('poses')?.split('.') ?? ['pronto', 'golpe'], telas = Object.fromEntries(fotos.map((p) => [p, Object.assign(document.createElement('canvas'), { width: S * C, height: S * trajes.length * Math.ceil(armas.length / C) })])), ruins = [], feitos = [], tempo = [];
+for (const [i, [quem, traje]] of trajes.entries()) {
+	let b; try { b = await pessoa(quem, traje); } catch { continue; } cena.add(b.root); feitos.push(`${quem}:${traje}`);
+	// A ball for the head and a tube for the trunk, from the resting body.
+	const alto = b.alto, cabeca = b.bones.Head, raio = alto * 0.115, HR = b.corpo.grip.R, HL = b.corpo.grip.L, fist = (H) => H.h.localToWorld(H.meio.clone());
+	for (const [j, arma] of armas.entries()) {
+		const t0 = performance.now(); b.arma(arma, ARMAS[arma].duas ? null : Object.keys(ESCUDOS)[j % 2]); tempo.push([Math.round(performance.now() - t0), arma]);
+		for (const p of NOMES) {
+			b.poe(b.poses[p]); const o = b.itens.arma, P = b.poses[p], diz = (o_que, v) => ruins.push([o_que, quem, traje, arma, p, Math.round(v * 100)]), centro = cabeca.localToWorld(V(0, 0, 0)).add(V(0, alto * 0.1, 0)), pontos = [];
+			o.traverse((m) => { if (!m.isMesh || (ARMAS[arma].esquerda && m.parent !== o)) return; const a = m.geometry.attributes.position; for (let k = 0; k < a.count; k += 3) pontos.push(m.localToWorld(V().fromBufferAttribute(a, k))); });
+			const chao = Math.min(...pontos.map((q) => q.y)); if (chao < -0.03) diz('no chão', -chao);
+			const d = Math.min(...pontos.map((q) => q.distanceTo(centro))); if (d < raio) diz('na cabeça', raio - d);
+			if (ARMAS[arma].duas && !ARMAS[arma].esquerda && P.ls !== undefined) { const A = o.localToWorld(V(0, -0.3, 0)), B = o.localToWorld(V(0, 0.7, 0)), D = B.sub(A).normalize(), q = fist(HL).sub(A), solto = q.clone().addScaledVector(D, -q.dot(D)).length(); if (solto - (ARMAS[arma].atras ?? 0) > 0.045) diz('mão solta', solto); }
+			for (const s of ['Left', 'Right']) if ((b.corpo.short?.[s] ?? 0) > 0.03) diz('perna curta', b.corpo.short[s]);
+			if (telas[p]) { r.render(cena, cam); telas[p].getContext('2d', { willReadFrequently: true }).drawImage(r.domElement, (j % C) * S, (i * Math.ceil(armas.length / C) + Math.floor(j / C)) * S); }
+		}
+	}
+	cena.remove(b.root);
+}
+for (const p of fotos) await send(`exame-${ask.get('so') ?? 'todos'}-${p}.jpg`, await new Promise((k) => viva(telas[p]).toBlob(k, 'image/jpeg', 0.9)));
+await send(`exame-${ask.get('so') ?? 'todos'}.json`, JSON.stringify({ feitos, combinacoes: feitos.length * armas.length * NOMES.length, ruins, tempo })); await send('_fim', '');
+</script>

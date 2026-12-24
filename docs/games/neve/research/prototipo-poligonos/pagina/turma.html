@@ -1,0 +1,17 @@
+<!DOCTYPE html><meta charset="utf-8"><title>turma</title><script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script type="module">
+// A picture of several people in a row, before the blurred village: fotografar.py pagina=turma nome=x quem=person:outfit:weapon:shield:pose:headgear,... [vao=1.15] [w=2400] [h=900] [giro=-0.2]
+const ask = new URLSearchParams(location.search), send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b }); window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const THREE = await import('three'), { pessoa } = await import('./bonecos.js'), { luzes, revela, viva } = await import('./luz.js');
+const W = Number(ask.get('w') ?? 2400), H = Number(ask.get('h') ?? 900), vao = Number(ask.get('vao') ?? 1.15), quem = ask.get('quem').split(','), r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), cena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(16, W / H, 0.1, 80);
+r.setSize(W, H, false); revela(r); luzes(cena, { tarde: true });
+const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d'), fundo = Object.assign(new Image(), { src: 'cenario.webp' }); await fundo.decode();
+const k = Math.max(W / fundo.width, H / fundo.height) * 1.06; g.filter = 'blur(9px) brightness(0.82)'; g.drawImage(fundo, (W - fundo.width * k) / 2, H - fundo.height * k + 0.1 * H, fundo.width * k, fundo.height * k); g.filter = 'none';
+for (const [i, q] of quem.entries()) {
+	const [p, t, a, s, pose, elmo] = q.split(':'), b = await pessoa(p, t || undefined); if (a) b.arma(a, s || null); if (elmo) b.usa('elmo', elmo);
+	b.poe(b.poses[pose || 'pronto']); b.root.position.x = (i - (quem.length - 1) / 2) * vao; b.root.rotation.y = Number(ask.get('giro') ?? -0.2); cena.add(b.root);
+	const m = new THREE.Mesh(new THREE.CircleGeometry(0.42, 40).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 p; void main() { p = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 p; void main() { gl_FragColor = vec4(.09, .05, .04, .62 * smoothstep(.5, .08, length(p))); }' })); m.position.set(b.root.position.x + 0.02, 0.003, 0); m.scale.set(1.25, 1, 0.8); cena.add(m);
+}
+const largo = quem.length * vao + 0.5, d = Math.max(largo / (W / H), 2.35) / 2 / Math.tan((8 * Math.PI) / 180); cam.position.set(0, 1.25, d); cam.lookAt(0, 0.92, 0); r.render(cena, cam); g.drawImage(viva(r.domElement), 0, 0);
+await send((ask.get('nome') ?? 'turma') + '.jpg', await new Promise((f) => c.toBlob(f, 'image/jpeg', 0.92))); await send('_fim', '');
+</script>

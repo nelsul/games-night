@@ -1,0 +1,1234 @@
+{
+	"heroi/bento": {
+		"src": "/games/neve/figuras/bento.webp",
+		"w": 419,
+		"h": 800,
+		"face": [
+			0.533,
+			0.197,
+			0.393
+		],
+		"retrato": "/games/neve/rostos/heroi-bento.webp"
+	},
+	"heroi/isolda": {
+		"src": "/games/neve/figuras/isolda.webp",
+		"w": 329,
+		"h": 800,
+		"face": [
+			0.406,
+			0.234,
+			0.484
+		],
+		"retrato": "/games/neve/rostos/heroi-isolda.webp"
+	},
+	"heroi/coruja": {
+		"src": "/games/neve/figuras/coruja.webp",
+		"w": 205,
+		"h": 800,
+		"face": [
+			0.474,
+			1.133,
+			0.714
+		],
+		"retrato": "/games/neve/rostos/heroi-coruja.webp"
+	},
+	"heroi/anselmo": {
+		"src": "/games/neve/figuras/anselmo.webp",
+		"w": 274,
+		"h": 800,
+		"face": [
+			0.486,
+			0.874,
+			0.601
+		],
+		"retrato": "/games/neve/rostos/heroi-anselmo.webp"
+	},
+	"heroi/dalia": {
+		"src": "/games/neve/figuras/dalia.webp",
+		"w": 306,
+		"h": 800,
+		"face": [
+			0.555,
+			0.588,
+			0.593
+		],
+		"retrato": "/games/neve/rostos/heroi-dalia.webp"
+	},
+	"heroi/quim": {
+		"src": "/games/neve/figuras/quim.webp",
+		"w": 396,
+		"h": 800,
+		"face": [
+			0.564,
+			0.335,
+			0.512
+		],
+		"retrato": "/games/neve/rostos/heroi-quim.webp"
+	},
+	"inimigo/espantalho_torto": {
+		"src": "/games/neve/figuras/espantalho_torto.webp",
+		"w": 372,
+		"h": 560,
+		"face": [
+			0.465,
+			0.247,
+			0.434
+		],
+		"retrato": "/games/neve/rostos/inimigo-espantalho_torto.webp"
+	},
+	"inimigo/corvo_do_restolho": {
+		"src": "/games/neve/figuras/corvo_do_restolho.webp",
+		"w": 436,
+		"h": 560,
+		"face": [
+			0.26,
+			0.191,
+			0.494
+		],
+		"retrato": "/games/neve/rostos/inimigo-corvo_do_restolho.webp"
+	},
+	"inimigo/raposa_gatuna": {
+		"src": "/games/neve/figuras/raposa_gatuna.webp",
+		"w": 804,
+		"h": 560,
+		"face": [
+			0.137,
+			0.142,
+			0.272
+		],
+		"retrato": "/games/neve/rostos/inimigo-raposa_gatuna.webp"
+	},
+	"inimigo/javali_ruivo": {
+		"src": "/games/neve/figuras/javali_ruivo.webp",
+		"w": 723,
+		"h": 560,
+		"face": [
+			0.188,
+			0.384,
+			0.521
+		],
+		"retrato": "/games/neve/rostos/inimigo-javali_ruivo.webp"
+	},
+	"inimigo/salteador": {
+		"src": "/games/neve/figuras/salteador.webp",
+		"w": 205,
+		"h": 560,
+		"face": [
+			0.59,
+			0.448,
+			0.787
+		],
+		"retrato": "/games/neve/rostos/inimigo-salteador.webp"
+	},
+	"inimigo/lobo_de_cobre": {
+		"src": "/games/neve/figuras/lobo_de_cobre.webp",
+		"w": 587,
+		"h": 560,
+		"face": [
+			0.152,
+			0.17,
+			0.354
+		],
+		"retrato": "/games/neve/rostos/inimigo-lobo_de_cobre.webp"
+	},
+	"inimigo/urso_sonolento": {
+		"src": "/games/neve/figuras/urso_sonolento.webp",
+		"w": 579,
+		"h": 560,
+		"face": [
+			0.285,
+			0.191,
+			0.427
+		],
+		"retrato": "/games/neve/rostos/inimigo-urso_sonolento.webp"
+	},
+	"inimigo/cogumelo_andante": {
+		"src": "/games/neve/figuras/cogumelo_andante.webp",
+		"w": 470,
+		"h": 560,
+		"face": [
+			0.5,
+			0.435,
+			0.801
+		],
+		"retrato": "/games/neve/rostos/inimigo-cogumelo_andante.webp"
+	},
+	"inimigo/tecela_de_folhas": {
+		"src": "/games/neve/figuras/tecela_de_folhas.webp",
+		"w": 847,
+		"h": 560,
+		"face": [
+			0.365,
+			0.326,
+			0.438
+		],
+		"retrato": "/games/neve/rostos/inimigo-tecela_de_folhas.webp"
+	},
+	"inimigo/carvoeiro_renegado": {
+		"src": "/games/neve/figuras/carvoeiro_renegado.webp",
+		"w": 239,
+		"h": 560,
+		"face": [
+			0.598,
+			0.384,
+			0.675
+		],
+		"retrato": "/games/neve/rostos/inimigo-carvoeiro_renegado.webp"
+	},
+	"inimigo/lobo_claro": {
+		"src": "/games/neve/figuras/lobo_claro.webp",
+		"w": 527,
+		"h": 560,
+		"face": [
+			0.152,
+			0.212,
+			0.396
+		],
+		"retrato": "/games/neve/rostos/inimigo-lobo_claro.webp"
+	},
+	"inimigo/eco_da_bruma": {
+		"src": "/games/neve/figuras/eco_da_bruma.webp",
+		"w": 207,
+		"h": 560,
+		"face": [
+			0.466,
+			0.443,
+			0.78
+		],
+		"retrato": "/games/neve/rostos/inimigo-eco_da_bruma.webp"
+	},
+	"inimigo/sapo_boi": {
+		"src": "/games/neve/figuras/sapo_boi.webp",
+		"w": 665,
+		"h": 560,
+		"face": [
+			0.202,
+			0.179,
+			0.49
+		],
+		"retrato": "/games/neve/rostos/inimigo-sapo_boi.webp"
+	},
+	"inimigo/fogo_fatuo": {
+		"src": "/games/neve/figuras/fogo_fatuo.webp",
+		"w": 340,
+		"h": 560,
+		"face": [
+			0.5,
+			1.091,
+			1.106
+		],
+		"retrato": "/games/neve/rostos/inimigo-fogo_fatuo.webp"
+	},
+	"inimigo/cavaleiro_afogado": {
+		"src": "/games/neve/figuras/cavaleiro_afogado.webp",
+		"w": 376,
+		"h": 560,
+		"face": [
+			0.602,
+			0.244,
+			0.429
+		],
+		"retrato": "/games/neve/rostos/inimigo-cavaleiro_afogado.webp"
+	},
+	"inimigo/garca_cinzenta": {
+		"src": "/games/neve/figuras/garca_cinzenta.webp",
+		"w": 460,
+		"h": 560,
+		"face": [
+			0.212,
+			0.153,
+			0.468
+		],
+		"retrato": "/games/neve/rostos/inimigo-garca_cinzenta.webp"
+	},
+	"inimigo/gelido": {
+		"src": "/games/neve/figuras/gelido.webp",
+		"w": 348,
+		"h": 560,
+		"face": [
+			0.423,
+			0.434,
+			0.511
+		],
+		"retrato": "/games/neve/rostos/inimigo-gelido.webp"
+	},
+	"inimigo/lince_das_neves": {
+		"src": "/games/neve/figuras/lince_das_neves.webp",
+		"w": 875,
+		"h": 560,
+		"face": [
+			0.135,
+			0.253,
+			0.417
+		],
+		"retrato": "/games/neve/rostos/inimigo-lince_das_neves.webp"
+	},
+	"inimigo/rola_neve": {
+		"src": "/games/neve/figuras/rola_neve.webp",
+		"w": 469,
+		"h": 560,
+		"face": [
+			0.477,
+			0.299,
+			0.666
+		],
+		"retrato": "/games/neve/rostos/inimigo-rola_neve.webp"
+	},
+	"inimigo/gargula_de_gelo": {
+		"src": "/games/neve/figuras/gargula_de_gelo.webp",
+		"w": 481,
+		"h": 560,
+		"face": [
+			0.381,
+			0.191,
+			0.425
+		],
+		"retrato": "/games/neve/rostos/inimigo-gargula_de_gelo.webp"
+	},
+	"inimigo/monge_oco": {
+		"src": "/games/neve/figuras/monge_oco.webp",
+		"w": 322,
+		"h": 560,
+		"face": [
+			0.61,
+			0.342,
+			0.618
+		],
+		"retrato": "/games/neve/rostos/inimigo-monge_oco.webp"
+	},
+	"inimigo/ceifador_de_palha": {
+		"src": "/games/neve/figuras/ceifador_de_palha.webp",
+		"w": 548,
+		"h": 760,
+		"face": [
+			0.544,
+			0.227,
+			0.4
+		],
+		"retrato": "/games/neve/rostos/inimigo-ceifador_de_palha.webp"
+	},
+	"inimigo/velha_galhada": {
+		"src": "/games/neve/figuras/velha_galhada.webp",
+		"w": 491,
+		"h": 760,
+		"face": [
+			0.331,
+			0.506,
+			0.609
+		],
+		"retrato": "/games/neve/rostos/inimigo-velha_galhada.webp"
+	},
+	"inimigo/barqueiro": {
+		"src": "/games/neve/figuras/barqueiro.webp",
+		"w": 257,
+		"h": 760,
+		"face": [
+			0.465,
+			0.484,
+			0.852
+		],
+		"retrato": "/games/neve/rostos/inimigo-barqueiro.webp"
+	},
+	"inimigo/uivante": {
+		"src": "/games/neve/figuras/uivante.webp",
+		"w": 588,
+		"h": 680,
+		"face": [
+			0.161,
+			0.189,
+			0.333
+		],
+		"retrato": "/games/neve/rostos/inimigo-uivante.webp"
+	},
+	"inimigo/ceifeira_de_geada": {
+		"src": "/games/neve/figuras/ceifeira_de_geada.webp",
+		"w": 280,
+		"h": 680,
+		"face": [
+			0.468,
+			0.396,
+			0.7
+		],
+		"retrato": "/games/neve/rostos/inimigo-ceifeira_de_geada.webp"
+	},
+	"inimigo/coruja_palida": {
+		"src": "/games/neve/figuras/coruja_palida.webp",
+		"w": 874,
+		"h": 680,
+		"face": [
+			0.555,
+			0.127,
+			0.224
+		],
+		"retrato": "/games/neve/rostos/inimigo-coruja_palida.webp"
+	},
+	"inimigo/lobo_magro": {
+		"src": "/games/neve/figuras/lobo_magro.webp",
+		"w": 651,
+		"h": 680,
+		"face": [
+			0.152,
+			0.205,
+			0.406
+		],
+		"retrato": "/games/neve/rostos/inimigo-lobo_magro.webp"
+	},
+	"inimigo/dama_do_silencio": {
+		"src": "/games/neve/figuras/dama_do_silencio.webp",
+		"w": 353,
+		"h": 680,
+		"face": [
+			0.436,
+			0.314,
+			0.555
+		],
+		"retrato": "/games/neve/rostos/inimigo-dama_do_silencio.webp"
+	},
+	"inimigo/invernia": {
+		"src": "/games/neve/figuras/invernia.webp",
+		"w": 622,
+		"h": 880,
+		"face": [
+			0.47,
+			0.231,
+			0.408
+		],
+		"retrato": "/games/neve/rostos/inimigo-invernia.webp"
+	},
+	"inimigo/coracao_da_invernia": {
+		"src": "/games/neve/figuras/coracao_da_invernia.webp",
+		"w": 695,
+		"h": 880,
+		"face": [
+			0.5,
+			0.564,
+			0.511
+		],
+		"retrato": "/games/neve/rostos/inimigo-coracao_da_invernia.webp"
+	},
+	"heroi/bento/caido": {
+		"src": "/games/neve/figuras/bento-caido.webp",
+		"w": 437,
+		"h": 800
+	},
+	"heroi/isolda/caido": {
+		"src": "/games/neve/figuras/isolda-caido.webp",
+		"w": 487,
+		"h": 800
+	},
+	"heroi/coruja/caido": {
+		"src": "/games/neve/figuras/coruja-caido.webp",
+		"w": 306,
+		"h": 800
+	},
+	"heroi/anselmo/caido": {
+		"src": "/games/neve/figuras/anselmo-caido.webp",
+		"w": 411,
+		"h": 800
+	},
+	"heroi/dalia/caido": {
+		"src": "/games/neve/figuras/dalia-caido.webp",
+		"w": 309,
+		"h": 800
+	},
+	"heroi/quim/caido": {
+		"src": "/games/neve/figuras/quim-caido.webp",
+		"w": 460,
+		"h": 800
+	},
+	"cena/combate/0": {
+		"src": "/games/neve/cenas/combate-0.webp",
+		"w": 1560,
+		"h": 1560
+	},
+	"cena/combate/1": {
+		"src": "/games/neve/cenas/combate-1.webp",
+		"w": 1560,
+		"h": 1560
+	},
+	"cena/combate/2": {
+		"src": "/games/neve/cenas/combate-2.webp",
+		"w": 1560,
+		"h": 1560
+	},
+	"cena/combate/3": {
+		"src": "/games/neve/cenas/combate-3.webp",
+		"w": 1560,
+		"h": 1560
+	},
+	"cena/combate/torre": {
+		"src": "/games/neve/cenas/combate-torre.webp",
+		"w": 1560,
+		"h": 1560
+	},
+	"cena/trigal_de_baixo": {
+		"src": "/games/neve/cenas/trigal_de_baixo.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/carvoaria": {
+		"src": "/games/neve/cenas/carvoaria.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/porto_bruma": {
+		"src": "/games/neve/cenas/porto_bruma.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/refugio_do_passo": {
+		"src": "/games/neve/cenas/refugio_do_passo.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/banco_do_mirante": {
+		"src": "/games/neve/cenas/banco_do_mirante.webp",
+		"w": 1560,
+		"h": 1040
+	},
+	"cena/forno_de_pedra": {
+		"src": "/games/neve/cenas/forno_de_pedra.webp",
+		"w": 1560,
+		"h": 1040
+	},
+	"cena/arvore_de_hilda": {
+		"src": "/games/neve/cenas/arvore_de_hilda.webp",
+		"w": 1560,
+		"h": 1040
+	},
+	"cena/marcas_na_porta": {
+		"src": "/games/neve/cenas/marcas_na_porta.webp",
+		"w": 1560,
+		"h": 1040
+	},
+	"cena/canoa_emborcada": {
+		"src": "/games/neve/cenas/canoa_emborcada.webp",
+		"w": 1560,
+		"h": 1040
+	},
+	"cena/sino_pequeno": {
+		"src": "/games/neve/cenas/sino_pequeno.webp",
+		"w": 1560,
+		"h": 1040
+	},
+	"cena/abrigo_dos_cinco": {
+		"src": "/games/neve/cenas/abrigo_dos_cinco.webp",
+		"w": 1560,
+		"h": 1040
+	},
+	"cena/pedra_do_nuno": {
+		"src": "/games/neve/cenas/pedra_do_nuno.webp",
+		"w": 1560,
+		"h": 1040
+	},
+	"cena/celeiro_abandonado": {
+		"src": "/games/neve/cenas/celeiro_abandonado.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/gruta_das_raizes": {
+		"src": "/games/neve/cenas/gruta_das_raizes.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/torre_torta": {
+		"src": "/games/neve/cenas/torre_torta.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/mina_do_sino_rachado": {
+		"src": "/games/neve/cenas/mina_do_sino_rachado.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/combate/0_neve": {
+		"src": "/games/neve/cenas/combate-0_neve.webp",
+		"w": 1560,
+		"h": 1560
+	},
+	"cena/combate/1_neve": {
+		"src": "/games/neve/cenas/combate-1_neve.webp",
+		"w": 1560,
+		"h": 1560
+	},
+	"cena/combate/2_neve": {
+		"src": "/games/neve/cenas/combate-2_neve.webp",
+		"w": 1560,
+		"h": 1560
+	},
+	"cena/trigal_de_baixo_neve": {
+		"src": "/games/neve/cenas/trigal_de_baixo_neve.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/carvoaria_neve": {
+		"src": "/games/neve/cenas/carvoaria_neve.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/porto_bruma_neve": {
+		"src": "/games/neve/cenas/porto_bruma_neve.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/fim/sino": {
+		"src": "/games/neve/cenas/fim-sino.webp",
+		"w": 1170,
+		"h": 1560,
+		"sino": [
+			0.507,
+			0.275,
+			0.36
+		]
+	},
+	"cena/fim/estrada": {
+		"src": "/games/neve/cenas/fim-estrada.webp",
+		"w": 1170,
+		"h": 1560
+	},
+	"cena/poster": {
+		"src": "/games/neve/cenas/poster.webp",
+		"w": 1920,
+		"h": 1600
+	},
+	"cena/evento/carroca_atolada": {
+		"src": "/games/neve/cenas/evento-carroca_atolada.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/espantalho_que_acena": {
+		"src": "/games/neve/cenas/evento-espantalho_que_acena.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/feira_de_outono": {
+		"src": "/games/neve/cenas/evento-feira_de_outono.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/gato_na_arvore": {
+		"src": "/games/neve/cenas/evento-gato_na_arvore.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/moinho_parado": {
+		"src": "/games/neve/cenas/evento-moinho_parado.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/poco_dos_desejos": {
+		"src": "/games/neve/cenas/evento-poco_dos_desejos.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/cogumelos_em_roda": {
+		"src": "/games/neve/cenas/evento-cogumelos_em_roda.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/urso_no_caminho": {
+		"src": "/games/neve/cenas/evento-urso_no_caminho.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/cabana_do_carvoeiro": {
+		"src": "/games/neve/cenas/evento-cabana_do_carvoeiro.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/ponte_de_corda": {
+		"src": "/games/neve/cenas/evento-ponte_de_corda.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/lenhador_ferido": {
+		"src": "/games/neve/cenas/evento-lenhador_ferido.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/chuva_de_folhas": {
+		"src": "/games/neve/cenas/evento-chuva_de_folhas.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/vozes_na_bruma": {
+		"src": "/games/neve/cenas/evento-vozes_na_bruma.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/barco_sem_dono": {
+		"src": "/games/neve/cenas/evento-barco_sem_dono.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/lanterna_no_atoleiro": {
+		"src": "/games/neve/cenas/evento-lanterna_no_atoleiro.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/estalagem_afundada": {
+		"src": "/games/neve/cenas/evento-estalagem_afundada.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/pescador_de_enguias": {
+		"src": "/games/neve/cenas/evento-pescador_de_enguias.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/pedras_empilhadas": {
+		"src": "/games/neve/cenas/evento-pedras_empilhadas.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/cabra_teimosa": {
+		"src": "/games/neve/cenas/evento-cabra_teimosa.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/fenda_no_gelo": {
+		"src": "/games/neve/cenas/evento-fenda_no_gelo.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/monge_que_nao_dorme": {
+		"src": "/games/neve/cenas/evento-monge_que_nao_dorme.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/ninho_da_gargula": {
+		"src": "/games/neve/cenas/evento-ninho_da_gargula.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/vento_que_canta": {
+		"src": "/games/neve/cenas/evento-vento_que_canta.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/evento/ultima_fogueira": {
+		"src": "/games/neve/cenas/evento-ultima_fogueira.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/bau/0": {
+		"src": "/games/neve/cenas/bau-0.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/bau/1": {
+		"src": "/games/neve/cenas/bau-1.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/bau/2": {
+		"src": "/games/neve/cenas/bau-2.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"cena/bau/3": {
+		"src": "/games/neve/cenas/bau-3.webp",
+		"w": 1560,
+		"h": 880
+	},
+	"peca/sino": {
+		"src": "/games/neve/figuras/peca-sino.webp",
+		"w": 631,
+		"h": 900
+	},
+	"item/alfanje_gasto": {
+		"src": "/games/neve/itens/alfanje_gasto.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/arco_composto": {
+		"src": "/games/neve/itens/arco_composto.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/arco_de_nuno": {
+		"src": "/games/neve/itens/arco_de_nuno.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/arco_de_teixo": {
+		"src": "/games/neve/itens/arco_de_teixo.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/besta_de_manivela": {
+		"src": "/games/neve/itens/besta_de_manivela.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/bordao_de_peregrino": {
+		"src": "/games/neve/itens/bordao_de_peregrino.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/cajado_de_ambar": {
+		"src": "/games/neve/itens/cajado_de_ambar.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/cajado_de_hilda": {
+		"src": "/games/neve/itens/cajado_de_hilda.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/cajado_de_vidro": {
+		"src": "/games/neve/itens/cajado_de_vidro.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/cajado_nodoso": {
+		"src": "/games/neve/itens/cajado_nodoso.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/carrilhao_de_viagem": {
+		"src": "/games/neve/itens/carrilhao_de_viagem.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/cartilha_de_feiticos": {
+		"src": "/games/neve/itens/cartilha_de_feiticos.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/cetro_da_romaria": {
+		"src": "/games/neve/itens/cetro_da_romaria.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/espada_de_feira": {
+		"src": "/games/neve/itens/espada_de_feira.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/espada_longa_da_guarda": {
+		"src": "/games/neve/itens/espada_longa_da_guarda.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/funda_de_pastor": {
+		"src": "/games/neve/itens/funda_de_pastor.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/grimorio_do_moleiro": {
+		"src": "/games/neve/itens/grimorio_do_moleiro.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/lanca_de_caca": {
+		"src": "/games/neve/itens/lanca_de_caca.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/machado_dentado": {
+		"src": "/games/neve/itens/machado_dentado.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/malho_de_ferrador": {
+		"src": "/games/neve/itens/malho_de_ferrador.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/montante_do_passo": {
+		"src": "/games/neve/itens/montante_do_passo.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/par_de_adagas": {
+		"src": "/games/neve/itens/par_de_adagas.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/sineta_de_capela": {
+		"src": "/games/neve/itens/sineta_de_capela.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/sineta_de_tobias": {
+		"src": "/games/neve/itens/sineta_de_tobias.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/sino_de_bronze": {
+		"src": "/games/neve/itens/sino_de_bronze.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/ticao_de_baltazar": {
+		"src": "/games/neve/itens/ticao_de_baltazar.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/turibulo": {
+		"src": "/games/neve/itens/turibulo.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/varinha_de_aveleira": {
+		"src": "/games/neve/itens/varinha_de_aveleira.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/capa_da_comitiva": {
+		"src": "/games/neve/itens/capa_da_comitiva.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/capa_de_la": {
+		"src": "/games/neve/itens/capa_de_la.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/capote_de_batedor": {
+		"src": "/games/neve/itens/capote_de_batedor.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/cota_de_malha": {
+		"src": "/games/neve/itens/cota_de_malha.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/couraca_da_guarda": {
+		"src": "/games/neve/itens/couraca_da_guarda.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/couro_fervido": {
+		"src": "/games/neve/itens/couro_fervido.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/gibao_acolchoado": {
+		"src": "/games/neve/itens/gibao_acolchoado.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/habito_de_romeiro": {
+		"src": "/games/neve/itens/habito_de_romeiro.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/manto_de_estudante": {
+		"src": "/games/neve/itens/manto_de_estudante.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/manto_forrado": {
+		"src": "/games/neve/itens/manto_forrado.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/roupa_de_estrada": {
+		"src": "/games/neve/itens/roupa_de_estrada.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/ampulheta_rachada": {
+		"src": "/games/neve/itens/ampulheta_rachada.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/amuleto_de_sorveira": {
+		"src": "/games/neve/itens/amuleto_de_sorveira.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/anel_de_cobre": {
+		"src": "/games/neve/itens/anel_de_cobre.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/bolsa_de_fundo_duplo": {
+		"src": "/games/neve/itens/bolsa_de_fundo_duplo.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/botas_ferradas": {
+		"src": "/games/neve/itens/botas_ferradas.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/broquel_da_alda": {
+		"src": "/games/neve/itens/broquel_da_alda.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/broquel_de_tabua": {
+		"src": "/games/neve/itens/broquel_de_tabua.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/cachecol_listrado": {
+		"src": "/games/neve/itens/cachecol_listrado.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/dedal_de_prata": {
+		"src": "/games/neve/itens/dedal_de_prata.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/fivela_de_touro": {
+		"src": "/games/neve/itens/fivela_de_touro.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/guizo_de_gato": {
+		"src": "/games/neve/itens/guizo_de_gato.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/lente_de_aumento": {
+		"src": "/games/neve/itens/lente_de_aumento.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/luneta_de_latao": {
+		"src": "/games/neve/itens/luneta_de_latao.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/luvas_de_ferreiro": {
+		"src": "/games/neve/itens/luvas_de_ferreiro.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/pederneira": {
+		"src": "/games/neve/itens/pederneira.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/pena_de_corvo": {
+		"src": "/games/neve/itens/pena_de_corvo.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/pingente_de_ambar": {
+		"src": "/games/neve/itens/pingente_de_ambar.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/ramo_de_azevinho": {
+		"src": "/games/neve/itens/ramo_de_azevinho.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/relicario_vazio": {
+		"src": "/games/neve/itens/relicario_vazio.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/terco_de_madeira": {
+		"src": "/games/neve/itens/terco_de_madeira.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/trevo_prensado": {
+		"src": "/games/neve/itens/trevo_prensado.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/bomba_de_fumaca": {
+		"src": "/games/neve/itens/bomba_de_fumaca.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/caldo_quente": {
+		"src": "/games/neve/itens/caldo_quente.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/cha_de_casca": {
+		"src": "/games/neve/itens/cha_de_casca.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/geleia_da_vo": {
+		"src": "/games/neve/itens/geleia_da_vo.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/giz_de_runas": {
+		"src": "/games/neve/itens/giz_de_runas.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/lenha_seca": {
+		"src": "/games/neve/itens/lenha_seca.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/mel_de_urze": {
+		"src": "/games/neve/itens/mel_de_urze.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/pao_de_viagem": {
+		"src": "/games/neve/itens/pao_de_viagem.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/pedra_de_amolar": {
+		"src": "/games/neve/itens/pedra_de_amolar.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/pergaminho_do_atalho": {
+		"src": "/games/neve/itens/pergaminho_do_atalho.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/pergaminho_do_sono": {
+		"src": "/games/neve/itens/pergaminho_do_sono.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/pergaminho_do_vento_sul": {
+		"src": "/games/neve/itens/pergaminho_do_vento_sul.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/rojao_de_feira": {
+		"src": "/games/neve/itens/rojao_de_feira.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/sal_bento": {
+		"src": "/games/neve/itens/sal_bento.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/unguento_de_arnica": {
+		"src": "/games/neve/itens/unguento_de_arnica.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/vela_benta": {
+		"src": "/games/neve/itens/vela_benta.webp",
+		"w": 144,
+		"h": 144
+	},
+	"item/fardo_de_lenha": {
+		"src": "/games/neve/itens/fardo_de_lenha.webp",
+		"w": 144,
+		"h": 144
+	},
+	"mapa/vila": {
+		"src": "/games/neve/mapa/vila.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/fogueira": {
+		"src": "/games/neve/mapa/fogueira.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/marco": {
+		"src": "/games/neve/mapa/marco.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/sitio": {
+		"src": "/games/neve/mapa/sitio.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/evento": {
+		"src": "/games/neve/mapa/evento.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/bau": {
+		"src": "/games/neve/mapa/bau.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/passagem": {
+		"src": "/games/neve/mapa/passagem.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/passagem_aberta": {
+		"src": "/games/neve/mapa/passagem_aberta.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/torre": {
+		"src": "/games/neve/mapa/torre.webp",
+		"w": 256,
+		"h": 256
+	},
+	"mapa/terreno/campo": {
+		"src": "/games/neve/mapa/terreno-campo.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/floresta": {
+		"src": "/games/neve/mapa/terreno-floresta.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/pinhal": {
+		"src": "/games/neve/mapa/terreno-pinhal.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/charco": {
+		"src": "/games/neve/mapa/terreno-charco.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/encosta": {
+		"src": "/games/neve/mapa/terreno-encosta.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/neve_funda": {
+		"src": "/games/neve/mapa/terreno-neve_funda.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/penhasco": {
+		"src": "/games/neve/mapa/terreno-penhasco.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/campo_inverno": {
+		"src": "/games/neve/mapa/terreno-campo_inverno.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/floresta_inverno": {
+		"src": "/games/neve/mapa/terreno-floresta_inverno.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/pinhal_inverno": {
+		"src": "/games/neve/mapa/terreno-pinhal_inverno.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/charco_inverno": {
+		"src": "/games/neve/mapa/terreno-charco_inverno.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/encosta_inverno": {
+		"src": "/games/neve/mapa/terreno-encosta_inverno.webp",
+		"w": 168,
+		"h": 168
+	},
+	"mapa/terreno/penhasco_inverno": {
+		"src": "/games/neve/mapa/terreno-penhasco_inverno.webp",
+		"w": 168,
+		"h": 168
+	}
+}

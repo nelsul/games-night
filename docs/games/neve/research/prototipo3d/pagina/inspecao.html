@@ -1,0 +1,4 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Inspetor</title>
+<script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script>addEventListener('error', (e) => fetch('/_relatorio/' + (new URLSearchParams(location.search).get('pasta') ?? '') + '/erro.txt', { method: 'POST', body: e.message + ' ' + e.filename + ':' + e.lineno })); addEventListener('unhandledrejection', (e) => fetch('/_relatorio/' + (new URLSearchParams(location.search).get('pasta') ?? '') + '/erro.txt', { method: 'POST', body: String(e.reason?.stack ?? e.reason) }));</script>
+</head><body><script type="module">import(new URLSearchParams(location.search).get('quem') === 'lobo' ? './inspecao_lobo.js' : './inspecao.js');</script></body></html>

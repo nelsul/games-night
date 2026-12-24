@@ -1,0 +1,154 @@
+{
+ "frases": {
+  "estilo": "Modern Japanese television anime character design, 2D cel animation, delicate thin clean linework, smooth flat pale colors, soft muted pastel palette, flat even light with almost no shadow, no text",
+  "folha": "A professional character turnaround model sheet for a 3D modeler: the very same young man as in the reference picture, with the same face, freckles, short straw-colored hair, quilted moss-green gambeson with lacing at the neck, brown leather belt, brown trousers and dark cuffed boots, but WITHOUT sword and WITHOUT shield, with empty hands. He is painted four times in one single row, all four exactly the same size, with the top of the heads on one invisible line and the soles of the feet on another, with wide empty gaps between them so that nothing touches. In all four he stands in the same neutral A-pose: upright, legs straight and a little apart, both arms straight and held away from the body, pointing down and outward at forty-five degrees, hands open and relaxed with the fingers straight, head level, mouth closed, eyes open looking straight ahead. From left to right: 1) seen exactly from the front; 2) seen exactly from his left side in pure profile, his nose pointing to the left edge of the picture; 3) seen exactly from behind; 4) seen exactly from his right side in pure profile, his nose pointing to the right edge of the picture. In the two profiles the near arm hangs in front of the body without hiding the belt. Straight orthographic views, no perspective, no tilt.",
+  "lados": "Painted four times in one single row, all four exactly the same size, aligned on the same invisible top and bottom lines, with wide empty gaps between them so that nothing touches. From left to right: 1) seen exactly from the front; 2) seen exactly from his left side in pure profile, his nose pointing to the left edge of the picture; 3) seen exactly from behind; 4) seen exactly from his right side in pure profile, his nose pointing to the right edge of the picture. Straight orthographic views, no perspective, no tilt.",
+  "nada": "Fully transparent background, no ground, no shadow, no letters, no numbers, no frames."
+ },
+ "pecas": [
+  {
+   "id": "vistas_1",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "../../arte/raw/gemini/heroi/bento.png"
+   ],
+   "text": "{folha} {estilo}. Fully transparent background, no ground, no shadow, no letters, no numbers, no frames."
+  },
+  {
+   "id": "vistas_2",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "../../arte/raw/gemini/heroi/bento.png"
+   ],
+   "text": "{folha} The hair is a few big clear chunky locks with a clean outline. {estilo}. Fully transparent background, no ground, no shadow, no letters, no numbers, no frames."
+  },
+  {
+   "id": "escudo",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "../../arte/raw/gemini/heroi/bento.png"
+   ],
+   "text": "Only the shield of the young man in the reference picture, alone, with nobody holding it: the same round wooden plank shield with a riveted iron rim and a peeling painted pale bell on it. Seen exactly from the front as a perfect circle, not tilted, filling most of the picture. {estilo}. Fully transparent background, no ground, no shadow."
+  },
+  {
+   "id": "espada",
+   "size": "1K",
+   "ratio": "1:1",
+   "refs": [
+    "../../arte/raw/gemini/heroi/bento.png"
+   ],
+   "text": "Only the sword of the young man in the reference picture, alone, with nobody holding it: the same plain short iron sword with a simple crossguard, dark wrapped grip and small pommel. Seen perfectly flat from the side, perfectly vertical, point up, whole, filling the height of the picture. {estilo}. Fully transparent background, no ground, no shadow."
+  },
+  {
+   "id": "rostos",
+   "size": "1K",
+   "ratio": "16:9",
+   "refs": [
+    "cabeca-frente"
+   ],
+   "text": "Two copies of exactly the head in the reference picture, side by side, each filling its half of the picture: the same young man, the same size as each other, the same front view, the same outline, hair, ears, neck, collar, freckles, nose and colors, in exactly the same position in each half. Only the expression changes. Left: determined before a fight, eyebrows drawn low and together, eyes focused and slightly narrowed, mouth firmly closed. Right: shouting in the middle of a sword blow, eyebrows low and angry, eyes wide and fierce, mouth open in a shout showing the upper teeth. {estilo}. Fully transparent background."
+  },
+  {
+   "id": "rostos2",
+   "size": "1K",
+   "ratio": "16:9",
+   "refs": [
+    "cabeca-frente"
+   ],
+   "text": "Two copies of exactly the head in the reference picture, side by side, each filling its half of the picture: the same young man, the same size as each other, the same front view, the same outline, hair, ears, neck, collar, freckles, nose and colors, in exactly the same position in each half. Only the expression changes. Left: in pain from a blow, both eyes squeezed shut, eyebrows drawn together, teeth clenched. Right: happy and relieved after winning, a warm open smile, eyes bright and open, eyebrows raised and relaxed. {estilo}. Fully transparent background."
+  },
+  {
+   "id": "busto_curto",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "cabecas-ref"
+   ],
+   "text": "A professional turnaround model sheet for a 3D modeler of ONLY the head and bare neck of the very same young man as in the reference picture: same face, same freckles, same calm expression with the mouth closed and the eyes open looking straight ahead, same ears, same short straw-colored hair with a messy fringe made of a few big clear pointed locks. The neck is bare skin, long, and ends in a clean horizontal cut at its base like a mannequin bust: no clothes, no collar, no shoulders. {lados} The heads are big and fill most of the height. {estilo}. {nada}"
+  },
+  {
+   "id": "cavaleiro",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "vistas_2"
+   ],
+   "text": "Exactly the picture given as reference: the same turnaround model sheet, the same young man with the same face and the same short straw-colored hair, painted four times in the same four views, at exactly the same size, place and pose, arms at the same angle, bare open hands. ONLY his clothes change. Now he is dressed as a young knight of a poor village: a dark slate-blue padded tunic that reaches the middle of the thigh, over it a plain slightly worn steel breastplate with a matching steel back plate, two simple rounded steel shoulder plates, a thick pale cream fur collar that goes all around the neck and covers it up to the chin, brown leather bracers on the forearms, a wide brown leather belt with a steel buckle, dark grey trousers, round steel knee plates, tall brown leather boots. Each piece is simple, with big clear shapes and few details. No cape, no helmet, no gloves, no weapons. {estilo}. {nada}"
+  },
+  {
+   "id": "lobo_vistas",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "../../arte/raw/gemini/inimigo/lobo_claro.png"
+   ],
+   "text": "A professional turnaround model sheet for a 3D modeler: the very same pale cream wolf as in the reference picture, same fur colors, same face, same thick neck fur in big clear pointed tufts, same bushy tail. {lados} In all four it stands in the same neutral pose: on four straight vertical legs, a little apart so that each leg is seen whole, paws flat on the same ground line, back level, neck raised forward, head level looking straight ahead, tail hanging a little away from the hind legs, and the mouth HALF OPEN, showing the lower jaw clearly apart from the upper one, with white fangs and a dark pink tongue inside. In the front view and the back view the wolf is narrow and symmetrical, with the four legs visible. {estilo}. {nada}"
+  },
+  {
+   "id": "busto_careca",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "busto_curto"
+   ],
+   "text": "Exactly the picture given as reference: the same turnaround of the head and bare neck of the same young man, painted four times in the same four views, at exactly the same size and place, with exactly the same face, eyes, eyebrows, freckles, nose, mouth, ears, neck and cut. ONLY the hair changes: he has no hair at all. His head is completely bald and smooth, a clean natural round skull with skin of the same color as the face, no stubble, no shadow of hair, no hairline, the whole forehead and both whole ears visible. He keeps his straw-colored eyebrows. {estilo}. {nada}"
+  },
+  {
+   "id": "busto_rabo",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "busto_curto"
+   ],
+   "text": "Exactly the picture given as reference: the same turnaround of the head and bare neck of the same young man, painted four times in the same four views, at exactly the same size and place, with exactly the same face, eyes, eyebrows, freckles, nose, mouth, ears, neck and cut. ONLY the hair changes: now it is long, dark chestnut brown, pulled back into a high ponytail tied with a plain leather cord at the back of the crown. The ponytail is one thick mass made of a few big clear pointed locks, stands clearly away from the back of the neck and hangs down to just above the base of the neck. In front, a fringe parted at one side and two long pointed locks that fall in front of the ears down to the jaw. The hair is a few big clear shapes with a clean outline. His eyebrows turn dark brown. {estilo}. {nada}"
+  },
+  {
+   "id": "rostos_c",
+   "size": "1K",
+   "ratio": "16:9",
+   "refs": [
+    "bcareca-frente"
+   ],
+   "text": "Two copies of exactly the head in the reference picture, side by side, each filling its half of the picture: the same young man, the same size as each other, the same front view, the same completely bald head, outline, ears, bare neck, freckles, nose and colors, and straw-colored eyebrows, in exactly the same position in each half. Only the expression changes. Left: determined before a fight, eyebrows drawn low and together, eyes focused and slightly narrowed, mouth firmly closed. Right: shouting in the middle of a sword blow, eyebrows low and angry, eyes wide and fierce, mouth open in a shout showing the upper teeth. {estilo}. Fully transparent background."
+  },
+  {
+   "id": "rostos2_c",
+   "size": "1K",
+   "ratio": "16:9",
+   "refs": [
+    "bcareca-frente"
+   ],
+   "text": "Two copies of exactly the head in the reference picture, side by side, each filling its half of the picture: the same young man, the same size as each other, the same front view, the same completely bald head, outline, ears, bare neck, freckles, nose and colors, and straw-colored eyebrows, in exactly the same position in each half. Only the expression changes. Left: in pain from a blow, both eyes squeezed shut, eyebrows drawn together, teeth clenched. Right: happy and relieved after winning, a warm open smile, eyes bright and open, eyebrows raised and relaxed. {estilo}. Fully transparent background."
+  },
+  {
+   "id": "lobo_pelo",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "lobo_vistas"
+   ],
+   "text": "Exactly the picture given as reference: the same turnaround of the same pale cream wolf, painted four times in the same four views, at exactly the same size, place and pose, with exactly the same outline, legs, tail and half open mouth. ONLY the painting of its fur changes, to look finished: groups of short clean brown-beige fur strokes and soft warm beige patches spread over the shoulders, the ribs, the back, the haunches, the belly and the thighs, in the direction the hair grows, as many on the body as there are on the neck; each of the four paws has clearly separated toes with thin dark lines and small dark claws; all four legs have the same light cream color, with no grey leg and no big shadow anywhere; dark crisp rims around clear amber-yellow eyes. {estilo}. {nada}"
+  },
+  {
+   "id": "lobo_dor",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "lobo_pelo"
+   ],
+   "text": "Exactly the picture given as reference: the same turnaround of the same pale cream wolf, painted four times in the same four views, at exactly the same size, place and pose, with exactly the same outline, legs, tail and half open mouth. The fur is exactly the same too. ONLY the eyes change: both eyes are squeezed tightly shut in pain, each one a single thick dark curved line with two small wrinkles, and the brow above them is drawn down and together. {estilo}. {nada}"
+  },
+  {
+   "id": "lobo_bravo",
+   "size": "4K",
+   "ratio": "16:9",
+   "refs": [
+    "lobo_pelo"
+   ],
+   "text": "Exactly the picture given as reference: the same turnaround of the same pale cream wolf, painted four times in the same four views, at exactly the same size, place and pose, with exactly the same outline, fur, legs, tail and half open mouth. ONLY the face changes: it is now a dangerous wild wolf about to bite. Heavy dark brows drawn low over narrowed fierce amber eyes with small black pupils and thick black rims, no white around them; three clear dark wrinkles on the bridge of the muzzle; the corners of the mouth pulled down and back, never a smile; the lips black; the inside of the mouth a clean flat very dark red-brown, the tongue one flat shape of pink, and four large sharp clean white fangs, two above and two below, with only small teeth behind them. {estilo}. {nada}"
+  }
+ ]
+}

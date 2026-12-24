@@ -1,0 +1,13 @@
+<!DOCTYPE html><meta charset="utf-8"><title>prova</title><style>body{margin:0;background:#e2d9c3}canvas{display:block;width:100%}</style>
+<script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<canvas id="f"></canvas><script type="module">
+window.onerror = (e) => (document.title = 'ERRO ' + e); window.onunhandledrejection = (e) => (document.title = 'ERRO ' + e.reason);
+const P = await import('./personagem.js'), { V, rad, renderer, scene, camera, INK, sun, root } = P; window.P = P; const L = window.L = await import('./lobo.js').catch((e) => { console.warn('sem lobo', e.message); return null; });
+const f = document.getElementById('f'), g = f.getContext('2d'); renderer.setPixelRatio(1);
+/** cells: [{veste, move, t, turn, tall, at, up, label, who}] */
+window.folha = (cells, cols, w = 300, h = 380) => { f.width = cols * w; f.height = Math.ceil(cells.length / cols) * h; g.fillStyle = '#e2d9c3'; g.fillRect(0, 0, f.width, f.height); cells.forEach((c, i) => {
+	const wolf = c.who === 'lobo', M = wolf ? L : P; if (L) { L.mostra(wolf || !!c.both); } root.visible = P.sword.visible = !wolf || !!c.both; if (c.veste) P.veste(c.veste); if (c.both || !wolf) P.ponha(c.move ?? 'guarda', c.t ?? 0, c.turn ?? 0); if (wolf || c.both) L.ponha(c.lobo ?? c.move ?? 'guarda', c.t ?? 0, c.turn ?? 0);
+	const tall = c.tall ?? 2.3, p = V(...(c.at ?? [M.root.position.x, 1, M.root.position.z])), d = tall / 2 / Math.tan((camera.fov * rad) / 2), up = (c.up ?? 3) * rad; if (c.bone) M.bones[c.bone].getWorldPosition(p).add(V(...(c.off ?? [0, 0.1, 0])));
+	renderer.setSize(w, h, false); camera.aspect = w / h; camera.position.set(p.x, p.y + Math.sin(up) * d, p.z + Math.cos(up) * d); camera.lookAt(p); camera.updateProjectionMatrix(); INK.width.value = 0.013 / tall; sun.position.set(1.1, 3.4, 3.7).add(V(M.root.position.x, 0, 0)); sun.target.position.set(M.root.position.x, 0.9, 0); sun.target.updateMatrixWorld(); renderer.setClearColor(0, 0); renderer.render(scene, camera);
+	const x = (i % cols) * w, y = Math.floor(i / cols) * h; g.drawImage(renderer.domElement, x, y); g.fillStyle = '#2b1f1a'; g.font = '600 13px sans-serif'; g.fillText(c.label ?? '', x + 6, y + 15); }); return 'ok'; }; document.title = 'pronto';
+</script>

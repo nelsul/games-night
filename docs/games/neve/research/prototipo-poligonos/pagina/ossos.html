@@ -1,0 +1,26 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Onde estão os ossos</title><script type="importmap">{ "imports": { "three": "./tres/three.module.js", "three/addons/": "./tres/addons/" } }</script>
+<script type="module">
+// A model from the side, from the front and from above, over a grid in its own units, to say where its joints are (ferramentas/ossos.json).
+// quem=id,id · ossos=1 draws the joints that ossos.json says · sobre=1 only the outline
+const ask = new URLSearchParams(location.search), send = (n, b) => fetch('/_/' + n, { method: 'POST', body: b });
+window.onerror = (e) => send('erro.txt', String(e)); window.onunhandledrejection = (e) => send('erro.txt', String(e.reason?.stack ?? e.reason));
+const THREE = await import('three'), { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { luzes, revela } = await import('./luz.js');
+const S = Number(ask.get('lado') ?? 800), r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(S, S, false); r.setClearColor('#96a5b0'); revela(r);
+const juntas = ask.get('ossos') ? await (await fetch('ossos.json?' + Math.random())).json() : {};
+for (const quem of ask.get('quem').split(',')) {
+	const cena = new THREE.Scene(); luzes(cena); const g = await new GLTFLoader().loadAsync(`pecas/${quem}.glb`), map = await new THREE.TextureLoader().loadAsync(`pecas/${quem}.webp`); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace;
+	g.scene.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshLambertMaterial({ map }); }); cena.add(g.scene); g.scene.updateMatrixWorld(true);
+	const box = new THREE.Box3().setFromObject(g.scene), c = box.getCenter(new THREE.Vector3()), t = box.getSize(new THREE.Vector3()), k = Math.max(t.x, t.y, t.z) * 0.54;
+	const folha = Object.assign(document.createElement('canvas'), { width: S * 3, height: S }), x = folha.getContext('2d'), cam = new THREE.OrthographicCamera(-k, k, k, -k, 0.01, 20); x.font = `${S / 50}px sans-serif`;
+	const vistas = [['lado (x, y)', [0, 0, 5], [0, 1, 0], 'x', 'y', 1], ['frente (z, y)', [5, 0, 0], [0, 1, 0], 'z', 'y', -1], ['cima (x, z)', [0, 5, 0], [0, 0, -1], 'x', 'z', 1]];
+	vistas.forEach(([nome, de, up, h, v, s], i) => {
+		cam.up.set(...up); cam.position.copy(c).add(new THREE.Vector3(...de)); cam.lookAt(c); r.render(cena, cam); x.drawImage(r.domElement, i * S, 0);
+		const px = (a, b) => [i * S + S / 2 + ((a - c[h]) * s * S) / (2 * k), S / 2 + (v === 'z' ? 1 : -1) * ((b - c[v]) * S) / (2 * k)];
+		x.lineWidth = 1; for (let n = -20; n <= 20; n++) { const a = n * 0.1; x.strokeStyle = n ? 'rgba(255,255,255,.35)' : 'rgba(255,40,40,.8)'; const [X] = px(a, 0), [, Y] = px(0, a); if (X > i * S && X < (i + 1) * S) { x.beginPath(); x.moveTo(X, 0); x.lineTo(X, S); x.stroke(); x.fillStyle = '#fff'; x.fillText(a.toFixed(1), X + 2, S - 4); } if (Y > 0 && Y < S) { x.beginPath(); x.moveTo(i * S, Y); x.lineTo((i + 1) * S, Y); x.stroke(); x.fillStyle = '#fff'; x.fillText(a.toFixed(1), i * S + 3, Y - 2); } }
+		x.fillStyle = '#ff0'; x.fillText(`${quem} ${nome}`, i * S + 8, 20);
+		const J = juntas[quem]?.juntas ?? {}; for (const [n, p] of Object.entries(J)) for (const P of n.match(/[A-Za-z]E\d?$/) ? [p, [p[0], p[1], -p[2]]] : [p]) { const [X, Y] = px(P['xyz'.indexOf(h)], P['xyz'.indexOf(v)]); x.fillStyle = '#e00'; x.beginPath(); x.arc(X, Y, 4, 0, 7); x.fill(); x.fillStyle = '#000'; if (P === p) x.fillText(n, X + 5, Y); }
+	});
+	await send(`ossos-${quem}.jpg`, await new Promise((q) => folha.toBlob(q, 'image/jpeg', 0.9)));
+}
+await send('_fim', '');
+</script>
