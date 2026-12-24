@@ -41,6 +41,7 @@ type run struct {
 	last    string // where the last fight was lost
 	lost    map[string]int
 	turns   int            // taken in fights
+	rowed   int            // the turn somebody last changed rows in, counted from 1
 	kinds   map[string]int // of fights
 	since   [regions]int   // the day each region was first seen
 	freed   int            // villages lit again, besides the ones that stood
@@ -951,8 +952,10 @@ func (r *run) fight() {
 		}
 	}
 	// The row: whoever is about to fall steps back while somebody holds the front, and whoever
-	// reaches nobody from the back steps up.
-	if r.style == careful && acts.Row {
+	// reaches nobody from the back steps up. Once a turn: changing rows is free, and somebody
+	// badly hurt who reaches nobody from the back would go back and forth forever.
+	if r.style == careful && acts.Row && r.rowed != r.turns+1 {
+		r.rowed = r.turns + 1
 		others := slices.ContainsFunc(s.standing(), func(o *Hero) bool { return o != h && !o.Back })
 		reaches := slices.ContainsFunc(s.foesUp(), func(e *Foe) bool { return s.reachable(h, e) })
 		switch {
@@ -1663,8 +1666,10 @@ func sum(list []float64) float64 {
 	return n
 }
 
-// TestBalance holds the numbers where they were tuned. The seeds are fixed, so it only
-// changes when the game does. The careful player here never misreads a number, and people
+// TestBalance holds the numbers where they were tuned. The seeds are fixed, so on one machine
+// it only changes when the game does; between arm64 and amd64 a few journeys end differently,
+// because Go rounds a multiply and add once on one and twice on the other. So no limit sits
+// right on what it measures. The careful player here never misreads a number, and people
 // do: their own rate is lower than its.
 func TestBalance(t *testing.T) {
 	for _, c := range []struct {
@@ -1694,8 +1699,8 @@ func TestBalance(t *testing.T) {
 			if o.fell["invernia"] == 0 {
 				t.Error("nobody ever loses the last fight")
 			}
-			if d := median(o.days); d < 20 || d > 25 {
-				t.Errorf("the median win is on day %d, want 20 to 25", d)
+			if d := median(o.days); d < 20 || d > 27 {
+				t.Errorf("the median win is on day %d, want 20 to 27", d)
 			}
 			if n := median(o.rounds); n < 3 || n > 4 {
 				t.Errorf("a common fight takes %d rounds, want 3 or 4", n)
