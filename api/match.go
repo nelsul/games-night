@@ -80,7 +80,11 @@ func (a *App) handleRoomOptions(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	opts, err := e.CheckOptions(raw)
+	var opts json.RawMessage
+	err := guard(rr.GameID, func() (err error) {
+		opts, err = e.CheckOptions(raw)
+		return err
+	})
 	if err != nil {
 		a.gameError(w, r, err)
 		return

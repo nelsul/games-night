@@ -145,7 +145,7 @@ func (a *App) botStep(roomID string) (bool, time.Duration, error) {
 	if err := a.db.QueryRow(ctx, `SELECT game, status FROM rooms WHERE id = $1`, roomID).Scan(&gameID, &status); err != nil {
 		return false, 0, err
 	}
-	e, ok := findEngine(gameID)
+	e, ok := a.engine(gameID)
 	bp, canBots := e.(games.BotPlayer)
 	if !ok || !canBots || status != "playing" {
 		return false, 0, nil
